@@ -1,10 +1,11 @@
+import os
 from pathlib import Path
 
 KNOWN_ENVS = {
-    "mace": Path(r"C:\Users\Serdar\mace_env\Scripts\python.exe"),
-    "orb": Path(r"C:\Users\Serdar\orb_env\Scripts\python.exe"),
-    "sevenn": Path(r"C:\Users\Serdar\sevenn_env\Scripts\python.exe"),
-    "mattersim": Path(r"C:\Users\Serdar\mattersim_env\Scripts\python.exe"),
+    "mace": Path(os.environ.get("MLIP_MACE_PYTHON", "")).expanduser() if os.environ.get("MLIP_MACE_PYTHON") else (Path.home() / "mace_env" / ("Scripts" if os.name == "nt" else "bin") / ("python.exe" if os.name == "nt" else "python")),
+    "orb": Path(os.environ.get("MLIP_ORB_PYTHON", "")).expanduser() if os.environ.get("MLIP_ORB_PYTHON") else (Path.home() / "orb_env" / ("Scripts" if os.name == "nt" else "bin") / ("python.exe" if os.name == "nt" else "python")),
+    "sevenn": Path(os.environ.get("MLIP_SEVENN_PYTHON", "")).expanduser() if os.environ.get("MLIP_SEVENN_PYTHON") else (Path.home() / "sevenn_env" / ("Scripts" if os.name == "nt" else "bin") / ("python.exe" if os.name == "nt" else "python")),
+    "mattersim": Path(os.environ.get("MLIP_MATTERSIM_PYTHON", "")).expanduser() if os.environ.get("MLIP_MATTERSIM_PYTHON") else (Path.home() / "mattersim_env" / ("Scripts" if os.name == "nt" else "bin") / ("python.exe" if os.name == "nt" else "python")),
 }
 
 def discover_environments() -> dict[str, Path]:

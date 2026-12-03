@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use MLIP Studio Next in academic or computational materials research, please cite it using the metadata below."
+type: software
+title: "MLIP Studio Next ? Materials AI Workbench"
+version: "1.1.0"
+date-released: "2026-12-04"
+license: MIT
+authors:
+  - family-names: "Onen"
+    given-names: "Serdar Ismail Cemal"
+  - family-names: "Genc"
+    given-names: "Emre"
+keywords:
+  - computational materials science
+  - machine learning interatomic potentials
+  - MACE
+  - molecular dynamics
+  - equation of state
+  - radial distribution function

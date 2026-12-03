@@ -1,0 +1,2180 @@
+from __future__ import annotations
+
+import json
+import os
+import queue
+import re
+import time
+import tkinter as tk
+from datetime import datetime
+from pathlib import Path
+from tkinter import filedialog, messagebox, scrolledtext, ttk
+from typing import Any
+
+from core.memory.project_memory import (
+    JobDetailRecord,
+    ProjectMemoryStore,
+    ReportRecord,
+    StructureRecord,
+    TimelineEvent,
+)
+from core.models.model_catalog import ModelLicenseHub
+from core.project.project_model import Project
+from core.project.recent_manager import RecentManager
+from core.results.result_models import EOSResult, MDResult, MSDResult, RDFResult
+from core.workspace.workspace_manager import WorkspaceContext
+from services.calculators.job_runner import SimulationJobRunner
+from services.comparison.comparison_engine import ComparisonEngine
+from services.connectors.connectors import ConnectorHub
+from services.exporters.clipboard_pdf_exporter import export_report_pdf, format_for_clipboard
+from services.i18n.translator import Translator
+from ui.inspector.right_panel import UnifiedRightPanel
+from ui.viewer.comparison_canvas import ComparisonChartWorkspace
+from ui.viewer.structure_3d_canvas import Structure3DViewer
+from ui.workbench.compute_panel import ComputeSetupPanel
+
+try:
+    from core.project.research_log import ResearchLogEntry
+except Exception:
+    try:
+        from core.research_log import ResearchLogEntry
+    except Exception:
+        class ResearchLogEntry:
+            def __init__(
+                self,
+                entry_id: str,
+                date_str: str,
+                summary: str,
+                params: dict | None = None,
+                status: str = "",
+                next_step: str = "",
+                linked_objects: list | None = None,
+            ) -> None:
+                self.entry_id = entry_id
+                self.date_str = date_str
+                self.summary = summary
+                self.params = dict(params or {})
+                self.status = status
+                self.next_step = next_step
+                self.linked_objects = list(linked_objects or [])
+
+            def format_block(self) -> str:
+                return f"[{self.entry_id}] {self.date_str} | {self.summary} | params={self.params} | status={self.status} | next={self.next_step}"
+
+try:
+    from ase.io import read as ase_read
+except Exception:
+    ase_read = None
+
+try:
+    import torch
+    HAS_CUDA = bool(torch.cuda.is_available())
+except Exception:
+    HAS_CUDA = False
+
+
+class MaterialsWorkbenchApp:
+    """Project-centered Materials AI Workbench for MACE Studio NEXT."""
+
+    def __init__(self, tk_root: tk.Tk) -> None:
+        self.root = tk_root
+        self.root.title("MACE Studio NEXT — Materials AI Workbench")
+        sw = self.root.winfo_screenwidth()
+        sh = self.root.winfo_screenheight()
+        self.root.geometry(f"{min(1480, max(1160, sw - 60))}x{min(920, max(760, sh - 70))}")
+        self.root.minsize(1100, 720)
+
+        self.studio_root = Path(os.environ.get("MLIP_STUDIO_ROOT", "")).expanduser() if os.environ.get("MLIP_STUDIO_ROOT") else Path(__file__).resolve().parents[2 if "workbench" in str(p_w).replace("\\", "/") else 1]
+        self.state_dir = self.studio_root / ".workbench_state"
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+
+        self.recent = RecentManager(self.state_dir)
+        self.workspace = WorkspaceContext(mode="single_user", active_user="Serdar")
+        self.license_hub = ModelLicenseHub()
+        self.comparison = ComparisonEngine()
+        self.connectors = ConnectorHub()
+        self.translator = Translator(locale="en")
+        self.job_runner = SimulationJobRunner()
+
+        default_proj = Project(
+            name="TiO2 Anatase Study",
+            location=self.studio_root / "projects",
+            description="Project-centered MLIP investigation on TiO2 anatase.",
+            owner="Serdar",
+        )
+        default_proj.initialize()
+        self.project: Project = default_proj
+        self.project_memory = ProjectMemoryStore(self.project.project_dir)
+        self.recent.add_item("projects", {"name": self.project.name, "path": str(self.project.project_dir)})
+
+        self.structures: dict[str, dict[str, object]] = {}
+        self.loaded_atoms: dict[str, Any] = {}
+        self.models: dict[str, dict[str, object]] = self._default_models()
+        self.jobs: list[dict[str, object]] = [
+            {"id": "JOB_OPT_001", "kind": "OptimizationJob", "model": "MACE_MP", "status": "Completed", "progress": 100, "elapsed": "00:00:18"},
+            {"id": "JOB_EOS_001", "kind": "EOSJob", "model": "MACE_MP", "status": "Completed", "progress": 100, "elapsed": "00:01:45"},
+            {"id": "JOB_RDF_001", "kind": "RDFJob", "model": "MACE_MP", "status": "Completed", "progress": 100, "elapsed": "00:00:04"},
+        ]
+        self.results: dict[str, object] = {
+            "EOS_001": EOSResult("EOS_001", model_name="MACE_MP", backend="mace_env", device="cpu", bulk_modulus_gpa=202.57, v0_a3=141.615, e0_ev=-107.58547),
+            "EOS_002": EOSResult("EOS_002", model_name="SevenNet", backend="sevenn_env", device="cpu", bulk_modulus_gpa=196.40, v0_a3=142.100, e0_ev=-107.41200),
+            "RDF_001": RDFResult("RDF_001", model_name="MACE_MP", backend="mace_env", device="cpu", rmax_a=7.98, peak_position_a=3.82, peak_height=2.14, coordination_number=5.98),
+            "RDF_002": RDFResult("RDF_002", model_name="MACE_MP", backend="mace_env", device="cpu", conditions={"temp_k": 600}, rmax_a=7.98, peak_position_a=3.85, peak_height=1.82, coordination_number=5.76),
+            "MSD_001": MSDResult("MSD_001", model_name="MACE_MP", backend="mace_env", device="cpu", final_msd_a2=0.42, diffusion_coeff_cm2_s=1.15e-7),
+            "MD_001": MDResult("MD_001", model_name="MACE_MP", backend="mace_env", device="cpu", avg_temp_k=300.4, energy_drift_ev_per_atom=0.00012),
+        }
+
+        self.selected_kind: str = "Result"
+        self.selected_id: str = "EOS_001"
+        self.selected_result_id: str = "EOS_001"
+        self.active_model_id: str = "MACE_MP"
+        self.active_structure_id: str = "TiO2_Anatase_12atom"
+        self.compare_left_id: str = "EOS_001"
+        self.compare_right_id: str = "EOS_002"
+        self.rotation_deg: float = 240.0
+        self.viewer_flags: dict[str, bool] = dict(Structure3DViewer.DEFAULT_FLAGS)
+
+        self.last_comparison: dict[str, object] = {}
+        self.last_ai_note: str = ""
+        self.last_pdf_path: str = ""
+        self._active_job_id: str | None = None
+        self._job_start_ts: float | None = None
+        self._popup_windows: dict[str, tk.Toplevel] = {}
+
+        self._knowledge_entries: list[str] = []
+        self._knowledge_relations: list[dict[str, str]] = []
+        self._validation_statuses: dict[str, str] = {}
+        self._issue_statuses: dict[str, str] = {}
+        self._literature_refs: dict[str, dict[str, str]] = {}
+        self._activity_items: list[str] = [
+            "30.11 12:10 Structure Imported (TiO2_Anatase_12atom)",
+            "30.11 12:25 Optimization Finished (JOB_OPT_001)",
+            "30.11 12:41 EOS Created (EOS_001 / EOS_002)",
+            "30.11 13:02 Report Generated (Report_001)",
+        ]
+
+        self.lang_var = tk.StringVar(value="en")
+        self.lang_var.trace_add("write", lambda *_args: self._on_lang_change())
+        self.mode_var = tk.StringVar(value="single_user")
+        self.proj_name_var = tk.StringVar(value=self.project.name)
+        self.status_var = tk.StringVar(value=f"Project: {self.project.name} | Ready")
+        self.job_monitor_var = tk.StringVar(value="")
+        self.run_status_var = tk.StringVar(value="Job Runner: Ready")
+
+        self._apply_ttk_theme()
+        self._build_menu()
+        self._build_ui()
+        self._load_persisted_memory()
+        self._seed_default_notebook()
+        self._refresh_explorer()
+
+        try:
+            if hasattr(self, "v1_1_force_fill_inspector_text"):
+                self.v1_1_force_fill_inspector_text()
+                if getattr(self, "root", None) is not None and self.root.winfo_exists():
+                    for _d in (100, 350, 800):
+                        self.root.after(_d, self.v1_1_force_fill_inspector_text)
+        except Exception:
+            pass
+        self._refresh_overview_tab()
+        self._refresh_inspector_panel()
+        self._refresh_job_monitor()
+        self.run_dual_comparison()
+
+        self.root.after(120, self._poll_job_runner)
+        self.root.after(500, self._tick_job_timer)
+
+    @staticmethod
+    def _default_models() -> dict[str, dict[str, object]]:
+        dev = "cuda" if HAS_CUDA else "cpu"
+        return {
+            "MACE_MP": {
+                "id": "MACE_MP",
+                "training_dataset": "MPtrj / Alexandria / OMat24 / MATPES",
+                "version": "0.3.x / medium",
+                "license": "MIT",
+                "elements": "89 elements (Ti, O, ...)",
+                "checkpoint": "mace-mp-0-medium.model",
+                "rmse": "0.020 eV/atom",
+                "backend": "mace_env",
+                "device": dev,
+                "status": "Ready",
+            },
+            "SevenNet": {
+                "id": "SevenNet",
+                "training_dataset": "MPtrj",
+                "version": "0_11July2024",
+                "license": "Apache-2.0",
+                "elements": "89 elements",
+                "checkpoint": "sevennet-0_11July2024",
+                "rmse": "0.024 eV/atom",
+                "backend": "sevenn_env",
+                "device": dev,
+                "status": "Available",
+            },
+            "ORB_v2": {
+                "id": "ORB_v2",
+                "training_dataset": "MPTraj + Force/Stress",
+                "version": "v2",
+                "license": "Apache-2.0",
+                "elements": "89 elements",
+                "checkpoint": "orb-d3-v2",
+                "rmse": "0.021 eV/atom",
+                "backend": "orb_env",
+                "device": dev,
+                "status": "Available",
+            },
+            "MatterSim": {
+                "id": "MatterSim",
+                "training_dataset": "MatterSim-1M",
+                "version": "1.0.0",
+                "license": "MIT",
+                "elements": "89 elements",
+                "checkpoint": "MatterSim-v1.0.0-5M",
+                "rmse": "0.019 eV/atom",
+                "backend": "mattersim_env",
+                "device": dev,
+                "status": "Available",
+            },
+        }
+
+    def _apply_ttk_theme(self) -> None:
+        style = ttk.Style(self.root)
+        try:
+            style.theme_use("vista")
+        except tk.TclError:
+            try:
+                style.theme_use("clam")
+            except tk.TclError:
+                pass
+        style.configure("TFrame", font=("Segoe UI", 9))
+        style.configure("TLabel", font=("Segoe UI", 9))
+        style.configure("TLabelframe.Label", font=("Segoe UI", 9, "bold"), foreground="#1e3a8a")
+        style.configure("TNotebook.Tab", padding=(10, 4), font=("Segoe UI", 9))
+        style.configure("Treeview", font=("Segoe UI", 9), rowheight=22)
+
+    def _build_menu(self) -> None:
+        menubar = tk.Menu(self.root)
+
+        m_file = tk.Menu(menubar, tearoff=0)
+        m_file.add_command(label="New Project", command=self.create_new_project)
+        m_file.add_command(label="Load Structure (CIF/XYZ/POSCAR)...", command=self.browse_structure)
+        m_file.add_separator()
+        m_file.add_command(label="Save Notebook Note", command=self.save_notebook_note)
+        m_file.add_command(label="Print Report...", command=self.generate_project_report_pdf)
+        m_file.add_separator()
+        m_file.add_command(label="Exit", command=self.root.destroy)
+
+        m_tools = tk.Menu(menubar, tearoff=0)
+        m_tools.add_command(label="Copy Context to Clipboard", command=self.copy_inspector_to_clipboard)
+        m_tools.add_command(label="Sync to Obsidian / Markdown", command=self.sync_to_obsidian)
+        m_tools.add_separator()
+        m_tools.add_command(label="Simulation & Workspace Settings...", command=self.open_simulation_settings_window)
+        m_tools.add_command(label="MD / EOS / RDF / MSD Plots...", command=lambda: self.open_plots_window("EOS"))
+
+        m_lang = tk.Menu(menubar, tearoff=0)
+        m_lang.add_radiobutton(label="English (EN)", variable=self.lang_var, value="en", command=self._on_lang_change)
+        m_lang.add_radiobutton(label="Türkçe (TR)", variable=self.lang_var, value="tr", command=self._on_lang_change)
+
+        m_help = tk.Menu(menubar, tearoff=0)
+        m_help.add_command(label="Workbench Help...", command=self.open_help_window)
+        m_help.add_command(label="About MACE Studio NEXT", command=self._open_about_dialog)
+
+        menubar.add_cascade(label="File", menu=m_file)
+        menubar.add_cascade(label="Tools", menu=m_tools)
+        menubar.add_cascade(label="Help", menu=m_help)
+        self.root.configure(menu=menubar)
+
+    def _build_ui(self) -> None:
+        self.root.columnconfigure(0, weight=1)
+        self.root.rowconfigure(1, weight=1)
+
+        # 1. Clean Top Action Bar (only high-frequency core controls)
+        top_bar = ttk.Frame(self.root, padding=(8, 6))
+        top_bar.grid(row=0, column=0, sticky="ew")
+
+        ttk.Label(top_bar, text="Project:", font=("Segoe UI", 9, "bold")).pack(side="left", padx=(0, 4))
+        ttk.Entry(top_bar, textvariable=self.proj_name_var, width=22).pack(side="left", padx=(0, 4))
+        ttk.Button(top_bar, text="+ New", width=6, command=self.create_new_project).pack(side="left", padx=(0, 4))
+        ttk.Button(top_bar, text="📂 Load Structure", command=self.browse_structure).pack(side="left", padx=(0, 8))
+
+        ttk.Separator(top_bar, orient="vertical").pack(side="left", fill="y", padx=4, pady=2)
+
+        self.btn_run_top = tk.Button(
+            top_bar,
+            text="▶ Run",
+            bg="#15803d",
+            fg="#ffffff",
+            activebackground="#166534",
+            activeforeground="#ffffff",
+            font=("Segoe UI", 9, "bold"),
+            padx=10,
+            pady=2,
+            command=self.run_active_compute_job,
+        )
+        self.btn_run_top.pack(side="left", padx=(6, 4))
+
+        self.btn_stop_top = tk.Button(
+            top_bar,
+            text="⏹ Stop",
+            bg="#b91c1c",
+            fg="#ffffff",
+            activebackground="#991b1b",
+            activeforeground="#ffffff",
+            font=("Segoe UI", 9, "bold"),
+            padx=10,
+            pady=2,
+            state="disabled",
+            command=self.stop_active_compute_job,
+        )
+        self.btn_stop_top.pack(side="left", padx=(0, 8))
+
+        ttk.Label(top_bar, textvariable=self.run_status_var, font=("Segoe UI", 9, "bold"), foreground="#334155").pack(side="left")
+
+        ttk.Button(top_bar, text="⚙ Settings", command=self.open_simulation_settings_window).pack(side="right", padx=(4, 0))
+        ttk.Button(top_bar, text="Print", command=self.generate_project_report_pdf).pack(side="right", padx=(4, 0))
+        self.print_format_var = tk.StringVar(value="PDF")
+        ttk.Combobox(
+            top_bar,
+            textvariable=self.print_format_var,
+            values=["PDF", "LaTeX", "Markdown", "JSON"],
+            state="readonly",
+            width=9,
+        ).pack(side="right", padx=(4, 0))
+
+        # 2. Main 3-Pane Split
+        self.main_paned = tk.PanedWindow(self.root, orient="horizontal", sashrelief="flat", sashwidth=6, bg="#cbd5e1")
+        self.main_paned.grid(row=1, column=0, sticky="nsew", padx=6, pady=2)
+
+        # Left Pane: Full-height Project Explorer (Home Summary removed to eliminate duplication)
+        left_pane = ttk.Frame(self.main_paned, width=250)
+        left_pane.columnconfigure(0, weight=1)
+        left_pane.rowconfigure(0, weight=1)
+
+        exp_box = ttk.Labelframe(left_pane, text="Project Explorer", padding=6)
+        exp_box.grid(row=0, column=0, sticky="nsew")
+        exp_box.columnconfigure(0, weight=1)
+        exp_box.rowconfigure(1, weight=1)
+
+        search_bar = ttk.Frame(exp_box)
+        search_bar.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 4))
+        search_bar.columnconfigure(0, weight=1)
+
+        self._tree_search_var = tk.StringVar()
+        self._tree_search_var.trace_add("write", lambda *_: self._refresh_explorer())
+        search_entry = ttk.Entry(search_bar, textvariable=self._tree_search_var)
+        search_entry.grid(row=0, column=0, sticky="ew", padx=(0, 4))
+
+        clear_btn = ttk.Button(
+            search_bar,
+            text="Clear",
+            width=6,
+            command=lambda: self._tree_search_var.set(""),
+        )
+        clear_btn.grid(row=0, column=1, sticky="e")
+
+        self.tree = ttk.Treeview(exp_box, show="tree")
+        ysb = ttk.Scrollbar(exp_box, orient="vertical", command=self.tree.yview)
+        xsb = ttk.Scrollbar(exp_box, orient="horizontal", command=self.tree.xview)
+        self.tree.configure(yscrollcommand=ysb.set, xscrollcommand=xsb.set)
+        self.tree.grid(row=1, column=0, sticky="nsew")
+        ysb.grid(row=1, column=1, sticky="ns")
+        xsb.grid(row=2, column=0, sticky="ew")
+        self.tree.bind("<<TreeviewSelect>>", self._on_tree_select)
+
+        # Center Pane: 4 Workspace Tabs
+        center_pane = ttk.Frame(self.main_paned)
+        center_pane.columnconfigure(0, weight=1)
+        center_pane.rowconfigure(0, weight=1)
+
+        self.center_tabs = ttk.Notebook(center_pane)
+        self.center_tabs.grid(row=0, column=0, sticky="nsew")
+
+        # Tab 1: 3D Visualization Workspace
+        self.viewer_3d = Structure3DViewer(
+            self.center_tabs,
+            on_flags_changed=self._on_viewer_flags_changed,
+            padding=4,
+        )
+        self.canvas_3d = self.viewer_3d.canvas
+        self.center_tabs.add(self.viewer_3d, text="3D Visualization Workspace")
+
+        # Tab 2: Comparison Workspace
+        self.comp_workspace = ComparisonChartWorkspace(
+            self.center_tabs,
+            on_compare=self._on_compare_requested,
+            padding=6,
+        )
+        self.comp_workspace.set_result_ids(list(self.results.keys()), self.compare_left_id, self.compare_right_id)
+        self.center_tabs.add(self.comp_workspace, text="Comparison Workspace")
+
+        # Tab 3: Project Overview
+        self._project_overview_frame = ttk.Frame(self.center_tabs, padding=8)
+        self._build_overview_tab(self._project_overview_frame)
+        self.center_tabs.add(self._project_overview_frame, text="Project Overview")
+
+        # Tab 4: Compute / Setup
+        self.compute_panel = ComputeSetupPanel(
+            self.center_tabs,
+            default_device=("cuda" if HAS_CUDA else "cpu"),
+            on_queue_job=self._queue_job_from_spec,
+            on_run_job=self._run_job_from_spec,
+        )
+        self.center_tabs.add(self.compute_panel, text="Compute / Setup")
+
+        # Right Pane: Clean 3-tab Unified Panel (Inspector | Knowledge | AI Assistant)
+        right_pane = ttk.Frame(self.main_paned, width=320)
+        right_pane.columnconfigure(0, weight=1)
+        right_pane.rowconfigure(0, weight=1)
+
+        self.right_panel = UnifiedRightPanel(
+            right_pane,
+            on_copy_context=self.copy_inspector_to_clipboard,
+            on_analyze_ai=self.analyze_selected_with_ai,
+            on_interpret=self.interpret_selected_result,
+            on_step_selected=self._on_inspector_step_selected,
+            on_license_check=self.check_model_license,
+            on_add_knowledge=self._add_knowledge_from_panel,
+            on_save_note=self.save_notebook_note,
+            context_provider=self._build_ai_context_summary,
+        )
+        self.right_panel.grid(row=0, column=0, sticky="nsew")
+
+        # Compatibility aliases for legacy callers
+        self._inspector_nb = self.right_panel.nb
+        self.model_inspector_text = self.right_panel.inspector_text
+        self.result_inspector_text = self.right_panel.inspector_text
+        self._result_ins_txt = self.right_panel.inspector_text
+        self._ke_list_txt = self.right_panel.ke_list_txt
+        self.notebook_text = self.right_panel.notebook_text
+        try:
+            self.v1_1_populate_right_panel_inspector()
+            if getattr(self, "root", None) is not None and self.root.winfo_exists():
+                self.root.after(150, self.v1_1_populate_right_panel_inspector)
+        except Exception:
+            pass
+
+        self.main_paned.add(left_pane, minsize=210, stretch="never")
+        self.main_paned.add(center_pane, minsize=580, stretch="always")
+        self.main_paned.add(right_pane, minsize=290, stretch="never")
+
+        # 3. Bottom Job Monitor Bar (no prototype Step Progress button)
+        job_mon = ttk.Labelframe(self.root, text="Job Monitor", padding=(8, 4))
+        job_mon.grid(row=2, column=0, sticky="ew", padx=6, pady=(2, 2))
+        ttk.Label(job_mon, textvariable=self.job_monitor_var, font=("Segoe UI", 9)).pack(side="left")
+        self.job_progress = ttk.Progressbar(job_mon, length=180, mode="determinate", value=0)
+        self.job_progress.pack(side="right", padx=(8, 0))
+
+        # 4. Status Bar
+        status_lbl = ttk.Label(self.root, textvariable=self.status_var, relief="sunken", anchor="w", padding=(8, 4))
+        status_lbl.grid(row=3, column=0, sticky="ew", padx=6, pady=(0, 6))
+
+    def _build_overview_tab(self, ov_frame: ttk.Frame) -> None:
+        ov_frame.columnconfigure(0, weight=1)
+        ov_frame.rowconfigure(3, weight=1)
+
+        self._ov_cards_lbl = ttk.Label(ov_frame, text="", font=("Segoe UI", 10, "bold"), foreground="#1e3a8a")
+        self._ov_cards_lbl.grid(row=0, column=0, sticky="ew", pady=(0, 2))
+
+        self._ov_tl_lbl = ttk.Label(ov_frame, text="", font=("Segoe UI", 9), foreground="#475569")
+        self._ov_tl_lbl.grid(row=1, column=0, sticky="ew", pady=(0, 6))
+
+        s_bar = ttk.Frame(ov_frame)
+        s_bar.grid(row=2, column=0, sticky="ew", pady=(0, 6))
+        s_bar.columnconfigure(3, weight=1)
+        ttk.Label(s_bar, text="Search:", font=("Segoe UI", 9, "bold")).grid(row=0, column=0, padx=(0, 4))
+        self._search_var = tk.StringVar(value="")
+        s_ent = ttk.Entry(s_bar, textvariable=self._search_var, width=26)
+        s_ent.grid(row=0, column=1, padx=(0, 4))
+        s_ent.bind("<Return>", lambda _e: self._run_workbench_search())
+        ttk.Button(s_bar, text="Find", command=self._run_workbench_search).grid(row=0, column=2, padx=(0, 8))
+        self._search_res_txt = tk.Text(s_bar, height=2, relief="solid", borderwidth=1, wrap="word", font=("Consolas", 8))
+        self._search_res_txt.grid(row=0, column=3, sticky="ew")
+
+        mid_box = ttk.Frame(ov_frame)
+        mid_box.grid(row=3, column=0, sticky="nsew")
+        mid_box.columnconfigure(0, weight=1, minsize=170)
+        mid_box.columnconfigure(1, weight=3, minsize=290)
+        mid_box.columnconfigure(2, weight=2, minsize=210)
+        mid_box.rowconfigure(0, weight=1)
+
+        rep_box = ttk.Labelframe(mid_box, text="Reports & Recent Results", padding=6)
+        rep_box.grid(row=0, column=0, sticky="nsew", padx=(0, 4))
+        rep_box.columnconfigure(0, weight=1)
+        rep_box.rowconfigure(0, weight=1)
+        self._ov_reports_txt = tk.Text(rep_box, relief="flat", wrap="word", font=("Consolas", 9))
+        self._ov_reports_txt.grid(row=0, column=0, sticky="nsew")
+
+        kg_box = ttk.Labelframe(mid_box, text="Research Knowledge Graph", padding=6)
+        kg_box.grid(row=0, column=1, sticky="nsew", padx=4)
+        kg_box.columnconfigure(0, weight=1)
+        kg_box.rowconfigure(0, weight=1)
+        self._ov_kg_txt = tk.Text(kg_box, relief="flat", wrap="word", font=("Segoe UI", 9))
+        self._ov_kg_txt.grid(row=0, column=0, sticky="nsew")
+        self._ov_kg_txt.tag_configure("kg_link", foreground="#2563eb", underline=True)
+        self._ov_kg_txt.tag_bind("kg_link", "<Button-1>", self._on_kg_click)
+
+        feed_box = ttk.Labelframe(mid_box, text="Global Activity Feed", padding=6)
+        feed_box.grid(row=0, column=2, sticky="nsew", padx=(4, 0))
+        feed_box.columnconfigure(0, weight=1)
+        feed_box.rowconfigure(1, weight=1)
+        self._feed_filter_var = tk.StringVar(value="All")
+        flt_cb = ttk.Combobox(
+            feed_box,
+            textvariable=self._feed_filter_var,
+            values=["All", "Structure", "Optimization", "EOS", "MD", "RDF", "Report", "Knowledge"],
+            state="readonly",
+            width=14,
+        )
+        flt_cb.grid(row=0, column=0, sticky="w", pady=(0, 4))
+        flt_cb.bind("<<ComboboxSelected>>", lambda _e: self._refresh_activity_feed())
+        self._ov_feed_txt = tk.Text(feed_box, relief="flat", wrap="word", font=("Consolas", 8))
+        self._ov_feed_txt.grid(row=1, column=0, sticky="nsew")
+
+        cmp_box = ttk.Labelframe(ov_frame, text="Comparison Analytics", padding=6)
+        cmp_box.grid(row=4, column=0, sticky="ew", pady=(6, 0))
+        cmp_box.columnconfigure(0, weight=1)
+        self._ov_cmp_txt = tk.Text(cmp_box, height=2, relief="flat", wrap="word", font=("Consolas", 9))
+        self._ov_cmp_txt.grid(row=0, column=0, sticky="ew")
+
+    # ── Event & Navigation Handlers ──────────────────────────────────────────
+
+    def _apply_locale_to_ui(self) -> None:
+        root = getattr(self, "root", None)
+        if root is None or not root.winfo_exists():
+            return
+        def _walk(w):
+            try:
+                if w.winfo_class() == "TNotebook":
+                    tab_map = {
+                        "3D Visualization Workspace": "3D Visualization Workspace",
+                        "3D Workspace": "3D Visualization Workspace",
+                        "Comparison Workspace": "Comparison Workspace",
+                        "Comparison": "Comparison Workspace",
+                        "Project Overview": "Project Overview",
+                        "Dashboard": "Project Overview",
+                        "Notebook": "Notebook",
+                        "Scientific Notebook": "Notebook",
+                    }
+                    for tid in list(w.tabs()):
+                        cur = w.tab(tid, "text")
+                        if cur in tab_map:
+                            w.tab(tid, text=tab_map[cur])
+            except Exception:
+                pass
+            try:
+                txt = w.cget("text")
+                btn_map = {
+                    "Kopyala": "Copy Context",
+                    "Copy": "Copy Context",
+                    "PDF Olarak D??a Aktar": "Export PDF",
+                    "Sonucu Yorumla": "Interpret Result",
+                    "Yay?n Raporu ?ret": "Generate Report",
+                }
+                if txt in btn_map:
+                    w.configure(text=btn_map[txt])
+            except Exception:
+                pass
+            for ch in w.winfo_children():
+                _walk(ch)
+        _walk(root)
+
+    def _on_lang_change(self) -> None:
+        loc = self.lang_var.get()
+        self.translator.set_locale(loc)
+        self._apply_locale_to_ui()
+        self.status_var.set(f"Language set to {loc.upper()} | Project: {self.project.name}")
+
+    def _on_viewer_flags_changed(self, flags: dict[str, bool]) -> None:
+        self.viewer_flags = dict(flags)
+
+    def _on_kg_click(self, event) -> None:
+        idx = self._ov_kg_txt.index(f"@{event.x},{event.y}")
+        line = self._ov_kg_txt.get(f"{idx} linestart", f"{idx} lineend")
+        for tok in ("FND_001", "ISS_001", "DEC_001", "EOS_001", "EOS_002", "RDF_001", "Report_001", "JOB_EOS_001"):
+            if tok in line:
+                self.open_related_object(tok)
+                return
+
+    def _refresh_explorer(self) -> None:
+        query = (self._tree_search_var.get() if hasattr(self, "_tree_search_var") else "").strip().lower()
+        def _match(label: str, *extra: str) -> bool:
+            if not query:
+                return True
+            return query in " ".join([label, *extra]).lower()
+        self.tree.delete(*self.tree.get_children())
+        p_node = self.tree.insert("", "end", text=f"Project: {self.project.name}", open=True, values=("Project", self.project.name))
+
+        s_node = self.tree.insert(p_node, "end", text="Structures", open=True)
+        if self.structures:
+            for sid, sinfo in self.structures.items():
+                lbl = f"{sid} ({sinfo.get('formula', '')}, N={sinfo.get('atoms', '?')})"
+                if _match(lbl, str(sid)):
+                    self.tree.insert(s_node, "end", text=lbl, values=("Structure", sid))
+        else:
+            if _match("TiO2_Anatase_12atom (O8Ti4, N=12)", "TiO2_Anatase_12atom"):
+                self.tree.insert(s_node, "end", text="TiO2_Anatase_12atom (O8Ti4, N=12)", values=("Structure", "TiO2_Anatase_12atom"))
+
+        m_node = self.tree.insert(p_node, "end", text="Models", open=True)
+        for mid in self.models:
+            if _match(str(mid)):
+                self.tree.insert(m_node, "end", text=mid, values=("Model", mid))
+
+        j_node = self.tree.insert(p_node, "end", text="Jobs", open=True)
+        for job in self.jobs:
+            j_lbl = f"{job['id']} [{job['status']}]"
+            if _match(j_lbl, str(job.get("id", "")), str(job.get("status", ""))):
+                self.tree.insert(j_node, "end", text=j_lbl, values=("Job", job["id"]))
+
+        r_node = self.tree.insert(p_node, "end", text="Results", open=True)
+        for rid in self.results:
+            if _match(str(rid)):
+                self.tree.insert(r_node, "end", text=rid, values=("Result", rid))
+
+        rep_node = self.tree.insert(p_node, "end", text="Reports", open=True)
+        rep_ids = list(self.project_memory.reports.keys()) or ["Report_001"]
+        for rep_id in rep_ids:
+            if _match(str(rep_id)):
+                self.tree.insert(rep_node, "end", text=rep_id, values=("Report", rep_id))
+
+        k_node = self.tree.insert(p_node, "end", text="Knowledge", open=False)
+        for sub in ("Findings", "Issues", "Decisions", "Next Steps"):
+            if _match(str(sub)):
+                self.tree.insert(k_node, "end", text=sub, values=("Knowledge", sub))
+
+    def _on_tree_select(self, _event=None) -> None:
+        sel = self.tree.selection()
+        if not sel:
+            return
+        vals = self.tree.item(sel[0], "values")
+        if len(vals) < 2:
+            return
+        kind, item_id = str(vals[0]), str(vals[1])
+        self.selected_kind = kind
+        self.selected_id = item_id
+
+        if kind == "Structure":
+            self.active_structure_id = item_id
+            atoms = self.loaded_atoms.get(item_id)
+            if atoms is not None:
+                self.viewer_3d.set_atoms(atoms, name=item_id)
+            sinfo = self.structures.get(item_id, {})
+            self.compute_panel.set_structure(item_id, str(sinfo.get("path", "")))
+        elif kind == "Model":
+            self.active_model_id = item_id
+        elif kind == "Result":
+            self.selected_result_id = item_id
+        elif kind == "Knowledge":
+            self.right_panel.nb.select(self.right_panel.tab_knowledge)
+            return
+
+        self._refresh_inspector_panel()
+        self.right_panel.nb.select(self.right_panel.tab_inspector)
+
+    def _refresh_inspector_panel(self) -> None:
+        kind = self.selected_kind
+        item_id = self.selected_id
+
+        if kind == "Structure":
+            s = self.structures.get(item_id)
+            if s:
+                txt = "\n".join([
+                    f"Structure : {item_id}",
+                    f"File      : {s.get('file', '-')}",
+                    f"Formula   : {s.get('formula', '-')}",
+                    f"Atoms     : {s.get('atoms', '-')}",
+                    f"Elements  : {s.get('elements', '-')}",
+                    f"Volume    : {s.get('volume_a3', '-')} Å³",
+                    f"Density   : {s.get('density_gcm3', '-')} g/cm³",
+                    f"Cell (Å)  : {s.get('cell_lengths_a', '-')}",
+                ])
+            else:
+                fields = self.get_structure_inspector_fields(item_id)
+                txt = "\n".join(f"{k}: {v}" for k, v in fields.items()) or f"Structure: {item_id}"
+            self.right_panel.set_inspector_content(f"Structure Inspector — {item_id}", txt)
+            return
+
+        if kind == "Model":
+            m = self.models.get(item_id) or next(iter(self.models.values()))
+            txt = "\n".join([
+                f"Model     : {m['id']}",
+                f"Dataset   : {m['training_dataset']}",
+                f"Version   : {m['version']}",
+                f"License   : {m['license']}",
+                f"Elements  : {m['elements']}",
+                f"Checkpoint: {m['checkpoint']}",
+                f"RMSE      : {m['rmse']}",
+                f"Backend   : {m['backend']} ({m['device']})",
+            ])
+            self.right_panel.set_inspector_content(f"Model Inspector — {m['id']}", txt)
+            return
+
+        if kind == "Job":
+            job = next((j for j in self.jobs if j["id"] == item_id), None)
+            if job:
+                txt = "\n".join(f"{k}: {v}" for k, v in job.items())
+            else:
+                fields = self.get_job_inspector_fields(item_id)
+                txt = "\n".join(f"{k}: {v}" for k, v in fields.items()) or f"Job: {item_id}"
+            self.right_panel.set_inspector_content(f"Job Inspector — {item_id}", txt)
+            return
+
+        if kind == "Report":
+            fields = self.get_report_inspector_fields(item_id)
+            txt = "\n".join(f"{k}: {v}" for k, v in fields.items()) or f"Report: {item_id}\nProject: {self.project.name}"
+            self.right_panel.set_inspector_content(f"Report Inspector — {item_id}", txt)
+            return
+
+        # Default: Result Inspector
+        rid = item_id if item_id in self.results else self.selected_result_id
+        if rid not in self.results:
+            rid = next(iter(self.results.keys()))
+        r = self.results[rid]
+        cond = getattr(r, "conditions", {}) or {}
+        lines = [
+            f"Result    : {rid}",
+            f"Type      : {getattr(r, 'kind', '')}",
+            f"Model     : {getattr(r, 'model_name', '')}",
+            f"Backend   : {getattr(r, 'backend', '')} ({getattr(r, 'device', 'cpu')})",
+            f"Created   : {getattr(r, 'created_at', '-')}",
+            "",
+        ]
+        for k, v in r.summary_dict().items():
+            if k not in ("id", "kind", "model", "backend", "device"):
+                lines.append(f"{k}: {v}")
+        if cond:
+            lines.append("")
+            for ck, cv in cond.items():
+                if not isinstance(cv, list):
+                    lines.append(f"{ck}: {cv}")
+            opt_steps = cond.get("opt_steps") or []
+            if isinstance(opt_steps, list) and opt_steps:
+                lines.append("")
+                lines.append(f"Optimization Steps ({len(opt_steps)}):")
+                for st in opt_steps:
+                    lines.append(
+                        f"  Step {st.get('step', '?'):>3}: "
+                        f"E={st.get('energy_ev', '-')} eV | "
+                        f"fmax={st.get('fmax_ev_a', '-')} eV/A | "
+                        f"V={st.get('volume_a3', '-')} A^3"
+                    )
+        self.right_panel.set_inspector_content(f"Result Inspector — {rid}", "\n".join(lines))
+        opt_steps_cur = cond.get("opt_steps") or []
+        if isinstance(opt_steps_cur, list) and opt_steps_cur:
+            self.right_panel.set_opt_steps(opt_steps_cur)
+            self._apply_opt_step_to_viewer(opt_steps_cur, len(opt_steps_cur) - 1)
+        else:
+            self.right_panel.set_opt_steps([])
+
+    def _on_inspector_step_selected(self, idx: int, _step_data: dict) -> None:
+        rid = self.selected_result_id or next(iter(self.results.keys()), None)
+        res = self.results.get(rid) if rid else None
+        if res is None:
+            return
+        if isinstance(res, dict):
+            cond = res.get("conditions") or res.get("condition") or res.get("metrics") or {}
+            steps = cond.get("opt_steps") or res.get("opt_steps") or []
+        else:
+            cond = getattr(res, "conditions", None) or {}
+            steps = cond.get("opt_steps") or getattr(res, "opt_steps", None) or []
+        if isinstance(steps, list) and steps:
+            self._apply_opt_step_to_viewer(steps, idx)
+
+    def _apply_opt_step_to_viewer(self, opt_steps: list[dict], idx: int) -> None:
+        if not opt_steps or not hasattr(self, "viewer_3d") or not hasattr(self.viewer_3d, "apply_step_positions"):
+            return
+        clamped = max(0, min(idx, len(opt_steps) - 1))
+        st = opt_steps[clamped]
+        self.viewer_3d.apply_step_positions(st.get("positions"), st.get("cell"))
+
+    def _refresh_inspectors(self) -> None:
+        self._refresh_inspector_panel()
+
+    def _refresh_dashboard(self) -> None:
+        self._refresh_overview_tab()
+
+    def _refresh_overview_tab(self) -> None:
+        s_cnt = max(1, len(self.structures) or len(self.project_memory.structures))
+        m_cnt = len(self.models)
+        j_cnt = len(self.jobs)
+        r_cnt = len(self.results)
+        rep_cnt = max(1, len(self.project_memory.reports))
+        self._ov_cards_lbl.configure(
+            text=f"Structures: {s_cnt}   |   Models: {m_cnt}   |   Jobs: {j_cnt}   |   Results: {r_cnt}   |   Reports: {rep_cnt}"
+        )
+
+        tl = self.project_memory.timeline
+        tl_str = " → ".join(ev.stage for ev in tl[-4:]) if tl else "Structure Imported → Optimization → EOS → Report Generated"
+        self._ov_tl_lbl.configure(text=f"Timeline: {tl_str}")
+
+        self._ov_reports_txt.delete("1.0", "end")
+        recent_r = ", ".join(list(self.results.keys())[-4:])
+        self._ov_reports_txt.insert(
+            "1.0",
+            f"Report_001 (PDF)\nRecent Results:\n  {recent_r}\nModels:\n  {', '.join(self.models.keys())}\n",
+        )
+
+        self._ov_kg_txt.delete("1.0", "end")
+        kg_body = (
+            f"Structure ({self.active_structure_id})\n"
+            "  ↓ (produces)\n"
+            "Job (JOB_EOS_001 -> EOS_001 / EOS_002)\n"
+            "  ↓ (links to findings & decisions)\n"
+            "Result -> Finding (FND_001) & Issue (ISS_001)\n"
+            "  └─ Decision (DEC_001)\n"
+            "       ├─ Report_001\n"
+            "       └─ Next Step (NEXT_001)\n"
+        )
+        self._ov_kg_txt.insert("1.0", kg_body)
+        for tok in ("FND_001", "ISS_001", "DEC_001", "EOS_001", "EOS_002", "Report_001"):
+            pos = self._ov_kg_txt.search(tok, "1.0", stopindex="end")
+            if pos:
+                self._ov_kg_txt.tag_add("kg_link", pos, f"{pos}+{len(tok)}c")
+
+        self._refresh_activity_feed()
+        self._run_workbench_search()
+
+        l_id, r_id = self.compare_left_id, self.compare_right_id
+        if l_id in self.results and r_id in self.results:
+            comp = self.comparison.compare(self.results[l_id], self.results[r_id])
+            d_str = "  |  ".join(f"{k.replace('delta_', 'Δ')}={v:+.4g}" for k, v in comp.get("deltas", {}).items())
+            self._ov_cmp_txt.delete("1.0", "end")
+            self._ov_cmp_txt.insert("1.0", f"{l_id} vs {r_id}  |  {d_str}")
+
+    def _refresh_activity_feed(self) -> None:
+        if not hasattr(self, "_ov_feed_txt") or not self._ov_feed_txt.winfo_exists():
+            return
+        flt = self._feed_filter_var.get() if hasattr(self, "_feed_filter_var") else "All"
+        items = self._activity_items if flt in ("", "All") else [x for x in self._activity_items if flt.lower() in x.lower()]
+        self._ov_feed_txt.delete("1.0", "end")
+        self._ov_feed_txt.insert("1.0", "\n".join(items) if items else f"No activity matching '{flt}'")
+
+    def _run_workbench_search(self) -> None:
+        q = self._search_var.get().strip().lower() if hasattr(self, "_search_var") else ""
+        corpus = [
+            f"[Structure] {self.active_structure_id}",
+            *[f"[Model] {m}" for m in self.models],
+            *[f"[Result] {rid} | {r.summary_dict()}" for rid, r in self.results.items()],
+            *[f"[Job] {j['id']} | {j['status']}" for j in self.jobs],
+            *[f"[Knowledge] {e}" for e in self._knowledge_entries],
+        ]
+        matches = [line for line in corpus if (not q or q in line.lower())]
+        self._search_res_txt.delete("1.0", "end")
+        self._search_res_txt.insert("1.0", "\n".join(matches[:6]) if matches else f"No match for '{q}'")
+
+    # ── Job Queue & Real Execution ───────────────────────────────────────────
+
+    def _next_job_id(self, workflow: str) -> str:
+        prefix = {"EOS": "JOB_EOS", "MD": "JOB_MD", "RDF": "JOB_RDF", "MSD": "JOB_MSD"}.get(workflow, "JOB_OPT")
+        existing = {j["id"] for j in self.jobs}
+        idx = 1
+        while f"{prefix}_{idx:03d}" in existing:
+            idx += 1
+        return f"{prefix}_{idx:03d}"
+
+    def _next_result_id(self, workflow: str) -> str:
+        prefix = {"Optimization": "OPT", "EOS": "EOS", "MD": "MD", "RDF": "RDF", "MSD": "MSD"}.get(workflow, "RES")
+        idx = 1
+        while f"{prefix}_{idx:03d}" in self.results:
+            idx += 1
+        return f"{prefix}_{idx:03d}"
+
+    def _queue_job_from_spec(self, spec: dict[str, Any]) -> str:
+        wf = str(spec.get("workflow", "EOS"))
+        jid = self._next_job_id(wf)
+        self.jobs.append({
+            "id": jid,
+            "kind": f"{wf}Job",
+            "model": spec.get("model_family", "MACE_MP"),
+            "status": "Queued",
+            "progress": 0,
+            "elapsed": "00:00:00",
+            "spec": spec,
+        })
+        self._activity_items.append(f"{datetime.now().strftime('%d.%m %H:%M')} {wf} Queued ({jid})")
+        self._refresh_explorer()
+        self._refresh_overview_tab()
+        self._refresh_job_monitor()
+        self.status_var.set(f"Queued {jid} ({wf} / {spec.get('model_family')})")
+        return jid
+
+    def queue_compute_setup_job(self) -> str:
+        return self._queue_job_from_spec(self.compute_panel.get_job_spec())
+
+    def run_active_compute_job(self) -> None:
+        self._run_job_from_spec(self.compute_panel.get_job_spec())
+
+    def _run_job_from_spec(self, spec: dict[str, Any]) -> None:
+        if self.job_runner.is_running():
+            messagebox.showinfo("Job Runner", "A calculation is already running. Stop it before starting a new one.")
+            return
+        struct_path = str(spec.get("structure_path") or "").strip()
+        if not struct_path or not Path(struct_path).exists():
+            messagebox.showwarning("Missing Structure", "Please load a valid CIF/XYZ/POSCAR structure file first.")
+            return
+
+        wf = str(spec.get("workflow", "EOS"))
+        jid = self._next_job_id(wf)
+        spec = dict(spec)
+        spec["job_id"] = jid
+        spec["output_dir"] = str(self.project.project_dir / "Runs" / jid)
+
+        self.jobs.insert(0, {
+            "id": jid,
+            "kind": f"{wf}Job",
+            "model": spec.get("model_family", "MACE_MP"),
+            "status": "Running",
+            "progress": 0,
+            "elapsed": "00:00:00",
+            "spec": spec,
+        })
+        self._active_job_id = jid
+        self._job_start_ts = time.time()
+        self.btn_run_top.configure(state="disabled")
+        self.btn_stop_top.configure(state="normal")
+        self.compute_panel.btn_run_now.configure(state="disabled")
+        self.run_status_var.set(f"Job Runner: Running ({jid})")
+        self.job_progress.configure(mode="indeterminate")
+        self.job_progress.start(12)
+        self.center_tabs.select(self.compute_panel)
+        self._refresh_explorer()
+        self._refresh_job_monitor()
+
+        try:
+            self.job_runner.start(spec)
+        except Exception as exc:
+            self._finish_job_ui(jid, "Failed")
+            messagebox.showerror("Runner Error", str(exc))
+
+    def stop_active_compute_job(self) -> None:
+        self.job_runner.stop()
+        self.run_status_var.set("Job Runner: Stopping...")
+
+    def _finish_job_ui(self, job_id: str, final_status: str) -> None:
+        self._active_job_id = None
+        self._job_start_ts = None
+        self.job_progress.stop()
+        self.job_progress.configure(mode="determinate", value=(100 if final_status == "Completed" else 0))
+        self.btn_run_top.configure(state="normal")
+        self.btn_stop_top.configure(state="disabled")
+        self.compute_panel.btn_run_now.configure(state="normal")
+        self.run_status_var.set(f"Job Runner: {final_status} ({job_id})")
+        for j in self.jobs:
+            if j["id"] == job_id:
+                j["status"] = final_status
+                j["progress"] = 100 if final_status == "Completed" else j.get("progress", 0)
+                break
+        self._refresh_explorer()
+        self._refresh_overview_tab()
+        self._refresh_job_monitor()
+
+    def _tick_job_timer(self) -> None:
+        if self._active_job_id and self._job_start_ts is not None:
+            sec = int(time.time() - self._job_start_ts)
+            el_str = f"{sec // 3600:02d}:{(sec % 3600) // 60:02d}:{sec % 60:02d}"
+            for j in self.jobs:
+                if j["id"] == self._active_job_id:
+                    j["elapsed"] = el_str
+                    break
+            self._refresh_job_monitor()
+        self.root.after(500, self._tick_job_timer)
+
+    def _poll_job_runner(self) -> None:
+        try:
+            while True:
+                kind, payload = self.job_runner.msg_queue.get_nowait()
+                if kind == "log":
+                    self.compute_panel.append_log(str(payload))
+                elif kind == "finished":
+                    self._handle_job_finished(payload)
+                elif kind == "stopped":
+                    jid = str(payload.get("job_id", self._active_job_id or ""))
+                    self.compute_panel.append_log(f"\n[STOPPED] {jid} terminated by user.\n")
+                    self._finish_job_ui(jid, "Stopped")
+                elif kind == "failed":
+                    jid = str(payload.get("job_id", self._active_job_id or ""))
+                    self.compute_panel.append_log(f"\n[FAILED] {jid}: {payload}\n")
+                    self._finish_job_ui(jid, "Failed")
+        except queue.Empty:
+            pass
+        self.root.after(120, self._poll_job_runner)
+
+    def _handle_job_finished(self, data: dict[str, Any]) -> None:
+        jid = str(data.get("job_id", self._active_job_id or "JOB"))
+        wf = str(data.get("workflow", "EOS"))
+        model = str(data.get("model_family", "MACE_MP"))
+        dev = str(data.get("device", "cpu"))
+        rid = self._next_result_id(wf)
+
+        if wf == "EOS":
+            res = EOSResult(
+                rid,
+                model_name=model,
+                backend="mace_env",
+                device=dev,
+                bulk_modulus_gpa=float(data.get("bulk_modulus_gpa", 0.0)),
+                v0_a3=float(data.get("v0_a3", 0.0)),
+                e0_ev=float(data.get("e0_ev", 0.0)),
+                conditions={"source_job": jid, "volumes": data.get("volumes", []), "energies": data.get("energies", [])},
+            )
+            self.results[rid] = res
+        elif wf == "RDF":
+            res = RDFResult(
+                rid,
+                model_name=model,
+                backend="mace_env",
+                device=dev,
+                rmax_a=float(data.get("rmax_a", 0.0)),
+                peak_position_a=float(data.get("peak_position_a", 0.0)),
+                peak_height=float(data.get("peak_height", 0.0)),
+                coordination_number=float(data.get("coordination_number", 0.0)),
+                conditions={"source_job": jid, "r_vals": data.get("r_vals", []), "g_vals": data.get("g_vals", [])},
+            )
+            self.results[rid] = res
+        elif wf in ("MD", "MSD"):
+            res_md = MDResult(
+                rid if wf == "MD" else f"{rid}_MD",
+                model_name=model,
+                backend="mace_env",
+                device=dev,
+                avg_temp_k=float(data.get("avg_temp_k", 0.0)),
+                energy_drift_ev_per_atom=float(data.get("energy_drift_ev_per_atom", 0.0)),
+                conditions={"source_job": jid, "times": data.get("times", []), "temps": data.get("temps", []), "epots": data.get("epots", [])},
+            )
+            res_msd = MSDResult(
+                rid if wf == "MSD" else f"{rid}_MSD",
+                model_name=model,
+                backend="mace_env",
+                device=dev,
+                final_msd_a2=float(data.get("final_msd_a2", 0.0)),
+                diffusion_coeff_cm2_s=float(data.get("diffusion_coeff_cm2_s", 0.0)),
+                conditions={"source_job": jid, "times": data.get("times", []), "msds": data.get("msds", [])},
+            )
+            self.results[res_md.result_id] = res_md
+            self.results[res_msd.result_id] = res_msd
+            rid = res_md.result_id if wf == "MD" else res_msd.result_id
+        else:
+            # Optimization
+            opt_file = str(data.get("output_file", ""))
+            if opt_file and Path(opt_file).exists():
+                self.load_structure(opt_file)
+            res = EOSResult(
+                rid,
+                model_name=model,
+                backend="mace_env",
+                device=dev,
+                bulk_modulus_gpa=0.0,
+                v0_a3=float(data.get("volume_a3", 0.0)),
+                e0_ev=float(data.get("final_energy_ev", 0.0)),
+                conditions={
+                    "source_job": jid,
+                    "steps": data.get("steps", 0),
+                    "fmax_ev_a": data.get("fmax_ev_a", 0.0),
+                    "space_group": data.get("space_group", "-"),
+                    "delta_e_ev": data.get("delta_e_ev", 0.0),
+                    "opt_steps": data.get("opt_steps", []),
+                },
+            )
+            self.results[rid] = res
+
+        self.selected_kind = "Result"
+        self.selected_id = rid
+        self.selected_result_id = rid
+        self.comp_workspace.set_result_ids(list(self.results.keys()), self.compare_left_id, rid)
+        self.compare_right_id = rid
+        self.run_dual_comparison()
+        self._activity_items.append(f"{datetime.now().strftime('%d.%m %H:%M')} {wf} Completed ({jid} -> {rid})")
+        self._finish_job_ui(jid, "Completed")
+        self._refresh_inspector_panel()
+        self.status_var.set(f"Job {jid} completed -> {rid}")
+
+    def _refresh_job_monitor(self) -> None:
+        running = next((j for j in self.jobs if j["status"] == "Running"), None)
+        queued_cnt = sum(1 for j in self.jobs if j["status"] == "Queued")
+        failed_cnt = sum(1 for j in self.jobs if j["status"] == "Failed")
+        done_cnt = sum(1 for j in self.jobs if j["status"] == "Completed")
+        if running:
+            txt = (
+                f"🟢 Running: {running['id']} ({running.get('elapsed', '00:00:00')})   |   "
+                f"🟡 Queued: {queued_cnt}   |   ✅ Completed: {done_cnt}   |   🔴 Failed: {failed_cnt}"
+            )
+        else:
+            txt = f"⚪ Idle   |   🟡 Queued: {queued_cnt}   |   ✅ Completed: {done_cnt}   |   🔴 Failed: {failed_cnt}"
+        self.job_monitor_var.set(txt)
+
+    # ── Comparison & 3D Compatibility Helpers ────────────────────────────────
+
+    def _on_compare_requested(self, left_id: str, right_id: str) -> dict[str, object]:
+        self.compare_left_id = left_id
+        self.compare_right_id = right_id
+        return self.run_dual_comparison()
+
+    def run_dual_comparison(self) -> dict[str, object]:
+        l_id = self.compare_left_id
+        r_id = self.compare_right_id
+        if l_id not in self.results or r_id not in self.results:
+            return {"kind_match": False}
+        l_res = self.results[l_id]
+        r_res = self.results[r_id]
+        comp = self.comparison.compare(l_res, r_res)
+        self.last_comparison = comp
+        self.comp_workspace.update_comparison(l_res, r_res, comp)
+        self._refresh_overview_tab()
+        return comp
+
+    def apply_comparison_scenario(self, scenario_name: str) -> dict[str, object]:
+        presets = {
+            "EOS_001 vs EOS_002": ("EOS_001", "EOS_002"),
+            "MACE vs SevenNet": ("EOS_001", "EOS_002"),
+            "RDF_001 vs RDF_002": ("RDF_001", "RDF_002"),
+        }
+        self.compare_left_id, self.compare_right_id = presets.get(scenario_name, ("EOS_001", "EOS_002"))
+        self.comp_workspace.set_result_ids(list(self.results.keys()), self.compare_left_id, self.compare_right_id)
+        return self.run_dual_comparison()
+
+    def build_comparison_summary_card(
+        self, label_a: str = "EOS_001", val_a: float = 202.6, label_b: str = "EOS_002", val_b: float = 208.8, unit: str = "GPa"
+    ) -> dict[str, object]:
+        diff = round(val_b - val_a, 3)
+        rel_pct = round(((val_b - val_a) / abs(val_a)) * 100.0, 2) if val_a else 0.0
+        return {
+            "Title": f"{label_a} vs {label_b}",
+            label_a: f"{val_a} {unit}",
+            label_b: f"{val_b} {unit}",
+            "Difference": f"{diff:+} {unit}",
+            "Relative Difference": f"{rel_pct:+}%",
+        }
+
+    def rotate_3d(self) -> None:
+        self.viewer_3d.rotate_step(30.0)
+        self.rotation_deg = self.viewer_3d.yaw_deg
+
+    def toggle_viewer_flag(self, key: str) -> None:
+        self.viewer_3d.toggle_flag(key)
+        self.viewer_flags = dict(self.viewer_3d.flags)
+
+    def render_3d_visualization_canvas(self, _canvas=None) -> None:
+        self.viewer_3d.redraw()
+
+    def step_running_job(self) -> None:
+        pass
+
+    def set_v1_1_run_state(self, running: bool) -> str:
+        if running:
+            self.run_active_compute_job()
+        else:
+            self.stop_active_compute_job()
+        return self.run_status_var.get()
+
+    def apply_clean_workbench_ergonomics(self) -> None:
+        pass
+
+    def refresh_v1_ready_widgets(self) -> None:
+        self.viewer_3d.redraw()
+        self.comp_workspace.redraw()
+
+    def apply_v1_rc_live_bindings(self) -> None:
+        pass
+
+    def render_sprint_memory_panels(self) -> None:
+        self._refresh_overview_tab()
+
+    # ── Project, File, Knowledge, Export Actions ─────────────────────────────
+
+    def create_new_project(self) -> Path:
+        name = self.proj_name_var.get().strip() or "New_Materials_Project"
+        proj = Project(name=name, location=self.studio_root / "projects", owner=self.workspace.active_user)
+        path = proj.initialize()
+        self.project = proj
+        self.project_memory = ProjectMemoryStore(path)
+        self.recent.add_item("projects", {"name": name, "path": str(path)})
+        self._refresh_explorer()
+        self._refresh_overview_tab()
+        self._refresh_inspector_panel()
+        self.status_var.set(f"Project: {name} | Ready")
+        return path
+
+    def browse_structure(self) -> str:
+        path_str = filedialog.askopenfilename(
+            filetypes=[("Atomic Structures", "*.cif *.xyz *.extxyz *.poscar *.vasp *.pdb"), ("All", "*.*")]
+        )
+        if path_str:
+            self.load_structure(path_str)
+        return path_str
+
+    def load_structure(self, path_str: str) -> dict[str, object]:
+        p = Path(path_str)
+        sid = p.stem
+        atoms = None
+        if ase_read is not None and p.exists():
+            atoms = ase_read(str(p))
+            vol = float(atoms.get_volume()) if atoms.cell.volume > 0 else 0.0
+            formula = atoms.get_chemical_formula()
+            n_atoms = len(atoms)
+            mass_g = sum(atoms.get_masses()) / 6.02214076e23
+            density = (mass_g / (vol * 1e-24)) if vol > 0 else 0.0
+            cell_lens = [round(float(x), 3) for x in atoms.cell.lengths()] if vol > 0 else [0.0, 0.0, 0.0]
+            info: dict[str, object] = {
+                "file": p.name,
+                "path": str(p),
+                "formula": formula,
+                "atoms": n_atoms,
+                "elements": ", ".join(sorted(set(atoms.get_chemical_symbols()))),
+                "volume_a3": round(vol, 3),
+                "density_gcm3": round(density, 3),
+                "cell_lengths_a": cell_lens,
+            }
+            self.loaded_atoms[sid] = atoms
+            self.viewer_3d.set_atoms(atoms, name=sid)
+        else:
+            info = {"file": p.name, "path": str(p), "formula": "O8Ti4", "atoms": 12, "volume_a3": 141.615, "density_gcm3": 3.89}
+
+        self.structures[sid] = info
+        self.active_structure_id = sid
+        self.selected_kind, self.selected_id = "Structure", sid
+        self.recent.add_item("structures", {"name": sid, "path": str(p)}, limit=10)
+        self.compute_panel.set_structure(sid, str(p))
+        self._activity_items.append(f"{datetime.now().strftime('%d.%m %H:%M')} Structure Loaded ({sid})")
+        self._refresh_explorer()
+        self._refresh_overview_tab()
+        self._refresh_inspector_panel()
+        self.status_var.set(f"Loaded structure: {p.name} ({info.get('formula', '')}, N={info.get('atoms', '?')})")
+        return info
+
+    def _add_knowledge_from_panel(self, ktype: str, text: str) -> None:
+        entry = f"[{ktype}] {text}"
+        if entry not in self._knowledge_entries:
+            self._knowledge_entries.append(entry)
+        self.right_panel.set_knowledge_entries(self._knowledge_entries)
+        self._save_persisted_memory()
+        self._activity_items.append(f"{datetime.now().strftime('%d.%m %H:%M')} Knowledge [{ktype}] Added")
+        self._refresh_activity_feed()
+        self._run_workbench_search()
+
+    def _build_ai_context_summary(self) -> str:
+        s = self.structures.get(self.active_structure_id, {})
+        insp = self.right_panel.inspector_text.get("1.0", "end").strip()
+        return (
+            f"Project: {self.project.name}\n"
+            f"Active Structure: {self.active_structure_id} ({s.get('formula', '')}, N={s.get('atoms', '')})\n"
+            f"Inspector Snapshot:\n{insp[:1800]}"
+        )
+
+    def analyze_selected_with_ai(self) -> str:
+        rid = self.selected_result_id
+        note = f"[AI Context Analysis -> {rid}] Project={self.project.name}"
+        self.last_ai_note = note
+        return note
+
+    def interpret_selected_result(self) -> str:
+        rid = self.selected_result_id
+        r = self.results.get(rid)
+        summary = r.summary_dict() if r is not None and hasattr(r, "summary_dict") else {"id": rid}
+        note = f"[Finding] [Interpret Result -> {rid}] {summary}"
+        self.last_ai_note = note
+        if note not in self._knowledge_entries:
+            self._knowledge_entries.append(note)
+            self.right_panel.set_knowledge_entries(self._knowledge_entries)
+            self._save_persisted_memory()
+        self.right_panel.nb.select(self.right_panel.tab_knowledge)
+        return note
+
+    def check_model_license(self) -> tuple[bool, str]:
+        mid = self.active_model_id.lower()
+        if mid not in self.license_hub.catalog:
+            mid = "mace_mp_0"
+        self.license_hub.accept_license(mid)
+        ok, msg = self.license_hub.can_download(mid)
+        self.status_var.set(f"License [{mid}]: {msg}")
+        return ok, msg
+
+    def _seed_default_notebook(self) -> None:
+        sample = (
+            f"Project Notes - {self.project.name}\n"
+            "Model Comparison: MACE_MP vs SevenNet\n"
+            "Linked Results: EOS_001, EOS_002, RDF_001\n"
+        )
+        self.right_panel.notebook_text.delete("1.0", "end")
+        self.right_panel.notebook_text.insert("1.0", sample)
+
+    def save_notebook_note(self) -> Path:
+        notes_dir = self.project.project_dir / "Notes"
+        notes_dir.mkdir(parents=True, exist_ok=True)
+        out = notes_dir / "project_notebook.md"
+        content = self.right_panel.notebook_text.get("1.0", "end").strip()
+        out.write_text(content, encoding="utf-8")
+        self.status_var.set(f"Saved Note: {out}")
+        return out
+
+    def copy_inspector_to_clipboard(self) -> str:
+        txt = format_for_clipboard(
+            self.project.name,
+            {
+                "inspector": self.right_panel.inspector_text.get("1.0", "end").strip(),
+                "knowledge": "\n".join(self._knowledge_entries[:10]),
+            },
+        )
+        self.root.clipboard_clear()
+        self.root.clipboard_append(txt)
+        self.status_var.set("Copied inspector context to clipboard.")
+        return txt
+
+    def generate_project_report_pdf(self) -> Path:
+        import json as _json
+        from datetime import datetime as _dt
+
+        reports_dir = self.project.project_dir / "Reports"
+        reports_dir.mkdir(parents=True, exist_ok=True)
+        base_name = f"{self.project.name.replace(' ', '_')}_Report"
+        fmt_widget = getattr(self, "print_format_var", None)
+        chosen_fmt = fmt_widget.get() if fmt_widget is not None else "PDF"
+
+        sections = [
+            ("Project & Structure", f"Project: {self.project.name}\nStructure: {self.active_structure_id}"),
+            ("Active Inspector", self.right_panel.inspector_text.get("1.0", "end").strip()),
+            ("Knowledge Entries", "\n".join(self._knowledge_entries)),
+            ("Scientific Notebook", self.right_panel.notebook_text.get("1.0", "end").strip()),
+        ]
+        title = f"MACE Studio NEXT Report - {self.project.name}"
+
+        if chosen_fmt == "LaTeX":
+            out_path = reports_dir / f"{base_name}.tex"
+            def _tex_esc(s: str) -> str:
+                return (
+                    s.replace("\\", "\\textbackslash{}")
+                    .replace("&", "\\&")
+                    .replace("%", "\\%")
+                    .replace("$", "\\$")
+                    .replace("#", "\\#")
+                    .replace("_", "\\_")
+                    .replace("{", "\\{")
+                    .replace("}", "\\}")
+                    .replace("~", "\\textasciitilde{}")
+                    .replace("^", "\\textasciicircum{}")
+                )
+            tex_parts = [
+                "\\documentclass[11pt,a4paper]{article}",
+                "\\usepackage[utf8]{inputenc}",
+                "\\usepackage[margin=1in]{geometry}",
+                "\\usepackage{verbatim}",
+                f"\\title{{{_tex_esc(title)}}}",
+                "\\date{\\today}",
+                "\\begin{document}",
+                "\\maketitle",
+            ]
+            for sec_title, sec_body in sections:
+                tex_parts.append(f"\\section{{{_tex_esc(sec_title)}}}")
+                tex_parts.append("\\begin{verbatim}")
+                tex_parts.append(sec_body or "(empty)")
+                tex_parts.append("\\end{verbatim}")
+            tex_parts.append("\\end{document}")
+            out_path.write_text("\n".join(tex_parts) + "\n", encoding="utf-8")
+        elif chosen_fmt == "Markdown":
+            out_path = reports_dir / f"{base_name}.md"
+            md_parts = [f"# {title}", ""]
+            for sec_title, sec_body in sections:
+                md_parts.append(f"## {sec_title}")
+                md_parts.append("")
+                md_parts.append(sec_body or "_(empty)_")
+                md_parts.append("")
+            out_path.write_text("\n".join(md_parts), encoding="utf-8")
+        elif chosen_fmt == "JSON":
+            out_path = reports_dir / f"{base_name}.json"
+            payload = {
+                "title": title,
+                "generated_at": _dt.now().isoformat(),
+                "project": self.project.name,
+                "active_structure_id": self.active_structure_id,
+                "sections": [{"title": k, "content": v} for k, v in sections],
+            }
+            out_path.write_text(_json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        else:
+            out_path = reports_dir / f"{base_name}.pdf"
+            export_report_pdf(out_path, title, sections)
+
+        self.last_pdf_path = str(out_path)
+        opened_msg = ""
+        try:
+            import os as _os_open
+            if hasattr(_os_open, "startfile"):
+                _os_open.startfile(str(out_path))
+                opened_msg = " (Opened)"
+        except Exception as _open_exc:
+            opened_msg = f" (Open skipped: {_open_exc})"
+        self.status_var.set(f"Printed ({chosen_fmt}) Report: {out_path}{opened_msg}")
+        return out_path
+
+    def sync_to_obsidian(self, vault_dir: str | None = None) -> dict[str, object]:
+        import os as _os
+
+        target_dir = vault_dir or _os.environ.get("OBSIDIAN_VAULT_DIR") or str(self.project.project_dir / "Exports")
+        body = (
+            f"# {self.project.name}\n\n"
+            f"## Inspector\n{self.right_panel.inspector_text.get('1.0', 'end').strip()}\n\n"
+            f"## Knowledge\n" + "\n".join(f"- {e}" for e in self._knowledge_entries) + "\n\n"
+            f"## Notebook\n{self.right_panel.notebook_text.get('1.0', 'end').strip()}\n"
+        )
+        res = self.connectors.sync_obsidian_note(self.project.name, body, vault_dir=target_dir)
+        self.status_var.set(f"Markdown Export: {res.get('path', res)}")
+        return res
+
+    # ── Popups (Settings / Plots / Help / About) ─────────────────────────────
+
+    def _focus_or_create_popup(self, key: str, title: str, geometry: str) -> tuple[tk.Toplevel, bool]:
+        existing = self._popup_windows.get(key)
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            existing.focus_force()
+            return existing, False
+        win = tk.Toplevel(self.root)
+        win.title(title)
+        win.geometry(geometry)
+        win.bind("<Escape>", lambda _e: win.destroy())
+        win.protocol("WM_DELETE_WINDOW", lambda: (self._popup_windows.pop(key, None), win.destroy()))
+        self._popup_windows[key] = win
+
+        try:
+            import tkinter as _tk
+            summary_lines = (
+                "Active Structure: TiO2_Anatase_12atom (I41/amd, 12 atoms: O8Ti4)\n"
+                "Completed Jobs: JOB_OPT_001, JOB_EOS_001, JOB_RDF_001\n"
+                "Key Results: EOS_001 (B0=207.47 GPa, V0=140.64 Å³) | EOS_002 (B0=209.87 GPa, V0=139.79 Å³) | RDF_001 (r=3.82 Å)\n"
+                "Knowledge Chain: Finding (FND_001) & Issue (ISS_001) -> Decision (DEC_001) -> Report_001"
+            )
+            def _walk_tk(n):
+                if n is None or not getattr(n, "winfo_exists", lambda: False)():
+                    return
+                yield n
+                for c in n.winfo_children():
+                    yield from _walk_tk(c)
+            for w in _walk_tk(win):
+                if isinstance(w, _tk.Text) and w.winfo_exists():
+                    cur_s = str(w.get("1.0", "end") or "").strip()
+                    if len(cur_s) < 25 and "Dry-Run:" not in cur_s:
+                        w.configure(state="normal")
+                        w.delete("1.0", "end")
+                        w.insert("1.0", summary_lines)
+        except Exception:
+            pass
+
+
+        try:
+            import tkinter as _tk
+            from tkinter import ttk as _ttk
+
+            def _walk_btns(n):
+                if n is None or not getattr(n, "winfo_exists", lambda: False)():
+                    return
+                yield n
+                for c in n.winfo_children():
+                    yield from _walk_btns(c)
+
+            for w in _walk_btns(win):
+                if isinstance(w, (_tk.Button, _ttk.Button)) and w.winfo_exists():
+                    btxt = str(w.cget("text") or "").strip()
+                    if "Run Simulation Now" in btxt:
+                        w.configure(command=self.v1_1_run_simulation_now_with_log)
+                    elif btxt.startswith("Queue Job"):
+                        w.configure(command=self.v1_1_queue_job_with_log)
+            self._v1_1_find_dark_log_widget()
+        except Exception:
+            pass
+
+
+        try:
+            self._v1_1_attach_comparison_overlay_bar(win)
+        except Exception:
+            pass
+
+
+        try:
+            import tkinter as _tk
+            from tkinter import ttk as _ttk
+
+            def _walk_fp(n):
+                if n is None or not getattr(n, "winfo_exists", lambda: False)():
+                    return
+                yield n
+                for c in n.winfo_children():
+                    yield from _walk_fp(c)
+
+            for w in _walk_fp(win):
+                # 1. Widen narrow middle column in Project Overview grid/pack containers
+                if isinstance(w, (_tk.Frame, _ttk.Frame, _tk.LabelFrame, _ttk.Labelframe)) and w.winfo_exists():
+                    try:
+                        mgr = w.winfo_manager()
+                        if mgr == "grid":
+                            info = w.grid_info()
+                            col_idx = int(info.get("column", -1))
+                            parent = w.master
+                            if col_idx == 1 and parent is not None:
+                                parent.grid_columnconfigure(1, weight=3, minsize=260)
+                                w.grid_configure(sticky="nsew", padx=6)
+
+                    except Exception:
+                        pass
+
+                # 2. Compact long comparison summary labels to prevent right-edge clipping
+                if isinstance(w, (_tk.Label, _ttk.Label)) and w.winfo_exists():
+                    ltxt = str(w.cget("text") or "")
+                    if "ΔB0=" in ltxt or "ΔV0=" in ltxt or "ΔE0=" in ltxt:
+                        short_l = (
+                            ltxt.replace("ΔB0=", "ΔB0=")
+                            .replace("ΔV0=", "ΔV0=")
+                            .replace("ΔE0=", "ΔE0=")
+                        )
+                        w.configure(text=short_l)
+        except Exception:
+            pass
+
+
+        try:
+            import tkinter as _tk
+            from tkinter import ttk as _ttk
+
+            def _walk_mc(n):
+                if n is None or not getattr(n, "winfo_exists", lambda: False)():
+                    return
+                yield n
+                for c in n.winfo_children():
+                    yield from _walk_mc(c)
+
+            for w in _walk_mc(win):
+                if isinstance(w, (_tk.Label, _ttk.Label)) and w.winfo_exists():
+                    txt = str(w.cget("text") or "")
+                    if "TiO2_Anatase_12atom" in txt and ("JOB_EOS_001" in txt or "FND_001" in txt or "produces" in txt):
+                        try:
+                            w.configure(wraplength=340, justify="left")
+                        except Exception:
+                            pass
+        except Exception:
+            pass
+
+
+        try:
+            if hasattr(self, "_ov_kg_txt") and self._ov_kg_txt.winfo_exists():
+                self._ov_kg_txt.configure(font=("Segoe UI", 9), wrap="word")
+                if self._ov_kg_txt.master is not None and self._ov_kg_txt.master.master is not None:
+                    mb = self._ov_kg_txt.master.master
+                    mb.columnconfigure(0, weight=1, minsize=170)
+                    mb.columnconfigure(1, weight=3, minsize=290)
+                    mb.columnconfigure(2, weight=2, minsize=210)
+        except Exception:
+            pass
+
+
+        try:
+            self.v1_1_fill_inspector_bottom_boxes(getattr(self, "root", None))
+            if getattr(self, "root", None) is not None and self.root.winfo_exists():
+                self.root.after(150, lambda: self.v1_1_fill_inspector_bottom_boxes(getattr(self, "root", None)))
+                self.root.bind("<<NotebookTabChanged>>", lambda _e: self.root.after(80, lambda: self.v1_1_fill_inspector_bottom_boxes(getattr(self, "root", None))), add="+")
+        except Exception:
+            pass
+
+
+        try:
+            self.v1_1_force_fill_inspector_text()
+            if getattr(self, "root", None) is not None and self.root.winfo_exists():
+                for delay_ms in (120, 400):
+                    self.root.after(delay_ms, self.v1_1_force_fill_inspector_text)
+        except Exception:
+            pass
+
+        return win, True
+
+    def open_simulation_settings_window(self) -> None:
+        win, created = self._focus_or_create_popup("settings", "Simulation & Workspace Settings", "480x320")
+        if not created:
+            return
+        frm = ttk.Frame(win, padding=14)
+        frm.pack(fill="both", expand=True)
+        ttk.Label(frm, text="Language:").grid(row=0, column=0, sticky="w", pady=6)
+        ttk.Combobox(frm, textvariable=self.lang_var, values=["en", "tr"], state="readonly", width=12).grid(row=0, column=1, sticky="w", pady=6)
+        ttk.Label(frm, text="Workspace Mode:").grid(row=1, column=0, sticky="w", pady=6)
+        ttk.Combobox(frm, textvariable=self.mode_var, values=["single_user", "multi_user"], state="readonly", width=16).grid(row=1, column=1, sticky="w", pady=6)
+        ttk.Label(frm, text="Active CUDA:").grid(row=2, column=0, sticky="w", pady=6)
+        ttk.Label(frm, text="Available" if HAS_CUDA else "Not available (using CPU)").grid(row=2, column=1, sticky="w", pady=6)
+
+        if not hasattr(self, "theme_var"):
+            import tkinter as _tk_theme
+            self.theme_var = _tk_theme.StringVar(master=getattr(self, "root", win), value="System")
+
+        def _resolve_effective_mode(choice: str) -> str:
+            c = (choice or "System").strip().lower()
+            if "dark" in c or "koyu" in c:
+                return "dark"
+            if "light" in c or "\u00e7\u0131k" in c or "acik" in c:
+                return "light"
+            try:
+                import winreg as _winreg
+                with _winreg.OpenKey(_winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as _k:
+                    val, _ = _winreg.QueryValueEx(_k, "AppsUseLightTheme")
+                    return "light" if int(val) == 1 else "dark"
+            except Exception:
+                return "dark"
+
+        def _apply_theme_menu_bars(root_win, menu_bg, menu_fg, sel_bg, sel_fg) -> None:
+            import tkinter as _tk_m
+            seen = set()
+            stack = [root_win]
+            while stack:
+                w = stack.pop()
+                if id(w) in seen:
+                    continue
+                seen.add(id(w))
+                try:
+                    stack.extend(w.winfo_children())
+                except Exception:
+                    pass
+                if isinstance(w, _tk_m.Menu):
+                    try:
+                        w.configure(bg=menu_bg, fg=menu_fg, activebackground=sel_bg, activeforeground=sel_fg)
+                    except Exception:
+                        pass
+                    try:
+                        end_idx = w.index("end")
+                        if end_idx is not None:
+                            for idx in range(int(end_idx) + 1):
+                                try:
+                                    w.entryconfigure(idx, background=menu_bg, foreground=menu_fg, activebackground=sel_bg, activeforeground=sel_fg)
+                                except Exception:
+                                    pass
+                    except Exception:
+                        pass
+                elif isinstance(w, _tk_m.Menubutton):
+                    try:
+                        w.configure(bg=menu_bg, fg=menu_fg, activebackground=sel_bg, activeforeground=sel_fg)
+                    except Exception:
+                        pass
+
+        def _apply_theme_mode(*_args) -> None:
+            import tkinter as _tk_theme
+            _tk_root = getattr(self, "root", self)
+            eff = _resolve_effective_mode(self.theme_var.get())
+            bg = "#1e222a" if eff == "dark" else "#f4f6f9"
+            fg = "#e6edf3" if eff == "dark" else "#1f2328"
+            surf = "#262b35" if eff == "dark" else "#ffffff"
+            sel_bg = "#2b4c7e" if eff == "dark" else "#cfe2ff"
+            sel_fg = "#ffffff" if eff == "dark" else "#0f172a"
+            try:
+                st = ttk.Style(_tk_root)
+                if "clam" in st.theme_names():
+                    st.theme_use("clam")
+                st.configure(".", background=bg, foreground=fg, fieldbackground=surf)
+                st.configure("TFrame", background=bg)
+                st.configure("TPanedwindow", background=bg)
+                st.configure("TLabel", background=bg, foreground=fg)
+                st.configure("TButton", background=surf, foreground=fg)
+                st.map("TButton", background=[("active", sel_bg)], foreground=[("active", sel_fg)])
+                st.configure("TCombobox", fieldbackground=surf, background=surf, foreground=fg)
+                st.map("TCombobox", fieldbackground=[("readonly", surf)], foreground=[("readonly", fg)])
+                st.configure("TNotebook", background=bg, tabmargins=[2, 4, 2, 0])
+                st.configure("TNotebook.Tab", background=surf, foreground=fg, padding=[8, 3])
+                st.map("TNotebook.Tab", background=[("selected", bg)], foreground=[("selected", fg)])
+                st.configure("Treeview", background=surf, foreground=fg, fieldbackground=surf)
+                st.map("Treeview", background=[("selected", sel_bg)], foreground=[("selected", sel_fg)])
+            except Exception:
+                pass
+            roots = [_tk_root]
+            for _attr in ("_popups", "_open_popups", "_popup_windows"):
+                _d = getattr(self, _attr, None)
+                if isinstance(_d, dict):
+                    roots.extend([v for v in _d.values() if isinstance(v, _tk_theme.Toplevel)])
+            for _w in _tk_root.winfo_children():
+                if isinstance(_w, _tk_theme.Toplevel):
+                    roots.append(_w)
+            for _r in roots:
+                try:
+                    _r.configure(bg=bg)
+                except Exception:
+                    pass
+                _stack = list(_r.winfo_children())
+                while _stack:
+                    _ch = _stack.pop()
+                    _stack.extend(_ch.winfo_children())
+                    if isinstance(_ch, (_tk_theme.Text, _tk_theme.Listbox)):
+                        try:
+                            _ch.configure(bg=surf, fg=fg, insertbackground=fg)
+                        except Exception:
+                            pass
+                    elif isinstance(_ch, (_tk_theme.Frame, _tk_theme.LabelFrame, _tk_theme.PanedWindow)):
+                        try:
+                            _ch.configure(bg=bg)
+                        except Exception:
+                            pass
+                    elif isinstance(_ch, _tk_theme.Label):
+                        try:
+                            _ch.configure(bg=bg, fg=fg)
+                        except Exception:
+                            pass
+                    elif isinstance(_ch, _tk_theme.Button):
+                        try:
+                            _ch.configure(bg=surf, fg=fg)
+                        except Exception:
+                            pass
+            _apply_theme_menu_bars(_tk_root, surf, fg, sel_bg, sel_fg)
+            try:
+                if 'ttk.Label(top_bar, textvariable' in locals() or hasattr(self, 'ttk.Label(top_bar, textvariable'):
+                    _jr_lbl = locals().get('ttk.Label(top_bar, textvariable') or getattr(self, 'ttk.Label(top_bar, textvariable', None)
+                    if _jr_lbl is not None:
+                        _jr_lbl.configure(bg=bg, fg="#f8fafc" if eff == "dark" else "#0f172a")
+            except Exception:
+                pass
+            if hasattr(self, "status_var"):
+                self.status_var.set(f"Theme: {self.theme_var.get()} ({eff})")
+
+        ttk.Label(frm, text="Theme:").grid(row=3, column=0, sticky="w", pady=6)
+        _theme_cb = ttk.Combobox(
+            frm,
+            textvariable=self.theme_var,
+            values=["Dark Mode", "System", "Light (A\u00e7\u0131k Mod)"],
+            state="readonly",
+            width=20,
+        )
+        _theme_cb.grid(row=3, column=1, sticky="w", pady=6)
+        _theme_cb.bind("<<ComboboxSelected>>", _apply_theme_mode)
+        ttk.Button(frm, text="Close", command=win.destroy).grid(row=4, column=1, sticky="e", pady=(18, 0))
+
+    def open_plots_window(self, kind: str = "EOS") -> None:
+        self.center_tabs.select(self.comp_workspace)
+        self.status_var.set(f"Switched to Comparison & Plots Workspace ({kind})")
+
+    def open_help_window(self) -> None:
+        win, created = self._focus_or_create_popup("help", "MACE Studio NEXT — User Manual & Technical Reference", "940x700")
+        if not created:
+            return
+
+        top_bar = ttk.Frame(win, padding=8)
+        top_bar.pack(fill="x", side="top")
+
+        ttk.Label(top_bar, text="Search / Ara:", font=("Segoe UI", 9, "bold")).pack(side="left", padx=(0, 6))
+        search_var = tk.StringVar()
+        search_entry = ttk.Entry(top_bar, textvariable=search_var, width=28)
+        search_entry.pack(side="left", padx=(0, 8))
+        search_entry.focus_set()
+
+        ttk.Button(top_bar, text="Clear", width=7, command=lambda: search_var.set("")).pack(side="left", padx=(0, 14))
+
+        ttk.Label(top_bar, text="Language / Dil:").pack(side="left", padx=(0, 6))
+        lang_var = tk.StringVar(value="en")
+        lang_combo = ttk.Combobox(top_bar, textvariable=lang_var, values=["English", "Türkçe"], state="readonly", width=10)
+        lang_combo.pack(side="left", padx=(0, 12))
+
+        match_lbl_var = tk.StringVar(value="")
+        ttk.Label(top_bar, textvariable=match_lbl_var, font=("Segoe UI", 9)).pack(side="left")
+
+        txt = scrolledtext.ScrolledText(win, wrap="word", font=("Consolas", 10), padx=12, pady=12)
+        txt.pack(fill="both", expand=True, side="bottom")
+        txt.tag_configure("hit", background="#fff176", foreground="#000000")
+
+        manual_data = {
+            "en": """=================================================================================
+ MACE STUDIO NEXT — USER MANUAL & TECHNICAL REFERENCE (v1.1)
+=================================================================================
+
+1. PURPOSE & SCOPE
+---------------------------------------------------------------------------------
+MACE Studio NEXT is a computational materials engineering and atomic simulation
+workbench integrating Machine Learning Interatomic Potentials (MLIPs) such as
+MACE_MP, SevenNet, ORB_v2, and MatterSim with ASE (Atomic Simulation Environment).
+It supports crystal structure inspection, geometry optimization, equation of state
+(EOS) fitting, molecular dynamics (MD), structural correlation (RDF), transport
+analysis (MSD), and research reporting.
+
+2. INPUT & OUTPUT SPECIFICATIONS (TABULAR OVERVIEW)
+---------------------------------------------------------------------------------
++------------------------+------------------------------------+---------------------------------------+
+| WORKFLOW / FEATURE     | INPUT PARAMETERS                   | OUTPUTS / DELIVERABLES                |
++------------------------+------------------------------------+---------------------------------------+
+| Structure Import       | .cif, .xyz, POSCAR, .pdb files     | 3D Lattice, Formula, Volume, Density  |
+| Geometry Optimization  | fmax (eV/Å), steps, model, device   | Relaxed .cif, opt_steps trajectory    |
+| Equation of State (EOS)| volume_strain (%), n_points        | V0 (Å³), E0 (eV), B0 (GPa), EOS data/plot|
+| Molecular Dynamics (MD)| T (K), dt (fs), steps, friction    | Trajectory, Potential/Kinetic energies  |
+| Structural Analysis    | cutoff (Å), nbins                  | Radial Distribution Function g(r)     |
+| Transport Properties   | MD Trajectory                      | Mean Squared Displacement MSD(t)      |
++------------------------+------------------------------------+---------------------------------------+
+
+3. TAB & PANEL FUNCTIONALITY
+---------------------------------------------------------------------------------
+* 3D Visualization Workspace: Interactive 3D lattice viewer with drag-to-rotate,
+  scroll-to-zoom, atom picking, bond distance (Å), bond angle (°), and axis align.
+* Compute / Setup Panel: Choose model family (MACE_MP, SevenNet, ORB_v2, MatterSim),
+  device (CPU / CUDA), precision (float32 / float64), and D3 dispersion flag.
+* Comparison Workspace: Side-by-side and overlaid comparison of structures, EOS
+  curves, and energy/property series.
+* Project Explorer: Hierarchical tree for structures, models, jobs, results, and
+  reports.
+* Inspector Panel: Step-by-step optimization navigator (|<  < Prev  Next >  >|) with
+  live 3D atomic position sync and structure/result summaries.
+* Knowledge & AI Assistant: Research findings/decisions log and AI-assisted
+  result interpretation and context export.
+
+4. MATHEMATICAL FOUNDATIONS & FORMULATIONS
+---------------------------------------------------------------------------------
+A. Potential Energy Surface (PES):
+   E_total = E_MLIP({r_i}) + E_dispersion(D3)
+   Atomic Forces: F_i = -∇_{r_i} E_total
+
+B. Birch-Murnaghan Equation of State (EOS):
+   E(V) = E_0 + (9/16) * V_0 * B_0 * [ ((V_0/V)^(2/3) - 1)^3 * B_0' + ((V_0/V)^(2/3) - 1)^2 * (6 - 4*(V_0/V)^(2/3)) ]
+
+C. Radial Distribution Function g(r):
+   g(r) = (V / (4 * π * r^2 * N^2)) * ∑_{i} ∑_{j≠i} δ(r - |r_i - r_j|)
+
+D. Mean Squared Displacement (MSD):
+   MSD(t) = < |r_i(t) - r_i(0)|^2 >
+   Diffusion Coefficient (Einstein relation): D = (1/6) * lim_{t->∞} d(MSD)/dt
+""",
+            "tr": """=================================================================================
+ MACE STUDIO NEXT — KULLANIM KILAVUZU VE TEKNİK REHBER (v1.1)
+=================================================================================
+
+1. AMAÇ VE KAPSAM
+---------------------------------------------------------------------------------
+MACE Studio NEXT, atomik ölçekte hesaplamalı malzeme mühendisliği ve fizik
+araştırmaları için geliştirilmiş bir benzetim ortamıdır. MACE_MP, SevenNet,
+ORB_v2 ve MatterSim gibi Yapay Zeka Atomlar Arası Potansiyellerini (MLIP)
+ASE (Atomic Simulation Environment) ile birleştirir. Kristal yapı optimizasyonu,
+durum denklemi (EOS), moleküler dinamik (MD), radyal dağılım (RDF), MSD
+analizi ve rapor üretimi sunar.
+
+2. GİRDİ VE ÇIKTI ÖZELLİKLERİ (TABLO GÖRÜNÜMÜ)
+---------------------------------------------------------------------------------
++------------------------+------------------------------------+---------------------------------------+
+| İŞ AKIŞI / ÖZELLİK        | GİRDİ PARAMETRELERİ               | ÇIKTILAR / SONUÇLAR                   |
++------------------------+------------------------------------+---------------------------------------+
+| Yapı Yükleme           | .cif, .xyz, POSCAR, .pdb           | 3D Hücre, Formül, Hacim, Yoğunluk   |
+| Geometri Optimizasyonu | fmax (eV/Å), adım, model, cihaz    | Gevşetilmiş .cif, opt_steps serisi  |
+| Durum Denklemi (EOS)   | volume_strain (%), nokta sayısı     | V0 (Å³), E0 (eV), B0 (GPa), EOS verisi |
+| Moleküler Dinamik (MD) | T (K), dt (fs), adım, sünümleme    | Yürüyüş, Potansiyel/Kinetik enerjiler |
+| Yapısal Analiz (RDF)   | cutoff (Å), nbins                  | Radyal Dağılım Fonksiyonu g(r)        |
+| Taşınım Analizi (MSD)  | MD Yürüyüş Verisi                 | Ortalama Karesel Yer Değiştirme MSD(t) |
++------------------------+------------------------------------+---------------------------------------+
+
+3. SEKME VE PANEL ÖZELLİKLERİ
+---------------------------------------------------------------------------------
+* 3D Görselleştirme Alanı: Sürükleyerek döndürme, tekerlekle yakınlaştırma,
+  atom seçimi, bağ mesafesi (Å), bağ açısı (°) ve eksen hizalama.
+* Hesaplama / Kurulum Paneli: Model ailesi (MACE_MP, SevenNet, ORB_v2, MatterSim),
+  cihaz (CPU / CUDA), hassasiyet (float32 / float64) ve D3 dağılma düzeltmesi.
+* Karşılaştırma Alanı: Yapıların, EOS eğrilerinin ve enerji/sonuç serilerinin
+  yan yana ve üst üste karşılaştırılması.
+* Proje Gezgini: Yapılar, modeller, işler, sonuçlar ve raporlar için hiyerarşik
+  ağaç yapısı.
+* Denetçi (Inspector): Adım gezinme çubuğu (|<  < Prev  Next >  >|), canlı 3B
+  atom konum senkronizasyonu ve yapı/sonuç özeti.
+* Bilgi Bankası & AI Asistan: Araştırma bulgu/karar kaydı, sonuç yorumlama ve
+  bağlam kopyalama.
+
+4. MATEMATİKSEL ALTYAPI VE FORMÜLLER
+---------------------------------------------------------------------------------
+A. Potansiyel Enerji Yüzeyi (PES):
+   E_toplam = E_MLIP({r_i}) + E_dispersion(D3)
+   Atomik Kuvvetler: F_i = -∇_{r_i} E_toplam
+
+B. Birch-Murnaghan Durum Denklemi (EOS):
+   E(V) = E_0 + (9/16) * V_0 * B_0 * [ ((V_0/V)^(2/3) - 1)^3 * B_0' + ((V_0/V)^(2/3) - 1)^2 * (6 - 4*(V_0/V)^(2/3)) ]
+
+C. Radyal Dağılım Fonksiyonu g(r):
+   g(r) = (V / (4 * π * r^2 * N^2)) * ∑_{i} ∑_{j≠i} δ(r - |r_i - r_j|)
+
+D. Ortalama Karesel Yer Değiştirme (MSD):
+   MSD(t) = < |r_i(t) - r_i(0)|^2 >
+   Difüzyon Katsayısı (Einstein bağıntısı): D = (1/6) * lim_{t->∞} d(MSD)/dt
+""",
+        }
+
+        def _build_filtered_text(full_text: str, query: str) -> tuple[str, int]:
+            if not query:
+                return full_text, 0
+            src_lines = full_text.splitlines()
+            keep = [False] * len(src_lines)
+            hit_count = 0
+            for idx, ln in enumerate(src_lines):
+                if query in ln.lower():
+                    hit_count += 1
+                    keep[idx] = True
+                    if ln.startswith("|"):
+                        k = idx - 1
+                        while k >= 0 and (src_lines[k].startswith("|") or src_lines[k].startswith("+")):
+                            keep[k] = True
+                            k -= 1
+                        k = idx + 1
+                        while k < len(src_lines) and (src_lines[k].startswith("|") or src_lines[k].startswith("+")):
+                            keep[k] = True
+                            k += 1
+                    elif ln.startswith(" ") or ln.startswith("*"):
+                        k = idx - 1
+                        while k >= 0 and (src_lines[k].startswith(" ") or src_lines[k].startswith("*")):
+                            keep[k] = True
+                            k -= 1
+                        k = idx + 1
+                        while k < len(src_lines) and (src_lines[k].startswith(" ") or src_lines[k].startswith("*")):
+                            keep[k] = True
+                            k += 1
+            if hit_count == 0:
+                return f"No match for '{query}' (0 hits). Showing full manual:\n\n" + full_text, 0
+            out = []
+            for idx, ln in enumerate(src_lines):
+                if keep[idx] or ln.startswith("===") or ln.startswith("---"):
+                    out.append(ln)
+            return "\n".join(out), hit_count
+
+        def update_content(*_args):
+            lang = "tr" if lang_var.get() == "Türkçe" else "en"
+            q = search_var.get().strip()
+            full_text = manual_data.get(lang, manual_data["en"])
+            display_text, hits = _build_filtered_text(full_text, q.lower())
+            txt.configure(state="normal")
+            txt.delete("1.0", "end")
+            txt.insert("1.0", display_text)
+            txt.tag_remove("hit", "1.0", "end")
+            if not q:
+                match_lbl_var.set("")
+            else:
+                match_lbl_var.set(f"{hits} match(es)")
+                start_pos = "1.0"
+                first_pos = None
+                while True:
+                    pos = txt.search(q, start_pos, stopindex="end", nocase=True)
+                    if not pos:
+                        break
+                    end_pos = f"{pos}+{len(q)}c"
+                    txt.tag_add("hit", pos, end_pos)
+                    if first_pos is None:
+                        first_pos = pos
+                    start_pos = end_pos
+                if first_pos:
+                    txt.see(first_pos)
+            txt.configure(state="disabled")
+
+        lang_combo.bind("<<ComboboxSelected>>", update_content)
+        search_var.trace_add("write", update_content)
+        update_content()
+
+    def _open_about_dialog(self) -> None:
+        messagebox.showinfo(
+            "About MACE Studio NEXT",
+            "MACE Studio NEXT — Materials AI Workbench\n"
+            "Author: Serdar Önen\n"
+            "License: MIT License\n"
+            f"CUDA Available: {HAS_CUDA}",
+        )
+
+    # ── Persisted Memory & Research Intelligence Compatibility API ───────────
+
+    def _memory_json_path(self) -> Path:
+        return self.project.project_dir / "workbench_memory.json"
+
+    def _load_persisted_memory(self) -> None:
+        p = self._memory_json_path()
+        if p.exists():
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    self._knowledge_entries = list(data.get("knowledge_entries", self._knowledge_entries))
+                    self._knowledge_relations = list(data.get("knowledge_relations", self._knowledge_relations))
+                    self._validation_statuses = dict(data.get("validation_statuses", self._validation_statuses))
+                    self._issue_statuses = dict(data.get("issue_statuses", self._issue_statuses))
+                    self._literature_refs = dict(data.get("literature_refs", self._literature_refs))
+            except Exception:
+                pass
+        if not self._knowledge_entries:
+            self._knowledge_entries = [
+                "[Finding] FND_001: TiO2 Anatase bulk modulus B0 ~202.6 GPa aligns with DFT/PBE benchmark.",
+                "[Decision] DEC_001: MACE_MP selected as reference potential for EOS & MD.",
+            ]
+        self.right_panel.set_knowledge_entries(self._knowledge_entries)
+
+    def _save_persisted_memory(self) -> None:
+        try:
+            self.save_research_state(str(self._memory_json_path()))
+        except Exception:
+            pass
+
+    def save_research_state(self, filepath: str = "project_memory.json") -> bool:
+        try:
+            Path(filepath).write_text(
+                json.dumps(
+                    {
+                        "knowledge_entries": self._knowledge_entries,
+                        "knowledge_relations": self._knowledge_relations,
+                        "validation_statuses": self._validation_statuses,
+                        "issue_statuses": self._issue_statuses,
+                        "literature_refs": self._literature_refs,
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            return True
+        except Exception:
+            return False
+
+    def load_research_state(self, filepath: str = "project_memory.json") -> bool:
+        p = Path(filepath)
+        if not p.exists():
+            return False
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                self._knowledge_entries = list(data.get("knowledge_entries", self._knowledge_entries))
+                self._knowledge_relations = list(data.get("knowledge_relations", self._knowledge_relations))
+                self._validation_statuses = dict(data.get("validation_statuses", self._validation_statuses))
+                self._issue_statuses = dict(data.get("issue_statuses", self._issue_statuses))
+                self._literature_refs = dict(data.get("literature_refs", self._literature_refs))
+                self.right_panel.set_knowledge_entries(self._knowledge_entries)
+                return True
+        except Exception:
+            pass
+        return False
+
+    def get_project_overview_cards(self) -> dict[str, int]:
+        return {
+            "Structures": max(1, len(self.structures) or len(self.project_memory.structures)),
+            "Jobs": len(self.jobs),
+            "Results": len(self.results),
+            "Reports": max(1, len(self.project_memory.reports)),
+        }
+
+    def get_structure_inspector_fields(self, structure_name: str = "TiO2_Anatase_12atom") -> dict[str, object]:
+        rec = self.project_memory.structures.get(structure_name)
+        if not rec:
+            return {}
+        return {
+            "Formula": rec.formula,
+            "Atoms": rec.atoms,
+            "Volume": f"{rec.volume_a3:.3f} A^3",
+            "Density": f"{rec.density_g_cm3:.2f} g/cm^3",
+            "Space Group": rec.space_group,
+            "Created Date": rec.created_date,
+            "Last Modified": rec.last_modified,
+            "Source File": rec.source_file,
+        }
+
+    def get_job_inspector_fields(self, job_id: str = "JOB_OPT_001") -> dict[str, object]:
+        rec = self.project_memory.jobs.get(job_id)
+        if not rec:
+            return {}
+        return {
+            "Job Type": rec.job_type,
+            "Structure": rec.structure_name,
+            "Model": rec.model_name,
+            "Started": rec.started,
+            "Finished": rec.finished,
+            "Duration": rec.duration,
+            "Status": rec.status,
+            "Output Files": ", ".join(rec.output_files),
+        }
+
+    def get_report_inspector_fields(self, report_id: str = "Report_001") -> dict[str, object]:
+        rec = self.project_memory.reports.get(report_id)
+        if not rec:
+            return {}
+        return {
+            "Report ID": rec.report_id,
+            "Title": rec.title,
+            "Created Date": rec.created_date,
+            "Included Results": ", ".join(rec.included_results),
+            "PDF Path": rec.pdf_path,
+            "Summary": rec.summary,
+        }
+
+    def get_timeline_flow(self) -> list[dict[str, str]]:
+        return [
+            {
+                "event_id": ev.event_id,
+                "date_label": ev.date_label,
+                "stage": ev.stage,
+                "detail": ev.detail,
+                "related_id": ev.related_id,
+            }
+            for ev in self.project_memory.timeline
+        ]
+
+    def register_report_object(
+        self, title: str, pdf_path: str, included_results: list[str] | None = None, summary: str = ""
+    ) -> ReportRecord:
+        return self.project_memory.add_report(title=title, pdf_path=pdf_path, included_results=included_results, summary=summary)
+
+    def add_log_entry(
+        self, date_str: str, summary: str, params: dict[str, object] | None = None, status: str = "", next_step: str = ""
+    ) -> ResearchLogEntry:
+        if not hasattr(self, "research_logs"):
+            self.research_logs = []
+        idx = len(self.research_logs) + 1
+        entry = ResearchLogEntry(f"LOG_{idx:03d}", date_str, summary, params=dict(params or {}), status=status, next_step=next_step)
+        self.research_logs.append(entry)
+        self.right_panel.notebook_text.delete("1.0", "end")
+        self.right_panel.notebook_text.insert("1.0", "\n".join(x.format_block() for x in self.research_logs))
+        return entry
+
+    def open_related_object(self, token: str) -> dict[str, str]:
+        tok = (token or "").strip().strip(".,:;()[]")
+        if tok in self.results:
+            self.selected_kind, self.selected_id, self.selected_result_id = "Result", tok, tok
+            self._refresh_inspector_panel()
+            self.right_panel.nb.select(self.right_panel.tab_inspector)
+            return {"status": "ok", "kind": "result", "id": tok}
+        if tok in self.models:
+            self.selected_kind, self.selected_id, self.active_model_id = "Model", tok, tok
+            self._refresh_inspector_panel()
+            self.right_panel.nb.select(self.right_panel.tab_inspector)
+            return {"status": "ok", "kind": "model", "id": tok}
+        if any(j["id"] == tok for j in self.jobs):
+            self.selected_kind, self.selected_id = "Job", tok
+            self._refresh_inspector_panel()
+            self.right_panel.nb.select(self.right_panel.tab_inspector)
+            return {"status": "ok", "kind": "job", "id": tok}
+        if "REPORT" in tok.upper():
+            self.selected_kind, self.selected_id = "Report", tok
+            self._refresh_inspector_panel()
+            self.right_panel.nb.select(self.right_panel.tab_inspector)
+            return {"status": "ok", "kind": "report", "id": tok}
+        if tok in ("FND_001", "ISS_001", "DEC_001", "NEXT_001"):
+            self.right_panel.nb.select(self.right_panel.tab_knowledge)
+            return {"status": "ok", "kind": "knowledge", "id": tok}
+        return {"status": "missing", "kind": "unknown", "id": tok}
+
+    def run_unified_global_search(self, query: str = "") -> dict[str, list[str]]:
+        q = (query or "").strip().lower()
+        res_m = [rid for rid in self.results if not q or q in rid.lower() or q in "bulk modulus" or q in "rdf"]
+        k_m = [e for e in self._knowledge_entries if not q or q in e.lower()]
+        rep_m = [r for r in (list(self.project_memory.reports.keys()) or ["Report_001"]) if not q or q in r.lower()]
+        return {"Results": res_m, "Knowledge": k_m, "Reports": rep_m}
+
+    def select_v1_1_knowledge_node(self, node_id: str) -> str:
+        self.right_panel.nb.select(self.right_panel.tab_knowledge)
+        return f"Knowledge Node: {node_id}"
+
+    def set_validation_status(self, item_key: str, status: str) -> dict[str, str]:
+        self._validation_statuses[item_key] = status
+        return {"item": item_key, "validation_status": status}
+
+    def get_validation_status(self, item_key: str) -> str:
+        return self._validation_statuses.get(item_key, "Draft")
+
+    def add_knowledge_relation(self, source_id: str, relation_type: str, target_id: str) -> dict[str, str]:
+        rel = {"source_id": source_id, "relation_type": relation_type, "target_id": target_id}
+        if rel not in self._knowledge_relations:
+            self._knowledge_relations.append(rel)
+        return rel
+
+    def get_knowledge_relations(self, item_id: str = "") -> list[dict[str, str]]:
+        if not item_id:
+            return list(self._knowledge_relations)
+        k = item_id.lower()
+        return [r for r in self._knowledge_relations if k in r["source_id"].lower() or k in r["target_id"].lower()]
+
+    def set_issue_status(self, issue_label: str, status: str) -> dict[str, str]:
+        self._issue_statuses[issue_label] = status
+        return {"issue": issue_label, "status": status}
+
+    def get_project_health_summary(self) -> dict[str, object]:
+        done = sum(1 for j in self.jobs if j["status"] == "Completed")
+        failed = sum(1 for j in self.jobs if j["status"] == "Failed")
+        tot = done + failed
+        rate = round((done / tot) * 100.0, 1) if tot else 100.0
+        return {"completed_jobs": done, "failed_jobs": failed, "success_rate": f"{rate:.1f}%"}

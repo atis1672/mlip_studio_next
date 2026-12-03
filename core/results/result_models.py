@@ -1,0 +1,90 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+
+@dataclass
+class BaseResult:
+    result_id: str
+    kind: str
+    model_name: str = ""
+    backend: str = ""
+    device: str = "cpu"
+    conditions: dict[str, Any] = field(default_factory=dict)
+    created_at: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
+
+    def summary_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.result_id,
+            "kind": self.kind,
+            "model": self.model_name,
+            "backend": self.backend,
+            "device": self.device,
+        }
+
+
+@dataclass
+class RDFResult(BaseResult):
+    kind: str = "RDF"
+    rmax_a: float = 0.0
+    peak_position_a: float = 0.0
+    peak_height: float = 0.0
+    coordination_number: float = 0.0
+
+    def summary_dict(self) -> dict[str, Any]:
+        base = super().summary_dict()
+        base.update({
+            "peak_position_a": self.peak_position_a,
+            "peak_height": self.peak_height,
+            "coordination_number": self.coordination_number,
+        })
+        return base
+
+
+@dataclass
+class MSDResult(BaseResult):
+    kind: str = "MSD"
+    final_msd_a2: float = 0.0
+    diffusion_coeff_cm2_s: float = 0.0
+
+    def summary_dict(self) -> dict[str, Any]:
+        base = super().summary_dict()
+        base.update({
+            "final_msd_a2": self.final_msd_a2,
+            "diffusion_coeff_cm2_s": self.diffusion_coeff_cm2_s,
+        })
+        return base
+
+
+@dataclass
+class EOSResult(BaseResult):
+    kind: str = "EOS"
+    bulk_modulus_gpa: float = 0.0
+    v0_a3: float = 0.0
+    e0_ev: float = 0.0
+
+    def summary_dict(self) -> dict[str, Any]:
+        base = super().summary_dict()
+        base.update({
+            "bulk_modulus_gpa": self.bulk_modulus_gpa,
+            "v0_a3": self.v0_a3,
+            "e0_ev": self.e0_ev,
+        })
+        return base
+
+
+@dataclass
+class MDResult(BaseResult):
+    kind: str = "MD"
+    avg_temp_k: float = 0.0
+    energy_drift_ev_per_atom: float = 0.0
+
+    def summary_dict(self) -> dict[str, Any]:
+        base = super().summary_dict()
+        base.update({
+            "avg_temp_k": self.avg_temp_k,
+            "energy_drift_ev_per_atom": self.energy_drift_ev_per_atom,
+        })
+        return base
