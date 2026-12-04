@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import json
 import os
@@ -84,7 +84,7 @@ class MaterialsWorkbenchApp:
         self.root.geometry(f"{min(1480, max(1160, sw - 60))}x{min(920, max(760, sh - 70))}")
         self.root.minsize(1100, 720)
 
-        self.studio_root = Path(os.environ.get("MLIP_STUDIO_ROOT", "")).expanduser() if os.environ.get("MLIP_STUDIO_ROOT") else Path(__file__).resolve().parents[2 if "workbench" in str(p_w).replace("\\", "/") else 1]
+        self.studio_root = Path(os.environ.get("MLIP_STUDIO_ROOT", "")).expanduser() if os.environ.get("MLIP_STUDIO_ROOT") else Path(__file__).resolve().parents[2 if "workbench" in str(Path(__file__).resolve()).replace("\\", "/") else 1]
         self.state_dir = self.studio_root / ".workbench_state"
         self.state_dir.mkdir(parents=True, exist_ok=True)
 
@@ -2178,3 +2178,4 @@ D. Ortalama Karesel Yer Değiştirme (MSD):
         tot = done + failed
         rate = round((done / tot) * 100.0, 1) if tot else 100.0
         return {"completed_jobs": done, "failed_jobs": failed, "success_rate": f"{rate:.1f}%"}
+

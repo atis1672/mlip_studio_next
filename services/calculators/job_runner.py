@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import json
 import os
@@ -123,12 +123,12 @@ def run_job(spec_path: str, out_path: str) -> None:
         opt = opt_cls(target, logfile="-")
         opt_steps = []
 
-        def _record_opt_step():
+        def _append_opt_snapshot(step_idx: int) -> None:
             f_now = float(np.abs(atoms.get_forces()).max())
             e_now = float(atoms.get_potential_energy())
             v_now = float(atoms.get_volume()) if atoms.cell.volume > 0 else 0.0
             opt_steps.append({
-                "step": int(opt.nsteps),
+                "step": int(step_idx),
                 "energy_ev": round(e_now, 6),
                 "fmax_ev_a": round(f_now, 6),
                 "volume_a3": round(v_now, 4),
@@ -136,6 +136,10 @@ def run_job(spec_path: str, out_path: str) -> None:
                 "cell": atoms.get_cell().round(6).tolist(),
             })
 
+        _append_opt_snapshot(0)
+
+        def _record_opt_step():
+            _append_opt_snapshot(int(opt.nsteps))
         opt.attach(_record_opt_step, interval=1)
         print(f"[INFO] Running {alg_name} optimization (fmax={fmax}, max_steps={max_steps}, cell_relax={relax_cell})...", flush=True)
         opt.run(fmax=fmax, steps=max_steps)
