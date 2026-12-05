@@ -1,0 +1,964 @@
+"""Workflow results (option 3A): every calculation type has its own page.
+
+Left: structures and their steps. Right: the selected step's page — key numbers
+as cards, the plots and tables that belong to that calculation, model-specific
+outputs (magnetic moments, dipole, uncertainty) and the files written. Tables
+export to CSV, plots to PNG / SVG / PDF.
+"""
+from __future__ import annotations
+
+import csv
+import json
+import os
+import subprocess
+import sys
+import tkinter as tk
+from pathlib import Path
+from tkinter import filedialog, ttk
+from typing import Any, Callable
+
+from services.i18n import i18n
+from services.i18n.i18n import t
+from ui.workbench.ui_kit import C, FONT, MONO, Scroll, apply_style, autowrap, badge, button, card, hint, label, stat_card, window_header
+
+try:
+    from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+    from matplotlib.figure import Figure
+
+    HAS_MPL = True
+except Exception:  # pragma: no cover
+    HAS_MPL = False
+
+EV_K_TO_J_MOL_K = 96485.332  # eV/K per cell -> J/(mol·K) per mole of cells
+BLUE, ORANGE, RED, GREEN, GREY = "#1D4ED8", "#B45309", "#B91C1C", "#15803D", "#6B7280"
+OK_FG = C["good_fg"]
+
+
+def open_folder(path: str) -> None:
+    try:
+        if sys.platform.startswith("win"):
+            os.startfile(path)  # type: ignore[attr-defined]
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", path])
+        else:
+            subprocess.Popen(["xdg-open", path])
+    except Exception:
+        pass
+
+
+def load_results(path: str) -> dict:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def _fmt(v: Any, nd: int = 4) -> str:
+    if v is None:
+        return "—"
+    if isinstance(v, bool):
+        return t("c_bool_True") if v else t("c_bool_False")
+    if isinstance(v, float):
+        return f"{v:.{nd}g}" if abs(v) < 1e-3 or abs(v) >= 1e5 else f"{v:.{nd}f}".rstrip("0").rstrip(".")
+    if isinstance(v, list) and len(v) <= 8:
+        return ", ".join(_fmt(x, nd) for x in v)
+    if isinstance(v, list):
+        return t("r_n_values", n=len(v))
+    return str(v)
+
+
+def _yes(ok: bool, yes_key: str, no_key: str) -> tuple[str, str]:
+    return ("✓ " + t(yes_key), OK_FG) if ok else ("⚠ " + t(no_key), C["warn_fg"])
+
+
+def _int_ticks(ax) -> None:
+    from matplotlib.ticker import MaxNLocator
+
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+
+
+def _lab(x: str) -> str:
+    return "Γ" if x == "G" else x
+
+
+class StepPage(tk.Frame):
+    """One step's page; the render_* functions fill it."""
+
+    def __init__(self, master: tk.Misc, window: "WorkflowResultsWindow") -> None:
+        super().__init__(master, bg=C["bg"])
+        self.window = window
+        self.figures: list[tuple[str, Any]] = []
+        self.tables: list[tuple[str, list[str], list[list[Any]]]] = []
+        self.nb: ttk.Notebook | None = None
+
+    # building blocks ---------------------------------------------------------
+    @property
+    def area(self) -> tk.Frame:
+        """Main tab of the page (created on first use)."""
+        if getattr(self, "_area", None) is None:
+            self._area = self.tab(t("r_t_result"))
+        return self._area
+
+    def cards(self, items: list[tuple[str, str, str, str | None]], parent: tk.Misc | None = None) -> None:
+        row = tk.Frame(parent or self, bg=C["bg"])
+        row.pack(fill="x", pady=(0, 8))
+        for i, (k, v, sub, col) in enumerate(items):
+            stat_card(row, k, v, sub, col).grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 4, 0))
+            row.columnconfigure(i, weight=1, uniform="s")
+
+    def notebook(self) -> ttk.Notebook:
+        if self.nb is None:
+            self.nb = ttk.Notebook(self)
+            self.nb.pack(fill="both", expand=True)
+        return self.nb
+
+    def tab(self, title: str) -> tk.Frame:
+        f = tk.Frame(self.notebook(), bg=C["bg"], padx=6, pady=6)
+        self.notebook().add(f, text=title)
+        return f
+
+    def split(self, parent: tk.Misc, weights: tuple[int, int] = (3, 2)) -> tuple[tk.Frame, tk.Frame]:
+        g = tk.Frame(parent, bg=C["bg"])
+        g.pack(fill="both", expand=True)
+        g.columnconfigure(0, weight=weights[0], uniform="sp")
+        g.columnconfigure(1, weight=weights[1], uniform="sp")
+        g.rowconfigure(0, weight=1)
+        a = tk.Frame(g, bg=C["bg"])
+        a.grid(row=0, column=0, sticky="nsew", padx=(0, 5))
+        b = tk.Frame(g, bg=C["bg"])
+        b.grid(row=0, column=1, sticky="nsew", padx=(5, 0))
+        return a, b
+
+    def box(self, parent: tk.Misc, title: str, expand: bool = True) -> tk.Frame:
+        o, b = card(parent, title)
+        o.pack(fill="both" if expand else "x", expand=expand, pady=(0, 8))
+        return b
+
+    def figure(self, parent: tk.Misc, name: str, w: float = 6.4, h: float = 3.6):
+        if not HAS_MPL:
+            label(parent, t("r_no_plot")).pack()
+            return None
+        fig = Figure(figsize=(w, h), dpi=92)
+        self.figures.append((name, fig))
+        return fig
+
+    def show(self, fig, parent: tk.Misc) -> None:
+        if fig is None:
+            return
+        try:
+            fig.tight_layout()
+        except Exception:
+            pass
+        cv = FigureCanvasTkAgg(fig, master=parent)
+        cv.draw()
+        cv.get_tk_widget().pack(fill="both", expand=True)
+        self.window.canvas = cv
+
+    def table(self, parent: tk.Misc, name: str, cols: list[str], rows: list[list[Any]], widths: list[int] | None = None,
+              height: int = 10, tags: list[str] | None = None, export: bool = True) -> ttk.Treeview:
+        if export:
+            self.tables.append((name, cols, rows))
+        fr = tk.Frame(parent, bg=C["card"])
+        fr.pack(fill="both", expand=True)
+        ids = [f"c{i}" for i in range(len(cols))]
+        tv = ttk.Treeview(fr, columns=ids, show="headings", height=min(height, max(1, len(rows))), style="Kit.Treeview")
+        for i, c in enumerate(cols):
+            tv.heading(ids[i], text=c)
+            tv.column(ids[i], width=(widths[i] if widths and i < len(widths) else 100), anchor="w" if i == 0 else "e",
+                      stretch=True)
+        tv.tag_configure("warn", foreground=C["warn_fg"])
+        tv.tag_configure("bad", foreground=RED)
+        tv.tag_configure("best", background="#E8F0FE")
+        for k, r in enumerate(rows):
+            tv.insert("", "end", values=[_fmt(x) if isinstance(x, (float, bool)) or x is None else x for x in r],
+                      tags=((tags[k],) if tags and tags[k] else ()))
+        tv.pack(side="left", fill="both", expand=True)
+        if len(rows) > height:
+            sb = ttk.Scrollbar(fr, orient="vertical", command=tv.yview)
+            sb.pack(side="right", fill="y")
+            tv.configure(yscrollcommand=sb.set)
+        return tv
+
+    def kv(self, parent: tk.Misc, rows: list[tuple[str, str]]) -> None:
+        for k, v in rows:
+            r = tk.Frame(parent, bg=C["card"])
+            r.pack(fill="x", pady=1)
+            tk.Label(r, text=k, font=(FONT, 9), fg=C["muted"], bg=C["card"], anchor="w").pack(side="left")
+            tk.Label(r, text=v, font=(FONT, 9, "bold"), bg=C["card"], anchor="e", wraplength=420, justify="right").pack(side="right")
+
+    def note(self, parent: tk.Misc, text: str, warn: bool = False) -> None:
+        hint(parent, text, C["warn_fg"] if warn else C["muted"], C["warn_bg"] if warn else "#F3F4F6", wrap=760).pack(fill="x", pady=(6, 0))
+
+
+# --------------------------------------------------------------------------- renderers
+def render_opt(p: StepPage, r: dict, step: dict) -> None:
+    conv = bool(r.get("converged"))
+    ctext, ccol = _yes(conv, "r_converged", "r_not_converged")
+    items = [(t("r_c_final_e"), f"{r.get('final_energy_ev', 0):.5f} eV", t("r_c_per_atom", v=f"{r.get('energy_per_atom_ev', 0):.5f}"), BLUE),
+             (t("r_c_delta_e"), f"{r.get('delta_e_ev', 0):+.4f} eV", t("r_c_from_start"), None),
+             (t("r_c_fmax"), f"{r.get('fmax_ev_a', 0):.4f} eV/Å", ctext, ccol),
+             (t("r_c_steps"), str(r.get("steps", "—")), t("r_c_fixed", n=r.get("n_fixed", 0)), None)]
+    if r.get("volume_a3") is not None:
+        items.append((t("r_c_volume"), f"{r['volume_a3']:.3f} Å³", f"{r.get('delta_vol_pct', 0):+.2f} %", None))
+    p.cards(items)
+    a, b = p.split(p.area, (3, 2))
+    steps = r.get("opt_steps") or []
+    bx = p.box(a, t("r_b_convergence"))
+    fig = p.figure(bx, "convergence", 6.2, 3.4)
+    if fig is not None and steps:
+        ax = fig.add_subplot(121)
+        ax.plot([x["step"] for x in steps], [x["energy_ev"] for x in steps], "o-", ms=3, color=BLUE)
+        ax.set_xlabel(t("r_ax_step"))
+        ax.set_ylabel("E (eV)")
+        ax2 = fig.add_subplot(122)
+        ax2.semilogy([x["step"] for x in steps], [max(x["fmax_ev_a"], 1e-6) for x in steps], "o-", ms=3, color=ORANGE)
+        ax2.set_xlabel(t("r_ax_step"))
+        ax2.set_ylabel("fmax (eV/Å)")
+        p.show(fig, bx)
+    bb = p.box(b, t("r_b_cell") if r.get("cell_lengths_a") else t("r_b_steps"))
+    if r.get("cell_lengths_a"):
+        L, A = r["cell_lengths_a"], r.get("cell_angles_deg", [0, 0, 0])
+        p.table(bb, "cell", [t("r_col_param"), t("r_col_value")],
+                [["a (Å)", f"{L[0]:.5f}"], ["b (Å)", f"{L[1]:.5f}"], ["c (Å)", f"{L[2]:.5f}"], ["α (°)", f"{A[0]:.3f}"],
+                 ["β (°)", f"{A[1]:.3f}"], ["γ (°)", f"{A[2]:.3f}"], ["V (Å³)", f"{r['volume_a3']:.4f}"],
+                 [t("r_space_group"), str(r.get("space_group", "—"))]], [140, 120])
+    if steps:
+        p.tables.append(("steps", [t("r_ax_step"), "E (eV)", "fmax (eV/Å)"], [[x["step"], x["energy_ev"], x["fmax_ev_a"]] for x in steps]))
+        if not r.get("cell_lengths_a"):
+            p.table(bb, "steps_view", [t("r_ax_step"), "E (eV)", "fmax (eV/Å)"],
+                    [[x["step"], f"{x['energy_ev']:.5f}", f"{x['fmax_ev_a']:.4f}"] for x in steps], [60, 110, 100], 12, export=False)
+
+
+def render_sp(p: StepPage, r: dict, step: dict) -> None:
+    items = [(t("r_c_energy"), f"{r.get('energy_ev', 0):.5f} eV", t("r_c_per_atom", v=f"{r.get('energy_per_atom_ev', 0):.5f}"), BLUE),
+             (t("r_c_fmax"), f"{r.get('fmax_ev_a', 0):.4f} eV/Å", t("r_c_atom", n=r.get("fmax_atom", "—")), None)]
+    if r.get("pressure_gpa") is not None:
+        items.append((t("r_c_pressure"), f"{r['pressure_gpa']:.3f} GPa", "−tr(σ)/3", None))
+    p.cards(items)
+    a, b = p.split(p.area, (1, 1))
+    if r.get("stress_gpa"):
+        s = r["stress_gpa"]
+        bb = p.box(a, t("r_b_stress"))
+        p.table(bb, "stress", [t("r_col_comp"), "σ (GPa)"], [[n, f"{v:.4f}"] for n, v in zip(("xx", "yy", "zz", "yz", "xz", "xy"), s)], [120, 120])
+    pe = r.get("per_atom_energies_ev")
+    if pe:
+        bb = p.box(b, t("r_b_per_atom_e"))
+        fig = p.figure(bb, "per_atom_energy", 5.0, 3.2)
+        if fig is not None:
+            ax = fig.add_subplot(111)
+            ax.bar(range(1, len(pe) + 1), pe, color=BLUE)
+            ax.set_xlabel(t("r_ax_atom"))
+            ax.set_ylabel("E_i (eV)")
+            p.show(fig, bb)
+        p.tables.append(("per_atom_energy", [t("r_ax_atom"), "E_i (eV)"], [[i + 1, e] for i, e in enumerate(pe)]))
+
+
+def render_eos(p: StepPage, r: dict, step: dict) -> None:
+    p.cards([(t("r_c_v0"), f"{r['v0_a3']:.3f} Å³", t("r_c_per_atom_v", v=f"{r.get('v0_per_atom_a3', 0):.3f}"), BLUE),
+             (t("r_c_b"), f"{r['bulk_modulus_gpa']:.1f} GPa", t("r_c_bulk_modulus"), None),
+             ("B′", f"{r.get('b_prime', 0):.2f}", t("r_c_b_prime"), None),
+             (t("r_c_e0"), f"{r.get('e0_ev', 0):.5f} eV", "", None),
+             (t("r_c_eos_type"), str(r.get("eos_type", "")), t("r_c_points", n=len(r.get("volumes", []))), None)])
+    a, b = p.split(p.area, (3, 2))
+    bb = p.box(a, t("r_b_ev"))
+    fig = p.figure(bb, "eos", 6.2, 3.6)
+    if fig is not None:
+        ax = fig.add_subplot(111)
+        ax.plot(r["volumes"], r["energies"], "o", color=BLUE, label=t("r_lbl_mlip"))
+        if r.get("fit_volumes"):
+            ax.plot(r["fit_volumes"], r["fit_energies"], "-", color=BLUE, alpha=0.7, label=r.get("eos_type", "fit"))
+        ax.axvline(r["v0_a3"], ls=":", color=GREY)
+        ax.set_xlabel("V (Å³)")
+        ax.set_ylabel("E (eV)")
+        ax.legend(fontsize=8)
+        p.show(fig, bb)
+    bb = p.box(b, t("r_b_points"))
+    p.table(bb, "eos_points", ["V (Å³)", "E (eV)"], [[f"{v:.4f}", f"{e:.6f}"] for v, e in zip(r["volumes"], r["energies"])], [110, 120], 14)
+
+
+def render_elastic(p: StepPage, r: dict, step: dict) -> None:
+    stable = bool(r.get("born_stable"))
+    stxt, scol = _yes(stable, "r_stable", "r_unstable")
+    if r.get("dimension") == "2D":
+        p.cards([("C11", f"{r.get('c11_n_m', 0):.2f} N/m", "", BLUE), ("C22", f"{r.get('c22_n_m', 0):.2f} N/m", "", None),
+                 ("C12", f"{r.get('c12_n_m', 0):.2f} N/m", "", None), ("C66", f"{r.get('c66_n_m', 0):.2f} N/m", "", None),
+                 (t("r_c_young2d"), f"{_fmt(r.get('young_x_n_m'))} / {_fmt(r.get('young_y_n_m'))}", "x / y (N/m)", None),
+                 (t("r_c_born"), stxt, "C11>0, C66>0, C11·C22>C12²", scol)])
+        M, labels, unit = r["c2d_n_m"], r.get("labels", ["xx", "yy", "xy"]), "N/m"
+    else:
+        p.cards([("K (Hill)", f"{r.get('k_hill_gpa', r.get('k_voigt_gpa', 0)):.1f} GPa", t("r_c_bulk_modulus"), BLUE),
+                 ("G (Hill)", f"{r.get('g_hill_gpa', r.get('g_voigt_gpa', 0)):.1f} GPa", t("r_c_shear_modulus"), None),
+                 (t("r_c_young"), f"{_fmt(r.get('young_gpa'))} GPa", "", None), (t("r_c_poisson"), _fmt(r.get("poisson")), "ν", None),
+                 (t("r_c_pugh"), _fmt(r.get("pugh_ratio")), t("r_c_pugh_sub"), None), (t("r_c_born"), stxt, t("r_c_born_sub"), scol)])
+        M, labels, unit = r["c_gpa"], ["xx", "yy", "zz", "yz", "xz", "xy"], "GPa"
+    a, b = p.split(p.area, (3, 2))
+    bb = p.box(a, f"Cij ({unit})")
+    g = tk.Frame(bb, bg=C["card"])
+    g.pack(anchor="w")
+    vmax = max(abs(x) for row in M for x in row) or 1.0
+    for j, lb in enumerate(labels):
+        tk.Label(g, text=lb, font=(FONT, 9, "bold"), bg=C["card"], fg=C["muted"], width=7).grid(row=0, column=j + 1)
+        tk.Label(g, text=lb, font=(FONT, 9, "bold"), bg=C["card"], fg=C["muted"], width=4).grid(row=j + 1, column=0)
+    for i in range(len(M)):
+        for j in range(len(M)):
+            v = M[i][j]
+            v = 0.0 if abs(v) < 0.05 else v
+            f = abs(v) / vmax
+            shade = "#C7D7FB" if f > 0.6 else ("#DCE6FD" if f > 0.25 else ("#EEF3FE" if f > 0.05 else "#FFFFFF"))
+            tk.Label(g, text=f"{v:.1f}", font=(MONO, 9), bg=shade, width=7, relief="solid", bd=1).grid(row=i + 1, column=j + 1, padx=1, pady=1)
+    p.tables.append(("cij", [""] + labels, [[labels[i]] + list(M[i]) for i in range(len(M))]))
+
+    def _copy() -> None:
+        txt = "\n".join("\t".join(f"{x:.3f}" for x in row) for row in M)
+        p.clipboard_clear()
+        p.clipboard_append(txt)
+        p.window.flash(t("r_copied"))
+
+    button(bb, t("r_copy_matrix"), _copy, small=True).pack(anchor="w", pady=(8, 0))
+    if r.get("dimension") != "2D":
+        bb = p.box(b, t("r_b_vrh"))
+        p.table(bb, "vrh", ["", "Voigt", "Reuss", "Hill"],
+                [["K (GPa)", _fmt(r.get("k_voigt_gpa")), _fmt(r.get("k_reuss_gpa")), _fmt(r.get("k_hill_gpa"))],
+                 ["G (GPa)", _fmt(r.get("g_voigt_gpa")), _fmt(r.get("g_reuss_gpa")), _fmt(r.get("g_hill_gpa"))]], [90, 90, 90, 90], 2)
+        if r.get("eigenvalues_gpa"):
+            autowrap(label(bb, t("r_eigenvalues") + ": " + ", ".join(f"{e:.1f}" for e in r["eigenvalues_gpa"]), 9, color=C["muted"],
+                           wrap=420)).pack(fill="x", pady=(10, 0))
+    else:
+        bb = p.box(b, t("r_b_2d"))
+        p.kv(bb, [(t("r_c_poisson") + " (xy)", _fmt(r.get("poisson_xy")))])
+        p.note(bb, t("r_note_2d"))
+
+
+def render_phon(p: StepPage, r: dict, step: dict) -> None:
+    stable = bool(r.get("dynamically_stable"))
+    stxt, scol = _yes(stable, "r_stable", "r_unstable")
+    mf = r.get("min_freq_thz", 0.0)
+    mf = 0.0 if abs(mf) < 5e-4 else mf
+    sc = r.get("supercell", [1, 1, 1])
+    p.cards([(t("r_c_min_freq"), f"{mf:.3f} THz", t("r_c_min_freq_sub"), None), (t("r_c_dyn_stability"), stxt, t("r_c_no_imag") if stable else t("r_c_imag"), scol),
+             ("ZPE", f"{r.get('zpe_ev_per_cell', 0):.4f} eV", t("r_c_per_cell"), BLUE),
+             ("F (300 K)", f"{_fmt(r.get('f_300k_ev'))} eV", t("r_c_vib_free"), None),
+             ("Cv (300 K)", f"{(r.get('cv_300k_ev_k') or 0) * EV_K_TO_J_MOL_K:.1f} J/(mol·K)", t("r_c_supercell", s="×".join(map(str, sc))), None)])
+    f1 = p.tab(t("r_t_bands_dos"))
+    fig = p.figure(f1, "bands_dos", 9.6, 4.2)
+    if fig is not None:
+        gs = fig.add_gridspec(1, 4)
+        ax = fig.add_subplot(gs[0, :3])
+        x = r["band_x"]
+        for bnd in zip(*r["band_thz"]):
+            ax.plot(x, bnd, color=BLUE, lw=1)
+        for xs in r.get("band_special_x", []):
+            ax.axvline(xs, color=GREY, lw=0.5)
+        ax.axhline(0, color="black", lw=0.5)
+        ax.set_xticks(r.get("band_special_x", []))
+        ax.set_xticklabels([_lab(lb) for lb in r.get("band_labels", [])])
+        ax.set_xlim(x[0], x[-1])
+        ax.set_ylabel("ν (THz)")
+        ax2 = fig.add_subplot(gs[0, 3], sharey=ax)
+        ax2.fill_betweenx(r["dos_thz"], 0, r["dos"], color="#93B4F5")
+        ax2.set_xlabel("DOS")
+        ax2.tick_params(labelleft=False)
+        p.show(fig, f1)
+    f2 = p.tab(t("r_t_thermal"))
+    T = r.get("temperatures_k", [])
+    fig = p.figure(f2, "thermal", 9.6, 4.0)
+    if fig is not None and T:
+        ax = fig.add_subplot(131)
+        ax.plot(T, r["free_energy_ev"], color=BLUE)
+        ax.set_xlabel("T (K)")
+        ax.set_ylabel("F (eV)")
+        ax = fig.add_subplot(132)
+        ax.plot(T, [v * EV_K_TO_J_MOL_K for v in r["entropy_ev_k"]], color=ORANGE)
+        ax.set_xlabel("T (K)")
+        ax.set_ylabel("S (J/mol·K)")
+        ax = fig.add_subplot(133)
+        ax.plot(T, [v * EV_K_TO_J_MOL_K for v in r["cv_ev_k"]], color=GREEN)
+        ax.set_xlabel("T (K)")
+        ax.set_ylabel("Cv (J/mol·K)")
+        p.show(fig, f2)
+    nb = len(r["band_thz"][0]) if r.get("band_thz") else 0
+    p.tables.append(("bands", ["x"] + [f"branch_{i + 1}_THz" for i in range(nb)], [[x] + list(e) for x, e in zip(r.get("band_x", []), r.get("band_thz", []))]))
+    p.tables.append(("dos", ["nu_THz", "DOS"], [list(z) for z in zip(r.get("dos_thz", []), r.get("dos", []))]))
+    p.tables.append(("thermal", ["T_K", "F_eV", "S_eV_K", "Cv_eV_K"], [list(z) for z in zip(T, r.get("free_energy_ev", []), r.get("entropy_ev_k", []), r.get("cv_ev_k", []))]))
+
+
+def render_freq(p: StepPage, r: dict, step: dict, ts_expected: bool = False) -> None:
+    f = r.get("frequencies_cm1", [])
+    n_imag = int(r.get("n_imag", 0))
+    if ts_expected:
+        good = n_imag == 1
+        sub = t("r_c_ts_expect_ok") if good else t("r_c_ts_expect")
+    else:
+        good = n_imag == 0
+        sub = t("r_c_min_expect_ok") if good else t("r_c_min_expect")
+    imag = ", ".join(f"{abs(x):.0f}i" for x in r.get("imag_cm1", [])[:4])
+    p.cards([("ZPE", f"{r.get('zpe_ev', 0):.4f} eV", t("r_c_atoms_n", n=len(r.get("indices", []))), BLUE),
+             (t("r_c_n_imag"), str(n_imag) + (f"  ({imag} cm⁻¹)" if imag else ""), sub, OK_FG if good else C["warn_fg"]),
+             ("U_vib", f"{_fmt(r.get('u_vib_ev'))} eV", f"T = {_fmt(r.get('temperature_k'))} K", None),
+             ("S_vib", f"{(r.get('s_vib_ev_k') or 0) * 1000:.4f} meV/K", "", None),
+             ("F_vib", f"{_fmt(r.get('f_vib_ev'))} eV", "U − TS", None)])
+    a, b = p.split(p.area, (3, 2))
+    bb = p.box(a, t("r_b_modes"))
+    fig = p.figure(bb, "modes", 6.2, 3.4)
+    if fig is not None:
+        ax = fig.add_subplot(111)
+        ax.bar(range(1, len(f) + 1), f, color=[RED if v < 0 else BLUE for v in f])
+        ax.axhline(0, color="black", lw=0.5)
+        ax.set_xlabel(t("r_ax_mode"))
+        ax.set_ylabel("ν (cm⁻¹)  " + t("r_ax_imag_neg"))
+        p.show(fig, bb)
+    bb = p.box(b, t("r_b_mode_table"))
+    p.table(bb, "modes", [t("r_ax_mode"), "ν (cm⁻¹)", "meV"], [[i + 1, f"{v:.1f}" + ("i" if v < 0 else ""), f"{abs(v) / 8.0655:.2f}"] for i, v in enumerate(f)],
+            [60, 100, 80], 14, tags=["bad" if v < 0 else "" for v in f])
+
+
+def render_ir(p: StepPage, r: dict, step: dict) -> None:
+    f, I = r.get("frequencies_cm1", []), r.get("intensities", [])
+    k = max(range(len(I)), key=lambda i: I[i]) if I else None
+    p.cards([(t("r_c_modes"), str(len(f)), "", None),
+             (t("r_c_strongest"), f"{f[k]:.0f} cm⁻¹" if k is not None else "—", f"I = {I[k]:.3g} {r.get('intensity_unit', '')}" if k is not None else "", BLUE),
+             (t("r_c_width"), f"{_fmt(r.get('width_cm1'))} cm⁻¹", "Lorentz", None)])
+    a, b = p.split(p.area, (3, 2))
+    bb = p.box(a, t("r_b_spectrum"))
+    fig = p.figure(bb, "ir_spectrum", 6.2, 3.4)
+    if fig is not None:
+        ax = fig.add_subplot(111)
+        ax.plot(r["spectrum_x"], r["spectrum_y"], color=BLUE)
+        ax.set_xlabel("ν (cm⁻¹)")
+        ax.set_ylabel(r.get("intensity_unit", "I"))
+        ax.invert_xaxis()
+        p.show(fig, bb)
+    bb = p.box(b, t("r_b_mode_table"))
+    p.table(bb, "ir_modes", [t("r_ax_mode"), "ν (cm⁻¹)", "I"], [[i + 1, f"{v:.1f}", f"{w:.4g}"] for i, (v, w) in enumerate(zip(f, I))], [60, 100, 100], 14)
+    p.tables.append(("ir_spectrum", ["nu_cm1", "I"], [list(z) for z in zip(r.get("spectrum_x", []), r.get("spectrum_y", []))]))
+
+
+def render_neb(p: StepPage, r: dict, step: dict) -> None:
+    ts = r.get("ts_check") or {}
+    conv = bool(r.get("converged"))
+    ctext, ccol = _yes(conv, "r_converged", "r_not_converged")
+    n_imag = ts.get("n_imag")
+    tsv = (t("r_c_imag_n", n=n_imag), OK_FG if n_imag == 1 else C["warn_fg"]) if n_imag is not None else ("—", None)
+    p.cards([(t("r_c_ea_fwd"), f"{r['barrier_forward_ev']:.3f} eV", "IS → TS", BLUE),
+             (t("r_c_ea_back"), f"{r.get('barrier_backward_ev', 0):.3f} eV", "FS → TS", None),
+             (t("r_c_de"), f"{r['reaction_energy_ev']:+.3f} eV", "FS − IS", None),
+             (t("r_c_ts_image"), f"{r.get('ts_image', '—')} / {len(r.get('energies_ev', [])) - 1}", t("r_c_highest"), None),
+             (t("r_c_ts_check"), tsv[0], t("r_c_ts_expect"), tsv[1]),
+             (t("r_c_convergence"), ctext, str(r.get("method", "")), ccol)])
+    a, b = p.split(p.area, (3, 2))
+    bb = p.box(a, t("r_b_profile"))
+    fig = p.figure(bb, "neb_profile", 6.2, 3.6)
+    if fig is not None:
+        ax = fig.add_subplot(111)
+        if r.get("path_a"):
+            if r.get("fit_path_a"):
+                ax.plot(r["fit_path_a"], r["fit_energy_ev"], "-", color=BLUE)
+            ax.plot(r["path_a"], r["energies_ev"], "o", color=BLUE)
+            ti = r.get("ts_image")
+            if ti is not None and ti < len(r["path_a"]):
+                ax.plot([r["path_a"][ti]], [r["energies_ev"][ti]], "o", ms=10, mfc="none", mec=RED, mew=2)
+            ax.set_xlabel(t("r_ax_reaction"))
+        else:
+            ax.plot(range(len(r["energies_ev"])), r["energies_ev"], "o-", color=BLUE)
+            ax.set_xlabel(t("r_ax_image"))
+        ax.axhline(0, color=GREY, lw=0.6)
+        ax.set_ylabel("E − E(IS) (eV)")
+        p.show(fig, bb)
+    bb = p.box(b, t("r_b_images"))
+    path = r.get("path_a") or list(range(len(r["energies_ev"])))
+    rows = [[f"{i}" + (" (TS)" if i == r.get("ts_image") else ""), f"{s:.3f}", f"{e:.4f}"] for i, (s, e) in enumerate(zip(path, r["energies_ev"]))]
+    p.table(bb, "neb_images", [t("r_ax_image"), t("r_col_path"), "E (eV)"], rows, [90, 90, 90], 12,
+            tags=["best" if i == r.get("ts_image") else "" for i in range(len(rows))])
+    p.note(bb, t("ss_note_mlip_barrier"), warn=True)
+
+
+def render_ts(p: StepPage, r: dict, step: dict) -> None:
+    ts = r.get("ts_check") or {}
+    conv = bool(r.get("converged"))
+    ctext, ccol = _yes(conv, "r_converged", "r_not_converged")
+    n_imag = ts.get("n_imag")
+    imag = ", ".join(f"{abs(x):.0f}i" for x in ts.get("imag_cm1", [])[:3])
+    p.cards([(t("r_c_energy"), f"{r.get('energy_ev', 0):.5f} eV", "", BLUE),
+             (t("r_c_fmax"), f"{r.get('fmax_ev_a', 0):.4f} eV/Å", ctext, ccol),
+             (t("r_c_curvature"), _fmt(r.get("curvature")), t("r_c_curv_sub"), None),
+             (t("r_c_initial_mode"), str(r.get("initial_mode", "—")), "", None),
+             (t("r_c_ts_check"), t("r_c_imag_n", n=n_imag) if n_imag is not None else "—", imag + (" cm⁻¹" if imag else ""),
+              OK_FG if n_imag == 1 else C["warn_fg"])])
+    bb = p.box(p.area, t("r_b_result"), expand=False)
+    p.kv(bb, [(k, _fmt(v)) for k, v in r.items() if not isinstance(v, (dict, list)) and k != "extras"])
+    p.note(bb, t("r_note_ts"))
+
+
+def render_ads(p: StepPage, r: dict, step: dict) -> None:
+    best = str(r.get("best_site", ""))
+    name, _, nb = best.partition(" ")
+    ref = str(r.get("reference", "")).replace("1·", "").replace(" - ", " − ")
+    p.cards([(t("r_c_best_site"), name, nb.strip("()"), BLUE),
+             ("E_ads", f"{r.get('best_e_ads_ev', 0):.3f} eV", t("r_c_at_best"), None),
+             (t("r_c_sites_tried"), str(r.get("n_sites", 0)), "", None),
+             (t("r_c_reference", a=r.get("adsorbate", "")), ref, f"E_ref = {_fmt(r.get('e_ref_ev'))} eV", None),
+             (t("r_c_slab"), f"{r.get('slab_natoms', '—')} {t('ui_atoms')}", f"E = {_fmt(r.get('e_slab_ev'))} eV", None)])
+    a, b = p.split(p.area, (3, 2))
+    sites = r.get("sites", [])
+    bb = p.box(a, t("r_b_sites"))
+    rows = [[s["site"], f"{s['e_ads_ev']:.3f}", f"{s.get('height_a', 0):.2f}", f"{s.get('lateral_shift_a', 0):.2f}",
+             "✓" if s.get("converged") else "⚠"] for s in sites]
+    tags = ["warn" if s.get("lateral_shift_a", 0) > 1.0 else ("best" if s["site"] == best else "") for s in sites]
+    p.table(bb, "sites", [t("ss_ads_site"), "E_ads (eV)", t("r_col_height"), t("r_col_shift"), t("r_col_conv")], rows, [170, 80, 95, 110, 80], 12, tags)
+    p.note(bb, t("r_note_shift"))
+    bb = p.box(b, t("r_b_compare"))
+    fig = p.figure(bb, "sites", 4.6, 3.4)
+    if fig is not None and sites:
+        ax = fig.add_subplot(111)
+        names = [s["site"].split(" ")[0] for s in sites][::-1]
+        ax.barh(names, [s["e_ads_ev"] for s in sites][::-1], color=[ORANGE if s.get("lateral_shift_a", 0) > 1.0 else BLUE for s in sites][::-1])
+        ax.axvline(0, color="black", lw=0.5)
+        ax.set_xlabel("E_ads (eV)")
+        p.show(fig, bb)
+
+
+def render_surf(p: StepPage, r: dict, step: dict) -> None:
+    p.cards([("γ", f"{r.get('gamma_j_m2', 0):.3f} J/m²", f"{r.get('gamma_ev_a2', 0):.5f} eV/Å²", BLUE),
+             (t("r_c_area"), f"{r.get('area_a2', 0):.3f} Å²", "", None),
+             (t("r_c_slab"), f"{r.get('slab_natoms', '—')} {t('ui_atoms')}", f"E = {_fmt(r.get('e_slab_ev'))} eV", None),
+             (t("r_c_bulk_units"), _fmt(r.get("n_bulk_units")), f"E_bulk/atom = {_fmt(r.get('e_bulk_per_atom_ev'))} eV", None)])
+    bb = p.box(p.area, t("r_b_formula"), expand=False)
+    label(bb, "γ = (E_slab − n · E_bulk/atom) / (2A)", 11, True).pack(anchor="w")
+    p.note(bb, t("r_note_surf"))
+
+
+def render_vac(p: StepPage, r: dict, step: dict) -> None:
+    p.cards([(t("r_c_vac_e"), f"{r.get('e_vacancy_ev', 0):.3f} eV", f"{r.get('removed_element', '')} {r.get('removed_index', '')}", BLUE),
+             ("μ", f"{_fmt(r.get('mu_ev'))} eV", str(r.get("mu_source", "")), None),
+             (t("r_c_host"), f"{r.get('host_natoms', '—')} {t('ui_atoms')}", "", None),
+             (t("r_c_perfect"), f"{_fmt(r.get('e_perfect_ev'))} eV", t("r_c_defect", v=_fmt(r.get("e_defect_ev"))), None)])
+    bb = p.box(p.area, t("r_b_formula"), expand=False)
+    label(bb, "E_vac = E(defect) − E(perfect) + μ", 11, True).pack(anchor="w")
+    p.note(bb, t("r_note_vac"))
+
+
+def render_md(p: StepPage, r: dict, step: dict) -> None:
+    sid = step["id"]
+    items = [(t("r_c_avg", q="T"), f"{r.get('avg_temperature_k', 0):.1f} K", f"σ = {r.get('std_temperature_k', 0):.1f} K", BLUE),
+             (t("r_c_avg", q="E_pot"), f"{r.get('avg_epot_ev_atom', 0):.4f}", f"eV/{t('r_atom_short')} · {r.get('thermostat', '')}", None)]
+    if sid == "nve" and r.get("energy_drift_ev_atom_ps") is not None:
+        items.append((t("r_c_drift"), f"{r['energy_drift_ev_atom_ps']:.2e}", "eV/atom/ps", None))
+    if r.get("avg_volume_a3") is not None:
+        items.append((t("r_c_avg", q="V"), f"{r['avg_volume_a3']:.2f} Å³", f"ρ = {_fmt(r.get('avg_density_g_cm3'))} g/cm³", None))
+    if r.get("avg_pressure_bar") is not None:
+        items.append((t("r_c_avg", q="P"), f"{r['avg_pressure_bar']:.0f} bar", "", None))
+    msd = r.get("msd") or {}
+    if msd.get("D_cm2_s") is not None:
+        items.append(("D (MSD)", f"{msd['D_cm2_s']:.2e}", "cm²/s", None))
+    items.append((t("r_c_md_steps"), str(r.get("steps", "—")), t("r_c_atoms_n", n=r.get("natoms", "—")), None))
+    p.cards(items[:6])
+    s = r.get("series") or {}
+    if s:
+        f1 = p.tab(t("r_t_t_e"))
+        fig = p.figure(f1, "md_t_e", 9.6, 3.8)
+        if fig is not None:
+            ax = fig.add_subplot(121)
+            ax.plot(s["time_fs"], s["temperature_k"], lw=1, color=ORANGE)
+            ax.set_xlabel("t (fs)")
+            ax.set_ylabel("T (K)")
+            ax = fig.add_subplot(122)
+            ax.plot(s["time_fs"], s["epot_ev_atom"], lw=1, color=BLUE, label="E_pot")
+            if sid == "nve":
+                ax.plot(s["time_fs"], s["etot_ev_atom"], lw=1, color=GREEN, label="E_tot")
+                ax.legend(fontsize=8)
+            ax.set_xlabel("t (fs)")
+            ax.set_ylabel("eV/atom")
+            p.show(fig, f1)
+        f2 = p.tab(t("r_t_v_p"))
+        fig = p.figure(f2, "md_v_p", 9.6, 3.8)
+        if fig is not None:
+            ax = fig.add_subplot(121)
+            ax.plot(s["time_fs"], s.get("volume_a3", []), lw=1, color=ORANGE)
+            ax.set_xlabel("t (fs)")
+            ax.set_ylabel("V (Å³)")
+            ax = fig.add_subplot(122)
+            ax.plot(s["time_fs"], s.get("pressure_bar", []), lw=1, color=BLUE)
+            ax.set_xlabel("t (fs)")
+            ax.set_ylabel("P (bar)")
+            p.show(fig, f2)
+        keys = [k for k in ("time_fs", "temperature_k", "epot_ev_atom", "etot_ev_atom", "volume_a3", "pressure_bar") if k in s]
+        p.tables.append(("md_series", keys, [list(z) for z in zip(*[s[k] for k in keys])]))
+    if msd and msd.get("msd_a2"):
+        f3 = p.tab("MSD")
+        fig = p.figure(f3, "msd", 9.6, 3.8)
+        if fig is not None:
+            ax = fig.add_subplot(111)
+            ax.plot(msd["lag_fs"], msd["msd_a2"], color="black", label=t("r_lbl_all"))
+            for el, rec in (msd.get("per_element") or {}).items():
+                d = rec.get("D_cm2_s")
+                ax.plot(msd["lag_fs"], rec["msd_a2"], lw=1, label=f"{el}" + (f" (D = {d:.2e})" if d is not None else ""))
+            ax.set_xlabel("lag (fs)")
+            ax.set_ylabel("MSD (Å²)")
+            ax.legend(fontsize=8)
+            p.show(fig, f3)
+        cols = ["lag_fs", "msd_all_A2"] + [f"msd_{el}_A2" for el in (msd.get("per_element") or {})]
+        data = [msd["lag_fs"], msd["msd_a2"]] + [rec["msd_a2"] for rec in (msd.get("per_element") or {}).values()]
+        p.tables.append(("msd", cols, [list(z) for z in zip(*data)]))
+    rdf = r.get("rdf") or {}
+    if rdf.get("g_total"):
+        f4 = p.tab("RDF")
+        fig = p.figure(f4, "rdf", 9.6, 3.8)
+        if fig is not None:
+            ax = fig.add_subplot(111)
+            ax.plot(rdf["r_a"], rdf["g_total"], color="black", label=t("r_lbl_total"))
+            for pair, gp in (rdf.get("partials") or {}).items():
+                ax.plot(rdf["r_a"], gp, lw=1, label=pair)
+            ax.set_xlabel("r (Å)")
+            ax.set_ylabel("g(r)")
+            ax.legend(fontsize=8)
+            p.show(fig, f4)
+        cols = ["r_A", "g_total"] + [f"g_{k}" for k in (rdf.get("partials") or {})]
+        data = [rdf["r_a"], rdf["g_total"]] + list((rdf.get("partials") or {}).values())
+        p.tables.append(("rdf", cols, [list(z) for z in zip(*data)]))
+    for key in ("msd", "rdf"):
+        if (r.get(key) or {}).get("error"):
+            p.note(p, f"{key.upper()}: {r[key]['error']}", warn=True)
+
+
+def render_generic(p: StepPage, r: dict, step: dict) -> None:
+    bb = p.box(p.area, t("r_b_result"), expand=False)
+    p.kv(bb, [(k, _fmt(v)) for k, v in r.items() if not isinstance(v, dict) and k != "extras"])
+
+
+RENDERERS: dict[str, Callable] = {"opt": render_opt, "cell": render_opt, "sp": render_sp, "eos": render_eos, "elastic": render_elastic,
+                                  "phon": render_phon, "freq": render_freq, "ir": render_ir, "neb": render_neb, "ts": render_ts,
+                                  "ads": render_ads, "surf": render_surf, "vac": render_vac, "nve": render_md, "nvt": render_md,
+                                  "npt": render_md}
+
+
+def render_extras(p: StepPage, parent: tk.Frame, ex: dict) -> None:
+    """Model-specific outputs saved with the step (magnetic moments, dipole/charges, uncertainty)."""
+    if ex.get("error"):
+        p.note(parent, ex["error"], warn=True)
+    syms = ex.get("symbols") or []
+    if ex.get("magmoms"):
+        m = ex["magmoms"]
+        mean = sum(m) / len(m)
+        p.cards([(t("r_c_total_mag"), f"{ex.get('total_magmom', sum(m)):.2f} μB", t("r_c_atoms_n", n=len(m)), BLUE),
+                 (t("r_c_mean"), f"{mean:.3f} μB/{t('r_atom_short')}", "", None),
+                 (t("r_c_max"), f"{max(m):.3f} μB", t("r_c_atom", n=m.index(max(m)) + 1), None),
+                 (t("r_c_min"), f"{min(m):.3f} μB", t("r_c_atom", n=m.index(min(m)) + 1), None)], parent)
+        a, b = p.split(parent, (2, 3))
+        bb = p.box(a, t("r_b_magmoms"))
+        p.table(bb, "magmoms", [t("r_ax_atom"), "m (μB)"], [[f"{i + 1}  {syms[i] if i < len(syms) else ''}", f"{v:.3f}"] for i, v in enumerate(m)], [120, 100], 14)
+        bb = p.box(b, t("r_b_distribution"))
+        fig = p.figure(bb, "magmoms", 5.6, 3.4)
+        if fig is not None:
+            ax = fig.add_subplot(111)
+            low = [v < mean - 0.05 * max(1.0, abs(mean)) for v in m]
+            ax.bar(range(1, len(m) + 1), m, color=[RED if x else BLUE for x in low])
+            ax.set_xlabel(t("r_ax_atom"))
+            ax.set_ylabel("m (μB)")
+            _int_ticks(ax)
+            ax.set_title(t("r_mag_red"), fontsize=8)
+            p.show(fig, bb)
+    if ex.get("dipole_eA") is not None or ex.get("charges"):
+        bb = p.box(parent, t("r_b_dipole"), expand=False)
+        if ex.get("dipole_eA") is not None:
+            d = ex["dipole_eA"]
+            p.kv(bb, [("μ (e·Å)", ", ".join(f"{x:.4f}" for x in d)), ("|μ| (D)", _fmt(ex.get("dipole_debye")))])
+        if ex.get("charges"):
+            q = ex["charges"]
+            p.table(bb, "charges", [t("r_ax_atom"), "q (e)"], [[f"{i + 1}  {syms[i] if i < len(syms) else ''}", f"{v:.4f}"] for i, v in enumerate(q)], [120, 100], 10)
+        if ex.get("fukui_functions"):
+            label(bb, "Fukui: " + _fmt(ex["fukui_functions"]), 9, color=C["muted"], wrap=700).pack(fill="x", pady=(6, 0))
+        if ex.get("polarizability"):
+            label(bb, t("out_polarizability") + ": " + _fmt(ex["polarizability"]), 9, color=C["muted"], wrap=700).pack(fill="x")
+    unc = ex.get("force_error_est_ev_a") or ex.get("committee_force_std_per_atom")
+    if unc:
+        conf = bool(ex.get("force_error_est_ev_a"))
+        thr = 0.1
+        p.cards([(t("r_c_unc_max"), f"{max(unc):.3f} eV/Å", t("r_c_unc_conf") if conf else t("r_c_unc_committee"), BLUE),
+                 (t("r_c_unc_mean"), f"{sum(unc) / len(unc):.3f} eV/Å", "", None),
+                 (t("r_c_unc_over"), str(sum(1 for u in unc if u > thr)), t("r_c_unc_thr", v=thr), C["warn_fg"] if max(unc) > thr else OK_FG)]
+                + ([(t("r_c_unc_e"), f"{ex['committee_energy_std_ev']:.4f} eV", "σ(E)", None)] if ex.get("committee_energy_std_ev") is not None else []),
+                parent)
+        bb = p.box(parent, t("r_b_uncertainty"))
+        fig = p.figure(bb, "uncertainty", 8.0, 3.2)
+        if fig is not None:
+            ax = fig.add_subplot(111)
+            ax.bar(range(1, len(unc) + 1), unc, color=[ORANGE if u > thr else BLUE for u in unc])
+            ax.axhline(thr, color=RED, ls="--", lw=0.8)
+            _int_ticks(ax)
+            ax.set_xlabel(t("r_ax_atom"))
+            ax.set_ylabel("eV/Å")
+            p.show(fig, bb)
+        p.tables.append(("uncertainty", [t("r_ax_atom"), "eV/Å"], [[i + 1, u] for i, u in enumerate(unc)]))
+    if ex.get("committee_error"):
+        p.note(parent, ex["committee_error"], warn=True)
+
+
+class WorkflowResultsWindow(tk.Toplevel):
+    def __init__(self, master: tk.Misc, data: dict, on_load_structure: Callable[[str], Any] | None = None) -> None:
+        super().__init__(master)
+        self.data = data
+        self.on_load_structure = on_load_structure
+        self.canvas = None
+        self.page: StepPage | None = None
+        apply_style(self)
+        self.configure(bg=C["bg"])
+        sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
+        self.geometry(f"{min(1400, sw - 40)}x{min(880, sh - 80)}+30+30")
+        self.minsize(1000, 600)
+        self._index: dict[str, tuple[int, int | None]] = {}
+        i18n.add_listener(self._on_language)
+        self.protocol("WM_DELETE_WINDOW", self.close)
+        self._build()
+
+    def close(self) -> None:
+        i18n.remove_listener(self._on_language)
+        self.destroy()
+
+    def _on_language(self, _lang: str) -> None:
+        try:
+            sel = self.tree.selection()
+            for ch in self.winfo_children():
+                ch.destroy()
+            self._build(sel[0] if sel else None)
+        except tk.TclError:
+            pass
+
+    def _build(self, select: str | None = None) -> None:
+        d = self.data
+        self.title(t("r_title"))
+        counts = d.get("counts", {})
+        sub = (f"{d.get('model_family')} / {d.get('model_variant')} · " +
+               t("r_finished", ok=counts.get("ok", 0), failed=counts.get("failed", 0), skipped=counts.get("skipped", 0)) +
+               f" · {d.get('time_s', '')} s")
+        head = window_header(self, t("r_title"), sub)
+        head.pack(fill="x")
+        button(head, t("r_open_folder"), lambda: open_folder(str(d.get("output_dir", ""))), small=True).pack(side="right", padx=10)
+        self.msg = tk.Label(head, text="", font=(FONT, 9), bg="#FFFFFF", fg=OK_FG)
+        self.msg.pack(side="right", padx=6)
+        body = tk.Frame(self, bg=C["bg"])
+        body.pack(fill="both", expand=True)
+        body.columnconfigure(1, weight=1)
+        body.rowconfigure(0, weight=1)
+        left = tk.Frame(body, bg="#FFFFFF", highlightbackground=C["line"], highlightthickness=1)
+        left.grid(row=0, column=0, sticky="ns", padx=(10, 6), pady=10)
+        cols = ("status", "time")
+        self.tree = ttk.Treeview(left, columns=cols, show="tree headings", selectmode="browse", style="Kit.Treeview")
+        self.tree.heading("#0", text=t("r_col_step"))
+        self.tree.heading("status", text=t("r_col_status"))
+        self.tree.heading("time", text=t("r_col_time"))
+        self.tree.column("#0", width=230)
+        self.tree.column("status", width=74, stretch=False)
+        self.tree.column("time", width=58, stretch=False, anchor="e")
+        self.tree.tag_configure("failed", foreground=RED)
+        self.tree.tag_configure("skipped", foreground=GREY)
+        self.tree.tag_configure("struct", font=(FONT, 9, "bold"))
+        self.tree.pack(fill="both", expand=True, padx=4, pady=4)
+        self.tree.bind("<<TreeviewSelect>>", lambda _e: self._show())
+        first = None
+        for si, s in enumerate(d.get("structures", [])):
+            sid = f"s{si}"
+            self.tree.insert("", "end", iid=sid, text=f"{s.get('name')} ({s.get('formula')})", open=True, tags=("struct",))
+            self._index[sid] = (si, None)
+            for ri, r in enumerate(s.get("steps", [])):
+                rid = f"s{si}_{ri}"
+                auto = f" · {t('ui_auto_short')}" if r.get("auto") else ""
+                self.tree.insert(sid, "end", iid=rid, text=f"{ri + 1}. {t('calc_' + r['id'])}{auto}",
+                                 values=(t("r_status_" + r["status"]), f"{r.get('time_s', 0):.0f} s"), tags=(r["status"],))
+                self._index[rid] = (si, ri)
+                if first is None and r["status"] == "ok":
+                    first = rid
+        self.right = tk.Frame(body, bg=C["bg"])
+        self.right.grid(row=0, column=1, sticky="nsew", padx=(0, 10), pady=10)
+        self.right.rowconfigure(1, weight=1)
+        self.right.columnconfigure(0, weight=1)
+        self.page_head = tk.Frame(self.right, bg=C["bg"])
+        self.page_head.grid(row=0, column=0, sticky="ew")
+        self.page_holder = tk.Frame(self.right, bg=C["bg"])
+        self.page_holder.grid(row=1, column=0, sticky="nsew")
+        foot = tk.Frame(self.right, bg="#FFFFFF", highlightbackground=C["line"], highlightthickness=1)
+        foot.grid(row=2, column=0, sticky="ew", pady=(8, 0))
+        self.btn_load = button(foot, t("r_load_structure"), self._load, small=True)
+        self.btn_load.pack(side="left", padx=(10, 0), pady=8)
+        self.btn_csv = button(foot, t("r_export_csv"), self._export_csv, small=True)
+        self.btn_csv.pack(side="left", padx=(8, 0), pady=8)
+        self.btn_fig = button(foot, t("r_export_fig"), self._export_fig, small=True)
+        self.btn_fig.pack(side="left", padx=(8, 0), pady=8)
+        self.btn_folder = button(foot, t("r_open_step_folder"), self._open_step_folder, small=True)
+        self.btn_folder.pack(side="left", padx=(8, 0), pady=8)
+        target = select if select and self.tree.exists(select) else (first or ("s0" if self.tree.exists("s0") else None))
+        if target:
+            self.tree.selection_set(target)
+            self.tree.see(target)
+            self._show()
+
+    def flash(self, text: str) -> None:
+        try:
+            self.msg.configure(text=text)
+            self.after(2500, lambda: self.msg.winfo_exists() and self.msg.configure(text=""))
+        except tk.TclError:
+            pass
+
+    # ------------------------------------------------------------------
+    def _current(self) -> tuple[dict, dict | None]:
+        sel = self.tree.selection()
+        if not sel:
+            return {}, None
+        si, ri = self._index[sel[0]]
+        s = self.data["structures"][si]
+        return s, (s["steps"][ri] if ri is not None else None)
+
+    def _structure_file(self) -> str | None:
+        s, r = self._current()
+        if r is not None:
+            files = r.get("files", [])
+            for pref in ("best_adsorption", "transition_state", "relaxed", "optimized", "vacancy", "slab", "_last_frame", "structure"):
+                f = next((f for f in files if pref in Path(f).name and f.endswith(".extxyz")), None)
+                if f:
+                    return f
+            f = next((f for f in files if f.endswith((".extxyz", ".cif")) and "trajectory" not in f and "neb_images" not in f), None)
+            if f:
+                return f
+            return None
+        return s.get("final_structure")
+
+    def _load(self) -> None:
+        path = self._structure_file()
+        if path and self.on_load_structure:
+            self.on_load_structure(path)
+            self.flash(t("r_loaded"))
+
+    def _open_step_folder(self) -> None:
+        s, r = self._current()
+        files = (r or {}).get("files") or []
+        if files:
+            open_folder(str(Path(files[0]).parent))
+        elif s.get("final_structure"):
+            open_folder(str(Path(s["final_structure"]).parent))
+        else:
+            open_folder(str(self.data.get("output_dir", "")))
+
+    def _export_csv(self) -> None:
+        if self.page is None or not self.page.tables:
+            return
+        s, r = self._current()
+        stem = f"{s.get('name', 'result')}_{r['id'] if r else 'summary'}"
+        path = filedialog.asksaveasfilename(parent=self, defaultextension=".csv", initialfile=f"{stem}.csv",
+                                            initialdir=str(self.data.get("output_dir", "")), filetypes=[("CSV", "*.csv")])
+        if not path:
+            return
+        written = self.write_csv(path)
+        self.flash(t("r_saved_n", n=len(written)))
+
+    def write_csv(self, path: str) -> list[str]:
+        """Write the page's tables: the first to ``path``, the others next to it with their name appended."""
+        base = Path(path)
+        out = []
+        for k, (name, cols, rows) in enumerate(self.page.tables if self.page else []):
+            target = base if k == 0 else base.with_name(f"{base.stem}_{name}{base.suffix or '.csv'}")
+            with open(target, "w", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh)
+                w.writerow(cols)
+                w.writerows(rows)
+            out.append(str(target))
+        return out
+
+    def _export_fig(self) -> None:
+        if self.page is None or not self.page.figures:
+            return
+        fig_name, fig = self._visible_figure()
+        s, r = self._current()
+        stem = f"{s.get('name', 'result')}_{fig_name}"
+        path = filedialog.asksaveasfilename(parent=self, defaultextension=".png", initialfile=f"{stem}.png",
+                                            initialdir=str(self.data.get("output_dir", "")),
+                                            filetypes=[("PNG", "*.png"), ("SVG", "*.svg"), ("PDF", "*.pdf")])
+        if path:
+            fig.savefig(path, dpi=200, bbox_inches="tight")
+            self.flash(t("r_saved_n", n=1))
+
+    def _visible_figure(self):
+        p = self.page
+        if p.nb is not None:
+            try:
+                tab = p.nb.nametowidget(p.nb.select())
+                for name, fig in p.figures:
+                    w = fig.canvas.get_tk_widget() if hasattr(fig.canvas, "get_tk_widget") else None
+                    if w is not None and str(w).startswith(str(tab)):
+                        return name, fig
+            except (tk.TclError, KeyError):
+                pass
+        return p.figures[0]
+
+    # ------------------------------------------------------------------
+    def _show(self) -> None:
+        s, r = self._current()
+        for ch in self.page_head.winfo_children():
+            ch.destroy()
+        for ch in self.page_holder.winfo_children():
+            ch.destroy()
+        self.canvas = None
+        page = StepPage(self.page_holder, self)
+        page.pack(fill="both", expand=True)
+        self.page = page
+        if r is None:
+            self._overview(page, s)
+        else:
+            self._step(page, s, r)
+        has_struct = bool(self._structure_file())
+        self.btn_load.configure(state="normal" if has_struct and self.on_load_structure else "disabled")
+        self.btn_csv.configure(state="normal" if page.tables else "disabled")
+        self.btn_fig.configure(state="normal" if page.figures else "disabled")
+
+    def _overview(self, page: StepPage, s: dict) -> None:
+        label(self.page_head, f"{s.get('name')} · {s.get('formula')}", 13, True, bg=C["bg"]).pack(side="left")
+        label(self.page_head, f"   {s.get('natoms')} {t('ui_atoms')} · {t('kind_' + s.get('kind', 'bulk'))}", 10, color=C["muted"], bg=C["bg"]).pack(side="left")
+        steps = s.get("steps", [])
+        n = {k: sum(1 for x in steps if x["status"] == k) for k in ("ok", "failed", "skipped")}
+        page.cards([(t("r_status_ok"), str(n["ok"]), "", OK_FG), (t("r_status_failed"), str(n["failed"]), "", RED if n["failed"] else None),
+                    (t("r_status_skipped"), str(n["skipped"]), "", None),
+                    (t("r_c_total_time"), f"{sum(x.get('time_s', 0) for x in steps):.0f} s", "", None)])
+        bb = page.box(page, t("r_b_summary"))
+        rows = [[f"{i + 1}. {t('calc_' + x['id'])}", t("r_status_" + x["status"]), x.get("headline") or x.get("error") or ""] for i, x in enumerate(steps)]
+        page.table(bb, "summary", [t("r_col_step"), t("r_col_status"), t("r_col_headline")], rows, [220, 80, 560], 16,
+                   tags=["bad" if x["status"] == "failed" else ("warn" if x["status"] == "skipped" else "") for x in steps])
+        if s.get("final_structure"):
+            page.note(bb, t("r_final_structure", path=s["final_structure"]))
+
+    def _step(self, page: StepPage, s: dict, r: dict) -> None:
+        status = r["status"]
+        label(self.page_head, t("calc_" + r["id"]), 13, True, bg=C["bg"]).pack(side="left")
+        st_map = {"ok": "ok", "failed": "warn", "skipped": "no"}
+        badge(self.page_head, st_map.get(status, "no"), t("r_status_" + status)).pack(side="left", padx=8)
+        label(self.page_head, f"{r.get('time_s', 0):.1f} s · {t('kind_' + r['kind']) if r.get('kind') else ''}", 9, color=C["muted"],
+              bg=C["bg"]).pack(side="left")
+        if r.get("headline"):
+            label(self.page_head, "   " + r["headline"], 9, bg=C["bg"]).pack(side="left")
+        if status != "ok":
+            page.note(page, r.get("error") or t("r_status_" + status), warn=status == "failed")
+            return
+        for w in r.get("warnings", []):
+            page.note(page, "⚠ " + w, warn=True)
+        tk.Frame(page, height=6, bg=C["bg"]).pack()
+        res = r.get("results") or {}
+        ex = res.get("extras") or {}
+        files = r.get("files") or []
+        render = RENDERERS.get(r["id"], render_generic)
+        try:
+            if r["id"] == "freq" and self._after_ts(s, r):
+                render_freq(page, res, r, ts_expected=True)
+            else:
+                render(page, res, r)
+        except Exception as exc:  # a broken page must not break the window
+            page.note(page, f"{t('r_no_plot')} ({type(exc).__name__}: {exc})", warn=True)
+            render_generic(page, res, r)
+        if ex:
+            sc = Scroll(page.notebook())
+            page.notebook().add(sc, text=t("r_t_extras"))
+            render_extras(page, sc.inner, ex)
+        if files:
+            tv = page.table(page.tab(t("r_t_files")), "files", [t("r_col_file")], [[f] for f in files], [900], 14, export=False)
+            tv.bind("<Double-1>", lambda _e: self._open_step_folder())
+
+    @staticmethod
+    def _after_ts(s: dict, r: dict) -> bool:
+        """Frequencies run on a transition state (last branch step before them is NEB or TS): one imaginary mode expected."""
+        ids = [x["id"] for x in s.get("steps", [])]
+        k = s["steps"].index(r)
+        branch = [i for i in ids[:k] if i in ("ads", "neb", "ts")]
+        return bool(branch) and branch[-1] in ("neb", "ts")

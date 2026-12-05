@@ -1,0 +1,101 @@
+# Değişiklikler / Changelog
+
+## 1.4.0 (önerilen sürüm, 2026-12-05)
+
+Arayüz, tasarım çalışmasındaki A seçeneklerine göre yeniden düzenlendi. Hesap motoru ve kurallar 1.3.0 ile aynı.
+
+### Hesap kurulumu penceresi (1A)
+- Kurulum artık ayrı, geniş bir pencere: solda model ailesi ve modeller (veri, kuvvet türü, lisans), ortada Var / Dikkat / Yok işaretli hesap kutucukları ve "Hesap bilgisi", sağda seçili modelin kartı, iş akışı adımları ve Başlat / Kuyruğa ekle.
+- Üst çubukta "⚙ Hesap kurulumu" düğmesi; Araçlar menüsünde Hesap kurulumu, Model kataloğu ve Uyumluluk tablosu.
+- "Hesap kurulumu" sekmesi özet gösteriyor: model, lisans, yapı, adımlar, Başlat; altında çalışma günlüğü ve ilerleme. Hesap çalışırken Başlat kapalı.
+- Üst çubuktaki "▶ Çalıştır" da başlatmadan önceki kontrolü yapıyor; seçim yoksa kurulum penceresini açıyor.
+
+### Model kataloğu ve uyumluluk tablosu (2A)
+- Model kataloğu: arama, aile / lisans / kuvvet türü / sistem süzgeci, gruplu liste, ayrıntı kartı (kapsam, çıktılar, lisans durumu, seçili yapı türü için Var / Dikkat / Yok sayıları), "Bu modeli seç", lisans metni, kendi modelini ekleme.
+- Uyumluluk tablosu: 10 model grubu × tüm hesaplar, yapı türüne göre (kristal / yüzey / molekül). Başlığa tıklayınca grup modellere açılıyor; hücreye tıklayınca model ve hesap seçiliyor; üzerine gelince nedeni yazıyor.
+
+### Hesaba özel giriş ekranları (3A)
+- Her adımın "Ayarlar…" düğmesi o hesabın kendi ekranını açıyor: numaralı bölümler, canlı özet ve uyarılar.
+- NEB: bitiş yapısı başlangıçla karşılaştırılıyor (atom sayısı, sıra, hücre, en çok yer değiştiren atomlar), üstten görünümde hareket oku, görüntü ve kuvvet hesabı sayısı, sabit atom sayısı.
+- Adsorpsiyon: "Siteleri bul" (kristal yüklüyse önce yüzeyi oluşturur), siteleri tek tek seçme, üstten görünümde siteler, referans formülü. Seçilen siteler hesap motoruna gidiyor (`selected_sites`).
+- Fonon: otomatik süper hücre, atom ve yer değiştirme sayısı, örgüden bant yolu. MD: NVE / NVT / NPT göstergesi, toplam süre (ps), kare sayısı, MSD / RDF bölümleri. Elastik: hesap sayısı ve gerinim düzeyleri, 2B notu.
+- Diğer hesaplar için bölümlere ayrılmış kısa formlar ve özet (ör. frekansta titreşen atom ve hesap sayısı, boşlukta çıkarılan atom).
+
+### Hesaba özel sonuç sayfaları (3A)
+- Sonuç penceresinde her hesap türünün kendi sayfası: üstte ana sayılar, altta grafik ve tablolar; NEB (profil + görüntüler, TS kontrolü), adsorpsiyon (site tablosu, kayan adsorbat işaretli), fonon (bant + DOS, ısıl özellikler), elastik (Cij tablosu, VRH, özdeğerler), EOS, optimizasyon / hücre (yakınsama, hücre parametreleri), tek nokta (gerilme, atom başına enerji), frekans (minimum / geçiş durumu kontrolü), IR, TS, yüzey, boşluk, MD (sıcaklık-enerji, hacim-basınç, MSD, RDF).
+- "Modele özgü çıktılar" sekmesi: manyetik momentler, dipol / yükler, belirsizlik (eşiği aşan atomlar renkli).
+- Tabloyu CSV, grafiği PNG / SVG / PDF kaydetme; yapıyı 3B görünüme yükleme; adım klasörünü açma.
+
+### Diğer
+- Özet satırlarında "kararlı: True" yerine "evet / hayır".
+- Yeni dosyalar: `ui/workbench/setup_window.py`, `catalog_windows.py`, `step_screens.py`, `ui_kit.py`, `services/i18n/strings_screens.py`. `compute_panel.py` ve `results_window.py` yeniden yazıldı.
+
+## 1.3.0 (2026-12-05)
+
+### Bütün modeller
+- Hesap kurulumu sekmesinde kurulu paketlerdeki 55 hazır modelin hepsi listeleniyor: MACE 25 (MP-0, 0b, 0b2, 0b3, MPA-0, OMAT-0, MATPES, MH-0/1, OFF23, POLAR-1, OMOL-0, MDP, ANICC), SevenNet 9 (7net-0, l3i5, mf-0, mf-ompa, omat, omni, omni-i8, omni-i12), ORB 15 (Orb-v3 conservative/direct, OMat/MPA/OMol ve Orb-v2 ailesi), MatterSim 2, CHGNet 3. Adlar paket kaynaklarından doğrulandı.
+- Kendi model dosyası: MACE (.model), SevenNet, MatterSim ve CHGNet (.pth).
+- Modele özgü ayarlar: SevenNet veri kaynağı (modal), MACE-MH model başı (head), MACE-POLAR / MACE-OMOL / Orb-v3 OMol için toplam yük ve spin çokluğu; MACE için isteğe bağlı D3.
+
+### Çoklu hesap ve iş akışı
+- Birden çok hesap birlikte seçilebiliyor; program sırayı kuruyor, gereken ön adımları "otomatik" olarak ekliyor ve her adımın girdisini gösteriyor. Adımlar bir önceki adımın yapısını kullanıyor (kapatılabilir).
+- Hazır iş akışları: kristal temel özellikler, yüzey ve adsorpsiyon, MD paketi, reaksiyon yolu.
+- Her hesap seçili model ve yapı türü için Var / Dikkat / Yok olarak işaretleniyor; nedeni "Hesap bilgisi" kutusunda yazıyor. Yapı türü (kristal / yüzey-2B katman / molekül) dosyadan otomatik algılanıyor, elle değiştirilebiliyor.
+- Başlatmadan önce kontrol: eksik girdiler başlatmayı engelliyor, "Dikkat" durumları onay istiyor, otomatik eklenen ve çıkarılan adımlar listeleniyor.
+- Toplu çalıştırma (projedeki bütün yapılar) ve hata politikası (dur / bağımsız adımlarla devam et).
+- Her adımın ayar penceresi (optimizer, fmax, sabit atomlar, MD termostat/barostat, NEB görüntü sayısı, interpolasyon, yay sabiti, teğet yöntemi...).
+
+### Yeni hesaplar
+- Elastik sabitler (3B Cij ve VRH modülleri, Born kararlılığı; yüzeyde 2B, N/m), fonon bant + DOS + ısıl özellikler (ASE Phonons), titreşim frekansı / ZPE / harmonik ısıl düzeltmeler, IR spektrumu (MACE-POLAR), NPT MD (MTK ve Berendsen; yüzeyde düzlem içi), NVE enerji kayması, MSD ve RDF aynı MD yörüngesinden, NEB / CI-NEB (IDPP, iki aşamalı NEB→CI-NEB, ODE optimizer, TS'de sanal frekans kontrolü), dimer ile TS arama, adsorpsiyon enerjisi (site bulma ve gaz referansları), yüzey enerjisi, boşluk oluşum enerjisi.
+- Modele özgü çıktılar her adımda kaydediliyor: CHGNet manyetik momentleri, MACE-POLAR dipol / Fukui, MACE komitesi ve Orb-v3 belirsizlik tahmini.
+- Sonuç penceresi: adım listesi, sayılar, uyarılar ve her adım için grafik; `summary.md` ve `results.json` iş klasörüne yazılıyor.
+- Bu sürümde yok: ısıl iletkenlik (BTE) ve ince ayar. Arayüzde görünüyorlar, "bu sürümde yok" olarak işaretli.
+
+### Dil
+- Üst menüde "Dil / Language": Türkçe ve İngilizce. Seçim `~/.mlip_studio/settings.json` dosyasında saklanıyor; ilk açılışta sistem dili Türkçeyse Türkçe başlıyor.
+
+### Teknik
+- Hesap motoru ayrı bir betik oldu (`services/calculators/mlip_worker.py`); eski (v1.2) kuyruk işleri de çalışmaya devam ediyor.
+- Yeni modüller: `core/models/model_registry.py`, `core/workflow/` (hesap kataloğu, yapı türü, uygunluk kuralları, planlayıcı, ayarlar, ön kontrol), `services/i18n/i18n.py`, `ui/workbench/step_dialogs.py`, `ui/workbench/results_window.py`.
+- Kurulum değişmedi; yeni paket gerekmiyor.
+
+## 1.2.0 (2026-12-05)
+
+### Yeni model: CHGNet
+- CHGNet (chgnet 0.4.2) hesap paneline eklendi; seçilebilir sürümler `0.3.0` (MPtrj, varsayılan), `r2scan` (MP-r2SCAN transfer learning) ve `0.2.0` (eski). Model ağırlıkları paketle birlikte geldiği için ilk hesapta indirme yapılmaz.
+- Kendi ortamında çalışır (`%LOCALAPPDATA%\MLIPStudioNext\envs\chgnet`); `Install.bat` bu ortamı da kurar ve test eder. Windows için hazır paket olduğundan C++ derleyicisi gerekmez.
+- Lisans: BSD-3-Clause (LBNL Modified BSD); akademik ve ticari kullanıma açık. Model kartı, yardım metni ve lisans dosyaları güncellendi.
+
+### Kurulum
+- **Tek tıkla Windows kurulumu** (`Install.bat` → `installer/install.ps1`): Python 3.12'yi (yoksa), PyTorch için gereken Microsoft Visual C++ Redistributable'ı (yoksa; lisansı kullanıcı Microsoft'un penceresinde onaylar) ve isteğe bağlı olarak MatterSim için Microsoft C++ Build Tools'u indirir. İndirilen kurulum dosyalarının dijital imzası doğrulanır.
+- Her model için ayrı ortam, `%LOCALAPPDATA%\MLIPStudioNext\envs` altında; sürümler `installer/requirements/*.txt` dosyalarında Windows ve Python 3.12 için sabitlendi (torch 2.15.0 CPU, mace-torch 0.3.17, orb-models 0.5.5, sevenn 0.13.0, mattersim 1.2.5).
+- Kurulumdan sonra her ortamda uygulamanın kullandığı içe aktarmalar denenir (`installer/check_env.py`); PyTorch DLL hatası ayrıca tanınır ve çözüm önerilir.
+- Masaüstü ve Başlat menüsü kısayolları; `MLIP_Studio_Next.bat` başlatıcısı; `Uninstall.bat` ile kaldırma.
+- Yeniden çalıştırma güvenli: güncel ortamlar atlanır, paket listesi değişen ortamlar güncellenir.
+
+### Uyumluluk düzeltmeleri
+- **Açılış hatası düzeltildi:** `main_window.py` ve `workbench_window.py` tanımsız bir değişken (`p_w`) kullanıyordu; `MLIP_STUDIO_ROOT` ortam değişkeni tanımlı değilse iki pencere de açılırken çöküyordu.
+- ORB: `ORBCalculator` hem orb-models ≤ 0.5 (`orb_models.forcefield.calculator`) hem ≥ 0.6 (`orb_models.forcefield.inference.calculator`) yolundan yüklenir.
+- MACE: `mace_mp`, `mace_off`, `mace_polar` artık yalnızca gerektiğinde içe aktarılır; eski mace-torch ile MACE-MP/OFF hesapları çalışır.
+- SevenNet: `sevenn.calculator` kullanılır (eski `sevenn.sevennet_calculator` yedek).
+- SevenNet: `7net-mf-ompa` çok kaynaklı bir model ve veri kaynağı (`modal`) belirtilmeden çalışmıyordu ("modal argument missing" hatası). Artık `7net-mf-ompa:mpa` ve `7net-mf-ompa:omat24` seçenekleri var ve seçilen kaynak modele iletiliyor.
+- MatterSim: seçilen kontrol noktası (1M / 5M) gerçekten yüklenir; önceden arayüz 5M gösterirken 1M modeli çalışıyordu. 1M seçeneği eklendi.
+- Bir modelin ortamı kurulu değilse hesap başka bir modelin ortamında sessizce çalıştırılmaz; açık bir hata mesajı verilir.
+- Ortam konumları: önce `MLIP_<AD>_PYTHON`, sonra uygulama klasörü, en son eski `~/<ad>_env` konumu (eski kurulumlar çalışmaya devam eder).
+
+### Lisans ve gizlilik
+- Lisans artık model sürümüne göre gösterilir. MACE-OMAT-0, MACE-MATPES, MACE-OFF23 ve MACE-POLAR ASL (yalnızca akademik, ticari olmayan kullanım) olarak işaretlendi.
+- "License Check" artık lisansı kullanıcı adına kabul etmiyor; ASL lisanslı bir model ilk kez çalıştırılmadan önce lisans metni gösterilip açık onay isteniyor. Onay `~/.mlip_studio/accepted_licenses.json` dosyasında tutulur.
+- Etiket düzeltmeleri: SevenNet MIT (önce Apache-2.0 yazıyordu), CHGNet BSD-3-Clause (LBNL; önce "Modified MIT" yazıyordu), MACE-MP eğitim verisi sürüme göre gösteriliyor.
+- Ollama: varsayılan model yerel `qwen2.5:14b`. Adı `:cloud` / `-cloud` ile biten modellerin Ollama'nın sunucularında çalıştığı gizlilik notunda yazıyor ve ilk kullanımda uyarı veriliyor.
+- Kişisel klasör yolları kaldırıldı (`connectors.py` içindeki Obsidian yolu, durum dosyasındaki kullanıcı yolu).
+- Uygulama adı her yerde "MLIP Studio Next" (önce bazı pencerelerde "MACE Studio NEXT"); "Hakkında" penceresindeki yazarlar `CITATION.cff` ile aynı.
+- `THIRD_PARTY_LICENSES.md` eklendi.
+
+### Diğer
+- Bozulmuş Türkçe karakterler onarıldı (`help_content.py`, `translator.py`, `main_window.py`, `workbench_window.py`, README, CITATION).
+- Depoya yanlışlıkla eklenmiş `.pyc` dosyaları kaldırıldı.
+
+### Yazarların karar vermesi gerekenler
+- `LICENSE` dosyasındaki telif satırı yalnızca bir yazarı, `CITATION.cff` ise iki yazarı listeliyor. Katkı sahiplerinin hepsini telif satırına eklemek ya da "MLIP Studio Next contributors" yazmak yazarların kararıdır; bu sürümde değiştirilmedi.
+- Model kartındaki RMSE değerlerinin kaynağı belirtilmeli.

@@ -19,7 +19,7 @@ SUBFOLDERS = [
 
 @dataclass
 class Project:
-    """First-class research project container for MACE Studio NEXT."""
+    """First-class research project container for MLIP Studio Next."""
 
     name: str
     location: Path

@@ -1,0 +1,496 @@
+"""Compute setup window (option 1A): model family and models · calculations · selected
+model, workflow and Start, in three columns."""
+from __future__ import annotations
+
+import tkinter as tk
+from tkinter import filedialog, ttk
+
+from core.models.model_registry import CUSTOM_TYPES, GROUP_LABELS, GROUP_PACKAGES, GROUPS, MH_HEADS, models_in_group
+from core.workflow.calc_catalog import CALC_BY_ID, CALCS, CATEGORIES, PRESETS
+from services.i18n import i18n
+from services.i18n.i18n import t
+from ui.workbench.ui_kit import (C, FONT, Scroll, apply_style, autowrap, badge, bind_click, button, calc_tile, card,
+                                 label, window_header)
+
+
+def force_text(m) -> str:
+    return "—" if m.custom else (t("force_direct") if m.direct else t("force_conservative"))
+
+
+def outputs_text(m) -> str:
+    out = []
+    if m.energy:
+        out += ["E", "F"] + (["σ"] if m.stress else [])
+    if m.magmom:
+        out.append(t("calc_mag").lower())
+    if m.dipole:
+        out.append(t("out_dipole"))
+    if m.fukui:
+        out.append("Fukui")
+    if m.polarizability:
+        out.append(t("out_polarizability"))
+    if m.confidence:
+        out.append(t("calc_unc").lower())
+    if m.committee:
+        out.append(t("out_committee"))
+    return ", ".join(out)
+
+
+def model_name(m) -> str:
+    return t("grp_custom") if m.custom else m.name
+
+
+class SetupWindow(tk.Toplevel):
+    def __init__(self, panel) -> None:
+        super().__init__(panel.winfo_toplevel())
+        self.panel = panel
+        apply_style(self)
+        sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
+        self.geometry(f"{min(1600, sw - 40)}x{min(940, sh - 80)}+20+20")
+        self.minsize(1100, 680)
+        self.configure(bg=C["bg"])
+        self._last_group = None
+        self._last_model = None
+        panel.add_listener(self._on_change)
+        i18n.add_listener(self._on_language)
+        self.protocol("WM_DELETE_WINDOW", self.close)
+        self.bind("<Escape>", lambda _e: self.close())
+        self._build()
+
+    def close(self) -> None:
+        self.panel.remove_listener(self._on_change)
+        i18n.remove_listener(self._on_language)
+        self.destroy()
+
+    def _on_language(self, _lang: str) -> None:
+        try:
+            self._build()
+        except tk.TclError:
+            pass
+
+    # ------------------------------------------------------------------ layout
+    def _build(self) -> None:
+        for ch in self.winfo_children():
+            ch.destroy()
+        self._last_group = self._last_model = None
+        self.title(t("sw_title"))
+        self.header = window_header(self, t("sw_title"), "")
+        self.header.pack(fill="x")
+        self.header_info = tk.Label(self.header, text="", font=(FONT, 9), bg="#FFFFFF", fg=C["muted"])
+        self.header_info.pack(side="left", padx=4)
+        button(self.header, t("sw_close"), self.close, small=True).pack(side="right", padx=10)
+
+        wrap = tk.Frame(self, bg=C["bg"])
+        wrap.pack(fill="both", expand=True)
+        wrap.columnconfigure(0, weight=42, uniform="c")
+        wrap.columnconfigure(1, weight=50, uniform="c")
+        wrap.columnconfigure(2, weight=33, uniform="c")
+        wrap.rowconfigure(0, weight=1)
+
+        # left: family + model
+        left = tk.Frame(wrap, bg=C["bg"])
+        left.grid(row=0, column=0, sticky="nsew", padx=(10, 5), pady=10)
+        o, b = card(left, t("ui_model_family"))
+        o.pack(fill="x")
+        self.family_box = tk.Frame(b, bg=C["card"])
+        self.family_box.pack(fill="x")
+        o, b = card(left, t("ui_model"))
+        o.pack(fill="both", expand=True, pady=(8, 0))
+        self.models_hint = label(b, "", 8, color=C["muted"])
+        self.models_hint.pack(fill="x")
+        tf = tk.Frame(b, bg=C["card"])
+        tf.pack(fill="both", expand=True, pady=(4, 6))
+        tf.columnconfigure(0, weight=1)
+        tf.rowconfigure(0, weight=1)
+        cols = ("data", "force", "lic")
+        self.tree = ttk.Treeview(tf, columns=cols, show="tree headings", selectmode="browse", style="Kit.Treeview")
+        self.tree.heading("#0", text=t("ui_col_model"))
+        self.tree.heading("data", text=t("ui_col_data"))
+        self.tree.heading("force", text=t("ui_col_force"))
+        self.tree.heading("lic", text=t("ui_col_license"))
+        self.tree.column("#0", width=160, minwidth=120)
+        self.tree.column("data", width=112, minwidth=80)
+        self.tree.column("force", width=96, minwidth=60, stretch=False)
+        self.tree.column("lic", width=52, minwidth=40, stretch=False)
+        self.tree.tag_configure("asl", foreground=C["warn_fg"])
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        vsb = ttk.Scrollbar(tf, orient="vertical", command=self.tree.yview)
+        vsb.grid(row=0, column=1, sticky="ns")
+        self.tree.configure(yscrollcommand=vsb.set)
+        self.tree.bind("<<TreeviewSelect>>", lambda _e: self._on_tree_select())
+        opts = tk.Frame(b, bg=C["card"])
+        opts.pack(fill="x")
+        self.device_var = tk.StringVar(value=self.panel.device)
+        self.precision_var = tk.StringVar(value=self.panel.precision)
+        self.d3_var = tk.StringVar(value=self.panel.d3)
+        for col, (txt, var, vals, w, attr) in enumerate(((t("ui_device"), self.device_var, ["cpu", "cuda"], 6, "device"),
+                                                         (t("ui_precision"), self.precision_var, ["float64", "float32"], 8, "precision"),
+                                                         (t("ui_d3"), self.d3_var, ["none", "bj", "zero"], 14, "d3"))):
+            label(opts, txt, 8, color=C["muted"]).grid(row=0, column=col, sticky="w", padx=(0, 10))
+            cb = ttk.Combobox(opts, textvariable=var, values=vals, state="readonly", width=w)
+            cb.grid(row=1, column=col, sticky="w", padx=(0, 10))
+            var.trace_add("write", lambda *_a, v=var, a=attr: setattr(self.panel, a, v.get()) if v.get() in ("cpu", "cuda", "float64", "float32", "none", "bj", "zero") else None)
+            if attr == "d3":
+                self.d3_cb = cb
+        self.extra_box = tk.Frame(b, bg=C["card"])
+        self.extra_box.pack(fill="x", pady=(6, 0))
+
+        # centre: calculations
+        center = tk.Frame(wrap, bg=C["bg"])
+        center.grid(row=0, column=1, sticky="nsew", padx=5, pady=10)
+        center.rowconfigure(0, weight=1)
+        center.columnconfigure(0, weight=1)
+        sc = Scroll(center)
+        sc.grid(row=0, column=0, sticky="nsew")
+        o, b = card(sc.inner, t("ui_calcs"))
+        o.pack(fill="x")
+        top = tk.Frame(b, bg=C["card"])
+        top.pack(fill="x")
+        label(top, t("ui_structure_kind") + ":", 9).pack(side="left")
+        self.kind_var = tk.StringVar()
+        self.kind_cb = ttk.Combobox(top, textvariable=self.kind_var, state="readonly", width=24)
+        self.kind_cb.pack(side="left", padx=(4, 10))
+        self.kind_cb.bind("<<ComboboxSelected>>", lambda _e: self._on_kind())
+        for s in ("ok", "warn", "no"):
+            badge(top, s).pack(side="left", padx=2)
+        autowrap(label(b, t("ui_calcs_hint"), 8, color=C["muted"], wrap=520)).pack(fill="x", pady=(6, 2))
+        pr = tk.Frame(b, bg=C["card"])
+        pr.pack(fill="x", pady=(2, 6))
+        label(pr, t("ui_presets"), 8, color=C["muted"]).grid(row=0, column=0, sticky="nw", padx=(0, 6), pady=3)
+        items = [(t(k), (lambda k=k: self.panel.apply_preset(k))) for k in PRESETS]
+        items += [(t("ui_clear"), self.panel.clear_selection), (t("ui_open_matrix"), self.panel.open_matrix)]
+        for i, (txt, cmd) in enumerate(items):
+            button(pr, txt, cmd, small=True).grid(row=i // 2, column=1 + i % 2, sticky="ew", padx=2, pady=1)
+        pr.columnconfigure(1, weight=1, uniform="pr")
+        pr.columnconfigure(2, weight=1, uniform="pr")
+        self.grid_box = tk.Frame(b, bg=C["card"])
+        self.grid_box.pack(fill="x")
+        o, b = card(sc.inner, t("ui_info_title"))
+        o.pack(fill="x", pady=(8, 0))
+        top = tk.Frame(b, bg=C["card"])
+        top.pack(fill="x")
+        self.info_name = label(top, t("ui_info_select"), 10, True, wrap=440)
+        self.info_name.pack(side="left")
+        self.info_badge_box = tk.Frame(top, bg=C["card"])
+        self.info_badge_box.pack(side="right")
+        self.info_reason = label(b, "", 9, wrap=520)
+        self.info_reason.pack(fill="x", pady=(4, 2))
+        self.info_where = label(b, "", 9, color=C["muted"], wrap=520)
+        self.info_where.pack(fill="x")
+
+        # right: selected model, workflow, start
+        right = tk.Frame(wrap, bg=C["bg"])
+        right.grid(row=0, column=2, sticky="nsew", padx=(5, 10), pady=10)
+        startbar = tk.Frame(right, bg=C["card"], highlightbackground=C["line"], highlightthickness=1)
+        startbar.pack(side="bottom", fill="x", pady=(8, 0))
+        inner = tk.Frame(startbar, bg=C["card"])
+        inner.pack(fill="x", padx=10, pady=8)
+        self.btn_start = button(inner, "", self._start, primary=True)
+        self.btn_start.pack(fill="x")
+        button(inner, t("ui_queue"), self._queue, small=True).pack(fill="x", pady=(6, 0))
+        rs = Scroll(right)
+        rs.pack(fill="both", expand=True)
+        self.model_card_box = tk.Frame(rs.inner, bg=C["bg"])
+        self.model_card_box.pack(fill="x")
+        o, b = card(rs.inner, t("ui_workflow"))
+        o.pack(fill="x", pady=(8, 0))
+        self.wf_summary = label(b, "", 8, color=C["muted"], wrap=330)
+        self.wf_summary.pack(fill="x", pady=(0, 6))
+        self.steps_box = tk.Frame(b, bg=C["card"])
+        self.steps_box.pack(fill="x")
+        self.wf_notes = label(b, "", 8, color=C["warn_fg"], wrap=330)
+        self.wf_notes.pack(fill="x", pady=(6, 0))
+        opts = tk.Frame(b, bg=C["card"])
+        opts.pack(fill="x", pady=(8, 0))
+        self.chain_var = tk.BooleanVar(value=self.panel.chain)
+        tk.Checkbutton(opts, text=t("ui_chain"), variable=self.chain_var, bg=C["card"], activebackground=C["card"],
+                       font=(FONT, 8), anchor="w", command=lambda: self.panel.set_chain(self.chain_var.get())).pack(fill="x")
+        r2 = tk.Frame(opts, bg=C["card"])
+        r2.pack(fill="x", pady=(4, 0))
+        self._struct_labels = {"current": t("ui_structures_current"), "all": t("ui_structures_all")}
+        self._fail_labels = {"stop": t("ui_on_fail_stop"), "skip": t("ui_on_fail_skip")}
+        label(r2, t("ui_structures"), 8, color=C["muted"]).grid(row=0, column=0, sticky="w")
+        self.struct_var = tk.StringVar(value=self._struct_labels[self.panel.structures_mode])
+        cb = ttk.Combobox(r2, textvariable=self.struct_var, values=list(self._struct_labels.values()), state="readonly", width=30)
+        cb.grid(row=1, column=0, sticky="w")
+        cb.bind("<<ComboboxSelected>>", lambda _e: setattr(self.panel, "structures_mode",
+                                                           next(k for k, v in self._struct_labels.items() if v == self.struct_var.get())))
+        label(r2, t("ui_on_fail"), 8, color=C["muted"]).grid(row=2, column=0, sticky="w", pady=(4, 0))
+        self.fail_var = tk.StringVar(value=self._fail_labels[self.panel.on_fail])
+        cb = ttk.Combobox(r2, textvariable=self.fail_var, values=list(self._fail_labels.values()), state="readonly", width=30)
+        cb.grid(row=3, column=0, sticky="w")
+        cb.bind("<<ComboboxSelected>>", lambda _e: setattr(self.panel, "on_fail",
+                                                           next(k for k, v in self._fail_labels.items() if v == self.fail_var.get())))
+        self._on_change()
+
+    # ---------------------------------------------------------------- refresh
+    def _on_change(self) -> None:
+        if not self.winfo_exists():
+            return
+        p = self.panel
+        self.header_info.configure(text=f"{p.structure_label()} · {p.kind_label()}")
+        if self._last_group != p.group:
+            self._fill_family()
+            self._fill_models()
+            self._last_group = p.group
+        if self._last_model != p.model_key:
+            if self.tree.exists(p.model_key) and self.tree.selection() != (p.model_key,):
+                self.tree.selection_set(p.model_key)
+                self.tree.see(p.model_key)
+            self._fill_extra_opts()
+            self._update_d3()
+            self._fill_model_card()
+            self._last_model = p.model_key
+        labels = self._kind_labels()
+        self.kind_cb.configure(values=list(labels.values()))
+        self.kind_var.set(labels.get(p.kind_choice, labels["auto"]))
+        self._fill_tiles()
+        self._fill_info()
+        self._fill_steps()
+
+    def _kind_labels(self) -> dict[str, str]:
+        p = self.panel
+        return {"auto": t("ui_kind_auto", kind=t(f"kind_{p.detected_kind[0]}")), "bulk": t("kind_bulk"),
+                "slab": t("kind_slab"), "molecule": t("kind_molecule")}
+
+    def _on_kind(self) -> None:
+        labels = self._kind_labels()
+        self.panel.set_kind_choice(next((k for k, v in labels.items() if v == self.kind_var.get()), "auto"))
+
+    def _fill_family(self) -> None:
+        for ch in self.family_box.winfo_children():
+            ch.destroy()
+        for i, g in enumerate(GROUPS):
+            n = len(models_in_group(g))
+            name = t("grp_custom") if g == "custom" else GROUP_LABELS[g]
+            on = g == self.panel.group
+            chip = tk.Frame(self.family_box, bg=C["sel"] if on else "#FFFFFF", highlightbackground=C["sel_line"] if on else C["line"],
+                            highlightthickness=1, cursor="hand2")
+            chip.grid(row=i // 3, column=i % 3, sticky="ew", padx=3, pady=3)
+            tk.Label(chip, text=name, font=(FONT, 9, "bold" if on else "normal"), bg=chip.cget("bg"), fg=C["text"]).pack(anchor="w", padx=8, pady=(4, 0))
+            tk.Label(chip, text=t("ui_n_models", n=n) if n != 1 else t("ui_one_model"), font=(FONT, 8), bg=chip.cget("bg"), fg=C["muted"]).pack(anchor="w", padx=8, pady=(0, 4))
+            bind_click(chip, lambda gg=g: self.after_idle(lambda: self.panel.set_group(gg)))
+        for c in range(3):
+            self.family_box.columnconfigure(c, weight=1, uniform="chip")
+
+    def _fill_models(self) -> None:
+        self.tree.delete(*self.tree.get_children())
+        models = models_in_group(self.panel.group)
+        for m in models:
+            self.tree.insert("", "end", iid=m.key, text=model_name(m), values=(f"{m.dataset} · {m.level}", force_text(m),
+                                                                               {"ASL": "ASL", "Custom": "—"}.get(m.license, m.license)),
+                             tags=("asl",) if m.license == "ASL" else ())
+        label_g = t("grp_custom") if self.panel.group == "custom" else GROUP_LABELS[self.panel.group]
+        self.models_hint.configure(text=t("ui_models_in_family", family=label_g, n=len(models)) + f"  ·  {GROUP_PACKAGES[self.panel.group]}")
+        if self.tree.exists(self.panel.model_key):
+            self.tree.selection_set(self.panel.model_key)
+            self.tree.see(self.panel.model_key)
+        self._last_model = None
+
+    def _on_tree_select(self) -> None:
+        sel = self.tree.selection()
+        if sel and sel[0] != self.panel.model_key:
+            self.panel.select_model(sel[0])
+
+    def _update_d3(self) -> None:
+        m = self.panel.model
+        if m.d3 == "optional":
+            self.d3_cb.configure(values=["none", "bj", "zero"], state="readonly")
+            self.d3_var.set(self.panel.d3 if self.panel.d3 in ("none", "bj", "zero") else "none")
+        elif m.d3 == "builtin":
+            self.d3_cb.configure(values=[t("ui_d3_builtin")], state="disabled")
+            self.d3_var.set(t("ui_d3_builtin"))
+        else:
+            self.d3_cb.configure(values=["none"], state="disabled")
+            self.d3_var.set("none")
+
+    def _fill_extra_opts(self) -> None:
+        for ch in self.extra_box.winfo_children():
+            ch.destroy()
+        p = self.panel
+        m = p.model
+        col = 0
+
+        def _var(key: str) -> tk.StringVar:
+            v = tk.StringVar(value=p.model_opts.get(key, ""))
+            v.trace_add("write", lambda *_a: p.set_opt(key, v.get()))
+            return v
+
+        if m.modals:
+            label(self.extra_box, t("ui_modal") + " *", 8, color=C["muted"]).grid(row=0, column=col, sticky="w", padx=(0, 10))
+            ttk.Combobox(self.extra_box, textvariable=_var("modal"), values=list(m.modals), state="readonly", width=16).grid(row=1, column=col, sticky="w", padx=(0, 10))
+            col += 1
+        if m.head:
+            if not p.model_opts.get("head"):
+                p.model_opts["head"] = MH_HEADS[0]
+            label(self.extra_box, t("ui_head") + " *", 8, color=C["muted"]).grid(row=0, column=col, sticky="w", padx=(0, 10))
+            ttk.Combobox(self.extra_box, textvariable=_var("head"), values=list(MH_HEADS), width=16).grid(row=1, column=col, sticky="w", padx=(0, 10))
+            col += 1
+        if m.charge_spin:
+            for key, txt in (("charge", t("ui_charge")), ("spin", t("ui_spin"))):
+                label(self.extra_box, txt, 8, color=C["muted"]).grid(row=0, column=col, sticky="w", padx=(0, 10))
+                tk.Entry(self.extra_box, textvariable=_var(key), width=6, font=(FONT, 9), relief="solid", bd=1).grid(row=1, column=col, sticky="w", padx=(0, 10))
+                col += 1
+        if m.custom:
+            labels = {k: v[0] for k, v in CUSTOM_TYPES.items()}
+            label(self.extra_box, t("ui_custom_type"), 8, color=C["muted"]).grid(row=0, column=0, sticky="w")
+            tvar = tk.StringVar(value=labels.get(p.model_opts.get("custom_type", "mace"), labels["mace"]))
+            ttk.Combobox(self.extra_box, textvariable=tvar, values=list(labels.values()), state="readonly", width=18).grid(row=1, column=0, sticky="w")
+            tvar.trace_add("write", lambda *_a: p.set_opt("custom_type", next((k for k, v in labels.items() if v == tvar.get()), "mace")))
+            label(self.extra_box, t("ui_custom_file"), 8, color=C["muted"]).grid(row=2, column=0, sticky="w", pady=(4, 0))
+            fvar = _var("custom_path")
+            row = tk.Frame(self.extra_box, bg=C["card"])
+            row.grid(row=3, column=0, columnspan=4, sticky="ew")
+            tk.Entry(row, textvariable=fvar, width=38, font=(FONT, 9), relief="solid", bd=1).pack(side="left")
+
+            def _browse() -> None:
+                path = filedialog.askopenfilename(parent=self, filetypes=[("Model", "*.model *.pth *.pt *.ckpt"), ("All", "*.*")])
+                if path:
+                    fvar.set(path)
+
+            button(row, t("ui_browse"), _browse, small=True).pack(side="left", padx=(6, 0))
+
+    def _fill_model_card(self) -> None:
+        for ch in self.model_card_box.winfo_children():
+            ch.destroy()
+        m = self.panel.model
+        lang = i18n.get_language()
+        o, b = card(self.model_card_box, t("sw_selected_model"))
+        o.pack(fill="x")
+        label(b, model_name(m), 11, True).pack(fill="x")
+        if m.license == "ASL":
+            txt, bg, fg = t("lic_asl_short"), C["warn_bg"], C["warn_fg"]
+        elif m.license == "Custom":
+            txt, bg, fg = t("lic_custom_short"), C["no_bg"], C["no_fg"]
+        else:
+            txt, bg, fg = f"{m.license} · {t('lic_free_short')}", C["good_bg"], C["good_fg"]
+        tk.Label(b, text=txt, bg=bg, fg=fg, font=(FONT, 8, "bold"), padx=6, pady=2).pack(anchor="w", pady=(2, 6))
+        grid = tk.Frame(b, bg=C["card"])
+        grid.pack(fill="x")
+        rows = ((t("sw_data_level"), f"{m.dataset} · {m.level}"), (t("sw_scope"), m.scope(lang)),
+                (t("sw_force_out"), f"{force_text(m)} · {outputs_text(m)}"))
+        for r, (k, v) in enumerate(rows):
+            tk.Label(grid, text=k, font=(FONT, 8), fg=C["muted"], bg=C["card"], anchor="w").grid(row=r, column=0, sticky="nw", padx=(0, 8))
+            tk.Label(grid, text=v, font=(FONT, 8), bg=C["card"], anchor="w", wraplength=230, justify="left").grid(row=r, column=1, sticky="w")
+        note = m.notes_tr if lang == "tr" else m.notes_en
+        if note:
+            label(b, note, 8, color=C["muted"], wrap=320).pack(fill="x", pady=(4, 0))
+        button(b, t("ui_open_catalog"), self.panel.open_catalog, small=True).pack(anchor="w", pady=(8, 0))
+
+    def _fill_tiles(self) -> None:
+        for ch in self.grid_box.winfo_children():
+            ch.destroy()
+        p = self.panel
+        plan = p.plan
+        auto = {s.id for s in plan.steps if s.auto}
+        for c in range(2):
+            self.grid_box.columnconfigure(c, weight=1, uniform="cat")
+        for i, cat in enumerate(CATEGORIES):
+            box = tk.Frame(self.grid_box, bg=C["card"])
+            box.grid(row=i // 2, column=i % 2, sticky="nsew", padx=4, pady=(2, 6))
+            tk.Label(box, text=t(f"cat_{cat}"), font=(FONT, 9, "bold"), bg=C["card"], anchor="w").pack(fill="x", pady=(0, 2))
+            for calc in [c for c in CALCS if c.category == cat]:
+                st = p.capability_of(calc.id).status
+                calc_tile(box, t(f"calc_{calc.id}"), st, checked=calc.id in p.selected, auto=calc.id in auto,
+                          focus=calc.id == p.focus_calc,
+                          on_click=lambda cid=calc.id: self.after_idle(lambda: p.toggle_calc(cid))).pack(fill="x", pady=1)
+
+    def _fill_info(self) -> None:
+        p = self.panel
+        for ch in self.info_badge_box.winfo_children():
+            ch.destroy()
+        cid = p.focus_calc
+        if not cid:
+            self.info_name.configure(text=t("ui_info_select"), font=(FONT, 9))
+            self.info_reason.configure(text="")
+            self.info_where.configure(text="")
+            return
+        cap = p.capability_of(cid)
+        self.info_name.configure(text=t(f"calc_{cid}"), font=(FONT, 10, "bold"))
+        badge(self.info_badge_box, cap.status).pack()
+        self.info_reason.configure(text=t(cap.key, **cap.kw))
+        calc = CALC_BY_ID[cid]
+        pos = p.plan.position(cid)
+        if cap.status == "no":
+            where = t("ui_where_no")
+        elif calc.role == "extra":
+            where = t("ui_where_extra")
+        elif calc.role == "analysis":
+            where = t("ui_where_analysis")
+        elif pos is not None:
+            step = p.plan.steps[pos]
+            where = t("ui_where_step_auto" if step.auto and cid not in p.selected else "ui_where_step", n=pos + 1)
+        else:
+            where = t("ui_where_none")
+        self.info_where.configure(text=where)
+
+    def _fill_steps(self) -> None:
+        for ch in self.steps_box.winfo_children():
+            ch.destroy()
+        plan = self.panel.plan
+        if plan.steps:
+            self.wf_summary.configure(text=t("ui_wf_summary", n=len(plan.steps), auto=plan.auto_count))
+            if self.panel.running:
+                self.btn_start.configure(text=t("ui_running"), state="disabled")
+            else:
+                self.btn_start.configure(text=t("ui_start", n=len(plan.steps)), state="normal")
+        else:
+            self.wf_summary.configure(text=t("ui_wf_empty"))
+            self.btn_start.configure(text=t("ui_start_none"), state="disabled")
+        for i, s in enumerate(plan.steps):
+            if i:
+                tk.Label(self.steps_box, text="↓", bg=C["card"], fg=C["muted"], font=(FONT, 7)).pack()
+            warn = s.capability is not None and s.capability.status == "warn"
+            bg = C["hint_bg"] if s.auto else ("#FFF7ED" if warn else "#FAFBFC")
+            row = tk.Frame(self.steps_box, bg=bg, highlightbackground=(C["sel_line"] if s.auto else ("#FDBA74" if warn else C["line"])),
+                           highlightthickness=1)
+            row.pack(fill="x")
+            cv = tk.Canvas(row, width=26, height=26, bg=bg, highlightthickness=0)
+            cv.create_oval(2, 2, 24, 24, fill=C["blue"] if not s.auto else "#FFFFFF", outline=C["blue"])
+            cv.create_text(13, 13, text=str(i + 1), fill="#FFFFFF" if not s.auto else C["blue"], font=(FONT, 9, "bold"))
+            cv.pack(side="left", padx=(8, 6), pady=4, anchor="n")
+            has_settings = CALC_BY_ID[s.id].has_settings or bool(s.analyses)
+            tk.Button(row, text=t("sw_settings"), font=(FONT, 8), relief="solid", bd=1, bg="#FFFFFF", padx=6, pady=0,
+                      state="normal" if has_settings else "disabled",
+                      command=lambda cid=s.id: self.panel.open_step_editor(cid, self)).pack(side="right", padx=8, anchor="n", pady=6)
+            txt = tk.Frame(row, bg=bg)
+            txt.pack(side="left", fill="x", expand=True, pady=3)
+            tk.Label(txt, text=t(f"calc_{s.id}"), font=(FONT, 9, "bold"), bg=bg, anchor="w", wraplength=200, justify="left").pack(fill="x")
+            tk.Label(txt, text=t("sw_input") + ": " + t(s.input_key, **s.input_kw), font=(FONT, 8), bg=bg, fg=C["muted"],
+                     anchor="w", wraplength=200, justify="left").pack(fill="x")
+            if s.auto:
+                tk.Label(txt, text=t("ui_wf_note_auto", why=t(s.why_key)), font=(FONT, 8), bg=bg, fg=C["blue"], anchor="w",
+                         wraplength=200, justify="left").pack(fill="x")
+            if s.analyses:
+                tk.Label(txt, text=t("ui_wf_note_analyses", names=", ".join(t(f"calc_{a}") for a in s.analyses)), font=(FONT, 8),
+                         bg=bg, fg=C["blue"], anchor="w", wraplength=200, justify="left").pack(fill="x")
+            if warn:
+                tk.Label(txt, text="⚠ " + t("st_warn"), font=(FONT, 8, "bold"), bg=bg, fg=C["warn_fg"], anchor="w").pack(fill="x")
+        notes = []
+        if plan.extras:
+            notes.append(t("ui_wf_extras", names=", ".join(t(f"calc_{c}") for c in plan.extras)))
+        if plan.dropped:
+            notes.append(t("ui_wf_dropped", names=", ".join(t(f"calc_{c}") for c, _ in plan.dropped)))
+        if plan.separate:
+            notes.append(t("ui_wf_separate", names=", ".join(t(f"calc_{c}") for c in plan.separate)))
+        self.wf_notes.configure(text="\n".join(notes), fg=C["warn_fg"] if plan.dropped else C["muted"])
+
+    # ------------------------------------------------------------------- run
+    def _start(self) -> None:
+        if self.panel.run(self):
+            self._focus_main()
+
+    def _queue(self) -> None:
+        if self.panel.queue(self):
+            self._focus_main()
+
+    def _focus_main(self) -> None:
+        top = self.panel.winfo_toplevel()
+        try:
+            nb = self.panel.master
+            if isinstance(nb, ttk.Notebook):
+                nb.select(self.panel)
+        except tk.TclError:
+            pass
+        self.close()
+        top.lift()

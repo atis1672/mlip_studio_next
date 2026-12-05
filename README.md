@@ -1,18 +1,84 @@
-# MLIP Studio Next ? Materials AI Workbench
+# MLIP Studio Next — Materials AI Workbench
 
-`mlip_studio_next` (v1.1) is a desktop simulation and visualization workbench for computational materials science and Machine Learning Interatomic Potentials (MLIPs) such as MACE, SevenNet, ORB, and MatterSim.
+`mlip_studio_next` is a desktop simulation and visualization workbench for computational materials science with Machine Learning Interatomic Potentials (MLIPs): MACE, SevenNet, ORB, MatterSim and CHGNet.
+
+*Türkçe kurulum talimatı aşağıdadır.*
+
+## Kurulum (Windows, tek tıkla)
+
+1. Program klasörünü bilgisayarınızda kalıcı bir yere koyun (ör. `Belgeler\MLIP_Studio_Next`). Klasörü sonradan taşırsanız `Install.bat`'ı yeniden çalıştırın.
+2. **`Install.bat`** dosyasına çift tıklayın ve ekrandaki adımları izleyin.
+3. Kurulum bitince masaüstündeki **MLIP Studio Next** kısayoluyla programı açın.
+
+Kurulum betiği gereken her şeyi kendisi indirir:
+
+| Bileşen | Ne zaman | Not |
+|---|---|---|
+| Python 3.12 | Bilgisayarda yoksa | python.org'dan, kullanıcı hesabına kurulur (yönetici izni gerekmez) |
+| Microsoft Visual C++ Redistributable | Yoksa veya eskiyse | PyTorch için gerekli. Microsoft'un penceresinde lisansı onaylayıp "Yükle"ye tıklarsınız |
+| Microsoft C++ Build Tools | Yalnızca MatterSim isterseniz | Yaklaşık 6–8 GB. Kurulum penceresinde lisansı onaylarsınız |
+| PyTorch (CPU), MACE, ORB, SevenNet, CHGNet, [MatterSim] | Her zaman | Sabit, test edilmiş sürümlerle ayrı ortamlara kurulur |
+
+- Gereken alan yaklaşık 6–8 GB (MatterSim için Build Tools ile birlikte daha fazla); süre internet hızına göre 15–45 dakika.
+- Ortamlar `%LOCALAPPDATA%\MLIPStudioNext\envs` altına kurulur; program klasörüne ve başka Python kurulumlarınıza dokunulmaz.
+- `Install.bat`'ı yeniden çalıştırmak güvenlidir: güncel ortamlar atlanır, eksikler tamamlanır. Onarım ve güncelleme için de aynı dosya kullanılır.
+- Her şey `install_log.txt` dosyasına kaydedilir. Sorun olursa bu dosyayı paylaşın.
+- Kaldırmak için **`Uninstall.bat`**: ortamları ve kısayolları siler, program klasörünü silmez.
+- Model ağırlıkları ilk hesapta internetten indirilir.
+
+**Sık karşılaşılan sorunlar**
+
+- *"PyTorch DLL hatası" / `WinError 126`*: Visual C++ Redistributable eksik veya yeniden başlatma bekliyor. Bilgisayarı yeniden başlatıp `Install.bat`'ı tekrar çalıştırın.
+- *MatterSim kurulamadı*: MatterSim Windows için hazır paket sunmuyor; Microsoft C++ Build Tools gerekir. Diğer modeller bundan etkilenmez.
+- *Program açılmıyor*: `MLIP_Studio_Next.bat console` komutuyla açıp hata mesajını görün.
+
+## Installation (Windows, one click)
+
+Double-click **`Install.bat`**. It installs Python 3.12 (if missing), the Microsoft Visual C++ Redistributable (if missing; you accept Microsoft's licence in its own window), optionally Microsoft C++ Build Tools for MatterSim, and pinned environments for each model under `%LOCALAPPDATA%\MLIPStudioNext\envs`. It then checks every environment and creates a desktop shortcut. Re-running it repairs or updates the installation; `Uninstall.bat` removes it.
+
+Linux/macOS: create Python 3.12 virtual environments named `gui`, `mace`, `orb`, `sevenn`, `chgnet`, `mattersim` under `~/.local/share/mlip_studio_next/envs` and install `installer/requirements/<name>.txt` in each (these pins are for Windows; on other platforms install the top-level packages: `mace-torch==0.3.17`, `orb-models==0.5.5`, `sevenn==0.13.0`, `chgnet==0.4.2`, `mattersim==1.2.5`). Environment locations can be overridden with `MLIP_STUDIO_ENVS` or `MLIP_<NAME>_PYTHON`.
+
+## Özellikler
+
+- **Bütün modeller:** MACE (25), SevenNet (9), ORB (15), MatterSim (2), CHGNet (3) ve kendi model dosyanız.
+- **Çoklu hesap ve iş akışı:** birden çok hesap seçilir; program sırayı ve gereken ön adımları kurar, adımları birbirine bağlar. Her hesap seçili model ve yapı için Var / Dikkat / Yok olarak işaretlenir; başlatmadan önce bir kontrol listesi çıkar.
+- **Hesaplar:** tek nokta, optimizasyon, hücre gevşetme, EOS, elastik sabitler (3B / 2B), NVE / NVT / NPT MD, MSD, RDF, titreşim / ZPE, fonon, IR, NEB / CI-NEB, dimer TS arama, adsorpsiyon, yüzey ve boşluk enerjisi, manyetik moment, dipol, belirsizlik.
+- **Pencereler:** ayrı hesap kurulumu penceresi (model · hesaplar · iş akışı), model kataloğu, uyumluluk tablosu; her hesabın kendi giriş ekranı (NEB yapı karşılaştırması, adsorpsiyonda site seçme, fonon süper hücresi, MD süresi) ve kendi sonuç sayfası (grafik + tablo, CSV / PNG / SVG kaydı).
+- **Dil:** Türkçe / İngilizce, üst menüden.
 
 ## Key Features
-- **Structure & Optimization:** Load and inspect `.cif` crystal structures, run geometry relaxation, and track energy/force convergence (`eV`, `fmax`).
-- **Thermodynamics & Dynamics:** Equation of State (EOS), Molecular Dynamics (MD), Radial Distribution Function ($g(r)$), and Mean Squared Displacement ($MSD(t)$).
-- **Themes & Workspace UI:** Supports `Dark Mode`, `System`, and `Light / A??k Mod` with high-contrast inspector, notebook, and simulation views across Windows, Linux, and macOS.
-- **AI & Privacy Safeguards:** Supports local `Ollama` models alongside `Gemini (Google AI)`, `OpenAI / Compatible`, and `Anthropic (Claude)` with `x-goog-api-key` header usage, secret redaction, and local path sanitization in research context.
+- **All models:** every pretrained checkpoint of the installed packages (55) plus your own model file; model-specific options (SevenNet fidelity, MACE-MH head, charge and spin) appear when needed.
+- **Multi-calculation workflows:** select several calculations; the program orders them, adds required steps (e.g. cell relaxation before EOS, elastic constants or phonons) and chains structures from step to step. Each calculation is marked Yes / Caution / No for the selected model and structure type (bulk, slab / 2D layer, molecule, detected automatically). A pre-run check blocks missing inputs and asks you to confirm cautions. Batch runs over all project structures.
+- **Calculations:** single point, geometry optimisation, cell relaxation (in-plane for slabs), EOS, elastic constants (3D Cij with VRH moduli; 2D in N/m), NVE / NVT / NPT MD, MSD, RDF, vibrations / ZPE / thermal corrections, phonon bands + DOS + thermal properties, IR (MACE-POLAR), NEB / CI-NEB with TS frequency check, dimer TS search, adsorption energies with site search and gas references, surface energy, vacancy formation energy, CHGNet magnetic moments, MACE-POLAR dipoles / Fukui, MACE committee and Orb-v3 uncertainty. Not in this version: thermal conductivity (BTE) and fine-tuning.
+- **Windows:** a separate compute setup window (model · calculations · workflow), a model catalogue and a compatibility table; every calculation has its own input screen (NEB structure check, adsorption site picking, phonon supercell, MD duration) and its own results page (key numbers, plots, tables; CSV / PNG / SVG export). `summary.md` and `results.json` are written to the job folder.
+- **Language:** Turkish / English from the "Dil / Language" menu.
+- **AI assistant (optional):** local `Ollama` models, `Gemini (Google AI)`, `OpenAI / Compatible`, and `Anthropic (Claude)` with your own API key, secret redaction and local-path sanitization. Ollama models whose name ends in `:cloud` run on Ollama's servers; the app warns you before using one.
+
+## Model licences
+
+Licences differ **per checkpoint**. The app shows the licence of the selected checkpoint and asks for your explicit acceptance before the first use of a restricted (ASL) model.
+
+| Family / checkpoint | Licence | Commercial use |
+|---|---|---|
+| MACE-MP-0 (`small`, `medium`, `large`), `0b`, `0b2`, `0b3`, `medium-mpa-0` | MIT | Yes |
+| MACE `small/medium-omat-0`, `mace-matpes-pbe-0`, `mace-matpes-r2scan-0`, `mh-0`, `mh-1` | ASL | **No (academic, non-commercial only)** |
+| MACE-OFF23, MACE-POLAR-1, MACE-OMOL-0, MACE-MDP | ASL | **No (academic, non-commercial only)** |
+| MACE-ANICC | MIT (per the package docstring) | Yes |
+| SevenNet (all 9 checkpoints) | MIT | Yes |
+| ORB (Orb-v3 and Orb-v2 families) | Apache-2.0 | Yes |
+| MatterSim (`1M`, `5M`) | MIT | Yes |
+| CHGNet (`0.3.0`, `r2scan`, `0.2.0`) | BSD-3-Clause (LBNL Modified BSD) | Yes |
+| Your own model file | depends on the base model and training data | — |
+
+See `THIRD_PARTY_LICENSES.md` for sources and the software licences of the dependencies.
 
 ## Environment Variables (Optional)
 - `MLIP_STUDIO_ROOT`: Override project root path.
-- `MLIP_SAMPLE_CIF`: Path to a sample `.cif` file.
-- `MLIP_MACE_PYTHON`, `MLIP_ORB_PYTHON`, `MLIP_SEVENN_PYTHON`, `MLIP_MATTERSIM_PYTHON`: Optional paths to isolated Python executables for each MLIP environment.
+- `MLIP_STUDIO_ENVS`: Folder that contains the model environments (default `%LOCALAPPDATA%\MLIPStudioNext\envs`).
+- `MLIP_MACE_PYTHON`, `MLIP_ORB_PYTHON`, `MLIP_SEVENN_PYTHON`, `MLIP_MATTERSIM_PYTHON`, `MLIP_CHGNET_PYTHON`: Explicit Python executables for each MLIP environment.
+- `MLIP_SAMPLE_CIF`: Path to a sample `.cif` file opened at start-up.
+- `OBSIDIAN_VAULT_DIR`: Target folder for the Markdown/Obsidian export.
 
 ## License & Citation
-- Licensed under the **MIT License** (`LICENSE`).
+- MLIP Studio Next is licensed under the **MIT License** (`LICENSE`). Model checkpoints keep their own licences (see above).
 - Academic citation metadata is available in `CITATION.cff`.

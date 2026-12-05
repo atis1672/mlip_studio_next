@@ -20,9 +20,11 @@ from typing import Any, Callable
 
 
 AI_PROVIDERS = {
-    "Ollama (Local)": {
-        "default_model": "gemma4:cloud",
-        "models": ["gemma4:cloud", "qwen2.5:14b", "llama3.2", "mistral"],
+    # Ollama models run locally, EXCEPT names ending in ":cloud" / "-cloud",
+    # which Ollama runs on its own servers (data leaves the computer).
+    "Ollama": {
+        "default_model": "qwen2.5:14b",
+        "models": ["qwen2.5:14b", "llama3.2", "mistral", "gemma4:cloud"],
         "needs_key": False,
         "default_url": "http://localhost:11434",
     },
@@ -45,6 +47,11 @@ AI_PROVIDERS = {
         "default_url": "https://api.anthropic.com",
     },
 }
+
+
+def _is_ollama_cloud_model(model: str) -> bool:
+    m = (model or "").strip().lower()
+    return m.endswith(":cloud") or m.endswith("-cloud")
 
 
 def _sanitize_research_context(ctx_text: str) -> str:
@@ -84,6 +91,7 @@ class UnifiedRightPanel(ttk.Frame):
 
         self.ai_history: list[tuple[str, str]] = []
         self.ai_busy = False
+        self._cloud_warned: set[str] = set()
         self._ai_queue: queue.Queue[tuple[str, str]] = queue.Queue()
 
         self.columnconfigure(0, weight=1)
@@ -199,8 +207,8 @@ class UnifiedRightPanel(ttk.Frame):
         cfg.grid(row=0, column=0, sticky="ew", pady=(0, 4))
         cfg.columnconfigure(1, weight=1)
 
-        self.ai_provider_var = tk.StringVar(value="Ollama (Local)")
-        self.ai_model_var = tk.StringVar(value="gemma4:cloud")
+        self.ai_provider_var = tk.StringVar(value="Ollama")
+        self.ai_model_var = tk.StringVar(value="qwen2.5:14b")
         self.ai_key_var = tk.StringVar(value="")
         self.ai_url_var = tk.StringVar(value="http://localhost:11434")
         self.ai_ctx_var = tk.BooleanVar(value=True)
@@ -211,7 +219,7 @@ class UnifiedRightPanel(ttk.Frame):
         cb_p.bind("<<ComboboxSelected>>", lambda _e: self._on_provider_change())
 
         ttk.Label(cfg, text="Model:").grid(row=1, column=0, sticky="w", padx=(0, 4), pady=2)
-        self.ai_model_cb = ttk.Combobox(cfg, textvariable=self.ai_model_var, values=AI_PROVIDERS["Ollama (Local)"]["models"])
+        self.ai_model_cb = ttk.Combobox(cfg, textvariable=self.ai_model_var, values=AI_PROVIDERS["Ollama"]["models"])
         self.ai_model_cb.grid(row=1, column=1, sticky="ew", pady=2)
 
         self.ai_key_lbl = ttk.Label(cfg, text="API Key:")
@@ -236,7 +244,7 @@ class UnifiedRightPanel(ttk.Frame):
         self.ai_chat.tag_config("user", foreground="#1d4ed8", font=("Segoe UI", 9, "bold"))
         self.ai_chat.tag_config("ai", foreground="#15803d", font=("Segoe UI", 9, "bold"))
         self.ai_chat.tag_config("sys", foreground="#64748b", font=("Segoe UI", 8, "italic"))
-        self._append_chat("", "AI Assistant ready. Configure Ollama/Gemini/OpenAI/Claude and ask about your simulation.\n\n--- Privacy & Security Notice (v1.1) ---\n? API Keys: Transmitted via secure headers (e.g. x-goog-api-key, x-api-key, Bearer tokens); never logged in plain URL strings.\n? Secret Masking: Sensitive keys and authorization tokens are automatically redacted (***REDACTED***) in logs and error popups.\n? Research Data Privacy: Active project paths are sanitized to generic (<local>/...) placeholders before being sent to LLM providers.\n", "sys")
+        self._append_chat("", "AI Assistant ready. Configure Ollama/Gemini/OpenAI/Claude and ask about your simulation.\n\n--- Privacy & Security Notice (v1.1) ---\n• API Keys: Transmitted via secure headers (e.g. x-goog-api-key, x-api-key, Bearer tokens); never logged in plain URL strings.\n• Secret Masking: Sensitive keys and authorization tokens are automatically redacted (***REDACTED***) in logs and error popups.\n• Research Data Privacy: Active project paths are sanitized to generic (<local>/...) placeholders before being sent to LLM providers.\n• Ollama: models whose name ends in ':cloud' or '-cloud' run on Ollama's servers, so your message and research context leave this computer. Other Ollama models run locally.\n", "sys")
 
         inp_f = ttk.Frame(self.tab_ai)
         inp_f.grid(row=4, column=0, sticky="ew")
@@ -250,7 +258,7 @@ class UnifiedRightPanel(ttk.Frame):
         self._on_provider_change(keep_model=True)
 
     def _on_provider_change(self, keep_model: bool = False) -> None:
-        info = AI_PROVIDERS.get(self.ai_provider_var.get(), AI_PROVIDERS["Ollama (Local)"])
+        info = AI_PROVIDERS.get(self.ai_provider_var.get(), AI_PROVIDERS["Ollama"])
         self.ai_model_cb["values"] = info["models"]
         if not keep_model or not self.ai_model_var.get():
             self.ai_model_var.set(info["default_model"])
@@ -404,7 +412,7 @@ class UnifiedRightPanel(ttk.Frame):
         if mode == "interpret":
             prompt = "Analyze the active structure and latest simulation metrics (EOS B0/V0, RDF peaks, or MD stability) scientifically."
         else:
-            prompt = "Recommend the best MLIP family (MACE-MP, OMat24, MATPES r2SCAN, SevenNet, ORB_v2, MatterSim) for this system."
+            prompt = "Recommend the best MLIP family (MACE-MP, OMat24, MATPES r2SCAN, SevenNet, ORB_v2, MatterSim, CHGNet) for this system."
         self.ai_input.delete("1.0", "end")
         self.ai_input.insert("1.0", prompt)
         self.send_message()
@@ -416,7 +424,7 @@ class UnifiedRightPanel(ttk.Frame):
         if not msg:
             return
         prov = self.ai_provider_var.get()
-        info = AI_PROVIDERS.get(prov, AI_PROVIDERS["Ollama (Local)"])
+        info = AI_PROVIDERS.get(prov, AI_PROVIDERS["Ollama"])
         key = self.ai_key_var.get().strip()
         if info["needs_key"] and not key:
             self._append_chat("System", "Please enter an API key or switch to local Ollama.\n\n", "sys")
@@ -432,6 +440,15 @@ class UnifiedRightPanel(ttk.Frame):
         ctx = _sanitize_research_context(raw_ctx) if raw_ctx else ""
         sys_prompt = "You are a computational materials science and MLIP (MACE/ASE/EOS/MD/RDF) assistant. Be concise and accurate.\n\n" + ctx
         model = self.ai_model_var.get().strip() or info["default_model"]
+        if prov == "Ollama" and _is_ollama_cloud_model(model) and model not in self._cloud_warned:
+            self._cloud_warned.add(model)
+            self._append_chat(
+                "System",
+                f"'{model}' is an Ollama cloud model: it runs on Ollama's servers, so this message and the "
+                "research context leave your computer. / Bu bir Ollama bulut modelidir; mesaj ve araştırma "
+                "bağlamı bilgisayarınızdan çıkar.\n\n",
+                "sys",
+            )
         base_url = self.ai_url_var.get().strip() or info["default_url"]
         hist = list(self.ai_history[-8:])
 
@@ -456,7 +473,7 @@ class UnifiedRightPanel(ttk.Frame):
             with urllib.request.urlopen(req, timeout=60) as resp:
                 return json.loads(resp.read().decode("utf-8"))["candidates"][0]["content"]["parts"][0]["text"]
 
-        if provider == "Ollama (Local)":
+        if provider == "Ollama":
             url = base_url.rstrip("/") + "/api/chat"
             msgs = [{"role": "system", "content": sys_prompt}] + [
                 {"role": ("user" if r == "user" else "assistant"), "content": t} for r, t in history

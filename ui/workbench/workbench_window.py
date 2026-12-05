@@ -18,20 +18,22 @@ from core.memory.project_memory import (
     StructureRecord,
     TimelineEvent,
 )
-from core.models.model_catalog import ModelLicenseHub
+from core.models.model_catalog import ModelLicenseHub, variant_dataset, variant_license
 from core.project.project_model import Project
 from core.project.recent_manager import RecentManager
-from core.results.result_models import EOSResult, MDResult, MSDResult, RDFResult
+from core.results.result_models import EOSResult, GenericResult, MDResult, MSDResult, RDFResult
 from core.workspace.workspace_manager import WorkspaceContext
 from services.calculators.job_runner import SimulationJobRunner
 from services.comparison.comparison_engine import ComparisonEngine
 from services.connectors.connectors import ConnectorHub
 from services.exporters.clipboard_pdf_exporter import export_report_pdf, format_for_clipboard
+from services.i18n import i18n
 from services.i18n.translator import Translator
 from ui.inspector.right_panel import UnifiedRightPanel
 from ui.viewer.comparison_canvas import ComparisonChartWorkspace
 from ui.viewer.structure_3d_canvas import Structure3DViewer
 from ui.workbench.compute_panel import ComputeSetupPanel
+from ui.workbench.results_window import WorkflowResultsWindow, load_results
 
 try:
     from core.project.research_log import ResearchLogEntry
@@ -74,17 +76,17 @@ except Exception:
 
 
 class MaterialsWorkbenchApp:
-    """Project-centered Materials AI Workbench for MACE Studio NEXT."""
+    """Project-centered Materials AI Workbench for MLIP Studio Next."""
 
     def __init__(self, tk_root: tk.Tk) -> None:
         self.root = tk_root
-        self.root.title("MACE Studio NEXT — Materials AI Workbench")
+        self.root.title("MLIP Studio Next — Materials AI Workbench")
         sw = self.root.winfo_screenwidth()
         sh = self.root.winfo_screenheight()
         self.root.geometry(f"{min(1480, max(1160, sw - 60))}x{min(920, max(760, sh - 70))}")
         self.root.minsize(1100, 720)
 
-        self.studio_root = Path(os.environ.get("MLIP_STUDIO_ROOT", "")).expanduser() if os.environ.get("MLIP_STUDIO_ROOT") else Path(__file__).resolve().parents[2 if "workbench" in str(Path(__file__).resolve()).replace("\\", "/") else 1]
+        self.studio_root = Path(os.environ.get("MLIP_STUDIO_ROOT", "")).expanduser() if os.environ.get("MLIP_STUDIO_ROOT") else Path(__file__).resolve().parents[2]  # project root
         self.state_dir = self.studio_root / ".workbench_state"
         self.state_dir.mkdir(parents=True, exist_ok=True)
 
@@ -93,7 +95,7 @@ class MaterialsWorkbenchApp:
         self.license_hub = ModelLicenseHub()
         self.comparison = ComparisonEngine()
         self.connectors = ConnectorHub()
-        self.translator = Translator(locale="en")
+        self.translator = Translator(locale=i18n.get_language())
         self.job_runner = SimulationJobRunner()
 
         default_proj = Project(
@@ -153,7 +155,8 @@ class MaterialsWorkbenchApp:
             "30.11 13:02 Report Generated (Report_001)",
         ]
 
-        self.lang_var = tk.StringVar(value="en")
+        self.lang_var = tk.StringVar(value=i18n.get_language())
+        self._last_workflow_result: dict | None = None
         self.lang_var.trace_add("write", lambda *_args: self._on_lang_change())
         self.mode_var = tk.StringVar(value="single_user")
         self.proj_name_var = tk.StringVar(value=self.project.name)
@@ -181,6 +184,12 @@ class MaterialsWorkbenchApp:
         self._refresh_job_monitor()
         self.run_dual_comparison()
 
+        if i18n.get_language() == "tr":
+            try:
+                i18n.retranslate_widget_tree(self.root)
+            except Exception:
+                pass
+
         self.root.after(120, self._poll_job_runner)
         self.root.after(500, self._tick_job_timer)
 
@@ -190,49 +199,61 @@ class MaterialsWorkbenchApp:
         return {
             "MACE_MP": {
                 "id": "MACE_MP",
-                "training_dataset": "MPtrj / Alexandria / OMat24 / MATPES",
-                "version": "0.3.x / medium",
-                "license": "MIT",
-                "elements": "89 elements (Ti, O, ...)",
-                "checkpoint": "mace-mp-0-medium.model",
+                "training_dataset": "Varies by checkpoint (MPtrj, sAlex, OMat24, MATPES)",
+                "version": "mace-torch 0.3.17",
+                "license": "Varies by checkpoint: MIT (MACE-MP-0, 0b2, 0b3, MPA-0) / ASL (OMAT-0, MATPES)",
+                "elements": "89 elements",
+                "checkpoint": "medium (MACE-MP-0)",
                 "rmse": "0.020 eV/atom",
-                "backend": "mace_env",
+                "backend": "mace",
                 "device": dev,
                 "status": "Ready",
             },
             "SevenNet": {
                 "id": "SevenNet",
-                "training_dataset": "MPtrj",
-                "version": "0_11July2024",
-                "license": "Apache-2.0",
+                "training_dataset": "MPtrj (7net-0) / MPtrj + sAlex + OMat24 (7net-mf-ompa)",
+                "version": "sevenn 0.13.0",
+                "license": "MIT",
                 "elements": "89 elements",
-                "checkpoint": "sevennet-0_11July2024",
+                "checkpoint": "7net-0",
                 "rmse": "0.024 eV/atom",
-                "backend": "sevenn_env",
+                "backend": "sevenn",
                 "device": dev,
                 "status": "Available",
             },
             "ORB_v2": {
                 "id": "ORB_v2",
-                "training_dataset": "MPTraj + Force/Stress",
-                "version": "v2",
+                "training_dataset": "MPtrj + Alexandria",
+                "version": "orb-models 0.5.5 (Orb-v2)",
                 "license": "Apache-2.0",
                 "elements": "89 elements",
-                "checkpoint": "orb-d3-v2",
+                "checkpoint": "orb-v2",
                 "rmse": "0.021 eV/atom",
-                "backend": "orb_env",
+                "backend": "orb",
                 "device": dev,
                 "status": "Available",
             },
             "MatterSim": {
                 "id": "MatterSim",
-                "training_dataset": "MatterSim-1M",
-                "version": "1.0.0",
+                "training_dataset": "MatterSim training set",
+                "version": "mattersim 1.2.5",
                 "license": "MIT",
                 "elements": "89 elements",
-                "checkpoint": "MatterSim-v1.0.0-5M",
+                "checkpoint": "MatterSim-v1.0.0-1M / 5M",
                 "rmse": "0.019 eV/atom",
-                "backend": "mattersim_env",
+                "backend": "mattersim",
+                "device": dev,
+                "status": "Available",
+            },
+            "CHGNet": {
+                "id": "CHGNet",
+                "training_dataset": "MPtrj (0.3.0) / MP-r2SCAN (r2scan)",
+                "version": "chgnet 0.4.2",
+                "license": "BSD-3-Clause (LBNL Modified BSD)",
+                "elements": "89 elements",
+                "checkpoint": "0.3.0 / r2scan / 0.2.0",
+                "rmse": "MAE 29 meV/atom, 68 meV/A (0.3.0 test set, from checkpoint name)",
+                "backend": "chgnet",
                 "device": dev,
                 "status": "Available",
             },
@@ -271,17 +292,24 @@ class MaterialsWorkbenchApp:
         m_tools.add_separator()
         m_tools.add_command(label="Simulation & Workspace Settings...", command=self.open_simulation_settings_window)
         m_tools.add_command(label="MD / EOS / RDF / MSD Plots...", command=lambda: self.open_plots_window("EOS"))
+        m_tools.add_command(label="Workflow Results...", command=self.open_last_workflow_results)
+        m_tools.add_separator()
+        m_tools.add_command(label="Compute Setup...", command=lambda: self.compute_panel.open_setup_window())
+        m_tools.add_command(label="Model Catalogue...", command=lambda: self.compute_panel.open_catalog())
+        m_tools.add_command(label="Compatibility Table...", command=lambda: self.compute_panel.open_matrix())
 
+        # Language: the variable's trace applies the change (no command, to avoid doing it twice).
         m_lang = tk.Menu(menubar, tearoff=0)
-        m_lang.add_radiobutton(label="English (EN)", variable=self.lang_var, value="en", command=self._on_lang_change)
-        m_lang.add_radiobutton(label="Türkçe (TR)", variable=self.lang_var, value="tr", command=self._on_lang_change)
+        m_lang.add_radiobutton(label="Türkçe", variable=self.lang_var, value="tr")
+        m_lang.add_radiobutton(label="English", variable=self.lang_var, value="en")
 
         m_help = tk.Menu(menubar, tearoff=0)
         m_help.add_command(label="Workbench Help...", command=self.open_help_window)
-        m_help.add_command(label="About MACE Studio NEXT", command=self._open_about_dialog)
+        m_help.add_command(label="About MLIP Studio Next", command=self._open_about_dialog)
 
         menubar.add_cascade(label="File", menu=m_file)
         menubar.add_cascade(label="Tools", menu=m_tools)
+        menubar.add_cascade(label="Dil / Language", menu=m_lang)
         menubar.add_cascade(label="Help", menu=m_help)
         self.root.configure(menu=menubar)
 
@@ -313,6 +341,7 @@ class MaterialsWorkbenchApp:
             command=self.run_active_compute_job,
         )
         self.btn_run_top.pack(side="left", padx=(6, 4))
+        ttk.Button(top_bar, text="⚙ Compute Setup", command=lambda: self.compute_panel.open_setup_window()).pack(side="left", padx=(0, 4))
 
         self.btn_stop_top = tk.Button(
             top_bar,
@@ -419,8 +448,10 @@ class MaterialsWorkbenchApp:
             default_device=("cuda" if HAS_CUDA else "cpu"),
             on_queue_job=self._queue_job_from_spec,
             on_run_job=self._run_job_from_spec,
+            structures_provider=lambda: [str(v.get("path", "")) for v in self.structures.values()],
         )
         self.center_tabs.add(self.compute_panel, text="Compute / Setup")
+        self.compute_panel.on_open_results = self.open_last_workflow_results
 
         # Right Pane: Clean 3-tab Unified Panel (Inspector | Knowledge | AI Assistant)
         right_pane = ttk.Frame(self.main_paned, width=320)
@@ -567,9 +598,9 @@ class MaterialsWorkbenchApp:
                 btn_map = {
                     "Kopyala": "Copy Context",
                     "Copy": "Copy Context",
-                    "PDF Olarak D??a Aktar": "Export PDF",
+                    "PDF Olarak Dışa Aktar": "Export PDF",
                     "Sonucu Yorumla": "Interpret Result",
-                    "Yay?n Raporu ?ret": "Generate Report",
+                    "Yayın Raporu Üret": "Generate Report",
                 }
                 if txt in btn_map:
                     w.configure(text=btn_map[txt])
@@ -581,9 +612,15 @@ class MaterialsWorkbenchApp:
 
     def _on_lang_change(self) -> None:
         loc = self.lang_var.get()
+        if loc not in ("tr", "en"):
+            return
         self.translator.set_locale(loc)
-        self._apply_locale_to_ui()
-        self.status_var.set(f"Language set to {loc.upper()} | Project: {self.project.name}")
+        i18n.set_language(loc)  # listeners rebuild the compute panel
+        try:
+            i18n.retranslate_widget_tree(self.root)
+        except Exception:
+            pass
+        self.status_var.set(f"{i18n.t('lang_changed')} | {self.project.name}")
 
     def _on_viewer_flags_changed(self, flags: dict[str, bool]) -> None:
         self.viewer_flags = dict(flags)
@@ -701,6 +738,7 @@ class MaterialsWorkbenchApp:
                 f"Dataset   : {m['training_dataset']}",
                 f"Version   : {m['version']}",
                 f"License   : {m['license']}",
+                *self._selected_variant_license_lines(str(m['id'])),
                 f"Elements  : {m['elements']}",
                 f"Checkpoint: {m['checkpoint']}",
                 f"RMSE      : {m['rmse']}",
@@ -865,7 +903,7 @@ class MaterialsWorkbenchApp:
     # ── Job Queue & Real Execution ───────────────────────────────────────────
 
     def _next_job_id(self, workflow: str) -> str:
-        prefix = {"EOS": "JOB_EOS", "MD": "JOB_MD", "RDF": "JOB_RDF", "MSD": "JOB_MSD"}.get(workflow, "JOB_OPT")
+        prefix = {"EOS": "JOB_EOS", "MD": "JOB_MD", "RDF": "JOB_RDF", "MSD": "JOB_MSD", "Workflow": "JOB_WF"}.get(workflow, "JOB_OPT")
         existing = {j["id"] for j in self.jobs}
         idx = 1
         while f"{prefix}_{idx:03d}" in existing:
@@ -873,7 +911,7 @@ class MaterialsWorkbenchApp:
         return f"{prefix}_{idx:03d}"
 
     def _next_result_id(self, workflow: str) -> str:
-        prefix = {"Optimization": "OPT", "EOS": "EOS", "MD": "MD", "RDF": "RDF", "MSD": "MSD"}.get(workflow, "RES")
+        prefix = {"Optimization": "OPT", "EOS": "EOS", "MD": "MD", "RDF": "RDF", "MSD": "MSD", "Workflow": "WF"}.get(workflow, "RES")
         idx = 1
         while f"{prefix}_{idx:03d}" in self.results:
             idx += 1
@@ -902,11 +940,17 @@ class MaterialsWorkbenchApp:
         return self._queue_job_from_spec(self.compute_panel.get_job_spec())
 
     def run_active_compute_job(self) -> None:
-        self._run_job_from_spec(self.compute_panel.get_job_spec())
+        if not self.compute_panel.plan.steps:
+            self.compute_panel.open_setup_window()
+            return
+        self.compute_panel.run(self.root)
 
     def _run_job_from_spec(self, spec: dict[str, Any]) -> None:
         if self.job_runner.is_running():
-            messagebox.showinfo("Job Runner", "A calculation is already running. Stop it before starting a new one.")
+            messagebox.showinfo("Job Runner", i18n.t("ui_already_running"))
+            return
+        # Restricted (ASL) checkpoints need the user's explicit, informed acceptance.
+        if not self._confirm_license(str(spec.get("model_family", "")), str(spec.get("model_variant", ""))):
             return
         struct_path = str(spec.get("structure_path") or "").strip()
         if not struct_path or not Path(struct_path).exists():
@@ -932,7 +976,11 @@ class MaterialsWorkbenchApp:
         self._job_start_ts = time.time()
         self.btn_run_top.configure(state="disabled")
         self.btn_stop_top.configure(state="normal")
-        self.compute_panel.btn_run_now.configure(state="disabled")
+        self.compute_panel.set_running(True)
+        try:
+            self.compute_panel.set_progress(0, 1)
+        except Exception:
+            pass
         self.run_status_var.set(f"Job Runner: Running ({jid})")
         self.job_progress.configure(mode="indeterminate")
         self.job_progress.start(12)
@@ -957,7 +1005,7 @@ class MaterialsWorkbenchApp:
         self.job_progress.configure(mode="determinate", value=(100 if final_status == "Completed" else 0))
         self.btn_run_top.configure(state="normal")
         self.btn_stop_top.configure(state="disabled")
-        self.compute_panel.btn_run_now.configure(state="normal")
+        self.compute_panel.set_running(False)
         self.run_status_var.set(f"Job Runner: {final_status} ({job_id})")
         for j in self.jobs:
             if j["id"] == job_id:
@@ -985,6 +1033,13 @@ class MaterialsWorkbenchApp:
                 kind, payload = self.job_runner.msg_queue.get_nowait()
                 if kind == "log":
                     self.compute_panel.append_log(str(payload))
+                elif kind == "progress":
+                    done, total = payload
+                    self.compute_panel.set_progress(done, total)
+                    for j in self.jobs:
+                        if j["id"] == self._active_job_id:
+                            j["progress"] = int(100 * done / max(1, total))
+                            break
                 elif kind == "finished":
                     self._handle_job_finished(payload)
                 elif kind == "stopped":
@@ -1000,6 +1055,9 @@ class MaterialsWorkbenchApp:
         self.root.after(120, self._poll_job_runner)
 
     def _handle_job_finished(self, data: dict[str, Any]) -> None:
+        if str(data.get("workflow")) == "Workflow":
+            self._handle_workflow_finished(data)
+            return
         jid = str(data.get("job_id", self._active_job_id or "JOB"))
         wf = str(data.get("workflow", "EOS"))
         model = str(data.get("model_family", "MACE_MP"))
@@ -1087,6 +1145,101 @@ class MaterialsWorkbenchApp:
         self._finish_job_ui(jid, "Completed")
         self._refresh_inspector_panel()
         self.status_var.set(f"Job {jid} completed -> {rid}")
+
+    def _handle_workflow_finished(self, data: dict[str, Any]) -> None:
+        """Register each finished step as a result and open the results window."""
+        jid = str(data.get("job_id", self._active_job_id or "JOB"))
+        model = f"{data.get('model_family', '')}/{data.get('model_variant', '')}"
+        dev = str(data.get("device", "cpu"))
+        last_rid = None
+        for s in data.get("structures", []):
+            for r in s.get("steps", []):
+                if r.get("status") != "ok":
+                    continue
+                res = r.get("results") or {}
+                sid = r.get("id")
+                rid = self._next_result_id("Workflow")
+                cond = {"source_job": jid, "structure": s.get("name"), "step": sid, "headline": r.get("headline", "")}
+                try:
+                    if sid in ("opt", "cell"):
+                        obj = EOSResult(rid, model_name=model, backend=sid, device=dev, bulk_modulus_gpa=0.0,
+                                        v0_a3=float(res.get("volume_a3", 0.0)), e0_ev=float(res.get("final_energy_ev", 0.0)),
+                                        conditions={**cond, "steps": res.get("steps", 0), "fmax_ev_a": res.get("fmax_ev_a", 0.0),
+                                                    "space_group": res.get("space_group", "-"), "delta_e_ev": res.get("delta_e_ev", 0.0),
+                                                    "opt_steps": res.get("opt_steps", [])})
+                    elif sid == "eos":
+                        obj = EOSResult(rid, model_name=model, backend="eos", device=dev,
+                                        bulk_modulus_gpa=float(res.get("bulk_modulus_gpa", 0.0)), v0_a3=float(res.get("v0_a3", 0.0)),
+                                        e0_ev=float(res.get("e0_ev", 0.0)),
+                                        conditions={**cond, "volumes": res.get("volumes", []), "energies": res.get("energies", [])})
+                    elif sid in ("nvt", "npt", "nve"):
+                        ser = res.get("series") or {}
+                        obj = MDResult(rid, model_name=model, backend=sid, device=dev,
+                                       avg_temp_k=float(res.get("avg_temperature_k", 0.0)),
+                                       energy_drift_ev_per_atom=float(res.get("energy_drift_ev_atom_ps", 0.0) or 0.0),
+                                       conditions={**cond, "times": ser.get("time_fs", []), "temps": ser.get("temperature_k", []),
+                                                   "epots": ser.get("epot_ev_atom", [])})
+                        msd = res.get("msd") or {}
+                        if msd.get("D_cm2_s") is not None:
+                            self.results[f"{rid}_MSD"] = MSDResult(f"{rid}_MSD", model_name=model, backend=sid, device=dev,
+                                                                   final_msd_a2=float((msd.get("msd_a2") or [0.0])[-1]),
+                                                                   diffusion_coeff_cm2_s=float(msd["D_cm2_s"]),
+                                                                   conditions={**cond, "times": msd.get("lag_fs", []), "msds": msd.get("msd_a2", [])})
+                        rdf = res.get("rdf") or {}
+                        if rdf.get("g_total"):
+                            g, rr = rdf["g_total"], rdf["r_a"]
+                            k = max(range(len(g)), key=lambda i: g[i])
+                            self.results[f"{rid}_RDF"] = RDFResult(f"{rid}_RDF", model_name=model, backend=sid, device=dev,
+                                                                   rmax_a=float(rdf.get("rmax_a", 0.0)), peak_position_a=float(rr[k]),
+                                                                   peak_height=float(g[k]), coordination_number=0.0,
+                                                                   conditions={**cond, "r_vals": rr, "g_vals": g})
+                    else:
+                        obj = GenericResult(rid, kind=str(sid).upper(), model_name=model, backend=str(sid), device=dev,
+                                            headline=str(r.get("headline", "")), values=res, conditions=cond)
+                    self.results[rid] = obj
+                    last_rid = rid
+                except Exception as exc:
+                    self.compute_panel.append_log(f"[WARN] could not register result for {sid}: {exc}\n")
+        final = None
+        if data.get("structures"):
+            final = data["structures"][0].get("final_structure")
+        if final and Path(final).exists():
+            try:
+                self.load_structure(final)
+            except Exception:
+                pass
+        if last_rid:
+            self.selected_kind = "Result"
+            self.selected_id = last_rid
+            self.selected_result_id = last_rid
+            self.comp_workspace.set_result_ids(list(self.results.keys()), self.compare_left_id, last_rid)
+        c = data.get("counts", {})
+        self._activity_items.append(f"{datetime.now().strftime('%d.%m %H:%M')} Workflow {jid}: {c.get('ok', 0)} ok, {c.get('failed', 0)} failed")
+        self._finish_job_ui(jid, "Completed" if c.get("ok", 0) and not c.get("failed", 0) else ("Failed" if not c.get("ok", 0) else "Completed"))
+        self._refresh_inspector_panel()
+        self.status_var.set(i18n.t("r_finished", ok=c.get("ok", 0), failed=c.get("failed", 0), skipped=c.get("skipped", 0)))
+        self._last_workflow_result = data
+        self.open_workflow_results(data)
+
+    def open_workflow_results(self, data: dict[str, Any] | None = None) -> None:
+        data = data or self._last_workflow_result
+        if not data:
+            return
+        try:
+            WorkflowResultsWindow(self.root, data, on_load_structure=self.load_structure)
+        except Exception as exc:
+            messagebox.showerror(i18n.t("r_title"), str(exc))
+
+    def open_last_workflow_results(self) -> None:
+        if self._last_workflow_result:
+            self.open_workflow_results(self._last_workflow_result)
+            return
+        path = filedialog.askopenfilename(title=i18n.t("r_title"), filetypes=[("results.json", "results.json"), ("JSON", "*.json")])
+        if path:
+            try:
+                self.open_workflow_results(load_results(path))
+            except Exception as exc:
+                messagebox.showerror(i18n.t("r_title"), str(exc))
 
     def _refresh_job_monitor(self) -> None:
         running = next((j for j in self.jobs if j["status"] == "Running"), None)
@@ -1279,13 +1432,66 @@ class MaterialsWorkbenchApp:
         self.right_panel.nb.select(self.right_panel.tab_knowledge)
         return note
 
+    def _selected_family_variant(self) -> tuple[str, str]:
+        try:
+            m = self.compute_panel.model
+            return str(m.family), str(m.variant)
+        except Exception:
+            return str(self.active_model_id), ""
+
+    def _selected_variant_license_lines(self, family: str) -> list[str]:
+        fam, var = self._selected_family_variant()
+        if fam != family:
+            return []
+        lic = variant_license(fam, var)
+        lines = [
+            f"Selected  : {fam} / {var}",
+            f"  Dataset : {variant_dataset(fam, var)}",
+            f"  License : {lic.name}",
+            f"  Lisans  : {lic.summary_tr}",
+        ]
+        if lic.requires_acceptance:
+            state = "accepted" if self.license_hub.is_accepted(lic.key) else "NOT accepted yet"
+            lines.append(f"  Status  : {state} ({lic.url})")
+        return lines
+
+    def _confirm_license(self, family: str, variant: str) -> bool:
+        """Ask the user to accept a restricted licence. Returns True if allowed to run."""
+        lic = variant_license(family, variant)
+        if not lic.requires_acceptance or self.license_hub.is_accepted(lic.key):
+            return True
+        ok = messagebox.askyesno(
+            "Lisans onayı / Licence acceptance",
+            f"{family} / {variant}\n\n"
+            f"Lisans: {lic.name}\n{lic.url}\n\n"
+            f"{lic.summary_tr}\n\n{lic.summary_en}\n\n"
+            "Bu lisansın koşullarını okudum ve kabul ediyorum.\n"
+            "I have read and accept the terms of this licence.",
+            icon="warning",
+            default="no",
+        )
+        if ok:
+            self.license_hub.accept_license(lic.key)
+            self.status_var.set(f"Licence accepted: {lic.name}")
+        else:
+            self.status_var.set(f"Licence not accepted: {lic.name}. Job not started.")
+        return bool(ok)
+
     def check_model_license(self) -> tuple[bool, str]:
-        mid = self.active_model_id.lower()
-        if mid not in self.license_hub.catalog:
-            mid = "mace_mp_0"
-        self.license_hub.accept_license(mid)
-        ok, msg = self.license_hub.can_download(mid)
-        self.status_var.set(f"License [{mid}]: {msg}")
+        fam, var = self._selected_family_variant()
+        lic = variant_license(fam, var)
+        if lic.requires_acceptance and not self.license_hub.is_accepted(lic.key):
+            ok = self._confirm_license(fam, var)
+            msg = f"{fam}/{var}: {lic.name} ({'accepted' if ok else 'not accepted'})"
+        else:
+            ok = True
+            note = "accepted" if lic.requires_acceptance else "commercial use allowed"
+            msg = f"{fam}/{var}: {lic.name} ({note})"
+            messagebox.showinfo(
+                "Model lisansı / Model licence",
+                f"{fam} / {var}\n\nLisans: {lic.name}\n{lic.url}\n\n{lic.summary_tr}\n\n{lic.summary_en}",
+            )
+        self.status_var.set(f"License [{fam}/{var}]: {msg}")
         return ok, msg
 
     def _seed_default_notebook(self) -> None:
@@ -1335,7 +1541,7 @@ class MaterialsWorkbenchApp:
             ("Knowledge Entries", "\n".join(self._knowledge_entries)),
             ("Scientific Notebook", self.right_panel.notebook_text.get("1.0", "end").strip()),
         ]
-        title = f"MACE Studio NEXT Report - {self.project.name}"
+        title = f"MLIP Studio Next Report - {self.project.name}"
 
         if chosen_fmt == "LaTeX":
             out_path = reports_dir / f"{base_name}.tex"
@@ -1428,9 +1634,11 @@ class MaterialsWorkbenchApp:
             existing.focus_force()
             return existing, False
         win = tk.Toplevel(self.root)
-        win.title(title)
+        win.title(i18n.translate_text(title))
         win.geometry(geometry)
         win.bind("<Escape>", lambda _e: win.destroy())
+        # Translate the popup's literal labels once it is built.
+        win.after(50, lambda: win.winfo_exists() and i18n.get_language() == "tr" and i18n.retranslate_widget_tree(win))
         win.protocol("WM_DELETE_WINDOW", lambda: (self._popup_windows.pop(key, None), win.destroy()))
         self._popup_windows[key] = win
 
@@ -1741,7 +1949,7 @@ class MaterialsWorkbenchApp:
         self.status_var.set(f"Switched to Comparison & Plots Workspace ({kind})")
 
     def open_help_window(self) -> None:
-        win, created = self._focus_or_create_popup("help", "MACE Studio NEXT — User Manual & Technical Reference", "940x700")
+        win, created = self._focus_or_create_popup("help", "MLIP Studio Next — User Manual & Technical Reference", "940x700")
         if not created:
             return
 
@@ -1757,7 +1965,7 @@ class MaterialsWorkbenchApp:
         ttk.Button(top_bar, text="Clear", width=7, command=lambda: search_var.set("")).pack(side="left", padx=(0, 14))
 
         ttk.Label(top_bar, text="Language / Dil:").pack(side="left", padx=(0, 6))
-        lang_var = tk.StringVar(value="en")
+        lang_var = tk.StringVar(value="Türkçe" if i18n.get_language() == "tr" else "English")
         lang_combo = ttk.Combobox(top_bar, textvariable=lang_var, values=["English", "Türkçe"], state="readonly", width=10)
         lang_combo.pack(side="left", padx=(0, 12))
 
@@ -1768,122 +1976,9 @@ class MaterialsWorkbenchApp:
         txt.pack(fill="both", expand=True, side="bottom")
         txt.tag_configure("hit", background="#fff176", foreground="#000000")
 
-        manual_data = {
-            "en": """=================================================================================
- MACE STUDIO NEXT — USER MANUAL & TECHNICAL REFERENCE (v1.1)
-=================================================================================
+        from gui.manual import MANUAL
 
-1. PURPOSE & SCOPE
----------------------------------------------------------------------------------
-MACE Studio NEXT is a computational materials engineering and atomic simulation
-workbench integrating Machine Learning Interatomic Potentials (MLIPs) such as
-MACE_MP, SevenNet, ORB_v2, and MatterSim with ASE (Atomic Simulation Environment).
-It supports crystal structure inspection, geometry optimization, equation of state
-(EOS) fitting, molecular dynamics (MD), structural correlation (RDF), transport
-analysis (MSD), and research reporting.
-
-2. INPUT & OUTPUT SPECIFICATIONS (TABULAR OVERVIEW)
----------------------------------------------------------------------------------
-+------------------------+------------------------------------+---------------------------------------+
-| WORKFLOW / FEATURE     | INPUT PARAMETERS                   | OUTPUTS / DELIVERABLES                |
-+------------------------+------------------------------------+---------------------------------------+
-| Structure Import       | .cif, .xyz, POSCAR, .pdb files     | 3D Lattice, Formula, Volume, Density  |
-| Geometry Optimization  | fmax (eV/Å), steps, model, device   | Relaxed .cif, opt_steps trajectory    |
-| Equation of State (EOS)| volume_strain (%), n_points        | V0 (Å³), E0 (eV), B0 (GPa), EOS data/plot|
-| Molecular Dynamics (MD)| T (K), dt (fs), steps, friction    | Trajectory, Potential/Kinetic energies  |
-| Structural Analysis    | cutoff (Å), nbins                  | Radial Distribution Function g(r)     |
-| Transport Properties   | MD Trajectory                      | Mean Squared Displacement MSD(t)      |
-+------------------------+------------------------------------+---------------------------------------+
-
-3. TAB & PANEL FUNCTIONALITY
----------------------------------------------------------------------------------
-* 3D Visualization Workspace: Interactive 3D lattice viewer with drag-to-rotate,
-  scroll-to-zoom, atom picking, bond distance (Å), bond angle (°), and axis align.
-* Compute / Setup Panel: Choose model family (MACE_MP, SevenNet, ORB_v2, MatterSim),
-  device (CPU / CUDA), precision (float32 / float64), and D3 dispersion flag.
-* Comparison Workspace: Side-by-side and overlaid comparison of structures, EOS
-  curves, and energy/property series.
-* Project Explorer: Hierarchical tree for structures, models, jobs, results, and
-  reports.
-* Inspector Panel: Step-by-step optimization navigator (|<  < Prev  Next >  >|) with
-  live 3D atomic position sync and structure/result summaries.
-* Knowledge & AI Assistant: Research findings/decisions log and AI-assisted
-  result interpretation and context export.
-
-4. MATHEMATICAL FOUNDATIONS & FORMULATIONS
----------------------------------------------------------------------------------
-A. Potential Energy Surface (PES):
-   E_total = E_MLIP({r_i}) + E_dispersion(D3)
-   Atomic Forces: F_i = -∇_{r_i} E_total
-
-B. Birch-Murnaghan Equation of State (EOS):
-   E(V) = E_0 + (9/16) * V_0 * B_0 * [ ((V_0/V)^(2/3) - 1)^3 * B_0' + ((V_0/V)^(2/3) - 1)^2 * (6 - 4*(V_0/V)^(2/3)) ]
-
-C. Radial Distribution Function g(r):
-   g(r) = (V / (4 * π * r^2 * N^2)) * ∑_{i} ∑_{j≠i} δ(r - |r_i - r_j|)
-
-D. Mean Squared Displacement (MSD):
-   MSD(t) = < |r_i(t) - r_i(0)|^2 >
-   Diffusion Coefficient (Einstein relation): D = (1/6) * lim_{t->∞} d(MSD)/dt
-""",
-            "tr": """=================================================================================
- MACE STUDIO NEXT — KULLANIM KILAVUZU VE TEKNİK REHBER (v1.1)
-=================================================================================
-
-1. AMAÇ VE KAPSAM
----------------------------------------------------------------------------------
-MACE Studio NEXT, atomik ölçekte hesaplamalı malzeme mühendisliği ve fizik
-araştırmaları için geliştirilmiş bir benzetim ortamıdır. MACE_MP, SevenNet,
-ORB_v2 ve MatterSim gibi Yapay Zeka Atomlar Arası Potansiyellerini (MLIP)
-ASE (Atomic Simulation Environment) ile birleştirir. Kristal yapı optimizasyonu,
-durum denklemi (EOS), moleküler dinamik (MD), radyal dağılım (RDF), MSD
-analizi ve rapor üretimi sunar.
-
-2. GİRDİ VE ÇIKTI ÖZELLİKLERİ (TABLO GÖRÜNÜMÜ)
----------------------------------------------------------------------------------
-+------------------------+------------------------------------+---------------------------------------+
-| İŞ AKIŞI / ÖZELLİK        | GİRDİ PARAMETRELERİ               | ÇIKTILAR / SONUÇLAR                   |
-+------------------------+------------------------------------+---------------------------------------+
-| Yapı Yükleme           | .cif, .xyz, POSCAR, .pdb           | 3D Hücre, Formül, Hacim, Yoğunluk   |
-| Geometri Optimizasyonu | fmax (eV/Å), adım, model, cihaz    | Gevşetilmiş .cif, opt_steps serisi  |
-| Durum Denklemi (EOS)   | volume_strain (%), nokta sayısı     | V0 (Å³), E0 (eV), B0 (GPa), EOS verisi |
-| Moleküler Dinamik (MD) | T (K), dt (fs), adım, sünümleme    | Yürüyüş, Potansiyel/Kinetik enerjiler |
-| Yapısal Analiz (RDF)   | cutoff (Å), nbins                  | Radyal Dağılım Fonksiyonu g(r)        |
-| Taşınım Analizi (MSD)  | MD Yürüyüş Verisi                 | Ortalama Karesel Yer Değiştirme MSD(t) |
-+------------------------+------------------------------------+---------------------------------------+
-
-3. SEKME VE PANEL ÖZELLİKLERİ
----------------------------------------------------------------------------------
-* 3D Görselleştirme Alanı: Sürükleyerek döndürme, tekerlekle yakınlaştırma,
-  atom seçimi, bağ mesafesi (Å), bağ açısı (°) ve eksen hizalama.
-* Hesaplama / Kurulum Paneli: Model ailesi (MACE_MP, SevenNet, ORB_v2, MatterSim),
-  cihaz (CPU / CUDA), hassasiyet (float32 / float64) ve D3 dağılma düzeltmesi.
-* Karşılaştırma Alanı: Yapıların, EOS eğrilerinin ve enerji/sonuç serilerinin
-  yan yana ve üst üste karşılaştırılması.
-* Proje Gezgini: Yapılar, modeller, işler, sonuçlar ve raporlar için hiyerarşik
-  ağaç yapısı.
-* Denetçi (Inspector): Adım gezinme çubuğu (|<  < Prev  Next >  >|), canlı 3B
-  atom konum senkronizasyonu ve yapı/sonuç özeti.
-* Bilgi Bankası & AI Asistan: Araştırma bulgu/karar kaydı, sonuç yorumlama ve
-  bağlam kopyalama.
-
-4. MATEMATİKSEL ALTYAPI VE FORMÜLLER
----------------------------------------------------------------------------------
-A. Potansiyel Enerji Yüzeyi (PES):
-   E_toplam = E_MLIP({r_i}) + E_dispersion(D3)
-   Atomik Kuvvetler: F_i = -∇_{r_i} E_toplam
-
-B. Birch-Murnaghan Durum Denklemi (EOS):
-   E(V) = E_0 + (9/16) * V_0 * B_0 * [ ((V_0/V)^(2/3) - 1)^3 * B_0' + ((V_0/V)^(2/3) - 1)^2 * (6 - 4*(V_0/V)^(2/3)) ]
-
-C. Radyal Dağılım Fonksiyonu g(r):
-   g(r) = (V / (4 * π * r^2 * N^2)) * ∑_{i} ∑_{j≠i} δ(r - |r_i - r_j|)
-
-D. Ortalama Karesel Yer Değiştirme (MSD):
-   MSD(t) = < |r_i(t) - r_i(0)|^2 >
-   Difüzyon Katsayısı (Einstein bağıntısı): D = (1/6) * lim_{t->∞} d(MSD)/dt
-""",
-        }
+        manual_data = dict(MANUAL)
 
         def _build_filtered_text(full_text: str, query: str) -> tuple[str, int]:
             if not query:
@@ -1955,9 +2050,9 @@ D. Ortalama Karesel Yer Değiştirme (MSD):
 
     def _open_about_dialog(self) -> None:
         messagebox.showinfo(
-            "About MACE Studio NEXT",
-            "MACE Studio NEXT — Materials AI Workbench\n"
-            "Author: Serdar Önen\n"
+            "About MLIP Studio Next",
+            "MLIP Studio Next 1.4 — Materials AI Workbench\n"
+            "Authors: Serdar Önen, Emre Genç\n"
             "License: MIT License\n"
             f"CUDA Available: {HAS_CUDA}",
         )

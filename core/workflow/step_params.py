@@ -1,0 +1,289 @@
+"""Settings of every calculation step: defaults, choices, validation.
+
+The settings dialog is built from these definitions, the pre-run check
+validates against them and the worker reads the same names.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+
+@dataclass(frozen=True)
+class ParamDef:
+    name: str
+    kind: str  # int | float | choice | bool | file | text | supercell | hkl | grid
+    default: Any
+    choices: tuple = ()
+    min: float | None = None
+    max: float | None = None
+    unit: str = ""
+    optional: bool = False
+    show_if: Callable[[dict, str], bool] | None = field(default=None, compare=False)
+
+    def visible(self, values: dict, kind: str) -> bool:
+        return True if self.show_if is None else bool(self.show_if(values, kind))
+
+    def validate(self, value: Any) -> str | None:
+        """Return an error message key, or None when valid."""
+        s = str(value).strip() if value is not None else ""
+        if self.kind == "bool":
+            return None
+        if self.kind == "choice":
+            return None if s in [str(c) for c in self.choices] else "v_choice"
+        if self.kind == "file":
+            if not s:
+                return None if self.optional else "v_file_missing"
+            return None if Path(s).expanduser().exists() else "v_file_not_found"
+        if self.kind == "text":
+            return None if (s or self.optional) else "v_required"
+        if self.kind == "supercell":
+            return None if parse_supercell(s, allow_auto=True) is not None else "v_supercell"
+        if self.kind == "grid":
+            return None if parse_supercell(s, allow_auto=False, dims=2) is not None else "v_grid"
+        if self.kind == "hkl":
+            return None if parse_hkl(s) is not None else "v_hkl"
+        if self.kind in ("int", "float"):
+            if not s and self.optional:
+                return None
+            try:
+                num = float(s.replace(",", "."))
+            except ValueError:
+                return "v_number"
+            if self.kind == "int" and abs(num - round(num)) > 1e-9:
+                return "v_integer"
+            if self.min is not None and num < self.min:
+                return "v_min"
+            if self.max is not None and num > self.max:
+                return "v_max"
+        return None
+
+
+def parse_supercell(text: str, allow_auto: bool = True, dims: int = 3):
+    s = (text or "").strip().lower().replace("×", "x").replace("*", "x").replace(",", "x").replace(" ", "")
+    if allow_auto and s in ("auto", "otomatik", ""):
+        return "auto"
+    parts = [p for p in s.split("x") if p]
+    try:
+        nums = [int(p) for p in parts]
+    except ValueError:
+        return None
+    if len(nums) == 1:
+        nums = nums * dims
+    if len(nums) != dims or any(n < 1 or n > 20 for n in nums):
+        return None
+    return tuple(nums)
+
+
+def parse_hkl(text: str):
+    s = (text or "").strip().replace("(", "").replace(")", "")
+    parts = [p for p in re.split(r"[ ,;]+", s) if p]
+    if len(parts) == 1 and re.fullmatch(r"-?\d{3}", parts[0]):
+        parts = list(parts[0])
+    try:
+        nums = tuple(int(p) for p in parts)
+    except ValueError:
+        return None
+    if len(nums) != 3 or all(n == 0 for n in nums):
+        return None
+    return nums
+
+
+def _eq(name: str, *vals) -> Callable[[dict, str], bool]:
+    return lambda v, k: str(v.get(name)) in vals
+
+
+def _kind(*kinds) -> Callable[[dict, str], bool]:
+    return lambda v, k: k in kinds
+
+
+OPTIMIZERS = ("BFGS", "LBFGS", "FIRE", "MDMin")
+FIX = ParamDef("fix", "choice", "auto", ("auto", "none", "bottom_layers", "z_below", "indices"))
+FIX_VALUE = ParamDef("fix_value", "text", "2", optional=True, show_if=_eq("fix", "bottom_layers", "z_below", "indices"))
+ADSORBATES = ("H", "O", "OH", "H2O", "CO", "CO2", "N2", "NH3", "CH4", "H2", "O2", "N", "C", "S", "file")
+
+_MD_COMMON = (
+    ParamDef("temperature_k", "float", 300.0, min=0.0, max=10000.0, unit="K"),
+    ParamDef("steps", "int", 2000, min=10, max=10_000_000),
+    ParamDef("timestep_fs", "float", 1.0, min=0.01, max=10.0, unit="fs"),
+    ParamDef("supercell", "supercell", "1x1x1"),
+    ParamDef("velocities", "choice", "continue", ("continue", "new")),
+    ParamDef("traj_interval", "int", 10, min=1, max=100000),
+    ParamDef("equil_fraction", "float", 0.5, min=0.0, max=0.95),
+)
+_ANALYSIS = {
+    "msd": (
+        ParamDef("msd_fit_start_pct", "float", 20.0, min=0.0, max=90.0, unit="%"),
+        ParamDef("msd_fit_end_pct", "float", 80.0, min=10.0, max=100.0, unit="%"),
+    ),
+    "rdf": (
+        ParamDef("rdf_rmax", "float", 6.0, min=1.0, max=30.0, unit="Å"),
+        ParamDef("rdf_nbins", "int", 200, min=20, max=5000),
+        ParamDef("rdf_pairs", "bool", True),
+    ),
+}
+
+PARAMS: dict[str, tuple[ParamDef, ...]] = {
+    "sp": (),
+    "opt": (
+        ParamDef("optimizer", "choice", "BFGS", OPTIMIZERS),
+        ParamDef("fmax", "float", 0.02, min=1e-5, max=5.0, unit="eV/Å"),
+        ParamDef("steps", "int", 500, min=1, max=100000),
+        FIX, FIX_VALUE,
+    ),
+    "cell": (
+        ParamDef("optimizer", "choice", "BFGS", OPTIMIZERS),
+        ParamDef("fmax", "float", 0.02, min=1e-5, max=5.0, unit="eV/Å"),
+        ParamDef("steps", "int", 500, min=1, max=100000),
+        ParamDef("pressure_gpa", "float", 0.0, min=-100.0, max=1000.0, unit="GPa"),
+        FIX, FIX_VALUE,
+    ),
+    "eos": (
+        ParamDef("eos_type", "choice", "birchmurnaghan", ("birchmurnaghan", "vinet", "murnaghan", "sj")),
+        ParamDef("strain_pct", "float", 2.0, min=0.2, max=10.0, unit="%"),
+        ParamDef("points", "int", 9, min=5, max=41),
+        ParamDef("relax_ions", "bool", True),
+        ParamDef("fmax", "float", 0.02, min=1e-5, max=5.0, unit="eV/Å"),
+    ),
+    "elastic": (
+        ParamDef("strain_pct", "float", 1.0, min=0.1, max=5.0, unit="%"),
+        ParamDef("points", "choice", "4", ("2", "4", "6")),
+        ParamDef("relax_ions", "bool", True),
+        ParamDef("fmax", "float", 0.01, min=1e-5, max=5.0, unit="eV/Å"),
+    ),
+    "nve": _MD_COMMON,
+    "nvt": _MD_COMMON + (
+        ParamDef("thermostat", "choice", "langevin", ("langevin", "bussi", "nose_hoover", "berendsen", "andersen")),
+        ParamDef("friction", "float", 0.01, min=1e-5, max=1.0, unit="1/fs", show_if=_eq("thermostat", "langevin")),
+        ParamDef("tdamp_fs", "float", 100.0, min=1.0, max=100000.0, unit="fs",
+                 show_if=_eq("thermostat", "bussi", "nose_hoover", "berendsen")),
+        ParamDef("andersen_prob", "float", 0.01, min=1e-5, max=1.0, show_if=_eq("thermostat", "andersen")),
+    ),
+    "npt": _MD_COMMON + (
+        ParamDef("barostat", "choice", "mtk_iso", ("mtk_iso", "mtk_aniso", "berendsen_iso", "berendsen_aniso")),
+        ParamDef("pressure_bar", "float", 1.0, min=-1e6, max=1e7, unit="bar"),
+        ParamDef("tdamp_fs", "float", 100.0, min=1.0, max=100000.0, unit="fs"),
+        ParamDef("pdamp_fs", "float", 1000.0, min=1.0, max=1e6, unit="fs"),
+        ParamDef("compressibility", "float", 4.57e-5, min=1e-9, max=1.0, unit="1/bar",
+                 show_if=_eq("barostat", "berendsen_iso", "berendsen_aniso")),
+    ),
+    "freq": (
+        ParamDef("indices", "choice", "auto", ("auto", "all", "unfixed", "adsorbate", "list")),
+        ParamDef("index_list", "text", "", optional=True, show_if=_eq("indices", "list")),
+        ParamDef("delta", "float", 0.01, min=0.001, max=0.1, unit="Å"),
+        ParamDef("nfree", "choice", "2", ("2", "4")),
+        ParamDef("temperature_k", "float", 298.15, min=1.0, max=5000.0, unit="K"),
+    ),
+    "ir": (
+        ParamDef("indices", "choice", "auto", ("auto", "all", "unfixed", "list")),
+        ParamDef("index_list", "text", "", optional=True, show_if=_eq("indices", "list")),
+        ParamDef("delta", "float", 0.01, min=0.001, max=0.1, unit="Å"),
+        ParamDef("width_cm1", "float", 10.0, min=1.0, max=200.0, unit="cm⁻¹"),
+    ),
+    "phon": (
+        ParamDef("supercell", "supercell", "auto"),
+        ParamDef("min_length_a", "float", 10.0, min=4.0, max=40.0, unit="Å", show_if=_eq("supercell", "auto")),
+        ParamDef("delta", "float", 0.01, min=0.001, max=0.1, unit="Å"),
+        ParamDef("npoints", "int", 200, min=20, max=2000),
+        ParamDef("dos_mesh", "int", 20, min=4, max=80),
+        ParamDef("t_max", "float", 1000.0, min=10.0, max=5000.0, unit="K"),
+        ParamDef("t_step", "float", 10.0, min=1.0, max=500.0, unit="K"),
+    ),
+    "neb": (
+        ParamDef("final_file", "file", ""),
+        ParamDef("ts_guess_file", "file", "", optional=True),
+        ParamDef("n_images", "int", 7, min=1, max=50),
+        ParamDef("interpolation", "choice", "idpp", ("idpp", "linear")),
+        ParamDef("method", "choice", "ci", ("ci", "neb", "neb_then_ci")),
+        ParamDef("k", "float", 0.1, min=0.001, max=10.0, unit="eV/Å²"),
+        ParamDef("optimizer", "choice", "FIRE", ("FIRE", "BFGS", "LBFGS", "MDMin", "ODE")),
+        ParamDef("tangent", "choice", "improvedtangent", ("improvedtangent", "aseneb", "spline", "string")),
+        ParamDef("fmax", "float", 0.05, min=1e-4, max=5.0, unit="eV/Å"),
+        ParamDef("steps", "int", 500, min=1, max=100000),
+        ParamDef("relax_endpoints", "bool", True),
+        ParamDef("endpoint_fmax", "float", 0.02, min=1e-4, max=5.0, unit="eV/Å", show_if=_eq("relax_endpoints", "True")),
+        FIX, FIX_VALUE,
+        ParamDef("ts_freq_check", "bool", True),
+    ),
+    "ts": (
+        ParamDef("guess_file", "file", "", optional=True),
+        ParamDef("fmax", "float", 0.02, min=1e-4, max=5.0, unit="eV/Å"),
+        ParamDef("steps", "int", 500, min=1, max=100000),
+        ParamDef("displacement", "float", 0.05, min=0.001, max=1.0, unit="Å"),
+        FIX, FIX_VALUE,
+        ParamDef("ts_freq_check", "bool", True),
+    ),
+    "ads": (
+        ParamDef("adsorbate", "choice", "O", ADSORBATES),
+        ParamDef("adsorbate_file", "file", "", show_if=_eq("adsorbate", "file")),
+        ParamDef("height_a", "float", 2.0, min=0.5, max=5.0, unit="Å"),
+        ParamDef("site_types", "choice", "all", ("all", "top", "bridge", "hollow")),
+        ParamDef("max_sites", "int", 6, min=1, max=50),
+        ParamDef("selected_sites", "text", "", optional=True),  # "label;label" chosen on the input screen; empty = automatic
+        ParamDef("reference", "choice", "auto", ("auto", "custom")),
+        ParamDef("ref_energy", "float", 0.0, unit="eV", show_if=_eq("reference", "custom")),
+        ParamDef("hkl", "hkl", "1,1,1", show_if=_kind("bulk")),
+        ParamDef("layers", "int", 4, min=1, max=30, show_if=_kind("bulk")),
+        ParamDef("vacuum_a", "float", 12.0, min=4.0, max=50.0, unit="Å", show_if=_kind("bulk")),
+        ParamDef("repeat", "grid", "2x2", show_if=_kind("bulk")),
+        FIX, FIX_VALUE,
+        ParamDef("fmax", "float", 0.03, min=1e-4, max=5.0, unit="eV/Å"),
+        ParamDef("steps", "int", 400, min=1, max=100000),
+    ),
+    "surf": (
+        ParamDef("hkl", "hkl", "1,1,1", show_if=_kind("bulk")),
+        ParamDef("layers", "int", 6, min=2, max=40, show_if=_kind("bulk")),
+        ParamDef("vacuum_a", "float", 12.0, min=4.0, max=50.0, unit="Å", show_if=_kind("bulk")),
+        ParamDef("bulk_file", "file", "", show_if=_kind("slab")),
+        ParamDef("relax_slab", "bool", True),
+        ParamDef("fmax", "float", 0.03, min=1e-4, max=5.0, unit="eV/Å"),
+    ),
+    "vac": (
+        ParamDef("index", "int", 1, min=1),
+        ParamDef("supercell", "supercell", "1x1x1"),
+        ParamDef("mu", "choice", "auto", ("auto", "custom")),
+        ParamDef("mu_value", "float", 0.0, unit="eV", show_if=_eq("mu", "custom")),
+        ParamDef("relax", "bool", True),
+        ParamDef("fmax", "float", 0.03, min=1e-4, max=5.0, unit="eV/Å"),
+    ),
+}
+
+
+def params_for(calc_id: str, analyses: list[str] | tuple = ()) -> tuple[ParamDef, ...]:
+    out = list(PARAMS.get(calc_id, ()))
+    for a in analyses:
+        out.extend(_ANALYSIS.get(a, ()))
+    return tuple(out)
+
+
+def defaults_for(calc_id: str, analyses: list[str] | tuple = ()) -> dict[str, Any]:
+    return {p.name: p.default for p in params_for(calc_id, analyses)}
+
+
+def coerce(p: ParamDef, value: Any) -> Any:
+    """Convert a value from the dialog (often a string) to its proper type."""
+    if p.kind == "bool":
+        return value if isinstance(value, bool) else str(value).strip().lower() in ("true", "1", "yes", "evet")
+    if p.kind == "int":
+        return int(round(float(str(value).replace(",", "."))))
+    if p.kind == "float":
+        s = str(value).strip().replace(",", ".")
+        return float(s) if s else p.default
+    return str(value).strip() if value is not None else ""
+
+
+def validate_params(calc_id: str, values: dict, kind: str, analyses: list[str] | tuple = ()) -> list[tuple[str, str]]:
+    """Return [(param name, error key)] for visible parameters."""
+    errors = []
+    merged = dict(defaults_for(calc_id, analyses))
+    merged.update(values or {})
+    str_vals = {k: str(v) for k, v in merged.items()}
+    for p in params_for(calc_id, analyses):
+        if not p.visible(str_vals, kind):
+            continue
+        err = p.validate(merged.get(p.name, p.default))
+        if err:
+            errors.append((p.name, err))
+    return errors

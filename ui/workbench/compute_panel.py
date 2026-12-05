@@ -1,237 +1,519 @@
+"""Compute setup: shared state, the summary shown in the "Compute setup" tab and the live log.
+
+The full setup (model family, every model, calculations with Yes / Caution / No,
+workflow, step settings) is edited in its own window (setup_window.py, option 1A).
+The model catalogue and compatibility table are separate windows (catalog_windows.py,
+option 2A); each calculation has its own input screen (step_screens.py, option 3A).
+All of them read and change the state kept here, and are told about changes
+through ``add_listener``.
+"""
 from __future__ import annotations
 
 import tkinter as tk
+from pathlib import Path
 from tkinter import scrolledtext, ttk
 from typing import Any, Callable
 
+from core.models.model_registry import committee_variants, get_model, models_in_group
+from core.workflow.calc_catalog import PRESETS
+from core.workflow.capability import NO, OK, Capability, capability
+from core.workflow.planner import Plan, build_plan
+from core.workflow.preflight import StructureInfo, has_blockers, run_preflight
+from core.workflow.step_params import defaults_for
+from core.workflow.structure_kind import detect_structure_kind
+from services.i18n import i18n
+from services.i18n.i18n import t
+from ui.workbench.ui_kit import C, FONT, Scroll, apply_style, autowrap, button, card, label
 
+DEFAULT_MODEL = "MACE_MP:medium-mpa-0"
+
+# Kept for code and tests written against v1.2: family -> variants offered.
 MODEL_VARIANTS = {
-    "MACE_MP": ["medium", "small", "large", "medium-mpa-0", "medium-omat-0", "mace-matpes-r2scan-0", "medium-0b2", "medium-0b3"],
-    "MACE_OFF23": ["medium", "small", "large"],
-    "MACE_POLAR": ["polar-1-m", "polar-1-s", "polar-1-l"],
-    "SevenNet": ["7net-0", "7net-mf-ompa"],
-    "ORB_v2": ["orb-v2"],
-    "MatterSim": ["MatterSim-v1.0.0-5M"],
-}
-
-WORKFLOW_SPECS = {
-    "Optimization": [
-        ("Algorithm", "BFGS"),
-        ("fmax (eV/A)", "0.01"),
-        ("Max Steps", "200"),
-        ("Cell Relax", "True"),
-        ("Vibrations/ZPE", "False"),
-    ],
-    "EOS": [
-        ("Strain Range", "0.04"),
-        ("Points", "7"),
-        ("Relax Ions/Cell", "True"),
-        ("fmax (eV/A)", "0.02"),
-    ],
-    "MD": [
-        ("Thermostat", "Langevin"),
-        ("Temp (K)", "300"),
-        ("Steps", "200"),
-        ("dt (fs)", "1.0"),
-        ("Supercell", "1"),
-    ],
-    "RDF": [
-        ("rmax (A)", "6.5"),
-        ("nbins", "120"),
-    ],
-    "MSD": [
-        ("Thermostat", "Langevin"),
-        ("Temp (K)", "600"),
-        ("Steps", "200"),
-        ("dt (fs)", "1.0"),
-        ("Supercell", "1"),
-    ],
+    "MACE_MP": [m.variant for m in models_in_group("mace") if m.family == "MACE_MP"],
+    "MACE_OFF23": ["small", "medium", "large"],
+    "MACE_POLAR": ["polar-1-s", "polar-1-m", "polar-1-l"],
+    "SevenNet": [m.variant for m in models_in_group("sevenn")],
+    "ORB": [m.variant for m in models_in_group("orb")],
+    "MatterSim": ["MatterSim-v1.0.0-1M", "MatterSim-v1.0.0-5M"],
+    "CHGNet": ["0.3.0", "r2scan", "0.2.0"],
 }
 
 
 class ComputeSetupPanel(ttk.Frame):
-    """Clean Model & Hardware + Dynamic Workflow Parameters + Live Output Runner tab."""
-
     def __init__(
         self,
         master: tk.Misc,
         default_device: str = "cpu",
         on_queue_job: Callable[[dict[str, Any]], Any] | None = None,
         on_run_job: Callable[[dict[str, Any]], Any] | None = None,
+        structures_provider: Callable[[], list[str]] | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(master, **kwargs)
+        apply_style(self)
         self.on_queue_job = on_queue_job
         self.on_run_job = on_run_job
-        self.active_structure_name = "TiO2_Anatase_12atom"
+        self.structures_provider = structures_provider
+        self.active_structure_name = ""
         self.active_structure_path = ""
+        self.detected_kind: tuple[str, int | None] = ("bulk", None)
+        self._struct_info: StructureInfo | None = None
+        self._atoms = None
 
-        self.family_var = tk.StringVar(value="MACE_MP")
-        self.variant_var = tk.StringVar(value="medium")
-        self.device_var = tk.StringVar(value=default_device)
-        self.precision_var = tk.StringVar(value="float64")
-        self.d3_var = tk.StringVar(value="none")
-        self.workflow_var = tk.StringVar(value="EOS")
-        self.param_vars: dict[str, tk.StringVar] = {}
+        self.group = "mace"
+        self.model_key = DEFAULT_MODEL
+        self.model_opts: dict[str, str] = {"modal": "", "head": "", "charge": "0", "spin": "1", "custom_path": "",
+                                           "custom_type": "mace"}
+        self.device = default_device
+        self.precision = "float64"
+        self.d3 = "none"
+        self.kind_choice = "auto"
+        self.selected: list[str] = []
+        self.focus_calc: str | None = None
+        self.step_params: dict[str, dict] = {}
+        self.chain = True
+        self.structures_mode = "current"
+        self.on_fail = "stop"
+        self._plan: Plan | None = None
+        self._listeners: list[Callable[[], None]] = []
+        self._log_text = ""
+        self.setup_window = None
+        self.on_open_results: Callable[[], Any] | None = None
+        self.running = False
+        self.catalog_window = None
+        self.matrix_window = None
 
-        self.columnconfigure(0, weight=1)
-        self.rowconfigure(2, weight=1)
+        self._build()
+        self.refresh()
+        i18n.add_listener(self._on_language)
+        self.bind("<Destroy>", self._on_destroy, add="+")
 
-        self._build_ui()
-        self._on_family_change()
-        self._rebuild_workflow_params()
+    # ---------------------------------------------------------------- state API
+    @property
+    def model(self):
+        return get_model(self.model_key) or get_model(DEFAULT_MODEL)
 
-    def _build_ui(self) -> None:
-        # 1. Model & Hardware
-        mf = ttk.Labelframe(self, text="Model & Hardware", padding=8)
-        mf.grid(row=0, column=0, sticky="ew", padx=8, pady=(8, 4))
-        mf.columnconfigure(1, weight=1)
-        mf.columnconfigure(3, weight=1)
+    @property
+    def kind(self) -> str:
+        return self.detected_kind[0] if self.kind_choice == "auto" else self.kind_choice
 
-        ttk.Label(mf, text="Model Family:").grid(row=0, column=0, sticky="w", padx=(2, 6), pady=3)
-        self.family_cb = ttk.Combobox(
-            mf, textvariable=self.family_var, values=list(MODEL_VARIANTS.keys()), state="readonly", width=18
-        )
-        self.family_cb.grid(row=0, column=1, sticky="ew", padx=(0, 14), pady=3)
-        self.family_cb.bind("<<ComboboxSelected>>", lambda _e: self._on_family_change())
+    @property
+    def plan(self) -> Plan:
+        if self._plan is None:
+            self._plan = build_plan(self.selected, self.model, self.kind, self.chain, self.model_opts.get("custom_type", "mace"))
+        return self._plan
 
-        ttk.Label(mf, text="Model Variant:").grid(row=0, column=2, sticky="w", padx=(2, 6), pady=3)
-        self.variant_cb = ttk.Combobox(mf, textvariable=self.variant_var, state="readonly", width=20)
-        self.variant_cb.grid(row=0, column=3, sticky="ew", pady=3)
-        self.variant_cb.bind("<<ComboboxSelected>>", lambda _e: self.refresh_preview())
+    @property
+    def atoms(self):
+        return self._atoms
 
-        ttk.Label(mf, text="Device:").grid(row=1, column=0, sticky="w", padx=(2, 6), pady=3)
-        self.device_cb = ttk.Combobox(mf, textvariable=self.device_var, values=["cpu", "cuda"], state="readonly", width=18)
-        self.device_cb.grid(row=1, column=1, sticky="ew", padx=(0, 14), pady=3)
-        self.device_cb.bind("<<ComboboxSelected>>", lambda _e: self.refresh_preview())
+    def capability_of(self, cid: str) -> Capability:
+        return capability(cid, self.model, self.kind, self.model_opts.get("custom_type", "mace"))
 
-        ttk.Label(mf, text="Precision:").grid(row=1, column=2, sticky="w", padx=(2, 6), pady=3)
-        self.precision_cb = ttk.Combobox(mf, textvariable=self.precision_var, values=["float64", "float32"], state="readonly", width=20)
-        self.precision_cb.grid(row=1, column=3, sticky="ew", pady=3)
-        self.precision_cb.bind("<<ComboboxSelected>>", lambda _e: self.refresh_preview())
+    def add_listener(self, cb: Callable[[], None]) -> None:
+        if cb not in self._listeners:
+            self._listeners.append(cb)
 
-        ttk.Label(mf, text="D3 Dispersion:").grid(row=2, column=0, sticky="w", padx=(2, 6), pady=3)
-        self.d3_cb = ttk.Combobox(mf, textvariable=self.d3_var, values=["none", "bj", "zero"], state="readonly", width=18)
-        self.d3_cb.grid(row=2, column=1, sticky="ew", padx=(0, 14), pady=3)
-        self.d3_cb.bind("<<ComboboxSelected>>", lambda _e: self.refresh_preview())
+    def remove_listener(self, cb: Callable[[], None]) -> None:
+        if cb in self._listeners:
+            self._listeners.remove(cb)
 
-        ttk.Label(mf, text="Workflow:").grid(row=2, column=2, sticky="w", padx=(2, 6), pady=3)
-        self.wf_cb = ttk.Combobox(mf, textvariable=self.workflow_var, values=list(WORKFLOW_SPECS.keys()), state="readonly", width=20)
-        self.wf_cb.grid(row=2, column=3, sticky="ew", pady=3)
-        self.wf_cb.bind("<<ComboboxSelected>>", lambda _e: self._rebuild_workflow_params())
+    def refresh(self) -> None:
+        self._plan = build_plan(self.selected, self.model, self.kind, self.chain, self.model_opts.get("custom_type", "mace"))
+        self._refresh_summary()
+        for cb in list(self._listeners):
+            try:
+                cb()
+            except tk.TclError:
+                self.remove_listener(cb)
 
-        # 2. Workflow Parameters (dynamic)
-        self.wf_frame = ttk.Labelframe(self, text="Workflow Parameters", padding=8)
-        self.wf_frame.grid(row=1, column=0, sticky="ew", padx=8, pady=4)
+    def set_group(self, group: str) -> None:
+        self.group = group
+        models = models_in_group(group)
+        if self.model_key not in [m.key for m in models]:
+            self.model_key = models[0].key
+        self.refresh()
 
-        # 3. Job Preview & Live Log
-        log_f = ttk.Labelframe(self, text="Job Preview & Live Execution Log", padding=6)
-        log_f.grid(row=2, column=0, sticky="nsew", padx=8, pady=4)
-        log_f.columnconfigure(0, weight=1)
-        log_f.rowconfigure(1, weight=1)
+    def select_model(self, key: str) -> None:
+        entry = get_model(key)
+        if entry is None:
+            return
+        self.group = entry.group
+        self.model_key = key
+        if entry.d3 != "optional":
+            self.d3 = "none"
+        if entry.modals and self.model_opts.get("modal") not in entry.modals:
+            self.model_opts["modal"] = entry.modals[0]
+        self.refresh()
 
-        self.preview_text = tk.Text(log_f, height=4, wrap="word", font=("Consolas", 9), bg="#f8fafc", relief="solid", borderwidth=1)
-        self.preview_text.grid(row=0, column=0, sticky="ew", pady=(0, 6))
+    def set_opt(self, key: str, value: str) -> None:
+        self.model_opts[key] = value
+        if key == "custom_type":
+            self.refresh()
 
-        self.live_log = scrolledtext.ScrolledText(
-            log_f, height=10, wrap="word", font=("Consolas", 9), bg="#0f172a", fg="#e2e8f0", relief="solid", borderwidth=1
-        )
-        self.live_log.grid(row=1, column=0, sticky="nsew")
+    def set_kind_choice(self, kind: str) -> None:
+        self.kind_choice = kind
+        self.refresh()
 
-        # 4. Actions
-        act = ttk.Frame(self, padding=(8, 4, 8, 8))
-        act.grid(row=3, column=0, sticky="ew")
-        ttk.Button(act, text="Clear Log", command=self.clear_log).pack(side="left")
-        self.btn_run_now = tk.Button(
-            act,
-            text="▶ Run Simulation Now",
-            bg="#15803d",
-            fg="#ffffff",
-            font=("Segoe UI", 9, "bold"),
-            padx=12,
-            pady=4,
-            command=self._handle_run,
-        )
-        self.btn_run_now.pack(side="right", padx=(6, 0))
-        ttk.Button(act, text="Queue Job", command=self._handle_queue).pack(side="right")
+    def toggle_calc(self, cid: str) -> None:
+        self.focus_calc = cid
+        if self.capability_of(cid).status == NO:
+            self.refresh()
+            return
+        if cid in self.selected:
+            self.selected.remove(cid)
+        else:
+            self.selected.append(cid)
+        self.refresh()
 
-    def _on_family_change(self) -> None:
-        opts = MODEL_VARIANTS.get(self.family_var.get(), ["medium"])
-        self.variant_cb["values"] = opts
-        if self.variant_var.get() not in opts:
-            self.variant_var.set(opts[0])
-        self.refresh_preview()
+    def set_focus(self, cid: str) -> None:
+        self.focus_calc = cid
+        self.refresh()
 
-    def _rebuild_workflow_params(self) -> None:
-        for ch in self.wf_frame.winfo_children():
-            ch.destroy()
-        self.param_vars.clear()
-        wf = self.workflow_var.get()
-        specs = WORKFLOW_SPECS.get(wf, WORKFLOW_SPECS["EOS"])
-        self.wf_frame.columnconfigure(1, weight=1)
-        self.wf_frame.columnconfigure(3, weight=1)
+    def apply_preset(self, key: str) -> None:
+        self.selected = list(PRESETS[key])
+        self.focus_calc = self.selected[-1]
+        self.refresh()
 
-        for idx, (label, default_val) in enumerate(specs):
-            r = idx // 2
-            c = (idx % 2) * 2
-            ttk.Label(self.wf_frame, text=f"{label}:").grid(row=r, column=c, sticky="w", padx=(2, 6), pady=3)
-            var = tk.StringVar(value=default_val)
-            self.param_vars[label] = var
-            if label == "Algorithm":
-                w = ttk.Combobox(self.wf_frame, textvariable=var, values=["BFGS", "LBFGS", "FIRE"], state="readonly", width=16)
-            elif label == "Thermostat":
-                w = ttk.Combobox(self.wf_frame, textvariable=var, values=["Langevin", "NVT-Berendsen", "NVE-VelocityVerlet"], state="readonly", width=16)
-            elif label in ("Cell Relax", "Relax Ions/Cell", "Vibrations/ZPE"):
-                w = ttk.Combobox(self.wf_frame, textvariable=var, values=["True", "False"], state="readonly", width=16)
-            else:
-                w = ttk.Entry(self.wf_frame, textvariable=var, width=18)
-            w.grid(row=r, column=c + 1, sticky="ew", padx=(0, 14), pady=3)
-            var.trace_add("write", lambda *_args: self.refresh_preview())
+    _apply_preset = apply_preset  # v1.3.0 name
 
-        self.refresh_preview()
+    def clear_selection(self) -> None:
+        self.selected = []
+        self.refresh()
 
+    def set_selection(self, calc_ids: list[str]) -> None:
+        self.selected = list(calc_ids)
+        self.refresh()
+
+    def set_chain(self, on: bool) -> None:
+        self.chain = bool(on)
+        self.refresh()
+
+    def set_step_params(self, cid: str, values: dict) -> None:
+        self.step_params[cid] = dict(values)
+        self.refresh()
+
+    def params_for_step(self, cid: str) -> dict:
+        pos = self.plan.position(cid)
+        analyses = self.plan.steps[pos].analyses if pos is not None else []
+        vals = defaults_for(cid, analyses)
+        vals.update(self.step_params.get(cid, {}))
+        return vals
+
+    # ------------------------------------------------------------- structure
     def set_structure(self, name: str, path: str) -> None:
         self.active_structure_name = name
         self.active_structure_path = path
-        self.refresh_preview()
+        self._struct_info = None
+        self._atoms = None
+        self.detected_kind = ("bulk", None)
+        if path and Path(path).exists():
+            try:
+                from ase.io import read
+
+                at = read(path)
+                at = at[0] if isinstance(at, list) else at
+                self._atoms = at
+                self.detected_kind = detect_structure_kind(at)
+                self._struct_info = StructureInfo(path, len(at), self.detected_kind[0], self.detected_kind[1],
+                                                  tuple(at.get_chemical_symbols()))
+            except Exception:
+                pass
+        try:
+            self.refresh()
+        except tk.TclError:
+            pass
+
+    def structure_label(self) -> str:
+        name = self.active_structure_name or "—"
+        n = self._struct_info.natoms if self._struct_info else 0
+        formula = self._atoms.get_chemical_formula() if self._atoms is not None else ""
+        return f"{name}" + (f" · {formula} · {n} {t('ui_atoms')}" if n else "")
+
+    def kind_label(self) -> str:
+        if self.kind_choice == "auto":
+            return t("ui_kind_auto", kind=t(f"kind_{self.detected_kind[0]}"))
+        return t(f"kind_{self.kind_choice}")
+
+    # ------------------------------------------------------------------ jobs
+    def _structure_paths(self) -> list[str]:
+        if self.structures_mode == "all" and self.structures_provider is not None:
+            paths = [p for p in self.structures_provider() if p and Path(p).exists()]
+            if paths:
+                return paths
+        return [self.active_structure_path] if self.active_structure_path else []
 
     def get_job_spec(self) -> dict[str, Any]:
+        plan = self.plan
+        m = self.model
+        steps = []
+        for s in plan.steps:
+            params = defaults_for(s.id, s.analyses)
+            params.update(self.step_params.get(s.id, {}))
+            steps.append({"id": s.id, "auto": s.auto, "analyses": list(s.analyses), "params": params})
+        opts = {k: v for k, v in self.model_opts.items() if v not in ("", None)}
+        if not m.charge_spin:
+            opts.pop("charge", None)
+            opts.pop("spin", None)
+        if not m.custom:
+            opts.pop("custom_path", None)
+            opts.pop("custom_type", None)
+        if not m.head:
+            opts.pop("head", None)
+        if not m.modals and not m.custom:
+            opts.pop("modal", None)
+        structures = self._structure_paths()
         return {
+            "workflow": "Workflow",
             "structure_name": self.active_structure_name,
-            "structure_path": self.active_structure_path,
-            "model_family": self.family_var.get(),
-            "model_variant": self.variant_var.get(),
-            "device": self.device_var.get(),
-            "precision": self.precision_var.get(),
-            "d3_dispersion": self.d3_var.get(),
-            "workflow": self.workflow_var.get(),
-            "params": {k: v.get() for k, v in self.param_vars.items()},
+            "structure_path": self.active_structure_path or (structures[0] if structures else ""),
+            "structures": structures,
+            "model_key": m.key,
+            "model_family": m.family,
+            "model_variant": m.variant,
+            "model_name": m.name,
+            "model_options": opts,
+            "model_caps": dict(energy=m.energy, stress=m.stress, dipole=m.dipole,
+                               magmom=m.magmom or (m.custom and opts.get("custom_type") == "chgnet"),
+                               confidence=m.confidence, committee=m.committee, charge_spin=m.charge_spin,
+                               molecular=m.molecular, direct=m.direct),
+            "committee_variants": committee_variants(m.variant) if m.committee else [],
+            "device": self.device,
+            "precision": self.precision,
+            "d3_dispersion": self.d3 if m.d3 == "optional" else "none",
+            "structure_kind": None if self.kind_choice == "auto" else self.kind_choice,
+            "chain": self.chain,
+            "on_fail": self.on_fail,
+            "steps": steps,
+            "extras": list(plan.extras),
+            "lang": i18n.get_language(),
+            "params": {},
         }
 
-    def refresh_preview(self) -> None:
-        spec = self.get_job_spec()
-        p_str = " | ".join(f"{k}={v}" for k, v in spec["params"].items())
-        txt = (
-            f"Structure: {spec['structure_name']} ({spec['structure_path'] or 'no path'})\n"
-            f"Model    : {spec['model_family']} / {spec['model_variant']} | Device: {spec['device']} | Precision: {spec['precision']} | D3: {spec['d3_dispersion']}\n"
-            f"Workflow : {spec['workflow']} -> {p_str}"
-        )
-        self.preview_text.configure(state="normal")
-        self.preview_text.delete("1.0", "end")
-        self.preview_text.insert("1.0", txt)
-        self.preview_text.configure(state="disabled")
+    def preflight(self) -> list:
+        plan = self.plan
+        infos = []
+        for p in self._structure_paths():
+            if p == self.active_structure_path and self._struct_info is not None:
+                infos.append(self._struct_info)
+                continue
+            try:
+                from ase.io import read
 
+                at = read(p)
+                at = at[0] if isinstance(at, list) else at
+                k, v = detect_structure_kind(at)
+                infos.append(StructureInfo(p, len(at), k, v, tuple(at.get_chemical_symbols())))
+            except Exception:
+                infos.append(StructureInfo(p))
+        if infos and self.kind_choice != "auto":
+            infos[0].kind = self.kind_choice
+        params = {s.id: {**defaults_for(s.id, s.analyses), **self.step_params.get(s.id, {})} for s in plan.steps}
+        return run_preflight(plan, params, self.model, self.model_opts, infos)
+
+    def confirm_preflight(self, parent: tk.Misc | None = None) -> bool:
+        from ui.workbench.step_dialogs import PreflightDialog
+
+        issues = self.preflight()
+        if not issues:
+            return True
+        dlg = PreflightDialog(parent or self, issues)
+        (parent or self).wait_window(dlg)
+        return dlg.ok and not has_blockers(issues)
+
+    def run(self, parent: tk.Misc | None = None) -> bool:
+        if self.on_run_job and self.confirm_preflight(parent):
+            self.on_run_job(self.get_job_spec())
+            return True
+        return False
+
+    def queue(self, parent: tk.Misc | None = None) -> bool:
+        if self.on_queue_job and self.confirm_preflight(parent):
+            self.on_queue_job(self.get_job_spec())
+            return True
+        return False
+
+    _handle_run = run
+    _handle_queue = queue
+
+    # --------------------------------------------------------------- windows
+    def open_setup_window(self):
+        from ui.workbench.setup_window import SetupWindow
+
+        if self.setup_window is not None and self.setup_window.winfo_exists():
+            self.setup_window.deiconify()
+            self.setup_window.lift()
+            return self.setup_window
+        self.setup_window = SetupWindow(self)
+        return self.setup_window
+
+    def open_catalog(self):
+        from ui.workbench.catalog_windows import CatalogWindow
+
+        if self.catalog_window is not None and self.catalog_window.winfo_exists():
+            self.catalog_window.lift()
+            return self.catalog_window
+        self.catalog_window = CatalogWindow(self)
+        return self.catalog_window
+
+    def open_matrix(self):
+        from ui.workbench.catalog_windows import MatrixWindow
+
+        if self.matrix_window is not None and self.matrix_window.winfo_exists():
+            self.matrix_window.lift()
+            return self.matrix_window
+        self.matrix_window = MatrixWindow(self)
+        return self.matrix_window
+
+    def open_step_editor(self, cid: str, parent: tk.Misc | None = None) -> dict | None:
+        from ui.workbench.step_screens import StepScreen
+
+        pos = self.plan.position(cid)
+        step = self.plan.steps[pos] if pos is not None else None
+        dlg = StepScreen.create(parent or self, self, cid, step)
+        (parent or self).wait_window(dlg)
+        if dlg.result is not None:
+            self.set_step_params(cid, dlg.result)
+        return dlg.result
+
+    # -------------------------------------------------------------- tab view
+    def _on_destroy(self, e: tk.Event) -> None:
+        if e.widget is self:
+            i18n.remove_listener(self._on_language)
+
+    def _on_language(self, _lang: str) -> None:
+        try:
+            if self.winfo_exists():
+                self._log_text = self.live_log.get("1.0", "end-1c")
+                for ch in self.winfo_children():
+                    ch.destroy()
+                self._build()
+                self.refresh()
+        except tk.TclError:
+            pass
+
+    def _build(self) -> None:
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(0, weight=1)
+        paned = ttk.PanedWindow(self, orient="vertical")
+        paned.grid(row=0, column=0, sticky="nsew")
+        sc = Scroll(paned)
+        paned.add(sc, weight=3)
+        log_f = ttk.Labelframe(paned, text=t("ui_log"), padding=4)
+        paned.add(log_f, weight=2)
+        log_f.columnconfigure(0, weight=1)
+        log_f.rowconfigure(0, weight=1)
+        self.live_log = scrolledtext.ScrolledText(log_f, height=8, wrap="word", font=("Consolas", 9), bg="#0f172a",
+                                                  fg="#e2e8f0", relief="solid", borderwidth=1)
+        self.live_log.grid(row=0, column=0, sticky="nsew")
+        if self._log_text:
+            self.live_log.insert("1.0", self._log_text)
+        lb = ttk.Frame(log_f)
+        lb.grid(row=1, column=0, sticky="ew", pady=(4, 0))
+        ttk.Button(lb, text=t("ui_clear_log"), command=self.clear_log).pack(side="left")
+        ttk.Button(lb, text=t("ui_results_btn"), command=self._open_results).pack(side="left", padx=6)
+        self.progress = ttk.Progressbar(lb, mode="determinate", length=220)
+        self.progress.pack(side="right")
+
+        body = sc.inner
+        body.columnconfigure(0, weight=1)
+        o, b = card(body, t("ui_setup_title"))
+        o.grid(row=0, column=0, sticky="ew", padx=8, pady=(8, 4))
+        autowrap(label(b, t("ui_setup_hint"), 9, color=C["muted"], wrap=480)).pack(fill="x")
+        self.btn_open_setup = button(b, t("ui_open_setup"), self.open_setup_window, primary=True)
+        self.btn_open_setup.pack(anchor="w", pady=(8, 0))
+        row = tk.Frame(b, bg=C["card"])
+        row.pack(fill="x", pady=(6, 0))
+        button(row, t("ui_open_catalog"), self.open_catalog, small=True).pack(side="left")
+        button(row, t("ui_open_matrix"), self.open_matrix, small=True).pack(side="left", padx=(6, 0))
+
+        o, b = card(body, t("ui_summary"))
+        o.grid(row=1, column=0, sticky="ew", padx=8, pady=4)
+        self.sum_model = label(b, "", 10, True)
+        self.sum_model.pack(fill="x")
+        self.sum_lic = tk.Label(b, text="", font=(FONT, 8, "bold"), padx=6, pady=2)
+        self.sum_lic.pack(anchor="w", pady=(2, 4))
+        self.sum_struct = autowrap(label(b, "", 9, color=C["muted"], wrap=480))
+        self.sum_struct.pack(fill="x")
+        cols = ("n", "calc", "status", "input")
+        self.wf_tree = ttk.Treeview(b, columns=cols, show="headings", height=6, selectmode="browse", style="Kit.Treeview")
+        for c, w in zip(cols, (30, 190, 70, 280)):
+            self.wf_tree.heading(c, text=t(f"ui_wf_col_{c}"))
+            self.wf_tree.column(c, width=w, stretch=c == "input")
+        self.wf_tree.tag_configure("auto", foreground=C["blue"])
+        self.wf_tree.pack(fill="x", pady=(8, 2))
+        self.wf_tree.bind("<Double-1>", lambda _e: self._edit_from_tree())
+        self.sum_notes = autowrap(label(b, "", 9, color=C["muted"], wrap=480))
+        self.sum_notes.pack(fill="x")
+        bar = tk.Frame(b, bg=C["card"])
+        bar.pack(fill="x", pady=(8, 0))
+        self.btn_run_now = button(bar, "", lambda: self.run(), primary=True)
+        self.btn_run_now.pack(side="right")
+        self.btn_queue = button(bar, t("ui_queue"), lambda: self.queue(), small=True)
+        self.btn_queue.pack(side="right", padx=(0, 8))
+
+    def _edit_from_tree(self) -> None:
+        sel = self.wf_tree.selection()
+        if sel:
+            self.open_step_editor(sel[0], self.winfo_toplevel())
+
+    def _open_results(self) -> None:
+        if self.on_open_results is not None:
+            self.on_open_results()
+
+    def set_running(self, on: bool) -> None:
+        """Called by the workbench while a job runs: Start stays disabled until it ends."""
+        self.running = bool(on)
+        self.refresh()
+
+    def _refresh_summary(self) -> None:
+        if not hasattr(self, "sum_model"):
+            return
+        m = self.model
+        plan = self._plan
+        try:
+            self.sum_model.configure(text=f"{t('ui_col_model')}: {m.name if not m.custom else t('grp_custom')}")
+            if m.license == "ASL":
+                self.sum_lic.configure(text=t("lic_asl_short"), bg=C["warn_bg"], fg=C["warn_fg"])
+            elif m.license == "Custom":
+                self.sum_lic.configure(text=t("lic_custom_short"), bg=C["no_bg"], fg=C["no_fg"])
+            else:
+                self.sum_lic.configure(text=f"{m.license} · {t('lic_free_short')}", bg=C["good_bg"], fg=C["good_fg"])
+            self.sum_struct.configure(text=f"{t('ui_structures')}: {self.structure_label()} · {self.kind_label()}")
+            self.wf_tree.delete(*self.wf_tree.get_children())
+            for i, s in enumerate(plan.steps):
+                st = s.capability.status if s.capability else OK
+                self.wf_tree.insert("", "end", iid=s.id, values=(i + 1, t(f"calc_{s.id}") + (f" · {t('ui_auto_short')}" if s.auto else ""),
+                                                                 t(f"st_{st}"), t(s.input_key, **s.input_kw)),
+                                    tags=("auto",) if s.auto else ())
+            notes = []
+            if plan.extras:
+                notes.append(t("ui_wf_extras", names=", ".join(t(f"calc_{c}") for c in plan.extras)))
+            if plan.dropped:
+                notes.append(t("ui_wf_dropped", names=", ".join(t(f"calc_{c}") for c, _ in plan.dropped)))
+            if not plan.steps:
+                notes.append(t("ui_wf_empty"))
+            self.sum_notes.configure(text="\n".join(notes))
+            if self.running:
+                self.btn_run_now.configure(text=t("ui_running"), state="disabled")
+            elif plan.steps:
+                self.btn_run_now.configure(text=t("ui_start", n=len(plan.steps)), state="normal")
+            else:
+                self.btn_run_now.configure(text=t("ui_start_none"), state="disabled")
+        except tk.TclError:
+            pass
+
+    # ------------------------------------------------------------------- log
     def append_log(self, text: str) -> None:
         self.live_log.insert("end", text)
         self.live_log.see("end")
 
     def clear_log(self) -> None:
         self.live_log.delete("1.0", "end")
+        self.progress.configure(value=0)
 
-    def _handle_queue(self) -> None:
-        if self.on_queue_job:
-            self.on_queue_job(self.get_job_spec())
+    def set_progress(self, done: int, total: int) -> None:
+        self.progress.configure(maximum=max(1, total), value=done)
 
-    def _handle_run(self) -> None:
-        if self.on_run_job:
-            self.on_run_job(self.get_job_spec())
+    def refresh_preview(self) -> None:  # v1.2 API, kept for callers
+        self.refresh()

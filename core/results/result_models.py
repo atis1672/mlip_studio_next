@@ -88,3 +88,20 @@ class MDResult(BaseResult):
             "energy_drift_ev_per_atom": self.energy_drift_ev_per_atom,
         })
         return base
+
+
+@dataclass
+class GenericResult(BaseResult):
+    """A workflow step without a dedicated result class (elastic, phonons, NEB, adsorption...)."""
+
+    kind: str = "STEP"
+    headline: str = ""
+    values: dict[str, Any] = field(default_factory=dict)
+
+    def summary_dict(self) -> dict[str, Any]:
+        base = super().summary_dict()
+        base["headline"] = self.headline
+        for k, v in self.values.items():
+            if isinstance(v, (int, float, str, bool)):
+                base[k] = v
+        return base

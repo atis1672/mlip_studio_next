@@ -1,8 +1,8 @@
-cff-version: 1.2.0
+﻿cff-version: 1.2.0
 message: "If you use MLIP Studio Next in academic or computational materials research, please cite it using the metadata below."
 type: software
-title: "MLIP Studio Next ? Materials AI Workbench"
-version: "1.1.0"
+title: "MLIP Studio Next — Materials AI Workbench"
+version: "1.4.0"
 date-released: "2026-12-04"
 license: MIT
 authors:
@@ -17,3 +17,4 @@ keywords:
   - molecular dynamics
   - equation of state
   - radial distribution function
+

@@ -1,0 +1,35 @@
+# MLIP Studio Next - gui environment. Windows x64, Python 3.12. Generated with uv pip compile on 2026-12-05.
+# torch is installed first from https://download.pytorch.org/whl/cpu (CPU build); the other pins come from PyPI.
+ase==3.30.0
+    # via -r /tmp/in_gui.txt
+contourpy==1.4.0
+    # via matplotlib
+cycler==0.12.1
+    # via matplotlib
+fonttools==4.69.1
+    # via matplotlib
+kiwisolver==1.5.1
+    # via matplotlib
+matplotlib==3.11.2
+    # via
+    #   -r /tmp/in_gui.txt
+    #   ase
+numpy==2.5.5
+    # via
+    #   -r /tmp/in_gui.txt
+    #   ase
+    #   contourpy
+    #   matplotlib
+    #   scipy
+packaging==26.4
+    # via matplotlib
+pillow==13.0.0
+    # via matplotlib
+pyparsing==3.3.3
+    # via matplotlib
+python-dateutil==4.0.0
+    # via matplotlib
+scipy==1.18.1
+    # via ase
+tzdata==2026.6
+    # via python-dateutil

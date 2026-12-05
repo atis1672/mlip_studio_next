@@ -1,0 +1,124 @@
+"""Checks run when the user presses Start.
+
+Three levels, as approved:
+* ``block``   - the run cannot start (missing or invalid input);
+* ``confirm`` - the run starts only after the user confirms (Dikkat items);
+* ``info``    - shown for transparency (auto-added steps, dropped selections).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from core.models.model_registry import ModelEntry
+from core.workflow.planner import Plan
+from core.workflow.step_params import validate_params
+
+BLOCK, CONFIRM, INFO = "block", "confirm", "info"
+
+
+@dataclass
+class Issue:
+    level: str
+    key: str
+    kw: dict = field(default_factory=dict)
+    step: str | None = None
+
+
+@dataclass
+class StructureInfo:
+    path: str
+    natoms: int = 0
+    kind: str = "bulk"
+    vacuum_axis: int | None = None
+    symbols: tuple[str, ...] = ()
+
+
+def _read_atoms(path: str):
+    try:
+        from ase.io import read  # noqa: PLC0415
+
+        at = read(path)
+        return at[0] if isinstance(at, list) else at
+    except Exception:
+        return None
+
+
+def run_preflight(plan: Plan, step_params: dict, model: ModelEntry, model_options: dict,
+                  structures: list[StructureInfo]) -> list[Issue]:
+    issues: list[Issue] = []
+    opts = model_options or {}
+
+    if not structures:
+        issues.append(Issue(BLOCK, "pf_no_structure"))
+    if not plan.steps and not plan.separate:
+        issues.append(Issue(BLOCK, "pf_no_steps"))
+
+    # Model options -------------------------------------------------------------
+    if model.custom:
+        path = str(opts.get("custom_path", "")).strip()
+        if not path or not Path(path).expanduser().exists():
+            issues.append(Issue(BLOCK, "pf_custom_file"))
+    if model.modals and "auto" not in model.modals and not str(opts.get("modal", "")).strip():
+        issues.append(Issue(BLOCK, "pf_modal", {"model": model.name}))
+    if model.head and not str(opts.get("head", "")).strip():
+        issues.append(Issue(BLOCK, "pf_head", {"model": model.name}))
+    if model.charge_spin:
+        try:
+            charge = float(str(opts.get("charge", "0")).replace(",", "."))
+            spin = float(str(opts.get("spin", "1")).replace(",", "."))
+            if abs(charge - round(charge)) > 1e-9 or abs(spin - round(spin)) > 1e-9 or spin < 1:
+                raise ValueError
+        except ValueError:
+            issues.append(Issue(BLOCK, "pf_charge_spin"))
+
+    first = structures[0] if structures else None
+    kinds = {s.kind for s in structures}
+    if len(structures) > 1 and len(kinds) > 1:
+        issues.append(Issue(INFO, "pf_batch_mixed"))
+
+    # Per-step input checks ------------------------------------------------------------
+    for step in plan.steps:
+        params = step_params.get(step.id, {})
+        kind = first.kind if first else "bulk"
+        for name, err in validate_params(step.id, params, kind, step.analyses):
+            issues.append(Issue(BLOCK, "pf_param", {"param": name, "err": err}, step.id))
+        if step.id == "neb" and first is not None:
+            fs = str(params.get("final_file", "")).strip()
+            if fs and Path(fs).expanduser().exists():
+                at = _read_atoms(fs)
+                if at is None:
+                    issues.append(Issue(BLOCK, "pf_neb_unreadable", step=step.id))
+                elif first.natoms and len(at) != first.natoms:
+                    issues.append(Issue(BLOCK, "pf_neb_natoms", {"a": first.natoms, "b": len(at)}, step.id))
+                elif first.symbols and tuple(at.get_chemical_symbols()) != tuple(first.symbols):
+                    issues.append(Issue(BLOCK, "pf_neb_order", step=step.id))
+        if step.id == "ts" and "neb" not in plan.step_ids and not str(params.get("guess_file", "")).strip():
+            issues.append(Issue(INFO, "pf_ts_uses_loaded", step=step.id))
+        if step.id in ("ads", "surf", "vac") and first is not None and first.kind == "slab" and first.vacuum_axis not in (2, None):
+            issues.append(Issue(BLOCK, "pf_vacuum_axis", step=step.id))
+        if step.id == "vac" and first is not None and first.natoms:
+            try:
+                idx = int(float(str(params.get("index", 1))))
+                if not 1 <= idx <= first.natoms:
+                    issues.append(Issue(BLOCK, "pf_vac_index", {"n": first.natoms}, step.id))
+            except ValueError:
+                pass
+        if step.capability is not None and step.capability.status == "warn":
+            issues.append(Issue(CONFIRM, step.capability.key, dict(step.capability.kw), step.id))
+        if step.auto:
+            issues.append(Issue(INFO, "pf_auto", {"why": step.why_key}, step.id))
+
+    for cid, cap in plan.dropped:
+        issues.append(Issue(INFO, "pf_dropped", {"reason": cap.key}, cid))
+    for cid in plan.separate:
+        issues.append(Issue(INFO, "pf_separate", step=cid))
+    return issues
+
+
+def has_blockers(issues: list[Issue]) -> bool:
+    return any(i.level == BLOCK for i in issues)
+
+
+def needs_confirmation(issues: list[Issue]) -> bool:
+    return any(i.level == CONFIRM for i in issues)

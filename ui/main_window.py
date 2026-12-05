@@ -5,6 +5,8 @@ import json
 import math
 import subprocess
 import tkinter as tk
+
+from services.i18n import i18n
 from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -45,7 +47,7 @@ class MlStudioMainWindow:
         self.root.geometry("1280x820")
         self.root.minsize(1020, 680)
 
-        self.studio_root = Path(os.environ.get("MLIP_STUDIO_ROOT", "")).expanduser() if os.environ.get("MLIP_STUDIO_ROOT") else Path(__file__).resolve().parents[2 if "workbench" in str(p_w).replace("\\", "/") else 1]
+        self.studio_root = Path(os.environ.get("MLIP_STUDIO_ROOT", "")).expanduser() if os.environ.get("MLIP_STUDIO_ROOT") else Path(__file__).resolve().parents[1]  # project root
         self.export_dir = self.studio_root / "exports"
         self.export_dir.mkdir(parents=True, exist_ok=True)
 
@@ -62,7 +64,7 @@ class MlStudioMainWindow:
         self._active_proc: subprocess.Popen | None = None
 
         self.ai_panel_config: dict[str, object] = {
-            "model": "gemma4:cloud",
+            "model": "qwen2.5:14b",  # local Ollama model (":cloud" models run on Ollama servers)
             "provider": "ollama",
             "timeout_s": 120,
             "panel_width": 270,
@@ -70,7 +72,7 @@ class MlStudioMainWindow:
         self.provider_retry_policy: dict[str, object] = {
             "max_retries": 2,
             "backoff_s": 1.5,
-            "fallback_model": "qwen2.5:14b",
+            "fallback_model": "llama3.2",
         }
         self.provider_endpoint_state: dict[str, object] = {
             "provider": "ollama",
@@ -100,9 +102,28 @@ class MlStudioMainWindow:
         self.ai_prompt_var = tk.StringVar(value="Summarize structure, PBC bonds, and task.")
 
         self._build_vertical_ui()
+        self._build_language_menu()
         self.refresh_environment_status()
         self.refresh_command_preview()
         self.capture_session_snapshot()
+        if i18n.get_language() == "tr":
+            i18n.retranslate_widget_tree(self.root)
+
+    def _build_language_menu(self) -> None:
+        """Dil / Language menu, shared setting with the Workbench window."""
+        menubar = tk.Menu(self.root)
+        m_lang = tk.Menu(menubar, tearoff=0)
+        self.lang_var = tk.StringVar(value=i18n.get_language())
+        m_lang.add_radiobutton(label="Türkçe", variable=self.lang_var, value="tr")
+        m_lang.add_radiobutton(label="English", variable=self.lang_var, value="en")
+        menubar.add_cascade(label="Dil / Language", menu=m_lang)
+        self.root.configure(menu=menubar)
+
+        def _apply(*_a: object) -> None:
+            i18n.set_language(self.lang_var.get())
+            i18n.retranslate_widget_tree(self.root)
+
+        self.lang_var.trace_add("write", _apply)
 
     def _build_vertical_ui(self) -> None:
         self.root.columnconfigure(0, weight=1)
@@ -150,7 +171,7 @@ class MlStudioMainWindow:
 
         self.start_btn = tk.Button(
             exec_row,
-            text="BA?LAT",
+            text="BAŞLAT",
             bg="#1e7e34",
             fg="#ffffff",
             activebackground="#155724",
@@ -261,7 +282,7 @@ class MlStudioMainWindow:
         self.help_text.insert("1.0", self.get_help_preview("models_devices"))
 
         # Right vertical AI sidebar (~270px)
-        ttk.Label(right_ai_col, text="Model: gemma4:cloud (fallback qwen2.5:14b)").grid(row=0, column=0, sticky="w", pady=(0, 4))
+        ttk.Label(right_ai_col, text="Model: qwen2.5:14b (local Ollama)").grid(row=0, column=0, sticky="w", pady=(0, 4))
         ttk.Entry(right_ai_col, textvariable=self.ai_prompt_var).grid(row=1, column=0, sticky="ew", pady=(0, 6))
 
         ai_btn_row = ttk.Frame(right_ai_col)
@@ -510,7 +531,7 @@ class MlStudioMainWindow:
         pol = self.provider_retry_policy
         cfg = self.ai_panel_config
         max_retries = int(pol.get("max_retries", 2))
-        model_name = str(cfg.get("model", "gemma4:cloud"))
+        model_name = str(cfg.get("model", "qwen2.5:14b"))
         provider_name = str(cfg.get("provider", "ollama"))
         if simulate_offline:
             reply = f"[{provider_name}/{model_name} | retries={max_retries}] Ctx ready for: {self.get_structure_stem_name()} -> {prompt[:60]}"
@@ -559,8 +580,8 @@ class MlStudioMainWindow:
     def get_help_preview(self, section_key: str | None = None) -> str:
         key = section_key or self.help_var.get()
         guides = {
-            "models_devices": "Envs: mace, orb, sevenn, mattersim | Devices: cpu, cuda | AI: gemma4:cloud / qwen2.5:14b",
-            "tasks": "Tasks: relax, md, eos, rdf, msd | Use Relax Cell or BA?LAT/DURDUR controls.",
+            "models_devices": "Envs: mace, orb, sevenn, mattersim | Devices: cpu, cuda | AI: Ollama qwen2.5:14b / llama3.2 (local)",
+            "tasks": "Tasks: relax, md, eos, rdf, msd | Use Relax Cell or BAŞLAT/DURDUR controls.",
             "credits": "MLIP Studio Next | Serdar Onen | Vertical Studio Architecture",
         }
         return guides.get(key, guides["models_devices"])

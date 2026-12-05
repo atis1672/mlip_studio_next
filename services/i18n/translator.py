@@ -4,12 +4,12 @@ from __future__ import annotations
 CATALOGS: dict[str, dict[str, str]] = {
     "tr": {
         "dashboard": "Kontrol Paneli",
-        "workbench": "3D ?al??ma Alan?",
-        "comparison": "Kar??la?t?rma",
+        "workbench": "3D Çalışma Alanı",
+        "comparison": "Karşılaştırma",
         "notebook": "Bilimsel Defter",
-        "generate_report": "Yay?n Raporu ?ret",
+        "generate_report": "Yayın Raporu Üret",
         "copy": "Kopyala",
-        "export_pdf": "PDF Olarak D??a Aktar",
+        "export_pdf": "PDF Olarak Dışa Aktar",
         "analyze_ai": "AI ile Analiz Et",
         "interpret_result": "Sonucu Yorumla",
     },
