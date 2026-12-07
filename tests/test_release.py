@@ -131,12 +131,12 @@ for rel_path in ("installer/install.sh", "installer/uninstall.sh", "MLIP_Studio_
     p = PROJ / rel_path
     check(f"{rel_path} exists, LF line endings", p.exists() and b"\r" not in p.read_bytes())
     if shutil.which("bash") and p.exists():
-        check(f"{rel_path} bash syntax", subprocess.run(["bash", "-n", str(p)]).returncode == 0)
+        check(f"{rel_path} bash syntax", subprocess.run(["bash", "-n", p.as_posix()]).returncode == 0)
 reqdir = PROJ / "installer" / "requirements"
 tmp = Path(tempfile.mkdtemp()) / "f.txt"
 if shutil.which("bash") and (reqdir / "mace.txt").exists():
     out = subprocess.run(
-        ["bash", "-c", f"grep -viE '^(colorama|win32-setctime|pywin32|pywinpty)==' '{reqdir / 'mace.txt'}'"],
+        ["bash", "-c", f"grep -viE '^(colorama|win32-setctime|pywin32|pywinpty)==' '{(reqdir / 'mace.txt').as_posix()}'"],
         capture_output=True, text=True).stdout
     check("Windows-only pins are filtered for Linux/macOS", "colorama==" not in out and "ase==" in out)
 for rel_path in ("packaging/mlip_studio.spec", "packaging/windows/MLIPStudioNext.iss", "packaging/build_windows.bat", "packaging/github_workflow_release.yml"):
