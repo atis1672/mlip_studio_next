@@ -16,6 +16,19 @@ PROJ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJ))
 os.environ["MLIP_STUDIO_SETTINGS_DIR"] = tempfile.mkdtemp()
 
+def _bash_works():
+    """True only for a real bash (on Windows runners bash.exe may be the WSL launcher without a distro)."""
+    if not shutil.which("bash"):
+        return False
+    try:
+        r = subprocess.run(["bash", "-c", "echo ok"], capture_output=True, timeout=20)
+        return r.returncode == 0 and b"ok" in r.stdout
+    except Exception:
+        return False
+
+
+HAVE_BASH = _bash_works()
+
 results = []
 
 
@@ -130,11 +143,11 @@ check("tab labels complete", set(hw.TAB_LABELS) == set(hw.TABS))
 for rel_path in ("installer/install.sh", "installer/uninstall.sh", "MLIP_Studio_Next.sh", "MLIP_Studio_Next.command"):
     p = PROJ / rel_path
     check(f"{rel_path} exists, LF line endings", p.exists() and b"\r" not in p.read_bytes())
-    if shutil.which("bash") and p.exists():
+    if HAVE_BASH and p.exists():
         check(f"{rel_path} bash syntax", subprocess.run(["bash", "-n", p.as_posix()]).returncode == 0)
 reqdir = PROJ / "installer" / "requirements"
 tmp = Path(tempfile.mkdtemp()) / "f.txt"
-if shutil.which("bash") and (reqdir / "mace.txt").exists():
+if HAVE_BASH and (reqdir / "mace.txt").exists():
     out = subprocess.run(
         ["bash", "-c", f"grep -viE '^(colorama|win32-setctime|pywin32|pywinpty)==' '{(reqdir / 'mace.txt').as_posix()}'"],
         capture_output=True, text=True).stdout
