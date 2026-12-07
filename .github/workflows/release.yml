@@ -1,0 +1,70 @@
+# Copy this file to .github/workflows/release.yml to enable CI (tests + Windows installer on version tags).
+name: release
+
+# Tests run on every push / pull request. Pushing a tag such as v1.5.0 also builds the
+# Windows installer and attaches it (with a SHA-256 file) to a GitHub release.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Tk (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb
+      - name: Install dependencies
+        run: python -m pip install ase numpy scipy matplotlib
+      - name: Unit tests
+        shell: bash
+        run: |
+          python tests/test_workflow.py
+          python tests/test_release.py
+
+  windows-installer:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check tag matches core/version.py
+        shell: bash
+        run: |
+          VER=$(python -c "from core.version import __version__; print(__version__)")
+          test "v$VER" = "${GITHUB_REF_NAME}" || { echo "Tag ${GITHUB_REF_NAME} != version v$VER"; exit 1; }
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Build
+        shell: cmd
+        run: packaging\build_windows.bat
+      - name: Checksum
+        shell: pwsh
+        run: |
+          Get-ChildItem dist_installer\*.exe | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)" | Out-File -Encoding ascii "$($_.FullName).sha256"
+          }
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist_installer/*.exe
+            dist_installer/*.sha256
+          generate_release_notes: true
