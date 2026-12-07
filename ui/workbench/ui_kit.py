@@ -10,11 +10,11 @@ from services.i18n.i18n import t
 FONT = "Segoe UI" if sys.platform.startswith("win") else "DejaVu Sans"
 MONO = "Consolas" if sys.platform.startswith("win") else "DejaVu Sans Mono"
 C = dict(
-    bg="#F3F4F6", card="#FFFFFF", line="#D9DDE3", text="#1B1F24", muted="#5A6270",
-    blue="#1D4ED8", ok_bg="#E0EAFF", ok_fg="#1E3A8A", warn_bg="#FFEDD5", warn_fg="#9A3412",
-    no_bg="#EEF0F3", no_fg="#4B5563", part_bg="#F3E8FF", part_fg="#6B21A8", green="#15803d",
-    sel="#EAF0FE", sel_line="#7C9CF0", head="#0F172A", red="#B91C1C", good_bg="#E3F2EA", good_fg="#14532D",
-    hint_bg="#F5F8FF",
+    bg="#F4F5F7", card="#FFFFFF", line="#D9DEE5", text="#1B2430", muted="#5A6575",
+    blue="#2459D6", blue_dk="#1D4AB3", ok_bg="#DDF1E7", ok_fg="#14663F", warn_bg="#FBEFD2", warn_fg="#7A5200",
+    no_bg="#ECEEF2", no_fg="#4A5565", part_bg="#F3E8FF", part_fg="#6B21A8", green="#1E8E5A",
+    sel="#E3EBFB", sel_line="#2459D6", head="#1B2430", red="#C0392B", good_bg="#DDF1E7", good_fg="#14663F",
+    hint_bg="#EEF3FD",
 )
 
 
@@ -52,16 +52,16 @@ def apply_style(root: tk.Misc) -> None:
         except tk.TclError:
             pass
     st = ttk.Style(root)
-    st.configure("Kit.Treeview", font=(FONT, 9), rowheight=22)
+    st.configure("Kit.Treeview", font=(FONT, 9), rowheight=26)
     st.configure("Kit.Treeview.Heading", font=(FONT, 9, "bold"))
-    st.map("Kit.Treeview", background=[("selected", "#DCE6FD")], foreground=[("selected", C["text"])])
+    st.map("Kit.Treeview", background=[("selected", C["sel"])], foreground=[("selected", C["text"])])
 
 
 def card(parent: tk.Misc, title: str | None = None, pad: int = 10, bg: str | None = None) -> tuple[tk.Frame, tk.Frame]:
     bgc = bg or C["card"]
     outer = tk.Frame(parent, bg=bgc, highlightbackground=C["line"], highlightthickness=1)
     if title:
-        tk.Label(outer, text=upper(title), font=(FONT, 8, "bold"), fg=C["muted"], bg=bgc, anchor="w").pack(fill="x", padx=pad, pady=(pad - 2, 4))
+        tk.Label(outer, text=title, font=(FONT, 9, "bold"), fg=C["muted"], bg=bgc, anchor="w").pack(fill="x", padx=pad, pady=(pad - 2, 4))
     body = tk.Frame(outer, bg=bgc)
     body.pack(fill="both", expand=True, padx=pad, pady=(0 if title else pad, pad))
     return outer, body
@@ -80,11 +80,11 @@ def label(parent: tk.Misc, text: str, size: int = 9, bold: bool = False, color: 
 
 def button(parent: tk.Misc, text: str, command=None, primary: bool = False, small: bool = False, state: str = "normal") -> tk.Button:
     if primary:
-        return tk.Button(parent, text=text, command=command, bg=C["green"], fg="#FFFFFF", activebackground="#166534",
+        return tk.Button(parent, text=text, command=command, bg=C["blue"], fg="#FFFFFF", activebackground=C["blue_dk"],
                          activeforeground="#fff", font=(FONT, 10 if not small else 9, "bold"), relief="flat",
-                         padx=14, pady=6 if not small else 3, bd=0, state=state, disabledforeground="#D1FAE5", cursor="hand2")
+                         padx=14, pady=6 if not small else 3, bd=0, state=state, disabledforeground="#C9D6F5", cursor="hand2")
     return tk.Button(parent, text=text, command=command, bg="#FFFFFF", fg=C["text"], font=(FONT, 9), relief="solid", bd=1,
-                     highlightthickness=0, padx=10, pady=2 if small else 3, activebackground="#F1F5F9", state=state, cursor="hand2")
+                     highlightthickness=0, padx=10, pady=2 if small else 3, activebackground="#EEF1F5", state=state, cursor="hand2")
 
 
 def checkbox(parent: tk.Misc, checked: bool, auto: bool = False, disabled: bool = False) -> tk.Canvas:
@@ -94,7 +94,7 @@ def checkbox(parent: tk.Misc, checked: bool, auto: bool = False, disabled: bool 
         c.create_rectangle(1, 1, 15, 15, fill=C["blue"] if not disabled else "#9CA3AF", outline=C["blue"] if not disabled else "#9CA3AF")
         c.create_line(4, 8, 7, 11, 12, 4, fill="#FFFFFF", width=2)
     elif auto:
-        c.create_rectangle(1, 1, 15, 15, fill="#E8EEFC", outline=C["blue"], dash=(2, 2))
+        c.create_rectangle(1, 1, 15, 15, fill=C["sel"], outline=C["blue"], dash=(2, 2))
         c.create_line(4, 8, 7, 11, 12, 4, fill=C["blue"], width=2)
     else:
         c.create_rectangle(1, 1, 15, 15, fill="#F1F2F4" if disabled else "#FFFFFF", outline="#9CA3AF")
@@ -129,7 +129,7 @@ def calc_tile(parent: tk.Misc, name: str, status: str, checked: bool = False, au
 
 
 def section(parent: tk.Misc, num: str, title: str) -> tk.Label:
-    return tk.Label(parent, text=upper(f"{num} · {title}"), font=(FONT, 9, "bold"), fg=C["head"], bg=parent.cget("bg"), anchor="w")
+    return tk.Label(parent, text=f"{num} · {title}", font=(FONT, 9, "bold"), fg=C["head"], bg=parent.cget("bg"), anchor="w")
 
 
 def hint(parent: tk.Misc, text: str, color: str | None = None, bg: str | None = None, wrap: int = 520) -> tk.Label:

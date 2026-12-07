@@ -4,6 +4,12 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 import json
+import os
+
+
+def demo_data_enabled() -> bool:
+    """Built-in sample records are created and shown only when MLIP_DEMO_DATA=1."""
+    return os.environ.get("MLIP_DEMO_DATA", "").strip() == "1"
 
 
 @dataclass
@@ -100,6 +106,12 @@ class ProjectMemoryStore:
             self.timeline = [
                 TimelineEvent(**item) for item in data.get("timeline", [])
             ]
+            if not demo_data_enabled():
+                self._drop_demo_seed()
+            return
+
+        if not demo_data_enabled():
+            self.save()  # start with an empty project
             return
 
         now_str = datetime.now().strftime("%d.%m.%Y %H:%M")
@@ -157,6 +169,35 @@ class ProjectMemoryStore:
             TimelineEvent("EV_004", "01 Dec", "Report Generated", "Report_001 PDF ciktisi uretildi", "Report_001"),
         ]
         self.save()
+
+    # Fingerprints of the sample records that earlier versions wrote into project_memory.json.
+    _SEED_JOBS = {
+        "JOB_OPT_001": ("30.11.2026 09:20:00", "30.11.2026 09:20:42"),
+        "JOB_EOS_001": ("30.11.2026 09:25:00", "30.11.2026 09:26:18"),
+    }
+    _SEED_EVENTS = {
+        "EV_001": "TiO2_Anatase_12atom.cif (O8Ti4, N=12)",
+        "EV_002": "BFGS hucre ve pozisyon gevsetmesi",
+        "EV_003": "Birch-Murnaghan durum denklemi (B=207.47 GPa)",
+        "EV_004": "Report_001 PDF ciktisi uretildi",
+    }
+
+    def _drop_demo_seed(self) -> None:
+        """Remove the old sample records (exact match only, so real records stay).
+
+        The file is not rewritten here; the next save() writes the cleaned data.
+        """
+        s = self.structures.get("TiO2_Anatase_12atom")
+        if s is not None and s.structure_id == "STR_001" and s.volume_a3 == 140.644 and s.density_g_cm3 == 3.77:
+            del self.structures["TiO2_Anatase_12atom"]
+        for jid, (started, finished) in self._SEED_JOBS.items():
+            j = self.jobs.get(jid)
+            if j is not None and j.started == started and j.finished == finished:
+                del self.jobs[jid]
+        r = self.reports.get("Report_001")
+        if r is not None and r.title == "TiO2 Anatase Study - Baseline EOS & RDF Report" and "B=207.47" in (r.summary or ""):
+            del self.reports["Report_001"]
+        self.timeline = [ev for ev in self.timeline if self._SEED_EVENTS.get(ev.event_id) != ev.detail]
 
     def overview(self, results_count: int) -> ProjectOverviewSnapshot:
         return ProjectOverviewSnapshot(

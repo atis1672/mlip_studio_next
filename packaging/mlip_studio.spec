@@ -1,0 +1,56 @@
+# -*- mode: python ; coding: utf-8 -*-
+# PyInstaller spec for the MLIP Studio Next *interface* (Windows; also builds on Linux/macOS).
+# The model engines (PyTorch, MACE, ORB, ...) are NOT bundled: they live in separate Python
+# environments created by installer/install.ps1 (or install.sh) and are started as subprocesses.
+#
+# Build:   pyinstaller --noconfirm --clean packaging/mlip_studio.spec
+# Result:  dist/MLIPStudioNext/  (folder with "MLIP Studio Next.exe" and "MLIP Studio Next (console).exe")
+import os
+import sys
+
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+
+ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
+sys.path.insert(0, ROOT)
+from core.version import __version__  # noqa: E402
+
+hidden = ["tkinter", "matplotlib.backends.backend_tkagg", "PIL._tkinter_finder", "certifi"]
+for pkg in ("core", "services", "ui", "gui"):
+    hidden += collect_submodules(pkg)
+
+datas = []
+for name in ("LICENSE", "THIRD_PARTY_LICENSES.md", "README.md", "INSTALL.md", "CHANGELOG.md", "CITATION.cff"):
+    p = os.path.join(ROOT, name)
+    if os.path.exists(p):
+        datas.append((p, "."))
+datas.append((os.path.join(ROOT, "installer"), "installer"))
+datas.append((os.path.join(ROOT, "services", "calculators", "mlip_worker.py"), os.path.join("services", "calculators")))
+datas += collect_data_files("ase")
+datas += collect_data_files("certifi")
+
+icon = os.path.join(SPECPATH, "icon.ico") if sys.platform.startswith("win") else None
+if icon and not os.path.exists(icon):
+    icon = None
+
+a = Analysis(
+    [os.path.join(ROOT, "launch_workbench.py")],
+    pathex=[ROOT],
+    datas=datas,
+    hiddenimports=hidden,
+    excludes=["torch", "tensorflow", "pytest", "IPython", "notebook", "jupyter"],
+    noarchive=False,
+)
+pyz = PYZ(a.pure)
+
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="MLIP Studio Next", console=False, icon=icon)
+exe_console = EXE(pyz, a.scripts, [], exclude_binaries=True, name="MLIP Studio Next (console)", console=True, icon=icon)
+
+coll = COLLECT(exe, exe_console, a.binaries, a.datas, strip=False, upx=False, name="MLIPStudioNext")
+
+if sys.platform == "darwin":
+    app = BUNDLE(
+        coll,
+        name="MLIP Studio Next.app",
+        bundle_identifier="io.github.atis1672.mlipstudionext",
+        info_plist={"CFBundleShortVersionString": __version__, "NSHighResolutionCapable": True},
+    )

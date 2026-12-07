@@ -119,10 +119,44 @@ Boşluk oluşumu   : atom no, süper hücre, μ           | E_f, kullanılan μ
 ---------------------------------------------------------------------------------
 Üst menüde "Dil / Language" > Türkçe / English. Seçim saklanır.
 
-10. UYARI
+10. 3B GÖRÜNÜM
+---------------------------------------------------------------------------------
+* Fareyle sürükle: döndür. Tekerlek: yakınlaştır / uzaklaştır. Atoma tıkla:
+  seçim; "Distance" ve "Angle" açıkken iki ya da üç atom seçince mesafe / açı yazılır.
+* Sağ tık (macOS'ta orta tuş ya da Ctrl+tık): Projeksiyon menüsü. Ortografik
+  (varsayılan) paralel izdüşümdür, uzunlukları karşılaştırmak için uygundur;
+  Perspektif derinlik hissi verir. Seçim ~/.mlip_studio/viewer.json'da saklanır.
+* Üst satır: "↻ +30°" döndürür; 3D / XY / XZ / YZ hazır görünüşlerdir;
+  "Save PS" görüntüyü PostScript (.ps) olarak kaydeder.
+* Alt satır: Axes (eksenler), Cell (hücre), Selection, Distance, Angle,
+  ViewCube, Orientation göstergelerini açar / kapatır.
+
+11. PROJE KLASÖRLERİ VE DOSYALAR
+---------------------------------------------------------------------------------
+Bir proje klasörü şunları içerir: Structures (yapılar), Jobs (iş kayıtları), Runs
+(her hesabın çıktısı: summary.md, results.json, yapı ve yörünge dosyaları), Results,
+Reports (PDF / TeX / Markdown raporlar), Models, Notes (not defteri), Exports,
+project.json, project_memory.json ve workbench_memory.json. Dil ve ayarlar
+~/.mlip_studio/settings.json, lisans onayları accepted_licenses.json dosyasındadır.
+Program varsayılan olarak boş bir projeyle açılır; örnek veriler yalnızca
+MLIP_DEMO_DATA=1 ile gösterilir.
+
+12. YARDIM, GÜNCELLEME VE SORUN BİLDİRME
+---------------------------------------------------------------------------------
+* Help menüsü: Çalışma alanı yardımı (bu kılavuz), Fizik ve matematik altyapısı,
+  Kurulum rehberi, SSS / Sorun giderme, Lisanslar ve Hakkında.
+* Help > Güncellemeleri denetle: GitHub'daki en yeni sürümü sorar; yeni sürüm varsa
+  indirme / sürüm sayfası düğmesi çıkar. Hiçbir şey kendiliğinden indirilmez.
+  Açılışta denetim "Hakkında" sekmesindeki kutuyla açılır (varsayılan kapalı).
+* Sorun bildirirken Hakkında sekmesindeki "Sistem bilgisini kopyala" çıktısını ve
+  install_log.txt dosyasını ekleyin.
+* Bilimsel çalışmada atıf için "Atıf metnini kopyala" düğmesini kullanın.
+
+13. UYARI
 ---------------------------------------------------------------------------------
 MLIP sonuçları, özellikle reaksiyon bariyerleri ve adsorpsiyon enerjileri, DFT
 ile doğrulanmalıdır. Isıl iletkenlik (BTE) ve ince ayar bu sürümde yoktur.
+Yazılım "olduğu gibi" sunulur; ayrıntılar Lisanslar sekmesindedir.
 """,
     "en": """=================================================================================
  MLIP STUDIO NEXT — USER MANUAL (v1.4)
@@ -244,9 +278,43 @@ Vacancy          : atom number, supercell, μ         | E_f, μ used
 ---------------------------------------------------------------------------------
 Top menu "Dil / Language" > Türkçe / English. The choice is saved.
 
-10. NOTE
+10. 3D VIEW
+---------------------------------------------------------------------------------
+* Drag with the mouse: rotate. Wheel: zoom. Click an atom: select; with "Distance"
+  and "Angle" on, selecting two or three atoms prints the distance / angle.
+* Right click (macOS: middle button or Ctrl+click): Projection menu. Orthographic
+  (default) is a parallel projection, good for comparing lengths; Perspective gives
+  a sense of depth. The choice is stored in ~/.mlip_studio/viewer.json.
+* Top row: "↻ +30°" rotates; 3D / XY / XZ / YZ are preset views; "Save PS" saves
+  the picture as PostScript (.ps).
+* Bottom row: toggles Axes, Cell, Selection, Distance, Angle, ViewCube and
+  Orientation indicators.
+
+11. PROJECT FOLDERS AND FILES
+---------------------------------------------------------------------------------
+A project folder contains: Structures, Jobs (job records), Runs (output of every
+calculation: summary.md, results.json, structure and trajectory files), Results,
+Reports (PDF / TeX / Markdown), Models, Notes (notebook), Exports, project.json,
+project_memory.json and workbench_memory.json. Language and settings are in
+~/.mlip_studio/settings.json, licence acceptances in accepted_licenses.json.
+By default the program starts with an empty project; sample data is shown only
+with MLIP_DEMO_DATA=1.
+
+12. HELP, UPDATES AND REPORTING PROBLEMS
+---------------------------------------------------------------------------------
+* Help menu: Workbench Help (this guide), Physics & Mathematics Background,
+  Installation Guide, FAQ / Troubleshooting, Licences and About.
+* Help > Check for Updates asks GitHub for the newest version; if there is one, a
+  download / release-page button appears. Nothing is downloaded automatically.
+  The start-up check is switched on with the box on the About tab (off by default).
+* When reporting a problem attach the output of "Copy system info" on the About tab
+  and the install_log.txt file.
+* For scientific work use the "Copy citation" button.
+
+13. NOTE
 ---------------------------------------------------------------------------------
 MLIP results, especially reaction barriers and adsorption energies, should be
 validated with DFT. Thermal conductivity (BTE) and fine-tuning are not in this version.
+The software is provided "as is"; see the Licences tab for details.
 """,
 }

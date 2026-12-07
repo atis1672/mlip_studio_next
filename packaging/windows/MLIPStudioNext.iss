@@ -1,0 +1,77 @@
+﻿; Inno Setup script for the MLIP Studio Next Windows installer.
+; Build:  iscc /DMyAppVersion=1.4.0 packaging\windows\MLIPStudioNext.iss   (after PyInstaller)
+; Per-user install (no administrator rights). The model engines (PyTorch, MACE, ...) are
+; installed afterwards by installer\install.ps1 from the last wizard page / Start menu.
+
+#define MyAppName "MLIP Studio Next"
+#ifndef MyAppVersion
+  #define MyAppVersion "1.4.0"
+#endif
+#define MyAppExe "MLIP Studio Next.exe"
+#define MyAppUrl "https://github.com/atis1672/mlip_studio_next"
+#define PS "powershell.exe"
+#define PSArgs "-NoProfile -ExecutionPolicy Bypass -File"
+
+[Setup]
+AppId={{6C1F2E54-7B0A-4D7E-9F1B-3A5D8E2C4B90}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppPublisher=Serdar Önen
+AppPublisherURL={#MyAppUrl}
+AppSupportURL={#MyAppUrl}/issues
+AppUpdatesURL={#MyAppUrl}/releases
+DefaultDirName={autopf}\{#MyAppName}
+DefaultGroupName={#MyAppName}
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+LicenseFile=..\..\LICENSE
+OutputDir=..\..\dist_installer
+OutputBaseFilename=MLIP_Studio_Next_Setup_{#MyAppVersion}
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+UninstallDisplayName={#MyAppName}
+UninstallDisplayIcon={app}\{#MyAppExe}
+VersionInfoVersion={#MyAppVersion}
+CloseApplications=yes
+
+[Languages]
+Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+turkish.Engines=Model motorlarını kur / onar
+english.Engines=Install / repair model engines
+turkish.RemoveEngines=Model motorlarını kaldır
+english.RemoveEngines=Remove model engines
+turkish.Console=MLIP Studio Next (konsol)
+english.Console=MLIP Studio Next (console)
+turkish.DesktopIcon=Masaüstüne kısayol ekle
+english.DesktopIcon=Create a desktop shortcut
+turkish.RunEngines=Model motorlarını şimdi kur (yaklaşık 6-8 GB indirir, 15-45 dk)
+english.RunEngines=Install the model engines now (downloads about 6-8 GB, 15-45 min)
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked
+
+[Files]
+Source: "..\..\dist\MLIPStudioNext\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\..\installer\*"; DestDir: "{app}\installer"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\THIRD_PARTY_LICENSES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\INSTALL.md"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"
+Name: "{group}\{cm:Console}"; Filename: "{app}\MLIP Studio Next (console).exe"
+Name: "{group}\{cm:Engines}"; Filename: "{#PS}"; Parameters: "{#PSArgs} ""{app}\installer\install.ps1"" -SkipGui -NoShortcuts"; WorkingDir: "{app}"
+Name: "{group}\{cm:RemoveEngines}"; Filename: "{#PS}"; Parameters: "{#PSArgs} ""{app}\installer\uninstall.ps1"" -EnginesOnly"; WorkingDir: "{app}"
+Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"; Tasks: desktopicon
+
+[Run]
+Filename: "{#PS}"; Parameters: "{#PSArgs} ""{app}\installer\install.ps1"" -SkipGui -NoShortcuts"; WorkingDir: "{app}"; Description: "{cm:RunEngines}"; Flags: postinstall skipifsilent
+Filename: "{app}\{#MyAppExe}"; Description: "{#MyAppName}"; Flags: postinstall nowait skipifsilent unchecked

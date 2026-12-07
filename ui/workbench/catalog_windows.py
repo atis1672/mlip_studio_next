@@ -317,7 +317,7 @@ class MatrixWindow(_Base):
             h.bind("<Button-1>", lambda _e, kk=key: self._toggle(kk))
         r = 1
         for cat in CATEGORIES:
-            tk.Label(g, text=t(f"cat_{cat}"), font=(FONT, 8, "bold"), bg="#F3F4F6", fg=C["muted"], anchor="w").grid(
+            tk.Label(g, text=t(f"cat_{cat}"), font=(FONT, 8, "bold"), bg="#F4F5F7", fg=C["muted"], anchor="w").grid(
                 row=r, column=0, columnspan=len(cols) + 1, sticky="ew", pady=(3, 1))
             r += 1
             for calc in [c for c in CALCS if c.category == cat]:

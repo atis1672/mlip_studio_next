@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 import math
 import tkinter as tk
+from pathlib import Path
 from tkinter import filedialog, ttk
 from typing import Any, Callable
 
@@ -27,6 +29,15 @@ class Structure3DViewer(ttk.Frame):
         "Orientation": True,
     }
 
+    # Camera distance for the perspective mode, in units of the structure's span.
+    PERSP_DIST = 3.5
+    PROJECTIONS = ("perspective", "orthographic")
+    _SETTINGS_FILE = Path.home() / ".mlip_studio" / "viewer.json"
+    _PROJ_TXT = {
+        "en": {"projection": "Projection", "perspective": "Perspective", "orthographic": "Orthographic"},
+        "tr": {"projection": "Projeksiyon", "perspective": "Perspektif", "orthographic": "Ortografik"},
+    }
+
     def __init__(
         self,
         master: tk.Misc,
@@ -40,6 +51,9 @@ class Structure3DViewer(ttk.Frame):
         self.pitch_deg: float = 22.0
         self.zoom: float = 1.0
         self.flags: dict[str, bool] = dict(self.DEFAULT_FLAGS)
+        self.projection: str = self._load_projection()
+        self._cam_d: float = 35.0
+        self._ctx_proj_var: tk.StringVar | None = None
         self.selected_indices: list[int] = [0, 4, 9]
         self._atom_hits: list[tuple[float, float, float, int]] = []
         self._drag_last: tuple[int, int] | None = None
@@ -63,16 +77,23 @@ class Structure3DViewer(ttk.Frame):
 
         bar = ttk.Frame(self, padding=(2, 2))
         bar.grid(row=0, column=0, sticky="ew", pady=(0, 4))
+        # Two rows so nothing is cut off on narrow windows or with wider themed buttons.
+        row1 = ttk.Frame(bar)
+        row1.pack(fill="x")
+        row2 = ttk.Frame(bar)
+        row2.pack(fill="x", pady=(4, 0))
+        ttk.Style(self).configure("Tool.TButton", padding=(8, 3))
 
-        ttk.Button(bar, text="↻ +30°", width=8, command=self.rotate_step).pack(side="left", padx=(0, 4))
-        for preset, (y, p) in (("3D", (240.0, 22.0)), ("XY", (0.0, 90.0)), ("XZ", (0.0, 0.0)), ("YZ", (90.0, 0.0))):
-            ttk.Button(bar, text=preset, width=4, command=lambda yy=y, pp=p: self.set_view(yy, pp)).pack(side="left", padx=(0, 2))
+        ttk.Button(row1, text="↻ +30°", width=8, style="Tool.TButton", command=self.rotate_step).pack(side="left", padx=(0, 4))
+        for preset, (y, p) in (("3D", (240.0, 22.0)), ("XY", (0.0, 0.0)), ("XZ", (0.0, -90.0)), ("YZ", (270.0, -90.0))):
+            ttk.Button(row1, text=preset, width=4, style="Tool.TButton", command=lambda yy=y, pp=p: self.set_view(yy, pp)).pack(side="left", padx=(0, 2))
 
-        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=6, pady=2)
+        self._proj_btn = ttk.Button(row1, width=13, style="Tool.TButton", command=self.toggle_projection)
+        self._proj_btn.pack(side="left", padx=(6, 0))
 
         for key in ("Axes", "Cell", "Selection", "Distance", "Angle", "ViewCube", "Orientation"):
             btn = tk.Button(
-                bar,
+                row2,
                 text=key,
                 font=("Segoe UI", 8, "bold"),
                 relief="groove",
@@ -83,7 +104,7 @@ class Structure3DViewer(ttk.Frame):
             btn.pack(side="left", padx=2)
             self._flag_buttons[key] = btn
 
-        ttk.Button(bar, text="Save PNG", command=self.save_postscript_or_info).pack(side="right", padx=(4, 0))
+        ttk.Button(row1, text="Save PS", style="Tool.TButton", command=self.save_postscript_or_info).pack(side="right", padx=(4, 0))
 
         self.canvas = tk.Canvas(
             self,
@@ -93,14 +114,15 @@ class Structure3DViewer(ttk.Frame):
         )
         self.canvas.grid(row=1, column=0, sticky="nsew")
         self._sync_flag_button_styles()
+        self._sync_projection_button()
 
     def _sync_flag_button_styles(self) -> None:
         for k, btn in self._flag_buttons.items():
             active = bool(self.flags.get(k, True))
             if active:
-                btn.configure(bg="#1d4ed8", fg="#ffffff", activebackground="#2563eb", activeforeground="#ffffff")
+                btn.configure(bg="#2459D6", fg="#ffffff", activebackground="#1D4AB3", activeforeground="#ffffff")
             else:
-                btn.configure(bg="#e2e8f0", fg="#334155", activebackground="#cbd5e1", activeforeground="#0f172a")
+                btn.configure(bg="#EEF1F5", fg="#1B2430", activebackground="#DDE2E9", activeforeground="#1B2430")
 
     def bind_events(self) -> None:
         self.canvas.bind("<Configure>", self._on_configure)
@@ -108,6 +130,10 @@ class Structure3DViewer(ttk.Frame):
         self.canvas.bind("<B1-Motion>", self._on_mouse_drag)
         self.canvas.bind("<ButtonRelease-1>", self._on_mouse_up)
         self.canvas.bind("<MouseWheel>", self._on_mouse_wheel)
+        self.canvas.bind("<Button-4>", self._on_mouse_wheel)  # Linux: wheel up
+        self.canvas.bind("<Button-5>", self._on_mouse_wheel)  # Linux: wheel down
+        self.canvas.bind("<Button-3>", self._on_context_menu)
+        self.canvas.bind("<Button-2>", self._on_context_menu)  # macOS
 
     def _on_configure(self, _event=None) -> None:
         if self._redraw_after_id is not None:
@@ -155,7 +181,10 @@ class Structure3DViewer(ttk.Frame):
                     break
 
     def _on_mouse_wheel(self, event) -> None:
-        factor = 1.12 if event.delta > 0 else 0.89
+        num = getattr(event, "num", 0)
+        delta = getattr(event, "delta", 0)
+        up = num == 4 or (isinstance(delta, int) and delta > 0)
+        factor = 1.12 if up else 0.89
         self.zoom = max(0.35, min(3.5, self.zoom * factor))
         self.redraw()
 
@@ -286,7 +315,76 @@ class Structure3DViewer(ttk.Frame):
         span = max(max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs), 2.5)
         return cx0, cy0, cz0, span
 
-    def _project(self, x: float, y: float, z: float, c0: tuple[float, float, float], cx: float, cy: float, scale: float) -> tuple[float, float, float]:
+    # ── Projection (perspective / orthographic) ───────────────────────────
+    def _txt(self, key: str) -> str:
+        lang = "en"
+        try:
+            from services.i18n import i18n
+            lang = i18n.get_language()
+        except Exception:
+            pass
+        return self._PROJ_TXT.get(lang, self._PROJ_TXT["en"]).get(key, key)
+
+    def _load_projection(self) -> str:
+        try:
+            mode = json.loads(self._SETTINGS_FILE.read_text(encoding="utf-8")).get("projection", "")
+            if mode in self.PROJECTIONS:
+                return mode
+        except Exception:
+            pass
+        return "orthographic"
+
+    def _save_projection(self) -> None:
+        try:
+            self._SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                data = json.loads(self._SETTINGS_FILE.read_text(encoding="utf-8"))
+                if not isinstance(data, dict):
+                    data = {}
+            except Exception:
+                data = {}
+            data["projection"] = self.projection
+            self._SETTINGS_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+    def set_projection(self, mode: str) -> None:
+        if mode not in self.PROJECTIONS:
+            return
+        self.projection = mode
+        self._save_projection()
+        self._sync_projection_button()
+        self.redraw()
+
+    def toggle_projection(self) -> None:
+        self.set_projection("perspective" if self.projection == "orthographic" else "orthographic")
+
+    def _sync_projection_button(self) -> None:
+        btn = getattr(self, "_proj_btn", None)
+        if btn is not None:
+            btn.configure(text=self._txt(self.projection))
+
+    def _on_context_menu(self, event) -> None:
+        menu = tk.Menu(self.canvas, tearoff=0)
+        sub = tk.Menu(menu, tearoff=0)
+        self._ctx_proj_var = tk.StringVar(master=self.canvas, value=self.projection)
+        for mode in self.PROJECTIONS:
+            sub.add_radiobutton(label=self._txt(mode), variable=self._ctx_proj_var, value=mode,
+                                command=lambda m=mode: self.set_projection(m))
+        menu.add_cascade(label=self._txt("projection"), menu=sub)
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            menu.grab_release()
+
+    def _depth_k(self, z2: float) -> float:
+        """Scale factor at depth z2 (z2 > 0 is towards the viewer; right-handed screen frame)."""
+        if self.projection != "perspective":
+            return 1.0
+        d = max(self._cam_d, 1e-6)
+        return d / max(d - z2, 0.25 * d)
+
+    def _project(self, x: float, y: float, z: float, c0: tuple[float, float, float], cx: float, cy: float, scale: float, ortho: bool = False) -> tuple[float, float, float]:
         ry = math.radians(self.yaw_deg)
         rp = math.radians(self.pitch_deg)
         dx, dy, dz = x - c0[0], y - c0[1], z - c0[2]
@@ -294,8 +392,8 @@ class Structure3DViewer(ttk.Frame):
         y1 = dx * math.sin(ry) + dy * math.cos(ry)
         y2 = y1 * math.cos(rp) - dz * math.sin(rp)
         z2 = y1 * math.sin(rp) + dz * math.cos(rp)
-        persp = 1.0 / max(0.45, 1.0 + z2 * 0.03)
-        return cx + x1 * scale * persp, cy - y2 * scale * persp, z2
+        k = 1.0 if ortho else self._depth_k(z2)
+        return cx + x1 * scale * k, cy - y2 * scale * k, z2
 
     def _atom_style(self, sym: str) -> tuple[str, str, float]:
         palette = {
@@ -334,10 +432,11 @@ class Structure3DViewer(ttk.Frame):
         cx, cy = w * 0.50, h * 0.52
         x0, y0, z0, span = self._bounding_center_and_radius()
         scale = (min(w, h) * 0.62 / span) * self.zoom
+        self._cam_d = self.PERSP_DIST * span
         c0 = (x0, y0, z0)
 
         # Header HUD (top-left)
-        orient_txt = f"  |  rot=({int(self.yaw_deg)}°, {int(self.pitch_deg)}°)  zoom={self.zoom:.2f}x" if self.flags.get("Orientation", True) else ""
+        orient_txt = f"  |  rot=({int(self.yaw_deg)}°, {int(self.pitch_deg)}°)  zoom={self.zoom:.2f}x  |  {self._txt(self.projection)}" if self.flags.get("Orientation", True) else ""
         self.canvas.create_text(
             16, 14, anchor="nw", fill="#e2e8f0", font=("Segoe UI", 9, "bold"),
             text=f"{self.structure_name} ({self.spacegroup_label}){orient_txt}",
@@ -375,7 +474,8 @@ class Structure3DViewer(ttk.Frame):
                 _, _, _, _, _, _, sx2, sy2 = by_idx[j]
                 self.canvas.create_line(sx1, sy1, sx2, sy2, fill="#94a3b8", width=2.0)
 
-        # Selection Distance / Angle Callouts
+        # Selection Distance / Angle Callouts (lines now, labels after the atoms so atoms never cover them)
+        badges: list[tuple] = []
         sel = [i for i in self.selected_indices if i in by_idx]
         if self.flags.get("Distance", True) and len(sel) >= 2:
             _, _, _, x1, y1, z1, sx1, sy1 = by_idx[sel[0]]
@@ -385,7 +485,7 @@ class Structure3DViewer(ttk.Frame):
             mx, my = (sx1 + sx2) * 0.5, (sy1 + sy2) * 0.5
             bx, by_l = mx + 52, my - 28
             self.canvas.create_line(mx, my, bx, by_l, fill="#facc15", dash=(2, 2))
-            self._draw_badge(bx, by_l, f"d = {dist:.2f} Å", "#fef08a", "#eab308")
+            badges.append((bx, by_l, f"d = {dist:.2f} Å", "#fef08a", "#eab308"))
 
         if self.flags.get("Angle", True) and len(sel) >= 3:
             _, _, _, xa, ya, za, _, _ = by_idx[sel[0]]
@@ -399,13 +499,13 @@ class Structure3DViewer(ttk.Frame):
                 ang = math.degrees(math.acos(max(-1.0, min(1.0, sum(a * b for a, b in zip(v1, v2)) / (n1 * n2)))))
                 ax_l, ay_l = sxb + 68, syb + 38
                 self.canvas.create_line(sxb, syb, ax_l, ay_l, fill="#38bdf8", dash=(2, 2))
-                self._draw_badge(ax_l, ay_l, f"∠ = {ang:.1f}°", "#bae6fd", "#38bdf8")
+                badges.append((ax_l, ay_l, f"∠ = {ang:.1f}°", "#bae6fd", "#38bdf8"))
 
         # Draw atoms
         hits: list[tuple[float, float, float, int]] = []
-        for _, idx, sym, _, _, _, sx, sy in projected:
+        for zdepth, idx, sym, _, _, _, sx, sy in projected:
             fill_c, out_c, rel_sz = self._atom_style(sym)
-            rad = max(7.0, min(18.0, scale * 0.25 * rel_sz))
+            rad = max(7.0, min(18.0, scale * 0.25 * rel_sz * self._depth_k(zdepth)))
             self.canvas.create_oval(sx - rad, sy - rad, sx + rad, sy + rad, fill=fill_c, outline=out_c, width=1.5)
             txt_c = "#0f172a" if sym == "H" else "#ffffff"
             self.canvas.create_text(sx, sy, text=sym, fill=txt_c, font=("Segoe UI", 8, "bold"))
@@ -413,6 +513,8 @@ class Structure3DViewer(ttk.Frame):
                 self.canvas.create_oval(sx - rad - 5, sy - rad - 5, sx + rad + 5, sy + rad + 5, outline="#facc15", width=2.0)
             hits.append((sx, sy, rad + 6.0, idx))
         self._atom_hits = hits
+        for _badge in badges:
+            self._draw_badge(*_badge)
 
         # Fixed bottom-left Axes triad
         if self.flags.get("Axes", True):
@@ -422,7 +524,7 @@ class Structure3DViewer(ttk.Frame):
                 ("Y", 0.0, 1.0, 0.0, "#4ade80"),
                 ("Z", 0.0, 0.0, 1.0, "#60a5fa"),
             ):
-                ex, ey, _ = self._project(x0 + vx, y0 + vy, z0 + vz, c0, ox, oy, 24.0)
+                ex, ey, _ = self._project(x0 + vx, y0 + vy, z0 + vz, c0, ox, oy, 24.0, ortho=True)
                 self.canvas.create_line(ox, oy, ex, ey, fill=col, width=2.2, arrow="last")
                 self.canvas.create_text(ex + 9, ey, text=lbl, fill=col, font=("Segoe UI", 8, "bold"))
 

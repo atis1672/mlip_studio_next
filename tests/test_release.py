@@ -1,0 +1,157 @@
+"""Release-readiness tests: version, updater, help documents, installer files.
+
+Pure Python; runs without a display (a stub replaces tkinter when it is missing).
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import types
+from pathlib import Path
+
+PROJ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJ))
+os.environ["MLIP_STUDIO_SETTINGS_DIR"] = tempfile.mkdtemp()
+
+results = []
+
+
+def check(name, cond):
+    results.append((name, bool(cond)))
+    print(("PASS " if cond else "FAIL ") + name)
+
+
+# ── version ────────────────────────────────────────────────────────────────
+from core import version as ver
+from services import updater as up
+
+check("version is x.y.z", re.fullmatch(r"\d+\.\d+\.\d+", ver.__version__) is not None)
+cff = (PROJ / "CITATION.cff").read_text(encoding="utf-8-sig")
+check("CITATION.cff has the same version", f'version: "{ver.__version__}"' in cff)
+changelog = (PROJ / "CHANGELOG.md").read_text(encoding="utf-8-sig")
+check("CHANGELOG mentions the version", f"## {ver.__version__}" in changelog)
+check("repo URL consistent", ver.REPO_URL in ver.RELEASES_URL and ver.REPO_NAME in ver.LATEST_RELEASE_API)
+
+# ── version compare ────────────────────────────────────────────────────────
+check("parse v-prefix", up.parse_version("v1.4.0") == (1, 4, 0))
+check("parse suffix", up.parse_version("1.5.0-rc1") == (1, 5, 0))
+check("parse junk", up.parse_version("latest") == ())
+check("newer minor", up.is_newer("1.5.0", "1.4.9"))
+check("newer patch", up.is_newer("v1.4.1", "1.4.0"))
+check("same version not newer", not up.is_newer("1.4.0", "v1.4.0"))
+check("padding 1.4 == 1.4.0", not up.is_newer("1.4", "1.4.0") and not up.is_newer("1.4.0", "1.4"))
+check("older not newer", not up.is_newer("1.3.9", "1.4.0"))
+check("10 > 9 numeric", up.is_newer("1.10.0", "1.9.0"))
+check("junk never newer", not up.is_newer("abc", "1.0.0"))
+
+
+# ── updater with a fake network ────────────────────────────────────────────
+def fake(code, payload=None):
+    body = json.dumps(payload).encode() if payload is not None else b""
+    return lambda url, timeout: (code, body)
+
+
+rel = {
+    "tag_name": "v9.9.9", "html_url": "https://example.test/rel", "body": "notes", "published_at": "2030-01-02T00:00:00Z",
+    "assets": [
+        {"name": "MLIP_Studio_Next_Setup_9.9.9.exe", "browser_download_url": "https://example.test/setup.exe"},
+        {"name": "MLIP_Studio_Next_Setup_9.9.9.exe.sha256", "browser_download_url": "https://example.test/setup.sha"},
+    ],
+}
+i = up.check_for_updates("1.4.0", fetch=fake(200, rel), system="windows")
+check("update_available", i.status == "update_available" and i.latest == "9.9.9")
+check("windows asset is the .exe", i.asset_url.endswith("setup.exe") and i.asset_name.endswith(".exe"))
+check("published date", i.published == "2030-01-02" and i.notes == "notes")
+check("linux has no .exe asset", up.pick_asset(rel["assets"], "linux") == ("", ""))
+check("up_to_date", up.check_for_updates("9.9.9", fetch=fake(200, rel)).status == "up_to_date")
+check("404 -> no_release", up.check_for_updates(fetch=fake(404)).status == "no_release")
+check("403 -> error", up.check_for_updates(fetch=fake(403)).status == "error")
+check("500 -> error", up.check_for_updates(fetch=fake(500)).status == "error")
+check("bad json -> error", up.check_for_updates(fetch=lambda u, t: (200, b"<html>")).status == "error")
+check("bad tag -> error", up.check_for_updates(fetch=fake(200, {"tag_name": "nightly"})).status == "error")
+
+
+def boom(url, timeout):
+    raise OSError("no network")
+
+
+check("network exception -> error, no raise", up.check_for_updates(fetch=boom).status == "error")
+check("auto check default off", up.auto_check_enabled() is False)
+up.set_auto_check(True)
+check("auto check persisted", up.auto_check_enabled() is True)
+up.set_auto_check(False)
+
+# ── platform helpers ───────────────────────────────────────────────────────
+from core import platform_utils as pu
+
+check("os_label known", pu.os_label() in ("windows", "linux", "macos"))
+check("project root has LICENSE", (pu.project_root() / "LICENSE").exists())
+check("system_info mentions version", ver.__version__ in pu.system_info())
+check("read_resource_text fallback", pu.read_resource_text("no_such_file.txt", "fb") == "fb")
+
+# ── help documents ─────────────────────────────────────────────────────────
+try:
+    import tkinter  # noqa: F401
+except Exception:  # headless test machine without Tk
+    tk = types.ModuleType("tkinter")
+    tk.ttk, tk.scrolledtext = types.ModuleType("tkinter.ttk"), types.ModuleType("tkinter.scrolledtext")
+    tk.Toplevel = tk.StringVar = tk.BooleanVar = object
+    sys.modules.update({"tkinter": tk, "tkinter.ttk": tk.ttk, "tkinter.scrolledtext": tk.scrolledtext})
+    tk.ttk.Frame = tk.ttk.Label = tk.ttk.Button = tk.ttk.Entry = tk.ttk.Combobox = tk.ttk.Notebook = tk.ttk.Checkbutton = object
+    tk.scrolledtext.ScrolledText = object
+    tk.Text = object
+from gui import docs_content as dc
+from gui import help_window as hw
+from gui.manual import MANUAL
+
+for lg in ("tr", "en"):
+    check(f"physics {lg} is substantial", len(dc.PHYSICS[lg]) > 6000)
+    check(f"faq {lg} is substantial", len(dc.FAQ[lg]) > 3000)
+    check(f"manual {lg} present", len(MANUAL[lg]) > 6000)
+    h = hw.HelpWindow.__new__(hw.HelpWindow)
+    h.lang = lg
+    check(f"install doc {lg} loads and differs", len(h._doc_text("install")) > 3000)
+    lic = h._doc_text("licenses")
+    check(f"licences {lg} has MIT + third party + ASL", "MIT License" in lic and "ASL" in lic and "Third-party" in lic)
+inst_tr = hw._split_install((PROJ / "INSTALL.md").read_text(encoding="utf-8"), "tr")
+inst_en = hw._split_install((PROJ / "INSTALL.md").read_text(encoding="utf-8"), "en")
+check("INSTALL.md split: TR has Türkçe, no English section", "Kurulum sihirbazı" in inst_tr and "Setup wizard" not in inst_tr)
+check("INSTALL.md split: EN has English, no Turkish section", "Setup wizard" in inst_en and "Kurulum sihirbazı" not in inst_en)
+for plat in ("Windows", "Linux", "macOS"):
+    check(f"INSTALL.md covers {plat}", plat in inst_tr and plat in inst_en)
+check("physics covers all calculation families", all(k.lower() in dc.PHYSICS["en"].lower() for k in ("Birch", "Voigt", "Verlet", "Einstein", "Hessian", "NEB", "phonon")))
+check("units note present", "160.2177" in dc.PHYSICS["en"] and "160,2177" in dc.PHYSICS["tr"])
+check("tab labels complete", set(hw.TAB_LABELS) == set(hw.TABS))
+
+# ── installer / packaging files ────────────────────────────────────────────
+for rel_path in ("installer/install.sh", "installer/uninstall.sh", "MLIP_Studio_Next.sh", "MLIP_Studio_Next.command"):
+    p = PROJ / rel_path
+    check(f"{rel_path} exists, LF line endings", p.exists() and b"\r" not in p.read_bytes())
+    if shutil.which("bash") and p.exists():
+        check(f"{rel_path} bash syntax", subprocess.run(["bash", "-n", str(p)]).returncode == 0)
+reqdir = PROJ / "installer" / "requirements"
+tmp = Path(tempfile.mkdtemp()) / "f.txt"
+if shutil.which("bash") and (reqdir / "mace.txt").exists():
+    out = subprocess.run(
+        ["bash", "-c", f"grep -viE '^(colorama|win32-setctime|pywin32|pywinpty)==' '{reqdir / 'mace.txt'}'"],
+        capture_output=True, text=True).stdout
+    check("Windows-only pins are filtered for Linux/macOS", "colorama==" not in out and "ase==" in out)
+for rel_path in ("packaging/mlip_studio.spec", "packaging/windows/MLIPStudioNext.iss", "packaging/build_windows.bat", "packaging/github_workflow_release.yml"):
+    check(f"{rel_path} exists", (PROJ / rel_path).exists())
+spec = (PROJ / "packaging/mlip_studio.spec").read_text(encoding="utf-8")
+compile(spec, "mlip_studio.spec", "exec")
+check("spec bundles worker and installer", "mlip_worker.py" in spec and '"installer"' in spec)
+iss = (PROJ / "packaging/windows/MLIPStudioNext.iss").read_text(encoding="utf-8")
+check("iss: per-user install and engines step", "PrivilegesRequired=lowest" in iss and "-SkipGui" in iss and "-EnginesOnly" in iss)
+ps = (PROJ / "installer/install.ps1").read_text(encoding="utf-8-sig")
+check("install.ps1 has -SkipGui/-NoShortcuts", "$SkipGui" in ps and "$NoShortcuts" in ps)
+ups = (PROJ / "installer/uninstall.ps1").read_text(encoding="utf-8-sig")
+check("uninstall.ps1 has -EnginesOnly", "$EnginesOnly" in ups)
+mt = re.search(r"\$TorchVersion\s*=\s*'([0-9.]+)'", ps)
+check("torch version readable by install.sh", mt is not None)
+
+print(f"\n{sum(ok for _, ok in results)}/{len(results)} passed")
+sys.exit(0 if all(ok for _, ok in results) else 1)

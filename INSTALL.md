@@ -1,0 +1,193 @@
+# MLIP Studio Next — Kurulum / Installation
+
+<!-- TR -->
+## Türkçe
+
+### 1. Hangi yolu seçmeliyim?
+
+| Sistem | Önerilen yol | Süre |
+|---|---|---|
+| **Windows 10/11** | Kurulum sihirbazı `MLIP_Studio_Next_Setup_<sürüm>.exe` ([Releases](https://github.com/atis1672/mlip_studio_next/releases)) | 2 dk (+ model motorları 15–45 dk) |
+| Windows (kaynak kod) | `Install.bat` | 15–45 dk |
+| **Linux** | `bash installer/install.sh` | 15–45 dk |
+| **macOS** (Intel ve Apple Silicon) | `bash installer/install.sh` | 15–45 dk |
+
+Program iki parçadır: **arayüz** (hafif) ve **model motorları** (MACE, ORB, SevenNet, CHGNet, isteğe bağlı MatterSim). Motorlar PyTorch içerdiği için ayrı Python ortamlarında durur (toplam 6–8 GB) ve ilk kurulumda internetten indirilir. Model ağırlıkları ilk hesapta indirilir.
+
+### 2. Gereksinimler
+
+- 64 bit işlemci, **8 GB boş disk**, en az 8 GB RAM (büyük MD için daha fazlası), internet bağlantısı (yalnızca kurulum ve ilk model indirme).
+- Varsayılan hesap CPU'dur; GPU gerekmez.
+- Windows 10/11. Linux: glibc tabanlı 64 bit dağıtım (Ubuntu 22.04+, Debian 12+, Fedora 38+). macOS 12+.
+- Kaynak koddan kurulumda **Python 3.12** ve Tk desteği gerekir (Windows'ta kurulum betiği Python'u kendisi kurar).
+
+### 3. Windows — kurulum sihirbazı (.exe)
+
+1. [Releases](https://github.com/atis1672/mlip_studio_next/releases) sayfasından `MLIP_Studio_Next_Setup_<sürüm>.exe` dosyasını indirin.
+2. Çift tıklayın. Dosya imzasız olduğundan Windows SmartScreen uyarı verebilir: **"Daha fazla bilgi" → "Yine de çalıştır"**. İsterseniz sürüm sayfasındaki `.sha256` dosyasıyla bütünlüğü doğrulayın (`certutil -hashfile <dosya> SHA256`).
+3. Sihirbaz yönetici izni istemez; kullanıcı hesabınıza kurar (`%LOCALAPPDATA%\Programs\MLIP Studio Next`).
+4. Son sayfada **"Model motorlarını şimdi kur"** kutusu işaretliyse bir konsol penceresi açılır ve motorları indirir (Visual C++ Redistributable ve isteğe bağlı MatterSim için Microsoft'un kendi pencereleri açılır; lisanslarını orada onaylarsınız). Sonra da Başlat menüsünden **"Model motorlarını kur / onar"** ile yapabilirsiniz.
+5. Başlat menüsü veya masaüstündeki **MLIP Studio Next** kısayoluyla açın. Motorlar kurulana kadar program açılır ama hesap çalıştırılamaz.
+6. Kaldırma: *Ayarlar → Uygulamalar* ya da Başlat menüsü → **Kaldır**. Python ortamları için ayrıca Başlat menüsündeki **"Model motorlarını kaldır"**.
+
+Projeleriniz `Belgeler` değil `~\MLIP Studio Next\projects` klasöründe durur; kaldırma bu klasöre dokunmaz.
+
+### 4. Windows — kaynak koddan
+
+`Install.bat` dosyasına çift tıklayın (Python 3.12, Visual C++ Redistributable ve ortamlar kurulur; masaüstü kısayolu eklenir). Başlatmak için `MLIP_Studio_Next.bat`, hata ayıklamak için `MLIP_Studio_Next.bat console`. Kaldırmak için `Uninstall.bat`. Ayrıntılar `README.md` içindedir.
+
+### 5. Linux
+
+```bash
+# Ubuntu / Debian (Ubuntu 24.04 Python 3.12 ile gelir; 22.04 için deadsnakes PPA gerekir)
+sudo apt update
+sudo apt install -y git python3.12 python3.12-venv python3-tk
+# Fedora
+sudo dnf install -y git python3.12 python3-tkinter
+
+git clone https://github.com/atis1672/mlip_studio_next.git
+cd mlip_studio_next
+bash installer/install.sh          # ortamları kurur, uygulama menüsüne kısayol ekler
+./MLIP_Studio_Next.sh              # programı başlatır
+```
+
+Başka bir Python 3.12 yolunu `PYTHON=/yol/python3.12 bash installer/install.sh` ile verebilirsiniz. Ortamlar `~/.local/share/mlip_studio_next/envs` altına kurulur. Kurulum betiği çalışması bitince `~/.local/share/applications/mlip-studio-next.desktop` dosyasını oluşturur (uygulama menüsünde görünür).
+
+### 6. macOS (Intel ve Apple Silicon)
+
+```bash
+# Homebrew (https://brew.sh) kuruluysa
+brew install git python@3.12 python-tk@3.12
+git clone https://github.com/atis1672/mlip_studio_next.git
+cd mlip_studio_next
+bash installer/install.sh
+./MLIP_Studio_Next.command         # Finder'dan çift tıklayarak da açılır
+```
+
+python.org'daki "macOS 64-bit universal2 installer" Python 3.12 de Tk ile birlikte gelir ve çalışır. İlk açılışta "doğrulanamadı" uyarısı çıkarsa dosyaya **sağ tık → Aç**. MatterSim için Xcode Command Line Tools gerekir: `xcode-select --install`.
+
+### 7. İsteğe bağlı ayarlar
+
+| Değişken | Anlamı |
+|---|---|
+| `MLIP_STUDIO_ENVS` | Python ortamlarının klasörü |
+| `MLIP_WITH_MATTERSIM=1` | Linux/macOS'ta MatterSim'i de kur (derleyici gerekir) |
+| `MLIP_LOOSE=1` | Sabit sürüm listesi kurulamazsa sürüm kısıtı olmadan kur (Linux/macOS) |
+| `MLIP_<AİLE>_PYTHON` | Bir model ailesi için kendi Python yolunuz (ör. `MLIP_MACE_PYTHON`) |
+| `MLIP_STUDIO_ROOT` | Projelerin ve durum dosyalarının kök klasörü |
+| `MLIP_DEMO_DATA=1` | Örnek (uydurma) verileri göster |
+| `HTTPS_PROXY` | Kurumsal ağ vekili |
+
+### 8. Doğrulama
+
+Kurulum sonunda her ortam için bir içe aktarma denemesi yapılır ve özet tablo yazılır. El ile: `python installer/check_env.py gui .` ve `<ortam>/bin/python installer/check_env.py mace`. Programda **Help → Hakkında → Sistem bilgisini kopyala** ortamların durumunu gösterir.
+
+### 9. Güncelleme
+
+- Programda **Help → Güncellemeleri denetle…** en yeni sürümü GitHub'dan sorar (yalnızca siz tıkladığınızda; başlangıçta denetim isteğe bağlıdır ve varsayılan olarak kapalıdır).
+- **.exe sürümü:** yeni `Setup.exe` dosyasını çalıştırın; üzerine kurulur, projeleriniz korunur.
+- **Kaynak kod:** `git pull`, sonra `Install.bat` / `installer/install.sh` komutunu yeniden çalıştırın (güncel ortamlar atlanır).
+
+### 10. Kaldırma
+
+Windows: yukarıya bakın. Linux/macOS: `bash installer/uninstall.sh` ortamları ve kısayolu siler; program klasörü, projeleriniz ve `~/.mlip_studio` ayarları silinmez.
+
+### 11. Sorunlar
+
+Help → **SSS** sekmesine ya da `install_log.txt` dosyasına bakın. Sık görülenler: `_tkinter` yok (Tk paketini kurun), `WinError 126` (Visual C++ Redistributable), MatterSim derlenemedi (derleyici eksik).
+
+<!-- EN -->
+## English
+
+### 1. Which route should I take?
+
+| System | Recommended route | Time |
+|---|---|---|
+| **Windows 10/11** | Setup wizard `MLIP_Studio_Next_Setup_<version>.exe` ([Releases](https://github.com/atis1672/mlip_studio_next/releases)) | 2 min (+ model engines 15–45 min) |
+| Windows (source) | `Install.bat` | 15–45 min |
+| **Linux** | `bash installer/install.sh` | 15–45 min |
+| **macOS** (Intel and Apple Silicon) | `bash installer/install.sh` | 15–45 min |
+
+The program has two parts: the **interface** (light) and the **model engines** (MACE, ORB, SevenNet, CHGNet, optional MatterSim). The engines contain PyTorch, so they live in separate Python environments (6–8 GB in total) that are downloaded during installation. Model weights are downloaded on the first calculation.
+
+### 2. Requirements
+
+- 64-bit CPU, **8 GB free disk**, at least 8 GB RAM (more for large MD), internet (installation and first model download only).
+- Calculations run on CPU by default; no GPU needed.
+- Windows 10/11. Linux: a 64-bit glibc distribution (Ubuntu 22.04+, Debian 12+, Fedora 38+). macOS 12+.
+- Installing from source needs **Python 3.12** with Tk support (on Windows the installer script installs Python itself).
+
+### 3. Windows — setup wizard (.exe)
+
+1. Download `MLIP_Studio_Next_Setup_<version>.exe` from the [Releases](https://github.com/atis1672/mlip_studio_next/releases) page.
+2. Double-click it. The file is unsigned, so Windows SmartScreen may warn: **"More info" → "Run anyway"**. You can verify integrity with the `.sha256` file on the release page (`certutil -hashfile <file> SHA256`).
+3. The wizard needs no administrator rights; it installs for your user (`%LOCALAPPDATA%\Programs\MLIP Studio Next`).
+4. If **"Install model engines now"** is ticked on the last page, a console window opens and downloads the engines (Microsoft's own windows open for the Visual C++ Redistributable and optional MatterSim build tools; you accept their licences there). You can also do it later from the Start menu: **"Install / repair model engines"**.
+5. Start from the Start menu or the desktop shortcut **MLIP Studio Next**. Until the engines are installed the program opens but cannot run calculations.
+6. Uninstall: *Settings → Apps*, or Start menu → **Uninstall**. For the Python environments use **"Remove model engines"** in the Start menu.
+
+Your projects live in `~\MLIP Studio Next\projects` (not in Documents); uninstalling does not touch that folder.
+
+### 4. Windows — from source
+
+Double-click `Install.bat` (installs Python 3.12, the Visual C++ Redistributable and the environments; adds a desktop shortcut). Start with `MLIP_Studio_Next.bat`, debug with `MLIP_Studio_Next.bat console`. Uninstall with `Uninstall.bat`. See `README.md` for details.
+
+### 5. Linux
+
+```bash
+# Ubuntu / Debian (Ubuntu 24.04 ships Python 3.12; 22.04 needs the deadsnakes PPA)
+sudo apt update
+sudo apt install -y git python3.12 python3.12-venv python3-tk
+# Fedora
+sudo dnf install -y git python3.12 python3-tkinter
+
+git clone https://github.com/atis1672/mlip_studio_next.git
+cd mlip_studio_next
+bash installer/install.sh          # installs the environments, adds an application-menu entry
+./MLIP_Studio_Next.sh              # starts the program
+```
+
+Point to another Python 3.12 with `PYTHON=/path/python3.12 bash installer/install.sh`. The environments go to `~/.local/share/mlip_studio_next/envs`. When it finishes the script creates `~/.local/share/applications/mlip-studio-next.desktop` (shows up in the application menu).
+
+### 6. macOS (Intel and Apple Silicon)
+
+```bash
+# with Homebrew (https://brew.sh)
+brew install git python@3.12 python-tk@3.12
+git clone https://github.com/atis1672/mlip_studio_next.git
+cd mlip_studio_next
+bash installer/install.sh
+./MLIP_Studio_Next.command         # can also be double-clicked in Finder
+```
+
+The "macOS 64-bit universal2 installer" Python 3.12 from python.org includes Tk and works too. If a "cannot be verified" warning appears on first start, **right-click → Open**. MatterSim needs the Xcode Command Line Tools: `xcode-select --install`.
+
+### 7. Optional settings
+
+| Variable | Meaning |
+|---|---|
+| `MLIP_STUDIO_ENVS` | Folder of the Python environments |
+| `MLIP_WITH_MATTERSIM=1` | Also install MatterSim on Linux/macOS (needs a compiler) |
+| `MLIP_LOOSE=1` | If the pinned list cannot be installed, install without version pins (Linux/macOS) |
+| `MLIP_<FAMILY>_PYTHON` | Your own Python for a model family (e.g. `MLIP_MACE_PYTHON`) |
+| `MLIP_STUDIO_ROOT` | Root folder for projects and state files |
+| `MLIP_DEMO_DATA=1` | Show sample (made-up) data |
+| `HTTPS_PROXY` | Proxy on corporate networks |
+
+### 8. Verification
+
+At the end each environment gets an import test and a summary table is printed. By hand: `python installer/check_env.py gui .` and `<env>/bin/python installer/check_env.py mace`. In the program **Help → About → Copy system info** shows the state of the environments.
+
+### 9. Updating
+
+- In the program **Help → Check for Updates…** asks GitHub for the newest version (only when you click; the start-up check is optional and off by default).
+- **.exe build:** run the new `Setup.exe`; it installs over the old one and keeps your projects.
+- **Source:** `git pull`, then run `Install.bat` / `installer/install.sh` again (up-to-date environments are skipped).
+
+### 10. Uninstalling
+
+Windows: see above. Linux/macOS: `bash installer/uninstall.sh` removes the environments and the menu entry; the program folder, your projects and the `~/.mlip_studio` settings stay.
+
+### 11. Problems
+
+See the Help → **FAQ** tab or `install_log.txt`. Common ones: no `_tkinter` (install the Tk package), `WinError 126` (Visual C++ Redistributable), MatterSim failed to build (compiler missing).

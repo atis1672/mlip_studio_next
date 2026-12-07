@@ -4,6 +4,16 @@
 
 *Türkçe kurulum talimatı aşağıdadır.*
 
+## Hızlı kurulum / Quick install
+
+| Sistem / System | Yol / Route |
+|---|---|
+| **Windows 10/11** | Kurulum sihirbazı / setup wizard `MLIP_Studio_Next_Setup_<version>.exe` from [Releases](https://github.com/atis1672/mlip_studio_next/releases) — or `Install.bat` (source) |
+| **Linux** | `bash installer/install.sh`, then `./MLIP_Studio_Next.sh` |
+| **macOS** | `bash installer/install.sh`, then `./MLIP_Studio_Next.command` |
+
+Tam rehber / full guide: [`INSTALL.md`](INSTALL.md) (also in the program: Help → Installation). In the program, **Help** has the user guide, physics & mathematics background, FAQ, licences and **Check for Updates**.
+
 ## Kurulum (Windows, tek tıkla)
 
 1. Program klasörünü bilgisayarınızda kalıcı bir yere koyun (ör. `Belgeler\MLIP_Studio_Next`). Klasörü sonradan taşırsanız `Install.bat`'ı yeniden çalıştırın.
@@ -36,7 +46,7 @@ Kurulum betiği gereken her şeyi kendisi indirir:
 
 Double-click **`Install.bat`**. It installs Python 3.12 (if missing), the Microsoft Visual C++ Redistributable (if missing; you accept Microsoft's licence in its own window), optionally Microsoft C++ Build Tools for MatterSim, and pinned environments for each model under `%LOCALAPPDATA%\MLIPStudioNext\envs`. It then checks every environment and creates a desktop shortcut. Re-running it repairs or updates the installation; `Uninstall.bat` removes it.
 
-Linux/macOS: create Python 3.12 virtual environments named `gui`, `mace`, `orb`, `sevenn`, `chgnet`, `mattersim` under `~/.local/share/mlip_studio_next/envs` and install `installer/requirements/<name>.txt` in each (these pins are for Windows; on other platforms install the top-level packages: `mace-torch==0.3.17`, `orb-models==0.5.5`, `sevenn==0.13.0`, `chgnet==0.4.2`, `mattersim==1.2.5`). Environment locations can be overridden with `MLIP_STUDIO_ENVS` or `MLIP_<NAME>_PYTHON`.
+Linux/macOS: run `bash installer/install.sh` (creates the same Python 3.12 environments under `~/.local/share/mlip_studio_next/envs`); see [`INSTALL.md`](INSTALL.md).
 
 ## Özellikler
 

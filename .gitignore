@@ -17,3 +17,6 @@ Thumbs.db
 exports/
 projects/
 install_log.txt
+dist_installer/
+.pytest_cache/
+_yedek_*/

@@ -564,7 +564,7 @@ class NEBScreen(StepScreen):
         fig, ax, cv = self.figure()
         IS, FS = self.atoms, self._final(v)
         axis = self.vac_axis if self.kind == "slab" else 2
-        hl = {i: "#DC2626" for i, d in moved if d > 0.3}
+        hl = {i: "#C0392B" for i, d in moved if d > 0.3}
         draw_top_view(ax, IS, axis, layers=3 if self.kind == "slab" else 0, highlight=hl)
         if FS is not None and moved:
             from ase.geometry import find_mic
@@ -576,7 +576,7 @@ class NEBScreen(StepScreen):
                 dv, _ = find_mic((FS.positions[i] - IS.positions[i])[None, :], IS.cell, IS.pbc)
                 p0 = IS.positions[i][plane]
                 p1 = p0 + dv[0][plane]
-                ax.scatter([p1[0]], [p1[1]], s=150, facecolors="none", edgecolors="#DC2626", linewidths=2, zorder=6)
+                ax.scatter([p1[0]], [p1[1]], s=150, facecolors="none", edgecolors="#C0392B", linewidths=2, zorder=6)
                 ax.annotate("", xy=p1, xytext=p0, arrowprops=dict(arrowstyle="->", color=C["blue"], lw=2), zorder=7)
         ax.set_title(t("ss_neb_preview_title"), fontsize=9)
         fig.tight_layout()
@@ -760,7 +760,7 @@ class AdsScreen(StepScreen):
         fig, ax, cv = self.figure(4.0, 3.6)
         axis = self.vac_axis if self.kind == "slab" else 2
         draw_top_view(ax, slab, axis, layers=2)
-        colors = {"top": "#1D4ED8", "bridge": "#16A34A", "hollow": "#DC2626"}
+        colors = {"top": "#2459D6", "bridge": "#1E8E5A", "hollow": "#C0392B"}
         markers = {"top": "x", "bridge": "+", "hollow": "^"}
         for k, s in enumerate(self.sites):
             on = s["label"] in self.checked

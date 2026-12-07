@@ -6,6 +6,9 @@
 # C++ Build Tools ve ~/.mlip_studio içindeki ayarlar (başka programlar da
 # kullanabileceği için bunlara dokunulmaz).
 
+[CmdletBinding()]
+param([switch]$EnginesOnly)   # installed (.exe) build: remove only the Python environments
+
 $ErrorActionPreference = 'Continue'
 $AppName   = 'MLIP Studio Next'
 $LocalRoot = Join-Path $env:LOCALAPPDATA 'MLIPStudioNext'
@@ -16,8 +19,10 @@ Write-Host ''
 Write-Host "=== $AppName kaldırma ===" -ForegroundColor Cyan
 Write-Host 'Şunlar silinecek:'
 Write-Host ('  ' + $LocalRoot + '  (Python ortamları ve indirilen kurulum dosyaları)')
-Write-Host ('  ' + $desktopLink)
-Write-Host ('  ' + $startDir)
+if (-not $EnginesOnly) {
+    Write-Host ('  ' + $desktopLink)
+    Write-Host ('  ' + $startDir)
+}
 Write-Host 'Program klasörü, Python ve Microsoft bileşenleri silinmez.'
 Write-Host ''
 $ans = Read-Host 'Devam etmek için E yazıp Enter''a basın'
@@ -26,7 +31,8 @@ if ($ans -notmatch '^\s*[EeYy]') {
     exit 0
 }
 
-foreach ($p in @($desktopLink, $startDir, $LocalRoot)) {
+$targets = if ($EnginesOnly) { @($LocalRoot) } else { @($desktopLink, $startDir, $LocalRoot) }
+foreach ($p in $targets) {
     if (Test-Path $p) {
         try {
             Remove-Item -Path $p -Recurse -Force -ErrorAction Stop

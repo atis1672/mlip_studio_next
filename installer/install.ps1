@@ -18,6 +18,14 @@
 #  Tüm çıktı program klasöründeki install_log.txt dosyasına da yazılır.
 # =============================================================================
 
+[CmdletBinding()]
+param(
+    # Used by the Windows setup wizard (.exe): the interface is already installed, only the
+    # model environments are created.
+    [switch]$SkipGui,
+    [switch]$NoShortcuts
+)
+
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 try {
@@ -33,6 +41,7 @@ $LocalRoot    = Join-Path $env:LOCALAPPDATA 'MLIPStudioNext'
 if ($env:MLIP_STUDIO_ENVS) { $EnvRoot = $env:MLIP_STUDIO_ENVS } else { $EnvRoot = Join-Path $LocalRoot 'envs' }
 $DownloadDir  = Join-Path $LocalRoot 'downloads'
 $LogFile      = Join-Path $ProjectDir 'install_log.txt'
+if ($SkipGui) { $LogFile = Join-Path $LocalRoot 'install_log.txt' }
 
 $TorchIndex    = 'https://download.pytorch.org/whl/cpu'
 $TorchVersion  = '2.15.0'
@@ -226,7 +235,7 @@ if (-not $Python) {
     exit 1
 }
 Write-Log ('Kullanılacak Python: ' + $Python) 'Green'
-if ((Invoke-Step $Python @('-c', 'import tkinter')) -ne 0) {
+if ((-not $SkipGui) -and ((Invoke-Step $Python @('-c', 'import tkinter')) -ne 0)) {
     Write-Log 'HATA: Bu Python kurulumunda tkinter yok. Python 3.12''yi "tcl/tk and IDLE" seçeneğiyle yeniden kurun.' 'Red'
     exit 1
 }
@@ -289,6 +298,7 @@ $Envs = @(
     @{ Key = 'chgnet';    Name = 'CHGNet';    Torch = $true }
 )
 if ($WantMatterSim) { $Envs += @{ Key = 'mattersim'; Name = 'MatterSim'; Torch = $true } }
+if ($SkipGui) { $Envs = @($Envs | Where-Object { $_.Key -ne 'gui' }) }
 
 $Results = @()
 $VcProblem = $false
@@ -346,7 +356,9 @@ foreach ($e in $Envs) {
 # ---------------------------------------------------------------------------
 Write-Section 'Kısayollar'
 $guiPyw = Join-Path $EnvRoot 'gui\Scripts\pythonw.exe'
-if (Test-Path $guiPyw) {
+if ($NoShortcuts) {
+    Write-Log 'Kısayol oluşturma atlandı (kurulum sihirbazı kısayolları kendisi ekler).'
+} elseif (Test-Path $guiPyw) {
     $desktop = [Environment]::GetFolderPath('Desktop')
     $startDir = Join-Path ([Environment]::GetFolderPath('Programs')) $AppName
     New-Item -ItemType Directory -Force -Path $startDir | Out-Null

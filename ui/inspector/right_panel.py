@@ -11,6 +11,7 @@ def _redact_secrets(text: str, secret: str = "") -> str:
 
 
 import json
+import os
 import queue
 import threading
 import tkinter as tk
@@ -121,7 +122,7 @@ class UnifiedRightPanel(ttk.Frame):
             self.tab_inspector,
             text="Context Inspector",
             font=("Segoe UI", 10, "bold"),
-            foreground="#1d4ed8",
+            foreground="#2459D6",
         )
         self.inspector_title_lbl.grid(row=0, column=0, sticky="w", pady=(0, 4))
 
@@ -150,7 +151,7 @@ class UnifiedRightPanel(ttk.Frame):
             relief="solid",
             borderwidth=1,
             bg="#ffffff",
-            fg="#0f172a",
+            fg="#1B2430",
         )
         self.inspector_text.grid(row=2, column=0, sticky="nsew", pady=(0, 6))
 
@@ -241,9 +242,9 @@ class UnifiedRightPanel(ttk.Frame):
             self.tab_ai, height=12, wrap="word", font=("Segoe UI", 9), state="disabled", bg="#ffffff", relief="solid", borderwidth=1
         )
         self.ai_chat.grid(row=3, column=0, sticky="nsew", pady=(0, 4))
-        self.ai_chat.tag_config("user", foreground="#1d4ed8", font=("Segoe UI", 9, "bold"))
-        self.ai_chat.tag_config("ai", foreground="#15803d", font=("Segoe UI", 9, "bold"))
-        self.ai_chat.tag_config("sys", foreground="#64748b", font=("Segoe UI", 8, "italic"))
+        self.ai_chat.tag_config("user", foreground="#2459D6", font=("Segoe UI", 9, "bold"))
+        self.ai_chat.tag_config("ai", foreground="#1E8E5A", font=("Segoe UI", 9, "bold"))
+        self.ai_chat.tag_config("sys", foreground="#5A6575", font=("Segoe UI", 8, "italic"))
         self._append_chat("", "AI Assistant ready. Configure Ollama/Gemini/OpenAI/Claude and ask about your simulation.\n\n--- Privacy & Security Notice (v1.1) ---\n• API Keys: Transmitted via secure headers (e.g. x-goog-api-key, x-api-key, Bearer tokens); never logged in plain URL strings.\n• Secret Masking: Sensitive keys and authorization tokens are automatically redacted (***REDACTED***) in logs and error popups.\n• Research Data Privacy: Active project paths are sanitized to generic (<local>/...) placeholders before being sent to LLM providers.\n• Ollama: models whose name ends in ':cloud' or '-cloud' run on Ollama's servers, so your message and research context leave this computer. Other Ollama models run locally.\n", "sys")
 
         inp_f = ttk.Frame(self.tab_ai)
@@ -341,7 +342,7 @@ class UnifiedRightPanel(ttk.Frame):
                 "EOS_002 (SevenNet): B0 = 196.40 GPa | V0 = 142.100 Å³ | E0 = -107.41200 eV\n"
                 "RDF_001 & Chain   : Peak = 3.82 Å (CN = 5.98) -> FND_001 / DEC_001 / Report_001"
             )
-            if "EOS_001 (MACE_MP)" not in _cur:
+            if os.environ.get("MLIP_DEMO_DATA") == "1" and "EOS_001 (MACE_MP)" not in _cur:
                 if _cur:
                     self.inspector_text.insert("end", "\n\n" + _extra)
                 else:

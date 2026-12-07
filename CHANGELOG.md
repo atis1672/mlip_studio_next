@@ -2,6 +2,16 @@
 
 ## 1.4.0 (önerilen sürüm, 2026-12-05)
 
+### Yayın hazırlığı (kullanıcıya hazır paket)
+- **Yardım penceresi** altı sekmeye genişledi: Kılavuz, Fizik ve matematik (kısa teori: MLIP, optimizasyon, EOS, elastik sabitler, MD, MSD/RDF, titreşim, fonon, NEB, yüzey/kusur enerjileri), Kurulum, SSS / sorun giderme, Lisanslar (MIT + model ve paket lisansları), Hakkında ve güncelleme. Her sekmede arama; Türkçe / İngilizce.
+- **Güncelleme denetimi:** Help > Güncellemeleri denetle (GitHub sürümlerine bakar; hiçbir şey kendiliğinden indirilmez). Açılışta denetim isteğe bağlıdır ve varsayılan olarak kapalıdır.
+- `core/version.py`: sürüm numarası tek yerde.
+- **Linux ve macOS kurulumu:** `installer/install.sh`, `installer/uninstall.sh`, `MLIP_Studio_Next.sh`, `MLIP_Studio_Next.command`; Linux'ta uygulama menüsü girişi. `INSTALL.md` üç sistemi de anlatır (Yardım > Kurulum'da da görünür).
+- **Windows kurulum sihirbazı (.exe):** PyInstaller + Inno Setup (`packaging/`), kullanıcı hesabına kurulur; model motorları `install.ps1 -SkipGui -NoShortcuts` ile sihirbazdan ya da Başlat menüsünden kurulur. GitHub Actions (`packaging/github_workflow_release.yml`; `.github/workflows/` içine kopyalayın) etiket (`v*`) itildiğinde kurulum dosyasını ve SHA-256'yı yayına ekler.
+- Sonuç raporu ve klasör açma işlemleri Linux/macOS'ta da çalışır; 3B görünümde fare tekerleği Linux'ta da çalışır; "Save PNG" düğmesi gerçekte PostScript kaydettiği için "Save PS" olarak adlandırıldı.
+- Örnek (uydurma) veriler varsayılan olarak kapalıdır; `MLIP_DEMO_DATA=1` ile açılır. Proje boş başlar.
+- Yeni test dosyası: `tests/test_release.py`.
+
 Arayüz, tasarım çalışmasındaki A seçeneklerine göre yeniden düzenlendi. Hesap motoru ve kurallar 1.3.0 ile aynı.
 
 ### Hesap kurulumu penceresi (1A)

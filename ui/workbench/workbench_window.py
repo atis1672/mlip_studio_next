@@ -17,6 +17,7 @@ from core.memory.project_memory import (
     ReportRecord,
     StructureRecord,
     TimelineEvent,
+    demo_data_enabled,
 )
 from core.models.model_catalog import ModelLicenseHub, variant_dataset, variant_license
 from core.project.project_model import Project
@@ -109,15 +110,17 @@ class MaterialsWorkbenchApp:
         self.project_memory = ProjectMemoryStore(self.project.project_dir)
         self.recent.add_item("projects", {"name": self.project.name, "path": str(self.project.project_dir)})
 
+        # Sample (non-computed) data is shown only with MLIP_DEMO_DATA=1.
+        self._demo: bool = demo_data_enabled()
         self.structures: dict[str, dict[str, object]] = {}
         self.loaded_atoms: dict[str, Any] = {}
         self.models: dict[str, dict[str, object]] = self._default_models()
-        self.jobs: list[dict[str, object]] = [
+        self.jobs: list[dict[str, object]] = [] if not self._demo else [
             {"id": "JOB_OPT_001", "kind": "OptimizationJob", "model": "MACE_MP", "status": "Completed", "progress": 100, "elapsed": "00:00:18"},
             {"id": "JOB_EOS_001", "kind": "EOSJob", "model": "MACE_MP", "status": "Completed", "progress": 100, "elapsed": "00:01:45"},
             {"id": "JOB_RDF_001", "kind": "RDFJob", "model": "MACE_MP", "status": "Completed", "progress": 100, "elapsed": "00:00:04"},
         ]
-        self.results: dict[str, object] = {
+        self.results: dict[str, object] = {} if not self._demo else {
             "EOS_001": EOSResult("EOS_001", model_name="MACE_MP", backend="mace_env", device="cpu", bulk_modulus_gpa=202.57, v0_a3=141.615, e0_ev=-107.58547),
             "EOS_002": EOSResult("EOS_002", model_name="SevenNet", backend="sevenn_env", device="cpu", bulk_modulus_gpa=196.40, v0_a3=142.100, e0_ev=-107.41200),
             "RDF_001": RDFResult("RDF_001", model_name="MACE_MP", backend="mace_env", device="cpu", rmax_a=7.98, peak_position_a=3.82, peak_height=2.14, coordination_number=5.98),
@@ -126,9 +129,9 @@ class MaterialsWorkbenchApp:
             "MD_001": MDResult("MD_001", model_name="MACE_MP", backend="mace_env", device="cpu", avg_temp_k=300.4, energy_drift_ev_per_atom=0.00012),
         }
 
-        self.selected_kind: str = "Result"
-        self.selected_id: str = "EOS_001"
-        self.selected_result_id: str = "EOS_001"
+        self.selected_kind: str = "Result" if self._demo else "Structure"
+        self.selected_id: str = "EOS_001" if self._demo else ""
+        self.selected_result_id: str = "EOS_001" if self._demo else ""
         self.active_model_id: str = "MACE_MP"
         self.active_structure_id: str = "TiO2_Anatase_12atom"
         self.compare_left_id: str = "EOS_001"
@@ -148,7 +151,7 @@ class MaterialsWorkbenchApp:
         self._validation_statuses: dict[str, str] = {}
         self._issue_statuses: dict[str, str] = {}
         self._literature_refs: dict[str, dict[str, str]] = {}
-        self._activity_items: list[str] = [
+        self._activity_items: list[str] = [] if not self._demo else [
             "30.11 12:10 Structure Imported (TiO2_Anatase_12atom)",
             "30.11 12:25 Optimization Finished (JOB_OPT_001)",
             "30.11 12:41 EOS Created (EOS_001 / EOS_002)",
@@ -192,6 +195,7 @@ class MaterialsWorkbenchApp:
 
         self.root.after(120, self._poll_job_runner)
         self.root.after(500, self._tick_job_timer)
+        self.root.after(4000, self._startup_update_check)
 
     @staticmethod
     def _default_models() -> dict[str, dict[str, object]]:
@@ -259,20 +263,52 @@ class MaterialsWorkbenchApp:
             },
         }
 
+    # Design tokens (one accent; green/red only for job state).
+    _T = {
+        "bg": "#F4F5F7", "surface": "#FFFFFF", "ink": "#1B2430", "muted": "#5A6575",
+        "line": "#D9DEE5", "accent": "#2459D6", "accent_dk": "#1D4AB3", "ok": "#1E8E5A",
+        "err": "#C0392B", "sel": "#E3EBFB", "hover": "#EEF1F5",
+    }
+
     def _apply_ttk_theme(self) -> None:
+        t = self._T
+        ff = "Segoe UI"
         style = ttk.Style(self.root)
         try:
-            style.theme_use("vista")
+            style.theme_use("clam")
         except tk.TclError:
-            try:
-                style.theme_use("clam")
-            except tk.TclError:
-                pass
-        style.configure("TFrame", font=("Segoe UI", 9))
-        style.configure("TLabel", font=("Segoe UI", 9))
-        style.configure("TLabelframe.Label", font=("Segoe UI", 9, "bold"), foreground="#1e3a8a")
-        style.configure("TNotebook.Tab", padding=(10, 4), font=("Segoe UI", 9))
-        style.configure("Treeview", font=("Segoe UI", 9), rowheight=22)
+            pass
+        self.root.configure(bg=t["bg"])
+        style.configure(".", font=(ff, 9), background=t["bg"], foreground=t["ink"])
+        style.configure("TFrame", background=t["bg"])
+        style.configure("TLabel", background=t["bg"], foreground=t["ink"])
+        style.configure("TLabelframe", background=t["bg"], bordercolor=t["line"])
+        style.configure("TLabelframe.Label", background=t["bg"], foreground=t["muted"], font=(ff, 9, "bold"))
+        style.configure("TNotebook", background=t["bg"], bordercolor=t["line"])
+        style.configure("TNotebook.Tab", padding=(14, 7), font=(ff, 9), background=t["bg"], foreground=t["muted"])
+        style.map("TNotebook.Tab", background=[("selected", t["surface"])], foreground=[("selected", t["ink"])])
+        style.configure("TButton", padding=(10, 5), background=t["surface"], bordercolor=t["line"], relief="flat")
+        style.map("TButton", background=[("active", t["hover"]), ("disabled", t["bg"])], foreground=[("disabled", t["muted"])])
+        # Primary action
+        style.configure("Run.TButton", padding=(12, 5), background=t["accent"], foreground="#FFFFFF",
+                        bordercolor=t["accent"], font=(ff, 9, "bold"))
+        style.map("Run.TButton", background=[("active", t["accent_dk"]), ("disabled", t["bg"])],
+                  foreground=[("disabled", t["muted"])], bordercolor=[("disabled", t["line"])])
+        # Stop: quiet when idle, red text when a job is running
+        style.configure("Stop.TButton", padding=(12, 5), background=t["surface"], foreground=t["err"],
+                        bordercolor=t["err"], font=(ff, 9, "bold"))
+        style.map("Stop.TButton", background=[("active", "#FBEAE8"), ("disabled", t["bg"])],
+                  foreground=[("disabled", t["muted"])], bordercolor=[("disabled", t["line"])])
+        style.configure("Treeview", font=(ff, 9), rowheight=26, background=t["surface"],
+                        fieldbackground=t["surface"], bordercolor=t["line"])
+        style.map("Treeview", background=[("selected", t["sel"])], foreground=[("selected", t["ink"])])
+        style.configure("Horizontal.TProgressbar", troughcolor=t["line"], background=t["accent"], bordercolor=t["line"],
+                        lightcolor=t["accent"], darkcolor=t["accent"])
+        style.configure("TScrollbar", background="#C3CBD6", troughcolor=t["bg"], bordercolor=t["line"], arrowcolor=t["muted"],
+                        lightcolor="#C3CBD6", darkcolor="#C3CBD6")
+        style.map("TScrollbar", background=[("active", "#A9B4C3")])
+        style.configure("TCombobox", fieldbackground=t["surface"], background=t["surface"], arrowcolor=t["muted"], bordercolor=t["line"])
+        style.configure("TEntry", fieldbackground=t["surface"], bordercolor=t["line"])
 
     def _build_menu(self) -> None:
         menubar = tk.Menu(self.root)
@@ -305,6 +341,12 @@ class MaterialsWorkbenchApp:
 
         m_help = tk.Menu(menubar, tearoff=0)
         m_help.add_command(label="Workbench Help...", command=self.open_help_window)
+        m_help.add_command(label="Physics & Mathematics Background...", command=lambda: self.open_help_window("physics"))
+        m_help.add_command(label="Installation Guide...", command=lambda: self.open_help_window("install"))
+        m_help.add_command(label="FAQ / Troubleshooting...", command=lambda: self.open_help_window("faq"))
+        m_help.add_command(label="Licences...", command=lambda: self.open_help_window("licenses"))
+        m_help.add_separator()
+        m_help.add_command(label="Check for Updates...", command=lambda: self.open_help_window("about", check_updates=True))
         m_help.add_command(label="About MLIP Studio Next", command=self._open_about_dialog)
 
         menubar.add_cascade(label="File", menu=m_file)
@@ -328,37 +370,15 @@ class MaterialsWorkbenchApp:
 
         ttk.Separator(top_bar, orient="vertical").pack(side="left", fill="y", padx=4, pady=2)
 
-        self.btn_run_top = tk.Button(
-            top_bar,
-            text="▶ Run",
-            bg="#15803d",
-            fg="#ffffff",
-            activebackground="#166534",
-            activeforeground="#ffffff",
-            font=("Segoe UI", 9, "bold"),
-            padx=10,
-            pady=2,
-            command=self.run_active_compute_job,
-        )
-        self.btn_run_top.pack(side="left", padx=(6, 4))
-        ttk.Button(top_bar, text="⚙ Compute Setup", command=lambda: self.compute_panel.open_setup_window()).pack(side="left", padx=(0, 4))
+        # Setup on the left, then Run and Stop side by side.
+        ttk.Button(top_bar, text="⚙ Compute Setup", command=lambda: self.compute_panel.open_setup_window()).pack(side="left", padx=(6, 8))
+        self.btn_run_top = ttk.Button(top_bar, text="▶ Run", style="Run.TButton", command=self.run_active_compute_job)
+        self.btn_run_top.pack(side="left", padx=(0, 4))
 
-        self.btn_stop_top = tk.Button(
-            top_bar,
-            text="⏹ Stop",
-            bg="#b91c1c",
-            fg="#ffffff",
-            activebackground="#991b1b",
-            activeforeground="#ffffff",
-            font=("Segoe UI", 9, "bold"),
-            padx=10,
-            pady=2,
-            state="disabled",
-            command=self.stop_active_compute_job,
-        )
+        self.btn_stop_top = ttk.Button(top_bar, text="⏹ Stop", style="Stop.TButton", command=self.stop_active_compute_job, state="disabled")
         self.btn_stop_top.pack(side="left", padx=(0, 8))
 
-        ttk.Label(top_bar, textvariable=self.run_status_var, font=("Segoe UI", 9, "bold"), foreground="#334155").pack(side="left")
+        ttk.Label(top_bar, textvariable=self.run_status_var, font=("Segoe UI", 9, "bold"), foreground=self._T["ink"]).pack(side="left")
 
         ttk.Button(top_bar, text="⚙ Settings", command=self.open_simulation_settings_window).pack(side="right", padx=(4, 0))
         ttk.Button(top_bar, text="Print", command=self.generate_project_report_pdf).pack(side="right", padx=(4, 0))
@@ -372,7 +392,7 @@ class MaterialsWorkbenchApp:
         ).pack(side="right", padx=(4, 0))
 
         # 2. Main 3-Pane Split
-        self.main_paned = tk.PanedWindow(self.root, orient="horizontal", sashrelief="flat", sashwidth=6, bg="#cbd5e1")
+        self.main_paned = tk.PanedWindow(self.root, orient="horizontal", sashrelief="flat", sashwidth=6, bg=self._T["line"])
         self.main_paned.grid(row=1, column=0, sticky="nsew", padx=6, pady=2)
 
         # Left Pane: Full-height Project Explorer (Home Summary removed to eliminate duplication)
@@ -410,6 +430,9 @@ class MaterialsWorkbenchApp:
         ysb.grid(row=1, column=1, sticky="ns")
         xsb.grid(row=2, column=0, sticky="ew")
         self.tree.bind("<<TreeviewSelect>>", self._on_tree_select)
+        for _st, _col in (("Completed", self._T["ok"]), ("Failed", self._T["err"]),
+                          ("Running", self._T["accent"]), ("Queued", self._T["muted"])):
+            self.tree.tag_configure(f"st_{_st}", foreground=_col)
 
         # Center Pane: 4 Workspace Tabs
         center_pane = ttk.Frame(self.main_paned)
@@ -492,7 +515,16 @@ class MaterialsWorkbenchApp:
         # 3. Bottom Job Monitor Bar (no prototype Step Progress button)
         job_mon = ttk.Labelframe(self.root, text="Job Monitor", padding=(8, 4))
         job_mon.grid(row=2, column=0, sticky="ew", padx=6, pady=(2, 2))
-        ttk.Label(job_mon, textvariable=self.job_monitor_var, font=("Segoe UI", 9)).pack(side="left")
+        self._jm_dots: dict[str, ttk.Label] = {}
+        self._jm_texts: dict[str, ttk.Label] = {}
+        for _key in ("run", "queued", "done", "failed"):
+            _cell = ttk.Frame(job_mon)
+            _cell.pack(side="left", padx=(0, 16))
+            _dot = ttk.Label(_cell, text="\u25cf", foreground=self._T["muted"])
+            _dot.pack(side="left", padx=(0, 5))
+            _txt = ttk.Label(_cell, text="")
+            _txt.pack(side="left")
+            self._jm_dots[_key], self._jm_texts[_key] = _dot, _txt
         self.job_progress = ttk.Progressbar(job_mon, length=180, mode="determinate", value=0)
         self.job_progress.pack(side="right", padx=(8, 0))
 
@@ -648,7 +680,7 @@ class MaterialsWorkbenchApp:
                 lbl = f"{sid} ({sinfo.get('formula', '')}, N={sinfo.get('atoms', '?')})"
                 if _match(lbl, str(sid)):
                     self.tree.insert(s_node, "end", text=lbl, values=("Structure", sid))
-        else:
+        elif self._demo:
             if _match("TiO2_Anatase_12atom (O8Ti4, N=12)", "TiO2_Anatase_12atom"):
                 self.tree.insert(s_node, "end", text="TiO2_Anatase_12atom (O8Ti4, N=12)", values=("Structure", "TiO2_Anatase_12atom"))
 
@@ -661,7 +693,7 @@ class MaterialsWorkbenchApp:
         for job in self.jobs:
             j_lbl = f"{job['id']} [{job['status']}]"
             if _match(j_lbl, str(job.get("id", "")), str(job.get("status", ""))):
-                self.tree.insert(j_node, "end", text=j_lbl, values=("Job", job["id"]))
+                self.tree.insert(j_node, "end", text=j_lbl, values=("Job", job["id"]), tags=(f"st_{job['status']}",))
 
         r_node = self.tree.insert(p_node, "end", text="Results", open=True)
         for rid in self.results:
@@ -669,7 +701,7 @@ class MaterialsWorkbenchApp:
                 self.tree.insert(r_node, "end", text=rid, values=("Result", rid))
 
         rep_node = self.tree.insert(p_node, "end", text="Reports", open=True)
-        rep_ids = list(self.project_memory.reports.keys()) or ["Report_001"]
+        rep_ids = list(self.project_memory.reports.keys()) or (["Report_001"] if self._demo else [])
         for rep_id in rep_ids:
             if _match(str(rep_id)):
                 self.tree.insert(rep_node, "end", text=rep_id, values=("Report", rep_id))
@@ -713,6 +745,10 @@ class MaterialsWorkbenchApp:
         item_id = self.selected_id
 
         if kind == "Structure":
+            if not item_id:
+                self.right_panel.set_inspector_content("Inspector", "Nothing selected.\nLoad a structure or pick an item in the Project Explorer.")
+                self.right_panel.set_opt_steps([])
+                return
             s = self.structures.get(item_id)
             if s:
                 txt = "\n".join([
@@ -766,7 +802,11 @@ class MaterialsWorkbenchApp:
         # Default: Result Inspector
         rid = item_id if item_id in self.results else self.selected_result_id
         if rid not in self.results:
-            rid = next(iter(self.results.keys()))
+            rid = next(iter(self.results.keys()), None)
+        if rid is None:
+            self.right_panel.set_inspector_content("Result Inspector", "No results yet.\nRun a calculation (Compute Setup > Run) and the result appears here.")
+            self.right_panel.set_opt_steps([])
+            return
         r = self.results[rid]
         cond = getattr(r, "conditions", {}) or {}
         lines = [
@@ -832,28 +872,29 @@ class MaterialsWorkbenchApp:
         self._refresh_overview_tab()
 
     def _refresh_overview_tab(self) -> None:
-        s_cnt = max(1, len(self.structures) or len(self.project_memory.structures))
+        s_cnt = max(1 if self._demo else 0, len(self.structures) or len(self.project_memory.structures))
         m_cnt = len(self.models)
         j_cnt = len(self.jobs)
         r_cnt = len(self.results)
-        rep_cnt = max(1, len(self.project_memory.reports))
+        rep_cnt = max(1 if self._demo else 0, len(self.project_memory.reports))
         self._ov_cards_lbl.configure(
             text=f"Structures: {s_cnt}   |   Models: {m_cnt}   |   Jobs: {j_cnt}   |   Results: {r_cnt}   |   Reports: {rep_cnt}"
         )
 
         tl = self.project_memory.timeline
-        tl_str = " → ".join(ev.stage for ev in tl[-4:]) if tl else "Structure Imported → Optimization → EOS → Report Generated"
+        tl_str = " → ".join(ev.stage for ev in tl[-4:]) if tl else ("Structure Imported → Optimization → EOS → Report Generated" if self._demo else "no events yet")
         self._ov_tl_lbl.configure(text=f"Timeline: {tl_str}")
 
         self._ov_reports_txt.delete("1.0", "end")
-        recent_r = ", ".join(list(self.results.keys())[-4:])
+        recent_r = ", ".join(list(self.results.keys())[-4:]) or "-"
+        rep_ids_txt = ", ".join(self.project_memory.reports.keys()) or "-"
         self._ov_reports_txt.insert(
             "1.0",
-            f"Report_001 (PDF)\nRecent Results:\n  {recent_r}\nModels:\n  {', '.join(self.models.keys())}\n",
+            f"Reports: {rep_ids_txt}\nRecent Results:\n  {recent_r}\nModels:\n  {', '.join(self.models.keys())}\n",
         )
 
         self._ov_kg_txt.delete("1.0", "end")
-        kg_body = (
+        _kg_demo = (
             f"Structure ({self.active_structure_id})\n"
             "  ↓ (produces)\n"
             "Job (JOB_EOS_001 -> EOS_001 / EOS_002)\n"
@@ -862,6 +903,17 @@ class MaterialsWorkbenchApp:
             "  └─ Decision (DEC_001)\n"
             "       ├─ Report_001\n"
             "       └─ Next Step (NEXT_001)\n"
+        )
+        _job_ids = ", ".join(str(j["id"]) for j in self.jobs) or "-"
+        _res_ids = ", ".join(list(self.results.keys())[-6:]) or "-"
+        kg_body = _kg_demo if self._demo else (
+            f"Structure ({self.active_structure_id})\n"
+            "  ↓ (produces)\n"
+            f"Jobs: {_job_ids}\n"
+            "  ↓ (results)\n"
+            f"Results: {_res_ids}\n"
+            "  ↓ (reported in)\n"
+            f"Reports: {rep_ids_txt}\n"
         )
         self._ov_kg_txt.insert("1.0", kg_body)
         for tok in ("FND_001", "ISS_001", "DEC_001", "EOS_001", "EOS_002", "Report_001"):
@@ -885,7 +937,7 @@ class MaterialsWorkbenchApp:
         flt = self._feed_filter_var.get() if hasattr(self, "_feed_filter_var") else "All"
         items = self._activity_items if flt in ("", "All") else [x for x in self._activity_items if flt.lower() in x.lower()]
         self._ov_feed_txt.delete("1.0", "end")
-        self._ov_feed_txt.insert("1.0", "\n".join(items) if items else f"No activity matching '{flt}'")
+        self._ov_feed_txt.insert("1.0", "\n".join(items) if items else ("No activity yet." if flt in ("", "All") else f"No activity matching '{flt}'"))
 
     def _run_workbench_search(self) -> None:
         q = self._search_var.get().strip().lower() if hasattr(self, "_search_var") else ""
@@ -1253,7 +1305,19 @@ class MaterialsWorkbenchApp:
             )
         else:
             txt = f"⚪ Idle   |   🟡 Queued: {queued_cnt}   |   ✅ Completed: {done_cnt}   |   🔴 Failed: {failed_cnt}"
-        self.job_monitor_var.set(txt)
+        self.job_monitor_var.set(txt)  # kept for callers that read it
+        try:
+            T = self._T
+            self._jm_texts["run"].configure(text=(f"Running: {running['id']} ({running.get('elapsed', '00:00:00')})" if running else "Idle"))
+            self._jm_dots["run"].configure(foreground=(T["accent"] if running else T["muted"]))
+            self._jm_texts["queued"].configure(text=f"Queued: {queued_cnt}")
+            self._jm_dots["queued"].configure(foreground=T["muted"])
+            self._jm_texts["done"].configure(text=f"Completed: {done_cnt}")
+            self._jm_dots["done"].configure(foreground=(T["ok"] if done_cnt else T["muted"]))
+            self._jm_texts["failed"].configure(text=f"Failed: {failed_cnt}")
+            self._jm_dots["failed"].configure(foreground=(T["err"] if failed_cnt else T["muted"]))
+        except Exception:
+            pass
 
     # ── Comparison & 3D Compatibility Helpers ────────────────────────────────
 
@@ -1380,7 +1444,9 @@ class MaterialsWorkbenchApp:
             self.loaded_atoms[sid] = atoms
             self.viewer_3d.set_atoms(atoms, name=sid)
         else:
-            info = {"file": p.name, "path": str(p), "formula": "O8Ti4", "atoms": 12, "volume_a3": 141.615, "density_gcm3": 3.89}
+            info = {"file": p.name, "path": str(p)}
+            if self._demo:
+                info.update({"formula": "O8Ti4", "atoms": 12, "volume_a3": 141.615, "density_gcm3": 3.89})
 
         self.structures[sid] = info
         self.active_structure_id = sid
@@ -1495,11 +1561,9 @@ class MaterialsWorkbenchApp:
         return ok, msg
 
     def _seed_default_notebook(self) -> None:
-        sample = (
-            f"Project Notes - {self.project.name}\n"
-            "Model Comparison: MACE_MP vs SevenNet\n"
-            "Linked Results: EOS_001, EOS_002, RDF_001\n"
-        )
+        sample = f"Project Notes - {self.project.name}\n"
+        if self._demo:
+            sample += "Model Comparison: MACE_MP vs SevenNet\nLinked Results: EOS_001, EOS_002, RDF_001\n"
         self.right_panel.notebook_text.delete("1.0", "end")
         self.right_panel.notebook_text.insert("1.0", sample)
 
@@ -1601,9 +1665,9 @@ class MaterialsWorkbenchApp:
         self.last_pdf_path = str(out_path)
         opened_msg = ""
         try:
-            import os as _os_open
-            if hasattr(_os_open, "startfile"):
-                _os_open.startfile(str(out_path))
+            from core.platform_utils import open_path as _open_path
+
+            if _open_path(out_path):
                 opened_msg = " (Opened)"
         except Exception as _open_exc:
             opened_msg = f" (Open skipped: {_open_exc})"
@@ -1659,7 +1723,7 @@ class MaterialsWorkbenchApp:
             for w in _walk_tk(win):
                 if isinstance(w, _tk.Text) and w.winfo_exists():
                     cur_s = str(w.get("1.0", "end") or "").strip()
-                    if len(cur_s) < 25 and "Dry-Run:" not in cur_s:
+                    if self._demo and len(cur_s) < 25 and "Dry-Run:" not in cur_s:
                         w.configure(state="normal")
                         w.delete("1.0", "end")
                         w.insert("1.0", summary_lines)
@@ -1948,114 +2012,36 @@ class MaterialsWorkbenchApp:
         self.center_tabs.select(self.comp_workspace)
         self.status_var.set(f"Switched to Comparison & Plots Workspace ({kind})")
 
-    def open_help_window(self) -> None:
-        win, created = self._focus_or_create_popup("help", "MLIP Studio Next — User Manual & Technical Reference", "940x700")
-        if not created:
+    def open_help_window(self, tab: str | None = None, check_updates: bool = False) -> None:
+        """Help window: guide, physics & maths, installation, FAQ, licences, about / updates."""
+        win, created = self._focus_or_create_popup("help", "MLIP Studio Next — Help", "1000x740")
+        if created:
+            from gui.help_window import populate_help
+
+            win._help_ctl = populate_help(win, tab=tab, check_updates=check_updates)  # type: ignore[attr-defined]
             return
-
-        top_bar = ttk.Frame(win, padding=8)
-        top_bar.pack(fill="x", side="top")
-
-        ttk.Label(top_bar, text="Search / Ara:", font=("Segoe UI", 9, "bold")).pack(side="left", padx=(0, 6))
-        search_var = tk.StringVar()
-        search_entry = ttk.Entry(top_bar, textvariable=search_var, width=28)
-        search_entry.pack(side="left", padx=(0, 8))
-        search_entry.focus_set()
-
-        ttk.Button(top_bar, text="Clear", width=7, command=lambda: search_var.set("")).pack(side="left", padx=(0, 14))
-
-        ttk.Label(top_bar, text="Language / Dil:").pack(side="left", padx=(0, 6))
-        lang_var = tk.StringVar(value="Türkçe" if i18n.get_language() == "tr" else "English")
-        lang_combo = ttk.Combobox(top_bar, textvariable=lang_var, values=["English", "Türkçe"], state="readonly", width=10)
-        lang_combo.pack(side="left", padx=(0, 12))
-
-        match_lbl_var = tk.StringVar(value="")
-        ttk.Label(top_bar, textvariable=match_lbl_var, font=("Segoe UI", 9)).pack(side="left")
-
-        txt = scrolledtext.ScrolledText(win, wrap="word", font=("Consolas", 10), padx=12, pady=12)
-        txt.pack(fill="both", expand=True, side="bottom")
-        txt.tag_configure("hit", background="#fff176", foreground="#000000")
-
-        from gui.manual import MANUAL
-
-        manual_data = dict(MANUAL)
-
-        def _build_filtered_text(full_text: str, query: str) -> tuple[str, int]:
-            if not query:
-                return full_text, 0
-            src_lines = full_text.splitlines()
-            keep = [False] * len(src_lines)
-            hit_count = 0
-            for idx, ln in enumerate(src_lines):
-                if query in ln.lower():
-                    hit_count += 1
-                    keep[idx] = True
-                    if ln.startswith("|"):
-                        k = idx - 1
-                        while k >= 0 and (src_lines[k].startswith("|") or src_lines[k].startswith("+")):
-                            keep[k] = True
-                            k -= 1
-                        k = idx + 1
-                        while k < len(src_lines) and (src_lines[k].startswith("|") or src_lines[k].startswith("+")):
-                            keep[k] = True
-                            k += 1
-                    elif ln.startswith(" ") or ln.startswith("*"):
-                        k = idx - 1
-                        while k >= 0 and (src_lines[k].startswith(" ") or src_lines[k].startswith("*")):
-                            keep[k] = True
-                            k -= 1
-                        k = idx + 1
-                        while k < len(src_lines) and (src_lines[k].startswith(" ") or src_lines[k].startswith("*")):
-                            keep[k] = True
-                            k += 1
-            if hit_count == 0:
-                return f"No match for '{query}' (0 hits). Showing full manual:\n\n" + full_text, 0
-            out = []
-            for idx, ln in enumerate(src_lines):
-                if keep[idx] or ln.startswith("===") or ln.startswith("---"):
-                    out.append(ln)
-            return "\n".join(out), hit_count
-
-        def update_content(*_args):
-            lang = "tr" if lang_var.get() == "Türkçe" else "en"
-            q = search_var.get().strip()
-            full_text = manual_data.get(lang, manual_data["en"])
-            display_text, hits = _build_filtered_text(full_text, q.lower())
-            txt.configure(state="normal")
-            txt.delete("1.0", "end")
-            txt.insert("1.0", display_text)
-            txt.tag_remove("hit", "1.0", "end")
-            if not q:
-                match_lbl_var.set("")
-            else:
-                match_lbl_var.set(f"{hits} match(es)")
-                start_pos = "1.0"
-                first_pos = None
-                while True:
-                    pos = txt.search(q, start_pos, stopindex="end", nocase=True)
-                    if not pos:
-                        break
-                    end_pos = f"{pos}+{len(q)}c"
-                    txt.tag_add("hit", pos, end_pos)
-                    if first_pos is None:
-                        first_pos = pos
-                    start_pos = end_pos
-                if first_pos:
-                    txt.see(first_pos)
-            txt.configure(state="disabled")
-
-        lang_combo.bind("<<ComboboxSelected>>", update_content)
-        search_var.trace_add("write", update_content)
-        update_content()
+        ctl = getattr(win, "_help_ctl", None)
+        if ctl is not None:
+            ctl.show(tab or "guide", check_updates)
 
     def _open_about_dialog(self) -> None:
-        messagebox.showinfo(
-            "About MLIP Studio Next",
-            "MLIP Studio Next 1.4 — Materials AI Workbench\n"
-            "Authors: Serdar Önen, Emre Genç\n"
-            "License: MIT License\n"
-            f"CUDA Available: {HAS_CUDA}",
-        )
+        self.open_help_window("about")
+
+    def _startup_update_check(self) -> None:
+        """Optional (off by default): look for a newer release shortly after start-up."""
+        try:
+            from services import updater
+
+            if not updater.auto_check_enabled():
+                return
+
+            def _done(info) -> None:
+                if info.status == "update_available":
+                    self.status_var.set(f"Update available: {info.latest} (Help > Check for Updates...)")
+
+            updater.check_in_background(self.root, _done)
+        except Exception:
+            pass
 
     # ── Persisted Memory & Research Intelligence Compatibility API ───────────
 
@@ -2075,7 +2061,13 @@ class MaterialsWorkbenchApp:
                     self._literature_refs = dict(data.get("literature_refs", self._literature_refs))
             except Exception:
                 pass
-        if not self._knowledge_entries:
+        if not self._demo:
+            _seed = (
+                "[Finding] FND_001: TiO2 Anatase bulk modulus B0 ~202.6 GPa aligns with DFT/PBE benchmark.",
+                "[Decision] DEC_001: MACE_MP selected as reference potential for EOS & MD.",
+            )
+            self._knowledge_entries = [e for e in self._knowledge_entries if e not in _seed]
+        if self._demo and not self._knowledge_entries:
             self._knowledge_entries = [
                 "[Finding] FND_001: TiO2 Anatase bulk modulus B0 ~202.6 GPa aligns with DFT/PBE benchmark.",
                 "[Decision] DEC_001: MACE_MP selected as reference potential for EOS & MD.",
@@ -2128,10 +2120,10 @@ class MaterialsWorkbenchApp:
 
     def get_project_overview_cards(self) -> dict[str, int]:
         return {
-            "Structures": max(1, len(self.structures) or len(self.project_memory.structures)),
+            "Structures": max(1 if self._demo else 0, len(self.structures) or len(self.project_memory.structures)),
             "Jobs": len(self.jobs),
             "Results": len(self.results),
-            "Reports": max(1, len(self.project_memory.reports)),
+            "Reports": max(1 if self._demo else 0, len(self.project_memory.reports)),
         }
 
     def get_structure_inspector_fields(self, structure_name: str = "TiO2_Anatase_12atom") -> dict[str, object]:
@@ -2237,7 +2229,7 @@ class MaterialsWorkbenchApp:
         q = (query or "").strip().lower()
         res_m = [rid for rid in self.results if not q or q in rid.lower() or q in "bulk modulus" or q in "rdf"]
         k_m = [e for e in self._knowledge_entries if not q or q in e.lower()]
-        rep_m = [r for r in (list(self.project_memory.reports.keys()) or ["Report_001"]) if not q or q in r.lower()]
+        rep_m = [r for r in (list(self.project_memory.reports.keys()) or (["Report_001"] if self._demo else [])) if not q or q in r.lower()]
         return {"Results": res_m, "Knowledge": k_m, "Reports": rep_m}
 
     def select_v1_1_knowledge_node(self, node_id: str) -> str:

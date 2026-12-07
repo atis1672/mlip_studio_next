@@ -443,4 +443,10 @@ UI_PAIRS: list[tuple[str, str]] = [
     ("3D Cell & PBC Bonds", "3B hücre ve PBC bağları"), ("Run Log & Output", "Çalışma günlüğü ve çıktı"),
     ("Guide & Spec", "Kılavuz ve özellikler"), ("Test AI Ctx", "Yapay zekâ bağlamını sına"), ("Live Ollama", "Canlı Ollama"),
     ("Copy Reply", "Yanıtı kopyala"), ("AI Response:", "Yapay zekâ yanıtı:"),
+    ("Physics & Mathematics Background...", "Fizik ve matematik altyapısı..."),
+    ("Installation Guide...", "Kurulum rehberi..."),
+    ("FAQ / Troubleshooting...", "SSS / Sorun giderme..."),
+    ("Licences...", "Lisanslar..."),
+    ("Check for Updates...", "Güncellemeleri denetle..."),
+    ("Save PS", "PS kaydet"),
 ]

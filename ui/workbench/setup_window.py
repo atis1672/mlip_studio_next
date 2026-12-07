@@ -441,8 +441,8 @@ class SetupWindow(tk.Toplevel):
             if i:
                 tk.Label(self.steps_box, text="↓", bg=C["card"], fg=C["muted"], font=(FONT, 7)).pack()
             warn = s.capability is not None and s.capability.status == "warn"
-            bg = C["hint_bg"] if s.auto else ("#FFF7ED" if warn else "#FAFBFC")
-            row = tk.Frame(self.steps_box, bg=bg, highlightbackground=(C["sel_line"] if s.auto else ("#FDBA74" if warn else C["line"])),
+            bg = C["hint_bg"] if s.auto else ("#FDF6E3" if warn else "#FAFBFC")
+            row = tk.Frame(self.steps_box, bg=bg, highlightbackground=(C["sel_line"] if s.auto else ("#E8C77A" if warn else C["line"])),
                            highlightthickness=1)
             row.pack(fill="x")
             cv = tk.Canvas(row, width=26, height=26, bg=bg, highlightthickness=0)

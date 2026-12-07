@@ -30,7 +30,7 @@ except Exception:  # pragma: no cover
     HAS_MPL = False
 
 EV_K_TO_J_MOL_K = 96485.332  # eV/K per cell -> J/(mol·K) per mole of cells
-BLUE, ORANGE, RED, GREEN, GREY = "#1D4ED8", "#B45309", "#B91C1C", "#15803D", "#6B7280"
+BLUE, ORANGE, RED, GREEN, GREY = "#2459D6", "#B45309", "#C0392B", "#1E8E5A", "#5A6575"
 OK_FG = C["good_fg"]
 
 
@@ -165,7 +165,7 @@ class StepPage(tk.Frame):
                       stretch=True)
         tv.tag_configure("warn", foreground=C["warn_fg"])
         tv.tag_configure("bad", foreground=RED)
-        tv.tag_configure("best", background="#E8F0FE")
+        tv.tag_configure("best", background="#E3EBFB")
         for k, r in enumerate(rows):
             tv.insert("", "end", values=[_fmt(x) if isinstance(x, (float, bool)) or x is None else x for x in r],
                       tags=((tags[k],) if tags and tags[k] else ()))
@@ -184,7 +184,7 @@ class StepPage(tk.Frame):
             tk.Label(r, text=v, font=(FONT, 9, "bold"), bg=C["card"], anchor="e", wraplength=420, justify="right").pack(side="right")
 
     def note(self, parent: tk.Misc, text: str, warn: bool = False) -> None:
-        hint(parent, text, C["warn_fg"] if warn else C["muted"], C["warn_bg"] if warn else "#F3F4F6", wrap=760).pack(fill="x", pady=(6, 0))
+        hint(parent, text, C["warn_fg"] if warn else C["muted"], C["warn_bg"] if warn else "#F4F5F7", wrap=760).pack(fill="x", pady=(6, 0))
 
 
 # --------------------------------------------------------------------------- renderers
@@ -301,7 +301,7 @@ def render_elastic(p: StepPage, r: dict, step: dict) -> None:
             v = M[i][j]
             v = 0.0 if abs(v) < 0.05 else v
             f = abs(v) / vmax
-            shade = "#C7D7FB" if f > 0.6 else ("#DCE6FD" if f > 0.25 else ("#EEF3FE" if f > 0.05 else "#FFFFFF"))
+            shade = "#BFD0F5" if f > 0.6 else ("#D6E2F9" if f > 0.25 else ("#EBF0FB" if f > 0.05 else "#FFFFFF"))
             tk.Label(g, text=f"{v:.1f}", font=(MONO, 9), bg=shade, width=7, relief="solid", bd=1).grid(row=i + 1, column=j + 1, padx=1, pady=1)
     p.tables.append(("cij", [""] + labels, [[labels[i]] + list(M[i]) for i in range(len(M))]))
 
@@ -352,7 +352,7 @@ def render_phon(p: StepPage, r: dict, step: dict) -> None:
         ax.set_xlim(x[0], x[-1])
         ax.set_ylabel("ν (THz)")
         ax2 = fig.add_subplot(gs[0, 3], sharey=ax)
-        ax2.fill_betweenx(r["dos_thz"], 0, r["dos"], color="#93B4F5")
+        ax2.fill_betweenx(r["dos_thz"], 0, r["dos"], color="#9DB6EE")
         ax2.set_xlabel("DOS")
         ax2.tick_params(labelleft=False)
         p.show(fig, f1)
