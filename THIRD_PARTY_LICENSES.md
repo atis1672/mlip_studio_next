@@ -48,3 +48,5 @@ Full pinned dependency lists: `installer/requirements/*.txt`.
 ## Online AI services (optional)
 
 The AI assistant can send your messages and a sanitized research context to Ollama (local, or Ollama's servers for `:cloud` models), Google Gemini, OpenAI-compatible endpoints or Anthropic, using your own API key. Each provider's terms and privacy policy apply.
+
+MLIP Studio Next does not bundle or redistribute model checkpoints. Models are fetched from their original owners' pages; anyone needing commercial use must obtain them there under the applicable licence (ASL checkpoints are academic non-commercial only).

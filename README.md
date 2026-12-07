@@ -80,6 +80,8 @@ Licences differ **per checkpoint**. The app shows the licence of the selected ch
 | CHGNet (`0.3.0`, `r2scan`, `0.2.0`) | BSD-3-Clause (LBNL Modified BSD) | Yes |
 | Your own model file | depends on the base model and training data | — |
 
+**Commercial users:** MLIP Studio Next is free for academic use and does not redistribute any model checkpoint. Anyone who needs commercial use must download the models directly from their owners' pages (MACE: github.com/ACEsuit/mace, SevenNet, ORB, MatterSim, CHGNet repositories) under the licence that applies to them, and should prefer MIT / Apache / BSD checkpoints. The ASL checkpoints stay academic-only.
+
 See `THIRD_PARTY_LICENSES.md` for sources and the software licences of the dependencies.
 
 ## Environment Variables (Optional)
