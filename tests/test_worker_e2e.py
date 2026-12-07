@@ -17,13 +17,13 @@ def run(spec, label, timeout=1200):
     spec.setdefault("output_dir", str(d / "run"))
     spec.setdefault("model_family", "EMT"); spec.setdefault("model_variant", "")
     spec.setdefault("device", "cpu"); spec.setdefault("lang", "en")
-    sp.write_text(json.dumps(spec))
+    sp.write_text(json.dumps(spec), encoding="utf-8")
     t = time.time()
     p = subprocess.run([PY, "-u", str(WORKER), str(sp), str(out)], capture_output=True, text=True, timeout=timeout)
     print(f"--- {label}: rc={p.returncode} in {time.time()-t:.1f}s")
     if p.returncode not in (0, 2):
         print(p.stdout[-3000:]); print(p.stderr[-3000:])
-    data = json.loads(out.read_text()) if out.exists() else None
+    data = json.loads(out.read_text(encoding="utf-8")) if out.exists() else None
     return p, data, d
 
 def steps_of(data, i=0):

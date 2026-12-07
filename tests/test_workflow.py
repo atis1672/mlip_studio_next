@@ -120,7 +120,7 @@ check("every calc and category has a name", not missing)
 import re
 used = set()
 for f in (PROJ / "core" / "workflow").glob("*.py"):
-    used |= set(re.findall(r'"((?:cap|why|input|out|pf|v)_[a-z0-9_]+)"', f.read_text()))
+    used |= set(re.findall(r'"((?:cap|why|input|out|pf|v)_[a-z0-9_]+)"', f.read_text(encoding="utf-8")))
 check("every message key used in core/workflow is translated", not (used - set(STRINGS)) or print(used - set(STRINGS)))
 pk = {f"p_{p.name}" for ps in PARAMS.values() for p in ps} | {"p_msd_fit_start_pct", "p_msd_fit_end_pct", "p_rdf_rmax", "p_rdf_nbins", "p_rdf_pairs"}
 check("every parameter has a label", not (pk - set(STRINGS)) or print(pk - set(STRINGS)))
@@ -128,7 +128,7 @@ check("tr/en both present", all("tr" in v and "en" in v for v in STRINGS.values(
 i18n.set_language("en"); a = i18n.t("calc_opt")
 i18n.set_language("tr"); b = i18n.t("calc_opt")
 check("t() switches language", a == "Geometry optimisation" and b == "Yapı optimizasyonu")
-check("language persisted", '"tr"' in i18n.settings_path().read_text())
+check("language persisted", '"tr"' in i18n.settings_path().read_text(encoding="utf-8"))
 check("literal UI translation both ways", i18n.translate_text("File") == "Dosya" and i18n.translate_text("Dosya", "en") == "File")
 check("format args", i18n.t("ui_start", n=3) == "İş akışını başlat (3 adım)")
 
