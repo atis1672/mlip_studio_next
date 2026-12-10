@@ -7,6 +7,7 @@ environment and run one after another. ``python_override`` is a test hook.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -51,10 +52,22 @@ def _env_key_for(member: dict) -> str:
     return FAMILY_TO_ENV.get(fam, "mace")
 
 
+def utf8_env(base: dict | None = None) -> dict:
+    """Environment for child Python processes that always print UTF-8.
+
+    Without it a Windows console code page such as cp1254 makes tools like
+    ``mace_run_train --help`` crash with UnicodeEncodeError when stdout is a pipe.
+    """
+    env = dict(os.environ if base is None else base)
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    return env
+
+
 def run_process(cmd, log=None, cancel: threading.Event | None = None, cwd=None, env=None) -> int:
     """Run a command, stream its output to ``log`` and honour ``cancel``."""
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                            errors="replace", cwd=cwd, env=env)
+                            errors="replace", cwd=cwd, env=utf8_env(env))
     try:
         for line in proc.stdout:
             if log:

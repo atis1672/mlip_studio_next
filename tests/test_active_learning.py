@@ -298,6 +298,14 @@ check("guide (EN) uses the real button names", all(_TXT["en"][k].rstrip("…") i
 check("guide shows the default DFT profile", "571" in g_tr and "571" in g_en and "0,04" in g_tr and "0.04" in g_en)
 check("window texts exist in both languages", set(_TXT["tr"]) == set(_TXT["en"]))
 
+# child processes must print UTF-8 even when the console code page cannot (Windows cp1254: mace_run_train --help crashed)
+from active_learning.backends import utf8_env, run_process
+_ue = utf8_env({"PATH": "x"})
+check("utf8_env forces UTF-8 for children", _ue.get("PYTHONUTF8") == "1" and _ue.get("PYTHONIOENCODING") == "utf-8" and _ue.get("PATH") == "x")
+_out = []
+_rc = run_process([sys.executable, "-c", "print('hyphen \\u2010 end')"], log=_out.append, env={**os.environ, "PYTHONIOENCODING": "cp1254", "PYTHONUTF8": "0"})
+check("run_process child prints a non-cp1254 character without crashing", _rc == 0 and any("\u2010" in line for line in _out), str(_out))
+
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")
 if failed:

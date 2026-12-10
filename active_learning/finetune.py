@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
 from active_learning import demo
-from active_learning.backends import run_process, Cancelled  # noqa: F401
+from active_learning.backends import run_process, Cancelled, utf8_env  # noqa: F401
 from active_learning.constants import KEY_ENERGY, KEY_FORCES, KEY_STRESS
 
 METHODS = ("naive", "replay", "lora")
@@ -46,7 +46,7 @@ def parse_help_flags(help_text: str) -> set[str]:
 
 
 def get_help_text(python: str, timeout: int = 120) -> str:
-    r = subprocess.run([python, "-m", "mace.cli.run_train", "--help"], capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
+    r = subprocess.run([python, "-m", "mace.cli.run_train", "--help"], capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace", env=utf8_env())
     return (r.stdout or "") + (r.stderr or "")
 
 
