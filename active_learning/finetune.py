@@ -72,7 +72,14 @@ def build_command(cfg: FineTuneConfig, python: str, name: str, train_file, valid
     ]
     if cfg.use_stress and has_stress:
         optional.append(("--loss", "universal"))
+    if cfg.method in ("naive", "lora"):
+        # MACE >= 0.3.14 defaults to multihead fine-tuning, which refuses --E0s=average; naive/LoRA must switch it off
+        optional.append(("--multiheads_finetuning", "False"))
     if cfg.method == "replay":
+        if cfg.e0s == "average":
+            # multihead fine-tuning cannot use average E0s; let MACE estimate them against the foundation model
+            optional = [(k, "estimated" if k == "--E0s" else v) for k, v in optional]
+            notes.append("replay: --E0s=average is not allowed with multihead fine-tuning; --E0s=estimated was used")
         optional += [("--multiheads_finetuning", "True"), ("--pt_train_file", cfg.replay_dataset)]
         if atomic_numbers:
             optional.append(("--atomic_numbers", "[" + ", ".join(str(int(z)) for z in sorted(atomic_numbers)) + "]"))

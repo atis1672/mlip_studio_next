@@ -306,6 +306,14 @@ _out = []
 _rc = run_process([sys.executable, "-c", "print('hyphen \\u2010 end')"], log=_out.append, env={**os.environ, "PYTHONIOENCODING": "cp1254", "PYTHONUTF8": "0"})
 check("run_process child prints a non-cp1254 character without crashing", _rc == 0 and any("\u2010" in line for line in _out), str(_out))
 
+# MACE 0.3.17 turns multihead fine-tuning on by default and then rejects --E0s=average
+_cn, _ = build_command(FineTuneConfig(method="naive"), "py", "n", "t.xyz", "v.xyz", 1)
+check("naive fine-tune switches multihead fine-tuning off", "--multiheads_finetuning=False" in _cn and "--E0s=average" in _cn)
+_cl, _ = build_command(FineTuneConfig(method="lora"), "py", "n", "t.xyz", "v.xyz", 1)
+check("LoRA fine-tune switches multihead fine-tuning off", "--multiheads_finetuning=False" in _cl)
+_cr, _nr = build_command(FineTuneConfig(method="replay"), "py", "n", "t.xyz", "v.xyz", 1)
+check("replay fine-tune keeps multihead on and avoids average E0s", "--multiheads_finetuning=True" in _cr and "--E0s=average" not in _cr and "--E0s=estimated" in _cr and _nr)
+
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")
 if failed:
