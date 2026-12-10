@@ -520,7 +520,7 @@ class App:
         lines = []
         if m:
             lines.append((f"Kuvvet RMSE (doğrulama kümesi, {m['n_valid']} yapı): " if tr else f"Force RMSE (validation set, {m['n_valid']} structures): ")
-                          + f"{m['force_rmse_before']:.3f} -> {m['force_rmse_after']:.3f} eV/A")
+                          + f"{m['force_rmse_before']:.3f} -> {m['force_rmse_after']:.3f} eV/Å")
             if m.get("calibration_rho") is not None:
                 lines.append((f"Kalibrasyon (Spearman): {m['calibration_rho']:.2f}  (komite belirsizliği gerçek hatayı ne kadar izliyor; 1 = çok iyi)"
                               if tr else f"Calibration (Spearman): {m['calibration_rho']:.2f}  (how well committee spread follows the real error; 1 = very good)"))
