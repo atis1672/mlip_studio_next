@@ -234,6 +234,9 @@ STRINGS: dict[str, dict[str, str]] = {
     "ui_no_settings": _s("Bu adımın ayarı yok.", "This step has no settings."),
     "ui_invalid": _s("Geçersiz ayarlar", "Invalid settings"),
     "ui_already_running": _s("Bir hesap zaten çalışıyor. Yenisini başlatmadan önce durdurun.", "A calculation is already running. Stop it before starting a new one."),
+    "ui_newproj_title": _s("Yeni proje", "New project"),
+    "ui_newproj_exists": _s("'{name}' adında bir proje zaten var.\n\n'Proje:' yanındaki kutuya yeni bir ad yazıp '+ Yeni' düğmesine tekrar basın.", "A project named '{name}' already exists.\n\nType a new name in the box next to 'Project:' and press '+ New' again."),
+    "ui_newproj_done": _s("Yeni proje oluşturuldu:\n{path}", "New project created:\n{path}"),
     "ui_license_title": _s("Model lisansı", "Model licence"),
     # ---- parameters -----------------------------------------------------------------------
     "p_optimizer": _s("Optimizer", "Optimizer"),

@@ -1403,6 +1403,10 @@ class MaterialsWorkbenchApp:
     def create_new_project(self) -> Path:
         name = self.proj_name_var.get().strip() or "New_Materials_Project"
         proj = Project(name=name, location=self.studio_root / "projects", owner=self.workspace.active_user)
+        if (proj.project_dir / "project.json").exists():
+            # Do not silently rewrite an existing project (its created date would be reset).
+            messagebox.showinfo(i18n.t("ui_newproj_title"), i18n.t("ui_newproj_exists", name=name))
+            return proj.project_dir
         path = proj.initialize()
         self.project = proj
         self.project_memory = ProjectMemoryStore(path)
@@ -1411,6 +1415,7 @@ class MaterialsWorkbenchApp:
         self._refresh_overview_tab()
         self._refresh_inspector_panel()
         self.status_var.set(f"Project: {name} | Ready")
+        messagebox.showinfo(i18n.t("ui_newproj_title"), i18n.t("ui_newproj_done", path=path))
         return path
 
     def browse_structure(self) -> str:
