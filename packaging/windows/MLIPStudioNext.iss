@@ -44,8 +44,8 @@ Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-turkish.Engines=Model motorlarını kur / onar
-english.Engines=Install / repair model engines
+turkish.Engines=Model motorlarını kur veya onar
+english.Engines=Install or repair model engines
 turkish.RemoveEngines=Model motorlarını kaldır
 english.RemoveEngines=Remove model engines
 turkish.Console=MLIP Studio Next (konsol)

@@ -161,6 +161,9 @@ iss = (PROJ / "packaging/windows/MLIPStudioNext.iss").read_text(encoding="utf-8"
 check("iss: per-user install and engines step", "PrivilegesRequired=lowest" in iss and "-SkipGui" in iss and "-EnginesOnly" in iss)
 check("spec builds both programs in one folder", "launch_active_learning.py" in spec and "MERGE(" in spec and "al_worker.py" in spec and "MLIP Active Learning Studio" in spec)
 check("iss: shortcuts for Active Learning Studio", "MLIP Active Learning Studio.exe" in iss and "aldesktopicon" in iss)
+# A "/" or "\\" in a shortcut name makes Inno create a sub-folder and the install fails (path not found).
+_names = re.findall(r"^(?:turkish|english)\.(Engines|RemoveEngines|Console|AlConsole)=(.*)$", iss, re.M)
+check("iss: shortcut names have no slash", len(_names) == 8 and not any(("/" in v or "\\" in v) for _, v in _names))
 wf = (PROJ / "packaging/github_workflow_release.yml").read_text(encoding="utf-8")
 check("workflow runs the Active Learning tests", "test_active_learning.py" in wf and "test_active_learning_gui.py" in wf and "test_worker_e2e.py" in wf)
 check("both workflow copies are identical", (PROJ / ".github/workflows/release.yml").read_text(encoding="utf-8") == wf if (PROJ / ".github/workflows/release.yml").exists() else True)
