@@ -152,10 +152,22 @@ MLIP_DEMO_DATA=1 ile gösterilir.
   install_log.txt dosyasını ekleyin.
 * Bilimsel çalışmada atıf için "Atıf metnini kopyala" düğmesini kullanın.
 
-13. UYARI
+13. MLIP ACTIVE LEARNING STUDIO (AKTİF ÖĞRENME PROGRAMI)
+---------------------------------------------------------------------------------Aynı kurulumla gelen ikinci programdır: potansiyeli en az DFT hesabıyla geliştirmek
+için hangi yapıların CASTEP ile hesaplanacağını seçer. Açmak için Araçlar >
+MLIP Active Learning Studio... ya da Başlat menüsündeki kısayol.
+* Akış: havuz -> komite belirsizliği -> seçim (her satırda gerekçe) -> CASTEP girdileri
+  -> hesabı siz Materials Studio'da yaparsınız -> .castep çıktısını yükleme ->
+  MACE ince ayarı -> yeni tur.
+* İlk kez mi? Programda "Örnekle dene (CASTEP gerekmez)" düğmesi tüm döngüyü
+  birkaç dakikada gösterir. Ayrıntılar için o programdaki "Yardım" düğmesine basın.
+* İnce ayar yalnızca MACE içindir ve yalnızca Active Learning programındadır.
+
+14. UYARI
 ---------------------------------------------------------------------------------
 MLIP sonuçları, özellikle reaksiyon bariyerleri ve adsorpsiyon enerjileri, DFT
-ile doğrulanmalıdır. Isıl iletkenlik (BTE) ve ince ayar bu sürümde yoktur.
+ile doğrulanmalıdır. Isıl iletkenlik (BTE) bu sürümde yoktur; ince ayar bu
+çalışma alanında değil, Active Learning programındadır.
 Yazılım "olduğu gibi" sunulur; ayrıntılar Lisanslar sekmesindedir.
 """,
     "en": """=================================================================================
@@ -311,10 +323,22 @@ with MLIP_DEMO_DATA=1.
   and the install_log.txt file.
 * For scientific work use the "Copy citation" button.
 
-13. NOTE
+13. MLIP ACTIVE LEARNING STUDIO
+---------------------------------------------------------------------------------The second program installed alongside this one: it chooses which structures to
+compute with CASTEP so the potential improves with as few DFT calculations as
+possible. Open it from Tools > MLIP Active Learning Studio... or the Start menu.
+* Flow: pool -> committee uncertainty -> selection (with a reason per row) -> CASTEP
+  inputs -> you run the calculation in Materials Studio -> load the .castep output
+  -> MACE fine-tuning -> next round.
+* First time? "Try the example (no CASTEP)" runs the whole loop in a few minutes.
+  See the "Help" button in that program for details.
+* Fine-tuning is MACE only and lives only in the Active Learning program.
+
+14. NOTE
 ---------------------------------------------------------------------------------
 MLIP results, especially reaction barriers and adsorption energies, should be
-validated with DFT. Thermal conductivity (BTE) and fine-tuning are not in this version.
+validated with DFT. Thermal conductivity (BTE) is not in this version; fine-tuning is
+not in this workbench but in the Active Learning program.
 The software is provided "as is"; see the Licences tab for details.
 """,
 }
