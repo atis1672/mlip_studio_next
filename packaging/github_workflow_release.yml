@@ -35,6 +35,12 @@ jobs:
         run: |
           python tests/test_workflow.py
           python tests/test_release.py
+          python tests/test_active_learning.py
+      - name: Worker end-to-end and window tests (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          python tests/test_worker_e2e.py
+          xvfb-run -a python tests/test_active_learning_gui.py
 
   release:
     # Creates the GitHub release (bilingual notes from RELEASE_NOTES.md) when a v* tag passes the tests.

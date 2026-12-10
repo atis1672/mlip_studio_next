@@ -98,3 +98,37 @@ def system_info() -> str:
     except Exception as exc:  # pragma: no cover
         lines.append(f"envs: {exc}")
     return "\n".join(lines)
+
+
+def active_learning_command() -> list[str]:
+    """Command that starts MLIP Active Learning Studio next to this program.
+
+    Installed build: the second executable in the same folder. Source checkout: launch_active_learning.py run with the
+    Python that runs this program (pythonw on Windows, so that no console window opens).
+    Raises FileNotFoundError with a plain message when it cannot be found.
+    """
+    if is_frozen():
+        folder = Path(sys.executable).resolve().parent
+        name = "MLIP Active Learning Studio" + (".exe" if sys.platform.startswith("win") else "")
+        exe = folder / name
+        if not exe.exists():
+            raise FileNotFoundError(f"MLIP Active Learning Studio was not found next to this program: {exe}")
+        return [str(exe)]
+    script = Path(__file__).resolve().parents[1] / "launch_active_learning.py"
+    if not script.exists():
+        raise FileNotFoundError(f"launch_active_learning.py was not found: {script}")
+    py = Path(sys.executable)
+    if sys.platform.startswith("win") and py.name.lower() == "python.exe" and (py.parent / "pythonw.exe").exists():
+        py = py.parent / "pythonw.exe"
+    return [str(py), str(script)]
+
+
+def open_active_learning() -> subprocess.Popen:
+    """Start MLIP Active Learning Studio as a separate program (it keeps running when this one closes)."""
+    cmd = active_learning_command()
+    flags = 0
+    if sys.platform.startswith("win"):
+        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    return subprocess.Popen(cmd, cwd=str(Path(cmd[-1]).resolve().parent), creationflags=flags,
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            close_fds=True)

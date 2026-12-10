@@ -1,0 +1,386 @@
+"""The active-learning session: one object that drives a project through its rounds.
+
+Stages of a round:  new -> committee -> selected -> inputs -> labeled -> finetuned -> closed
+No GUI code lives here, so everything is testable without a display.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+from ase import Atoms
+
+from active_learning import castep_io, explain as explain_mod, report as report_mod
+from active_learning.constants import (ROLE_TRAIN, ROLE_VALID, ST_LABELED, ST_POOL, ST_REJECTED, ST_SELECTED)
+from active_learning.fingerprint import fingerprints, species_universe
+from active_learning.labeled import export_for_training, load_labeled, make_labeled, save_labeled, split_roles
+from active_learning.pool import check_structure, drop_duplicates, load_pool, save_pool
+from active_learning.profile import DFTProfile
+from active_learning.selection import SelectionParams, select as run_selection
+from active_learning.uncertainty import energy_spread_per_atom, structure_uncertainty
+
+STAGES = ["new", "committee", "selected", "inputs", "labeled", "finetuned", "closed"]
+
+
+class SessionError(Exception):
+    pass
+
+
+def _json_default(o):
+    if isinstance(o, (np.floating,)):
+        return float(o)
+    if isinstance(o, (np.integer,)):
+        return int(o)
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    raise TypeError(type(o))
+
+
+def _dump(path: Path, data) -> None:
+    from active_learning.project import _atomic_write
+    _atomic_write(path, json.dumps(data, indent=1, ensure_ascii=False, default=_json_default))
+
+
+class ALSession:
+    def __init__(self, project, backend, tuner, lang: str = "tr"):
+        self.project, self.backend, self.tuner, self.lang = project, backend, tuner, lang
+        self._pool: list[Atoms] | None = None
+
+    # ---------------------------------------------------------------- pool
+    def pool(self) -> list[Atoms]:
+        if self._pool is None:
+            self._pool = load_pool(self.project.pool_file)
+        return self._pool
+
+    def pool_by_id(self) -> dict:
+        return {a.info["al_id"]: a for a in self.pool()}
+
+    def _species(self, extra=()) -> list[str]:
+        return species_universe(list(self.pool()) + list(load_labeled(self.project.labeled_file)) + list(extra))
+
+    def add_structures(self, frames, max_atoms: int = 300) -> dict:
+        added, rejected, dups = [], [], 0
+        existing = self.pool()
+        sp = self._species(frames)
+        ex_fp = fingerprints(existing, sp) if existing else np.zeros((0, 0))
+        seen = [f for f in ex_fp]
+        for a in frames:
+            src = a.info.get("source", "?")
+            problems = check_structure(a, max_atoms=max_atoms)
+            if problems:
+                rejected.append((src, problems))
+                continue
+            f = fingerprints([a], sp)[0]
+            if any(len(f) == len(g) and np.linalg.norm(f - g) <= 1e-6 for g in seen):
+                dups += 1
+                continue
+            seen.append(f)
+            b = a.copy()
+            b.calc = None
+            b.info["al_id"] = self.project.new_id()
+            existing.append(b)
+            self.project.set_status(b.info["al_id"], ST_POOL)
+            added.append(b.info["al_id"])
+        save_pool(existing, self.project.pool_file)
+        self.project.save()
+        return {"added": added, "rejected": rejected, "duplicates": dups}
+
+    def counts(self) -> dict:
+        c = {ST_POOL: 0, ST_SELECTED: 0, ST_LABELED: 0, ST_REJECTED: 0}
+        for a in self.pool():
+            c[self.project.status_of(a.info["al_id"])] = c.get(self.project.status_of(a.info["al_id"]), 0) + 1
+        return c
+
+    # ---------------------------------------------------------------- rounds
+    def _round(self, create: bool = True) -> dict:
+        rec = self.project.current()
+        if rec is None or rec["stage"] == "closed":
+            if not create:
+                raise SessionError("no open round")
+            rec = self.project.start_round()
+        return rec
+
+    def committee_members(self) -> list:
+        return (self.project.data.get("committee") or {}).get("members", [])
+
+    def set_committee(self, members: list, origin: str = "foundation") -> None:
+        self.project.data["committee"] = {"members": members, "origin": origin, "round": int(self.project.data["current_round"])}
+        self.project.save()
+
+    def run_committee(self, members=None, log=None, cancel=None) -> dict:
+        members = members or self.committee_members()
+        if len(members) < 2:
+            raise SessionError("a committee needs at least two models")
+        rec = self._round()
+        frames = [a for a in self.pool() if self.project.status_of(a.info["al_id"]) == ST_POOL]
+        if not frames:
+            raise SessionError("the pool has no unlabelled structures left")
+        pred = self.backend.predict(members, frames, log=log, cancel=cancel)
+        ok = pred.valid_members()
+        if len(ok) < 2:
+            raise SessionError("fewer than two models produced predictions: " + "; ".join(f"{k}: {v}" for k, v in list(pred.errors.items())[:3]))
+        dropped = [pred.labels[m] for m in range(len(members)) if m not in ok]
+        ids, u, worst, worst_label, espread = [], [], [], [], []
+        for s, a in enumerate(frames):
+            f = np.stack([pred.forces[m][s] for m in ok])
+            e = pred.energies[ok, s]
+            if not np.isfinite(f).all():
+                un = {"max": float("nan"), "atom": 0}
+            else:
+                un = structure_uncertainty(f)
+            ids.append(a.info["al_id"])
+            u.append(un["max"])
+            worst.append(int(un["atom"]))
+            worst_label.append(f"{a[int(un['atom'])].symbol}{int(un['atom']) + 1}")
+            espread.append(energy_spread_per_atom(e, len(a)) if np.isfinite(e).all() else float("nan"))
+        data = {"members": [pred.labels[m] for m in ok], "dropped_members": dropped, "ids": ids, "uncertainty": u,
+                "worst_atom": worst, "worst_label": worst_label, "energy_spread_per_atom": espread, "errors": pred.errors}
+        _dump(self.project.round_dir(rec["n"]) / "committee.json", data)
+        rec["stage"] = "committee"
+        rec["members"] = data["members"]
+        self.project.save()
+        return data
+
+    def select(self, params: SelectionParams) -> dict:
+        rec = self._round(create=False)
+        cf = self.project.round_dir(rec["n"]) / "committee.json"
+        if not cf.exists():
+            raise SessionError("run the committee first")
+        com = json.loads(cf.read_text(encoding="utf-8"))
+        by_id = self.pool_by_id()
+        # forget an earlier selection of this round (parameters may have changed)
+        for al_id in rec.get("selected_ids", []):
+            if self.project.status_of(al_id) == ST_SELECTED:
+                self.project.set_status(al_id, ST_POOL)
+        frames = [by_id[i] for i in com["ids"]]
+        labeled = load_labeled(self.project.labeled_file)
+        sp = self._species(frames)
+        fps = fingerprints(frames, sp)
+        lab_fps = fingerprints(labeled, sp) if labeled else np.zeros((0, fps.shape[1]))
+        res = run_selection(com["uncertainty"], fps, lab_fps, params)
+        rows = []
+        for r in res.records:
+            al_id = com["ids"][r.index]
+            row = {"id": al_id, "status": r.status, "uncertainty": r.uncertainty, "diversity": r.diversity, "rank": r.rank,
+                   "reference": r.reference, "worst_atom": com["worst_label"][r.index],
+                   "explain_tr": explain_mod.explain(r, res, "tr", com["worst_label"][r.index], al_id),
+                   "explain_en": explain_mod.explain(r, res, "en", com["worst_label"][r.index], al_id),
+                   "source": frames[r.index].info.get("source", "")}
+            rows.append(row)
+        sel_ids = [rows[r.index]["id"] for r in res.selected()]
+        for al_id in sel_ids:
+            self.project.set_status(al_id, ST_SELECTED, rec["n"])
+        out = {"params": params.to_dict(), "lo": res.lo, "hi": res.hi, "cold_start": res.cold_start,
+               "median_reference_distance": res.median_reference_distance, "counts": res.counts(), "rows": rows, "selected_ids": sel_ids}
+        _dump(self.project.round_dir(rec["n"]) / "selection.json", out)
+        for lang in ("tr", "en"):
+            lines = [r[f"explain_{lang}"] for r in sorted([r for r in rows if r["status"] == "selected"], key=lambda r: r["rank"])]
+            (self.project.round_dir(rec["n"]) / f"explanations_{lang}.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        rec.update({"stage": "selected", "selected_ids": sel_ids, "lo": res.lo, "hi": res.hi, "n_select": params.n_select})
+        self.project.save()
+        return out
+
+    # ---------------------------------------------------------------- CASTEP
+    def pick_validation(self, n: int, seed: int = 0) -> list[str]:
+        rec = self._round(create=False)
+        pool = [a.info["al_id"] for a in self.pool() if self.project.status_of(a.info["al_id"]) == ST_POOL]
+        n = min(n, len(pool))
+        rng = np.random.default_rng(seed)
+        ids = sorted(rng.choice(pool, size=n, replace=False).tolist()) if n else []
+        for i in ids:
+            self.project.set_status(i, ST_SELECTED, rec["n"], reason="validation")
+        rec["valid_ids"] = sorted(set(rec.get("valid_ids", [])) | set(ids))
+        self.project.save()
+        return ids
+
+    def prepare_castep(self, profile: DFTProfile, n_valid: int = 0, seed: int = 0) -> dict:
+        problems = profile.validate()
+        if problems:
+            raise SessionError("DFT profile: " + "; ".join(problems))
+        rec = self._round(create=False)
+        if not rec.get("selected_ids") and not n_valid:
+            raise SessionError("nothing is selected yet")
+        if n_valid and not rec.get("valid_ids"):
+            self.pick_validation(n_valid, seed)
+        by_id = self.pool_by_id()
+        ids = list(rec.get("selected_ids", [])) + [i for i in rec.get("valid_ids", []) if i not in rec.get("selected_ids", [])]
+        root = self.project.round_dir(rec["n"]) / "castep"
+        for al_id in ids:
+            castep_io.write_job(by_id[al_id], root / al_id, al_id, profile)
+        castep_io.write_batch_files(root, ids, profile)
+        profile.save(self.project.profile_file)
+        rec["stage"] = "inputs"
+        rec["castep_ids"] = ids
+        rec["profile"] = profile.to_dict()
+        self.project.save()
+        return {"folder": str(root), "ids": ids}
+
+    def import_castep(self, paths=None, energy_kind: str = "free_energy") -> list:
+        rec = self._round(create=False)
+        root = self.project.round_dir(rec["n"]) / "castep"
+        files = [Path(p) for p in paths] if paths else sorted(root.glob("**/*.castep"))
+        by_id = self.pool_by_id()
+        labeled = load_labeled(self.project.labeled_file)
+        have = {a.info.get("al_id") for a in labeled}
+        results, log = [], []
+        for f in files:
+            al_id = f.stem
+            if al_id not in by_id:
+                r = castep_io.ParseResult(ok=False, seed=al_id, reasons=[f"'{al_id}' is not a structure of this pool"])
+            elif al_id in have:
+                r = castep_io.ParseResult(ok=False, seed=al_id, reasons=["already imported"])
+            else:
+                r = castep_io.parse_castep(f, by_id[al_id], energy_kind)
+                if r.ok:
+                    r.warnings += self._profile_mismatch(r.castep_info, rec.get("profile"), r.atoms)
+                if r.ok:
+                    role = ROLE_VALID if al_id in rec.get("valid_ids", []) else ROLE_TRAIN
+                    labeled.append(make_labeled(r.atoms, r.energy, r.forces, r.stress, al_id, role, rec["n"], energy_kind))
+                    have.add(al_id)
+                    self.project.set_status(al_id, ST_LABELED, rec["n"])
+            results.append(r)
+            log.append({"id": al_id, "ok": r.ok, "reasons": r.reasons, "warnings": r.warnings})
+        save_labeled(labeled, self.project.labeled_file) if labeled else None
+        rec["import_log"] = log
+        if rec.get("castep_ids") and all(i in have for i in rec["castep_ids"]):
+            rec["stage"] = "labeled"
+        elif any(r.ok for r in results):
+            rec["stage"] = "labeled" if rec["stage"] in ("inputs", "labeled") else rec["stage"]
+        self.project.save()
+        return results
+
+    @staticmethod
+    def _profile_mismatch(info: dict, profile: dict | None, atoms=None) -> list:
+        """Warn when the .castep file was run with other settings than the DFT profile (labels would be mixed)."""
+        out = []
+        if not profile:
+            return out
+        cut = info.get("cut_off_ev")
+        if cut is not None and abs(cut - float(profile.get("cut_off_energy_ev", cut))) > 1.0:
+            out.append(f"cut-off in the file is {cut:g} eV, the profile says {profile['cut_off_energy_ev']:g} eV")
+        grid = info.get("mp_grid")
+        if grid and atoms is not None and profile.get("kpoints_mp_spacing"):
+            recip = np.linalg.inv(np.asarray(atoms.cell.array)).T      # without 2*pi, as CASTEP's spacing is defined
+            want_grid = [int(np.ceil(np.linalg.norm(b) / float(profile["kpoints_mp_spacing"]) - 1e-9)) for b in recip]
+            if want_grid != list(grid):
+                out.append(f"k-point grid in the file is {grid[0]}x{grid[1]}x{grid[2]}, the profile spacing "
+                           f"{profile['kpoints_mp_spacing']:g} 1/A would give {want_grid[0]}x{want_grid[1]}x{want_grid[2]}")
+        ftxt = info.get("functional_text")
+        want = str(profile.get("xc_functional", "")).upper()
+        names = {"PBE": "PERDEW BURKE ERNZERHOF", "PBESOL": "PBESOL", "PW91": "PERDEW WANG", "LDA": "LOCAL DENSITY", "RPBE": "RPBE"}
+        if ftxt and want and want not in ftxt.upper() and names.get(want, want) not in ftxt.upper():
+            out.append(f"functional in the file ('{ftxt}') does not look like the profile's {want}")
+        return out
+
+    # ---------------------------------------------------------------- fine-tune
+    def _metrics(self, members, frames) -> dict:
+        pred = self.backend.predict(members, frames)
+        ok = pred.valid_members()
+        if not ok:
+            raise SessionError("no model produced predictions on the validation set")
+        F_ref = [np.asarray(a.arrays["REF_forces"]) for a in frames]
+        E_ref = np.array([a.info["REF_energy"] for a in frames])
+        n = np.array([len(a) for a in frames])
+        mean_f = [np.mean([pred.forces[m][s] for m in ok], axis=0) for s in range(len(frames))]
+        mean_e = np.mean(pred.energies[ok], axis=0)
+        err = np.concatenate([(mf - fr).ravel() for mf, fr in zip(mean_f, F_ref)])
+        de = (mean_e - E_ref) / n
+        res = {"n": len(frames), "force_rmse": float(np.sqrt(np.mean(err ** 2))),
+               "energy_rmse_per_atom_raw": float(np.sqrt(np.mean(de ** 2))),
+               "energy_rmse_per_atom_centered": float(np.sqrt(np.mean((de - de.mean()) ** 2)))}
+        if len(ok) >= 2 and len(frames) >= 5:
+            from scipy.stats import spearmanr
+            u = [structure_uncertainty(np.stack([pred.forces[m][s] for m in ok]))["max"] for s in range(len(frames))]
+            e = [float(np.sqrt(np.mean((mean_f[s] - F_ref[s]) ** 2))) for s in range(len(frames))]
+            rho = spearmanr(u, e).correlation
+            res["calibration_rho"] = None if rho is None or not np.isfinite(rho) else float(rho)
+        return res
+
+    def fine_tune(self, cfg, log=None, cancel=None, run_stability: bool = True, target_force_rmse: float = 0.05) -> dict:
+        rec = self._round(create=False)
+        labeled = load_labeled(self.project.labeled_file)
+        train, valid = split_roles(labeled)
+        if not train:
+            raise SessionError("no labelled training structures yet")
+        before = self._metrics(self.committee_members(), valid) if valid and self.committee_members() else None
+        folder = self.project.round_dir(rec["n"])
+        files = export_for_training(labeled, folder / "training")
+        has_stress = all("REF_stress" in a.info for a in train)
+        z = sorted({int(z) for a in labeled for z in a.numbers})
+        out = self.tuner.run(cfg, files["train"], files["valid"], folder / "models", rec["n"], atomic_numbers=z,
+                             has_stress=has_stress, log=log, cancel=cancel)
+        after = self._metrics(out.members, valid) if valid else None
+        stability = None
+        if run_stability and valid:
+            try:
+                stability = self.backend.stability(out.members[0], valid[:3], log=log, cancel=cancel)
+            except Exception as exc:  # the test must never block the round
+                stability = [{"index": -1, "ok": False, "reason": f"stability test could not run: {exc}"}]
+        self.set_committee(out.members, origin="finetuned")
+        metrics = None
+        if before and after:
+            metrics = {"force_rmse_before": before["force_rmse"], "force_rmse_after": after["force_rmse"],
+                       "energy_centered_before": before["energy_rmse_per_atom_centered"], "energy_centered_after": after["energy_rmse_per_atom_centered"],
+                       "calibration_rho": before.get("calibration_rho"), "n_valid": after["n"]}
+        rec["finetune"] = {"config": out.config, "notes": out.notes, "models": out.models, "metrics": metrics, "stability": stability,
+                           "n_train": files["n_train"], "n_valid": files["n_valid"]}
+        rec["stage"] = "finetuned"
+        rec["done"] = bool(after and after["force_rmse"] <= target_force_rmse)
+        self.project.save()
+        return rec["finetune"]
+
+    def finish_round(self) -> None:
+        rec = self._round(create=False)
+        for al_id in rec.get("selected_ids", []) + rec.get("valid_ids", []):
+            if self.project.status_of(al_id) == ST_SELECTED:
+                self.project.set_status(al_id, ST_POOL)
+        rec["stage"] = "closed"
+        self.project.save()
+
+    # ---------------------------------------------------------------- guidance and report
+    def next_action(self) -> dict:
+        lang = self.lang
+        T = (lambda tr, en: tr if lang == "tr" else en)
+        c = self.counts()
+        rec = self.project.current()
+        if not self.pool():
+            return {"key": "add_pool", "text": T("Havuza yapı ekleyin (CIF, xyz veya MD kareleri).", "Add structures to the pool (CIF, xyz or MD frames).")}
+        if not self.committee_members():
+            return {"key": "set_committee", "text": T("Committee için en az iki model seçin.", "Choose at least two models for the committee.")}
+        stage = "new" if rec is None or rec["stage"] == "closed" else rec["stage"]
+        if stage == "new":
+            return {"key": "run_committee", "text": T("Committee'yi havuz üzerinde çalıştırın.", "Run the committee on the pool.")}
+        if stage == "committee":
+            return {"key": "select", "text": T("Seçimi yapın: eşikleri ve yapı sayısını onaylayın.", "Make the selection: confirm thresholds and number of structures.")}
+        if stage == "selected":
+            return {"key": "prepare", "text": T("DFT profilinizi girin ve CASTEP girdilerini hazırlayın.", "Enter your DFT profile and prepare the CASTEP inputs.")}
+        if stage == "inputs":
+            return {"key": "run_castep", "text": T("CASTEP'i çalıştırın (ADIMLAR.txt), sonra .castep dosyalarını yükleyin.", "Run CASTEP (see STEPS.txt), then load the .castep files.")}
+        if stage == "labeled":
+            return {"key": "finetune", "text": T("İnce ayarı çalıştırın.", "Run the fine-tuning.")}
+        if stage == "finetuned":
+            if rec.get("done"):
+                return {"key": "done", "text": T("Doğrulama hatası hedefe ulaştı: Bitti. Raporu hazırlayabilirsiniz.", "Validation error reached the target: done. You can write the report.")}
+            return {"key": "finish_round", "text": T("Turu bitirin ve yeni tura geçin.", "Close the round and start the next one.")}
+        return {"key": "unknown", "text": ""}
+
+    def report_facts(self) -> dict:
+        d = self.project.data
+        rounds = d["rounds"]
+        labeled = load_labeled(self.project.labeled_file)
+        train, valid = split_roles(labeled)
+        last_ft = next((r["finetune"] for r in reversed(rounds) if r.get("finetune")), None)
+        metrics = next((r["finetune"]["metrics"] for r in reversed(rounds) if r.get("finetune") and r["finetune"].get("metrics")), None)
+        lo = next((r["lo"] for r in reversed(rounds) if "lo" in r), 0.0)
+        hi = next((r["hi"] for r in reversed(rounds) if "hi" in r), 0.0)
+        return {"members": next((r.get("members") for r in reversed(rounds) if r.get("members")), []), "rounds": len(rounds),
+                "selected_total": sum(len(r.get("selected_ids", [])) for r in rounds), "labeled_total": len(labeled), "valid_total": len(valid),
+                "lo": lo, "hi": hi, "n_select": next((r.get("n_select") for r in reversed(rounds) if r.get("n_select")), None),
+                "profile": next((r["profile"] for r in reversed(rounds) if r.get("profile")), None),
+                "finetune": last_ft["config"] if last_ft else None, "metrics": metrics}
+
+    def write_report(self) -> list:
+        facts = self.report_facts()
+        tr, en = report_mod.methods_text(facts, "tr"), report_mod.methods_text(facts, "en")
+        return report_mod.write_report(self.project.root / "report", tr, en)

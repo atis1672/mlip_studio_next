@@ -386,7 +386,7 @@ UI_PAIRS: list[tuple[str, str]] = [
     ("MD / EOS / RDF / MSD Plots...", "MD / EOS / RDF / MSD grafikleri..."),
     ("Workbench Help...", "Çalışma alanı yardımı..."), ("About MLIP Studio Next", "MLIP Studio Next hakkında"),
     ("Workflow Results...", "İş akışı sonuçları..."),
-    ("Compute Setup...", "Hesap kurulumu..."), ("Model Catalogue...", "Model kataloğu..."),
+    ("Compute Setup...", "Hesap kurulumu..."), ("Model Catalogue...", "Model kataloğu..."), ("MLIP Active Learning Studio...", "MLIP Active Learning Studio..."),
     ("Compatibility Table...", "Uyumluluk tablosu..."), ("⚙ Compute Setup", "⚙ Hesap kurulumu"),
     # notebook tabs
     ("3D Visualization Workspace", "3B görselleştirme"), ("Comparison Workspace", "Karşılaştırma"),

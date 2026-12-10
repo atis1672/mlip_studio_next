@@ -1,5 +1,6 @@
-﻿; Inno Setup script for the MLIP Studio Next Windows installer.
-; Build:  iscc /DMyAppVersion=1.4.0 packaging\windows\MLIPStudioNext.iss   (after PyInstaller)
+﻿; Inno Setup script for the Windows installer of MLIP Studio Next and MLIP Active Learning Studio
+; (two programs, one folder, one shared set of model engines).
+; Build:  iscc /DMyAppVersion=<version> packaging\windows\MLIPStudioNext.iss   (after PyInstaller)
 ; Per-user install (no administrator rights). The model engines (PyTorch, MACE, ...) are
 ; installed afterwards by installer\install.ps1 from the last wizard page / Start menu.
 
@@ -8,6 +9,7 @@
   #define MyAppVersion "1.4.0"
 #endif
 #define MyAppExe "MLIP Studio Next.exe"
+#define MyAlExe "MLIP Active Learning Studio.exe"
 #define MyAppUrl "https://github.com/atis1672/mlip_studio_next"
 #define PS "powershell.exe"
 #define PSArgs "-NoProfile -ExecutionPolicy Bypass -File"
@@ -48,6 +50,10 @@ turkish.RemoveEngines=Model motorlarını kaldır
 english.RemoveEngines=Remove model engines
 turkish.Console=MLIP Studio Next (konsol)
 english.Console=MLIP Studio Next (console)
+turkish.AlConsole=MLIP Active Learning Studio (konsol)
+english.AlConsole=MLIP Active Learning Studio (console)
+turkish.AlDesktopIcon=Masaüstüne Active Learning Studio kısayolu ekle
+english.AlDesktopIcon=Create a desktop shortcut for Active Learning Studio
 turkish.DesktopIcon=Masaüstüne kısayol ekle
 english.DesktopIcon=Create a desktop shortcut
 turkish.RunEngines=Model motorlarını şimdi kur (yaklaşık 6-8 GB indirir, 15-45 dk)
@@ -55,6 +61,7 @@ english.RunEngines=Install the model engines now (downloads about 6-8 GB, 15-45 
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked
+Name: "aldesktopicon"; Description: "{cm:AlDesktopIcon}"; Flags: unchecked
 
 [Files]
 Source: "..\..\dist\MLIPStudioNext\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -67,10 +74,13 @@ Source: "..\..\INSTALL.md"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"
 Name: "{group}\{cm:Console}"; Filename: "{app}\MLIP Studio Next (console).exe"
+Name: "{group}\MLIP Active Learning Studio"; Filename: "{app}\{#MyAlExe}"
+Name: "{group}\{cm:AlConsole}"; Filename: "{app}\MLIP Active Learning Studio (console).exe"
 Name: "{group}\{cm:Engines}"; Filename: "{#PS}"; Parameters: "{#PSArgs} ""{app}\installer\install.ps1"" -SkipGui -NoShortcuts"; WorkingDir: "{app}"
 Name: "{group}\{cm:RemoveEngines}"; Filename: "{#PS}"; Parameters: "{#PSArgs} ""{app}\installer\uninstall.ps1"" -EnginesOnly"; WorkingDir: "{app}"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"; Tasks: desktopicon
+Name: "{autodesktop}\MLIP Active Learning Studio"; Filename: "{app}\{#MyAlExe}"; Tasks: aldesktopicon
 
 [Run]
 Filename: "{#PS}"; Parameters: "{#PSArgs} ""{app}\installer\install.ps1"" -SkipGui -NoShortcuts"; WorkingDir: "{app}"; Description: "{cm:RunEngines}"; Flags: postinstall skipifsilent

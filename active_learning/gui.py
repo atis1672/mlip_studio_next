@@ -1,0 +1,567 @@
+"""MLIP Active Learning Studio - Tkinter window.
+
+One screen, one question: "what do I do now?". The big button always runs the next step; the
+tabs show details. Long jobs run in a thread and report through a queue, so the window never
+freezes. All logic lives in engine.ALSession; this file only draws and calls it.
+"""
+from __future__ import annotations
+
+import queue
+import sys
+import tempfile
+import threading
+import traceback
+from pathlib import Path
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+from active_learning import demo
+from active_learning.backends import Cancelled, ModelBackend
+from active_learning.engine import ALSession, SessionError
+from active_learning.finetune import DemoFineTuner, FineTuneConfig, MaceFineTuner
+from active_learning.pool import load_structures, rattle_variants, strain_variants
+from active_learning.profile import DFTProfile
+from active_learning.project import ALProject, ProjectError
+from active_learning.selection import SelectionParams, suggest_thresholds
+import json
+
+TXT = {
+    "tr": {
+        "title": "MLIP Active Learning Studio", "new": "Yeni proje", "open": "Proje aç", "demo": "Örnekle dene (CASTEP gerekmez)",
+        "steps": ["Havuz", "Modeller", "Belirsizlik", "Seçim", "DFT", "İnce ayar", "Rapor"],
+        "now": "Şu an ne yapmalıyım?", "go": "Yap", "cancel": "İptal", "ready": "Hazır.",
+        "add_files": "Dosya ekle…", "add_var": "Titreştirilmiş/gerilmiş kopyalar ekle", "pool_info": "Havuz",
+        "committee": "Committee modelleri (en az 2)", "run_com": "Committee'yi çalıştır",
+        "n_select": "Seçilecek yapı sayısı", "n_valid": "Doğrulama yapısı sayısı", "select": "Seçimi yap",
+        "dft": "DFT profili", "prep": "CASTEP girdilerini hazırla", "load": "CASTEP çıktılarını yükle…",
+        "folder": "Klasörü aç", "tune": "İnce ayarı çalıştır", "finish": "Turu bitir", "report": "Rapor yaz",
+        "col": ("Yapı", "Durum", "Belirsizlik", "Neden"), "nofiles": "Önce bir proje açın veya oluşturun.",
+        "err": "Hata", "done": "Bitti.", "need_project": "Önce proje açın.", "project_name": "Proje adı",
+        "added": "{a} yapı eklendi, {d} kopya, {r} reddedildi.", "imp": "{ok} dosya yüklendi, {bad} reddedildi.",
+        "state": "Tur {n} · havuz {p} · seçili {s} · etiketli {l}",
+        "welcome": "Hoş geldiniz.\n\n1. İlk kez mi kullanıyorsunuz? Üstteki \"Örnekle dene\" düğmesine basın. CASTEP gerekmez; tüm döngüyü birkaç dakikada gösterir.\n2. Kendi çalışmanız için \"Yeni proje\": bir klasör seçin, sonra Havuz sekmesinden yapı dosyalarınızı (CIF, xyz, MD kareleri) ekleyin.\n3. Önceki çalışmanıza devam etmek için \"Proje aç\" ve proje klasörünü seçin.\n\nHer adımda \"Şu an ne yapmalıyım?\" kutusu bir sonraki işi söyler; \"Yap\" düğmesi onu çalıştırır.",
+        "m_copy": "Kopyala", "m_all": "Tümünü seç", "m_copyall": "Tümünü kopyala", "m_clear": "Temizle", "m_save": "Dosyaya kaydet…",
+        "copied": "Panoya kopyalandı.", "m_row": "Satırı kopyala", "m_rows": "Tüm tabloyu kopyala", "help": "Yardım", "help_missing": "Kılavuz dosyası (ACTIVE_LEARNING.md) bulunamadı. Çevrimiçi: ",
+    },
+    "en": {
+        "title": "MLIP Active Learning Studio", "new": "New project", "open": "Open project", "demo": "Try the example (no CASTEP needed)",
+        "steps": ["Pool", "Models", "Uncertainty", "Selection", "DFT", "Fine-tune", "Report"],
+        "now": "What should I do now?", "go": "Do it", "cancel": "Cancel", "ready": "Ready.",
+        "add_files": "Add files…", "add_var": "Add rattled/strained copies", "pool_info": "Pool",
+        "committee": "Committee models (at least 2)", "run_com": "Run committee",
+        "n_select": "Structures to select", "n_valid": "Validation structures", "select": "Make the selection",
+        "dft": "DFT profile", "prep": "Prepare CASTEP inputs", "load": "Load CASTEP outputs…",
+        "folder": "Open folder", "tune": "Run fine-tuning", "finish": "Close round", "report": "Write report",
+        "col": ("Structure", "Status", "Uncertainty", "Why"), "nofiles": "Open or create a project first.",
+        "err": "Error", "done": "Done.", "need_project": "Open a project first.", "project_name": "Project name",
+        "added": "{a} added, {d} duplicates, {r} rejected.", "imp": "{ok} files loaded, {bad} rejected.",
+        "state": "Round {n} · pool {p} · selected {s} · labelled {l}",
+        "welcome": "Welcome.\n\n1. First time? Press \"Try the example\" above. No CASTEP needed; it shows the whole loop in a few minutes.\n2. For your own work press \"New project\": choose a folder, then add your structure files (CIF, xyz, MD frames) on the Pool tab.\n3. To continue earlier work press \"Open project\" and choose the project folder.\n\nAt every step the \"What should I do now?\" box names the next job and \"Do it\" runs it.",
+        "m_copy": "Copy", "m_all": "Select all", "m_copyall": "Copy all", "m_clear": "Clear", "m_save": "Save to file…",
+        "copied": "Copied to clipboard.", "m_row": "Copy row", "m_rows": "Copy whole table", "help": "Help", "help_missing": "The guide file (ACTIVE_LEARNING.md) was not found. Online: ",
+    },
+}
+PRESETS = [("MACE-MP medium", {"label": "MACE-MP-medium", "family": "MACE_MP", "variant": "medium"}),
+           ("MACE-MP small", {"label": "MACE-MP-small", "family": "MACE_MP", "variant": "small"}),
+           ("SevenNet 7net-0", {"label": "SevenNet-7net-0", "family": "SevenNet", "variant": "7net-0"})]
+SETTINGS = Path.home() / ".mlip_active_learning.json"
+
+
+class App:
+    def __init__(self, root: tk.Tk):
+        self.root, self.lang = root, "tr"
+        self.session: ALSession | None = None
+        self.q: queue.Queue = queue.Queue()
+        self.cancel = threading.Event()
+        self.busy = False
+        self.demo_mode = False
+        root.title(TXT["tr"]["title"])
+        root.geometry("940x760"); root.minsize(640, 520)
+        self._build()
+        root.after(150, self._poll)
+        self._refresh()
+
+    def T(self, k):
+        return TXT[self.lang][k]
+
+    # ------------------------------------------------------------------ layout
+    def _build(self):
+        r = self.root
+        top = ttk.Frame(r, padding=6); top.pack(fill="x")
+        self.btn_new = ttk.Button(top, command=self.new_project); self.btn_new.pack(side="left")
+        self.btn_open = ttk.Button(top, command=self.open_project); self.btn_open.pack(side="left", padx=4)
+        self.btn_demo = ttk.Button(top, command=self.demo_project); self.btn_demo.pack(side="left")
+        self.btn_help = ttk.Button(top, command=self.open_help); self.btn_help.pack(side="left", padx=4)
+        self.lang_var = tk.StringVar(value="TR")
+        ttk.Combobox(top, textvariable=self.lang_var, values=["TR", "EN"], width=4, state="readonly").pack(side="right")
+        self.lang_var.trace_add("write", lambda *_: self._set_lang())
+        self.state_lbl = ttk.Label(r, padding=(8, 0)); self.state_lbl.pack(fill="x")
+        self.stepper = ttk.Frame(r, padding=6); self.stepper.pack(fill="x")
+        self.step_lbls = []
+        for _ in range(7):
+            l = tk.Label(self.stepper, padx=10, pady=4, relief="groove"); l.pack(side="left", padx=2); self.step_lbls.append(l)
+        box = ttk.LabelFrame(r, padding=8); box.pack(fill="x", padx=8, pady=4); self.now_box = box
+        self.now_lbl = ttk.Label(box, wraplength=900, font=("TkDefaultFont", 11, "bold")); self.now_lbl.pack(side="left", fill="x", expand=True)
+        box.bind("<Configure>", lambda e: self.now_lbl.config(wraplength=max(200, e.width - 260)))
+        self.go_btn = ttk.Button(box, command=self.do_next); self.go_btn.pack(side="right")
+        self.cancel_btn = ttk.Button(box, command=self.cancel.set); self.cancel_btn.pack(side="right", padx=6)
+        self.nb = ttk.Notebook(r); self.nb.pack(fill="both", expand=True, padx=8, pady=4)
+        self.tabs = [ttk.Frame(self.nb, padding=8) for _ in range(6)]
+        for t in self.tabs:
+            self.nb.add(t, text="")
+        self._tab_pool(self.tabs[0]); self._tab_models(self.tabs[1]); self._tab_select(self.tabs[2])
+        self._tab_dft(self.tabs[3]); self._tab_tune(self.tabs[4]); self._tab_log(self.tabs[5])
+        self.prog = ttk.Progressbar(r, mode="indeterminate"); self.prog.pack(fill="x", padx=8, pady=(0, 6))
+
+    def _tab_pool(self, f):
+        self.b_add = ttk.Button(f, command=self.add_files); self.b_add.pack(anchor="w")
+        self.b_var = ttk.Button(f, command=self.add_variants); self.b_var.pack(anchor="w", pady=4)
+        self.pool_lbl = ttk.Label(f); self.pool_lbl.pack(anchor="w", pady=6)
+        self.welcome_lbl = ttk.Label(f, wraplength=700, justify="left", padding=8); self.welcome_lbl.pack(anchor="w", pady=10)
+        f.bind("<Configure>", lambda e: self.welcome_lbl.config(wraplength=max(300, e.width - 40)))
+
+    def _tab_models(self, f):
+        self.l_com = ttk.Label(f); self.l_com.pack(anchor="w")
+        self.preset_vars = []
+        for name, _m in PRESETS:
+            v = tk.BooleanVar(value=name != "MACE-MP small"); self.preset_vars.append(v)
+            ttk.Checkbutton(f, text=name, variable=v).pack(anchor="w")
+        self.b_runcom = ttk.Button(f, command=self.run_committee); self.b_runcom.pack(anchor="w", pady=8)
+
+    def _tab_select(self, f):
+        row = ttk.Frame(f); row.pack(fill="x")
+        self.l_nsel = ttk.Label(row); self.l_nsel.pack(side="left")
+        self.nsel = tk.IntVar(value=10); ttk.Spinbox(row, from_=1, to=200, textvariable=self.nsel, width=5).pack(side="left", padx=6)
+        self.b_sel = ttk.Button(row, command=self.do_select); self.b_sel.pack(side="left", padx=6)
+        wrap = ttk.Frame(f); wrap.pack(fill="both", expand=True, pady=6)
+        self.tree = ttk.Treeview(wrap, show="headings", height=14, columns=("id", "st", "u", "why"))
+        for c, w, st in (("id", 80, False), ("st", 80, False), ("u", 80, False), ("why", 420, True)):
+            self.tree.column(c, width=w, anchor="w", stretch=st, minwidth=60)
+        ys = ttk.Scrollbar(wrap, orient="vertical", command=self.tree.yview)
+        xs = ttk.Scrollbar(wrap, orient="horizontal", command=self.tree.xview)
+        self.tree.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
+        ys.pack(side="right", fill="y"); xs.pack(side="bottom", fill="x")
+        self.tree.pack(side="left", fill="both", expand=True)
+        self.detail = tk.Text(f, height=3, wrap="word", relief="flat", background="#f4f4f4", font="TkDefaultFont")
+        self.detail.pack(fill="x")
+        self.detail.bind("<Key>", lambda e: None if (e.state & 0x4) else "break")
+        self.tree.bind("<<TreeviewSelect>>", self._show_detail)
+        self.tree.bind("<Button-3>", self._table_menu); self.tree.bind("<Button-2>", self._table_menu)
+        self.tree.bind("<Control-c>", lambda e: self._clip("\n".join("\t".join(str(v) for v in self.tree.item(i, "values")) for i in (self.tree.selection() or self.tree.get_children()))))
+
+    def _tab_dft(self, f):
+        self.dft_vars = {}
+        d = DFTProfile()
+        for key, val in (("xc_functional", d.xc_functional), ("cut_off_energy_ev", d.cut_off_energy_ev), ("kpoints_mp_spacing", d.kpoints_mp_spacing)):
+            row = ttk.Frame(f); row.pack(fill="x", pady=2)
+            ttk.Label(row, text=key, width=22).pack(side="left")
+            v = tk.StringVar(value=str(val)); self.dft_vars[key] = v; ttk.Entry(row, textvariable=v, width=12).pack(side="left")
+        self.spin_var = tk.BooleanVar(value=False); ttk.Checkbutton(f, text="spin_polarised", variable=self.spin_var).pack(anchor="w")
+        row = ttk.Frame(f); row.pack(fill="x", pady=4)
+        self.l_nval = ttk.Label(row); self.l_nval.pack(side="left")
+        self.nval = tk.IntVar(value=5); ttk.Spinbox(row, from_=0, to=50, textvariable=self.nval, width=5).pack(side="left", padx=6)
+        self.b_prep = ttk.Button(f, command=self.prepare); self.b_prep.pack(anchor="w", pady=4)
+        self.b_load = ttk.Button(f, command=self.load_castep); self.b_load.pack(anchor="w", pady=4)
+        self.b_folder = ttk.Button(f, command=self.open_folder); self.b_folder.pack(anchor="w")
+
+    def _tab_tune(self, f):
+        row = ttk.Frame(f); row.pack(fill="x")
+        ttk.Label(row, text="method").pack(side="left")
+        self.method = tk.StringVar(value="naive"); ttk.Combobox(row, textvariable=self.method, values=["naive", "replay", "lora"], width=8, state="readonly").pack(side="left", padx=6)
+        ttk.Label(row, text="epochs").pack(side="left")
+        self.epochs = tk.IntVar(value=40); ttk.Spinbox(row, from_=1, to=500, textvariable=self.epochs, width=5).pack(side="left", padx=6)
+        self.b_tune = ttk.Button(f, command=self.fine_tune); self.b_tune.pack(anchor="w", pady=6)
+        self.b_fin = ttk.Button(f, command=self.finish_round); self.b_fin.pack(anchor="w")
+        self.b_rep = ttk.Button(f, command=self.write_report); self.b_rep.pack(anchor="w", pady=6)
+        self.tune_lbl = ttk.Label(f, wraplength=600, justify="left"); self.tune_lbl.pack(anchor="w", pady=6)
+
+    def _tab_log(self, f):
+        bar = ttk.Frame(f); bar.pack(fill="x", pady=(0, 4))
+        self.b_logcopy = ttk.Button(bar, command=self.copy_log); self.b_logcopy.pack(side="left")
+        self.b_logclear = ttk.Button(bar, command=lambda: self.log.delete("1.0", "end")); self.b_logclear.pack(side="left", padx=4)
+        self.log = tk.Text(f, height=20, wrap="word", font="TkDefaultFont"); self.log.pack(fill="both", expand=True)
+        # read-only but selectable: Ctrl+A / Ctrl+C work, typing does not
+        def guard(e):
+            if e.state & 0x4 or e.keysym in ("Left", "Right", "Up", "Down", "Prior", "Next", "Home", "End"):
+                return None
+            return "break"
+        self.log.bind("<Key>", guard)
+        self.log.bind("<Control-a>", lambda e: (self.log.tag_add("sel", "1.0", "end-1c"), "break")[1])
+        self.log.bind("<Control-A>", lambda e: (self.log.tag_add("sel", "1.0", "end-1c"), "break")[1])
+        self.log.bind("<Button-3>", self._log_menu)
+        self.log.bind("<Button-2>", self._log_menu)       # macOS
+        self.log.bind("<Control-Button-1>", self._log_menu)
+
+    def _clip(self, text):
+        self.root.clipboard_clear(); self.root.clipboard_append(text); self.root.update_idletasks()
+
+    def copy_log(self):
+        self._clip(self.log.get("1.0", "end-1c")); self.state_lbl.config(text=self.T("copied"))
+
+    def _log_menu(self, event):
+        T = self.T
+        m = tk.Menu(self.root, tearoff=0)
+        has_sel = bool(self.log.tag_ranges("sel"))
+        m.add_command(label=T("m_copy"), state="normal" if has_sel else "disabled",
+                      command=lambda: self._clip(self.log.get("sel.first", "sel.last")))
+        m.add_command(label=T("m_all"), command=lambda: self.log.tag_add("sel", "1.0", "end-1c"))
+        m.add_command(label=T("m_copyall"), command=self.copy_log)
+        m.add_separator()
+        m.add_command(label=T("m_save"), command=self.save_log)
+        m.add_command(label=T("m_clear"), command=lambda: self.log.delete("1.0", "end"))
+        try:
+            m.tk_popup(event.x_root, event.y_root)
+        finally:
+            m.grab_release()
+        return "break"
+
+    def save_log(self):
+        path = filedialog.asksaveasfilename(defaultextension=".txt", initialfile="mlip_al_log.txt")
+        if path:
+            Path(path).write_text(self.log.get("1.0", "end-1c"), encoding="utf-8")
+
+    def _table_menu(self, event):
+        T = self.T
+        row = self.tree.identify_row(event.y)
+        if row:
+            self.tree.selection_set(row)
+        m = tk.Menu(self.root, tearoff=0)
+        m.add_command(label=T("m_row"), state="normal" if row else "disabled",
+                      command=lambda: self._clip("\t".join(str(v) for v in self.tree.item(row, "values"))))
+        m.add_command(label=T("m_rows"), command=lambda: self._clip("\n".join("\t".join(str(v) for v in self.tree.item(i, "values")) for i in self.tree.get_children())))
+        try:
+            m.tk_popup(event.x_root, event.y_root)
+        finally:
+            m.grab_release()
+
+    # ------------------------------------------------------------------ language / refresh
+    def open_help(self):
+        """User guide (ACTIVE_LEARNING.md, both languages) in a window whose text can be selected and copied."""
+        from core import platform_utils as pu
+        from core import version as ver
+        md = pu.read_resource_text("ACTIVE_LEARNING.md")
+        if "<!-- EN -->" in md:
+            head, en = md.split("<!-- EN -->", 1)
+            md = (head.split("<!-- TR -->", 1)[-1] if self.lang == "tr" else en).strip()
+        if not md:
+            md = self.T("help_missing") + ver.REPO_URL + "/blob/main/ACTIVE_LEARNING.md"
+        win = tk.Toplevel(self.root); win.title(self.T("title") + " — " + self.T("help")); win.geometry("760x640")
+        frm = ttk.Frame(win); frm.pack(fill="both", expand=True)
+        sb = ttk.Scrollbar(frm); sb.pack(side="right", fill="y")
+        txt = tk.Text(frm, wrap="word", padx=10, pady=8, yscrollcommand=sb.set); txt.pack(fill="both", expand=True); sb.config(command=txt.yview)
+        txt.insert("1.0", "\n".join(l.lstrip("#").lstrip() if l.startswith("#") else l for l in md.replace("**", "").replace("`", "").split("\n")))
+        txt.config(state="disabled")
+        def menu(e):
+            m = tk.Menu(win, tearoff=0)
+            m.add_command(label=self.T("m_copy"), command=lambda: self._clip(txt.get("sel.first", "sel.last")) if txt.tag_ranges("sel") else None)
+            m.add_command(label=self.T("m_all"), command=lambda: txt.tag_add("sel", "1.0", "end"))
+            m.tk_popup(e.x_root, e.y_root)
+        txt.bind("<Button-3>", menu)
+
+    def _set_lang(self):
+        self.lang = self.lang_var.get().lower()
+        if self.session:
+            self.session.lang = self.lang
+        self._refresh()
+
+    def _refresh(self):
+        T = self.T
+        self.root.title(T("title"))
+        for b, k in ((self.btn_new, "new"), (self.btn_open, "open"), (self.btn_demo, "demo"), (self.btn_help, "help"), (self.go_btn, "go"), (self.cancel_btn, "cancel"),
+                     (self.b_add, "add_files"), (self.b_var, "add_var"), (self.b_runcom, "run_com"), (self.b_sel, "select"), (self.b_prep, "prep"),
+                     (self.b_load, "load"), (self.b_logcopy, "m_copyall"), (self.b_logclear, "m_clear"), (self.b_folder, "folder"), (self.b_tune, "tune"), (self.b_fin, "finish"), (self.b_rep, "report")):
+            b.config(text=T(k))
+        self.now_box.config(text=T("now"))
+        self.l_com.config(text=T("committee")); self.l_nsel.config(text=T("n_select")); self.l_nval.config(text=T("n_valid"))
+        for i, name in enumerate(("Pool", "Models", "Selection", "DFT", "Fine-tune", "Log")):
+            self.nb.tab(i, text=[T("steps")[0], T("steps")[1], T("steps")[3], "DFT", T("steps")[5], "Log"][i])
+        for l, s in zip(self.step_lbls, T("steps")):
+            l.config(text=s)
+        for c, name in zip(("id", "st", "u", "why"), T("col")):
+            self.tree.heading(c, text=name)
+        s = self.session
+        self.welcome_lbl.config(text="" if s else T("welcome"))
+        if not s:
+            self.state_lbl.config(text=T("nofiles")); self.now_lbl.config(text=T("nofiles")); self._mark(-1); return
+        c = s.counts(); rec = s.project.current()
+        self.state_lbl.config(text=T("state").format(n=s.project.data["current_round"], p=c.get("pool", 0), s=c.get("selected", 0), l=c.get("labeled", 0)))
+        na = s.next_action()
+        self.now_lbl.config(text=na["text"])
+        self._mark({"add_pool": 0, "set_committee": 1, "run_committee": 2, "select": 3, "prepare": 4, "run_castep": 4, "finetune": 5, "finish_round": 5, "done": 6}.get(na["key"], 0))
+        self.pool_lbl.config(text=f"{T('pool_info')}: {len(s.pool())}")
+        busy = "disabled" if self.busy else "normal"
+        self.go_btn.config(state=busy)
+
+    def _mark(self, idx):
+        for k, l in enumerate(self.step_lbls):
+            l.config(bg="#2d7ff9" if k == idx else ("#cfe3cf" if 0 <= idx and k < idx else "#eeeeee"), fg="white" if k == idx else "black")
+
+    # ------------------------------------------------------------------ threads
+    def run_bg(self, fn, done=None):
+        if self.busy:
+            return
+        self.busy = True; self.cancel.clear(); self.prog.start(12); self._refresh()
+
+        def work():
+            try:
+                res = fn()
+                self.q.put(("ok", res, done))
+            except Cancelled:
+                self.q.put(("msg", "cancelled", None))
+            except Exception as exc:  # shown to the user, details in the log
+                self.q.put(("err", f"{exc}", traceback.format_exc()))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _poll(self):
+        try:
+            while True:
+                kind, a, b = self.q.get_nowait()
+                if kind == "log":
+                    self.log.insert("end", a + "\n"); self.log.see("end")
+                elif kind == "ok":
+                    self._finish(); b and b(a)
+                elif kind == "err":
+                    self._finish(); self.log.insert("end", (b or "") + "\n")
+                    messagebox.showerror(self.T("err"), a)
+                elif kind == "msg":
+                    self._finish(); self.log.insert("end", a + "\n")
+        except queue.Empty:
+            pass
+        self.root.after(150, self._poll)
+
+    def _finish(self):
+        self.busy = False; self.prog.stop(); self._refresh()
+
+    def logf(self, line):
+        self.q.put(("log", str(line), None))
+
+    # ------------------------------------------------------------------ projects
+    def _attach(self, project, demo_mode=False):
+        self.demo_mode = demo_mode
+        if demo_mode:
+            backend, tuner = ModelBackend(python_override=sys.executable), DemoFineTuner()
+        else:
+            backend, tuner = ModelBackend(), MaceFineTuner()
+        self.session = ALSession(project, backend, tuner, lang=self.lang)
+        self._refresh()
+
+    def new_project(self):
+        folder = filedialog.askdirectory(title=self.T("new"))
+        if not folder:
+            return
+        name = Path(folder).name
+        try:
+            self._attach(ALProject.create(Path(folder) / "MLIP_AL_project", name))
+        except ProjectError as exc:
+            messagebox.showerror(self.T("err"), str(exc))
+
+    def open_project(self):
+        folder = filedialog.askdirectory(title=self.T("open"))
+        if not folder:
+            return
+        try:
+            pj = ALProject.open(folder)
+            self._attach(pj, demo_mode=bool(pj.data.get("demo")))
+        except ProjectError as exc:
+            messagebox.showerror(self.T("err"), str(exc))
+
+    def demo_project(self):
+        root = Path(tempfile.mkdtemp(prefix="mlip_al_demo_")) / "demo"
+        pj = ALProject.create(root, "demo")
+        pj.data["demo"] = True
+        pj.save()
+        self._attach(pj, demo_mode=True)
+        self.session.add_structures(demo.make_pool(24))
+        self.session.set_committee(demo.members_for_round(1))
+        self.logf(f"demo project: {root}")
+        self._refresh()
+
+    def _need(self) -> bool:
+        if not self.session:
+            messagebox.showinfo(self.T("title"), self.T("need_project")); return False
+        return True
+
+    # ------------------------------------------------------------------ actions
+    def add_files(self):
+        if not self._need():
+            return
+        paths = filedialog.askopenfilenames(title=self.T("add_files"))
+        if not paths:
+            return
+
+        def work():
+            frames = []
+            for p in paths:
+                frames += load_structures(p)
+            return self.session.add_structures(frames)
+        self.run_bg(work, lambda r: self.logf(self.T("added").format(a=len(r["added"]), d=r["duplicates"], r=len(r["rejected"]))))
+
+    def add_variants(self):
+        if not self._need() or not self.session.pool():
+            return
+        base = self.session.pool()[:5]
+
+        def work():
+            out = []
+            for a in base:
+                out += rattle_variants(a, 3, seed=1) + strain_variants(a, 2, seed=2)
+            return self.session.add_structures(out)
+        self.run_bg(work, lambda r: self.logf(self.T("added").format(a=len(r["added"]), d=r["duplicates"], r=len(r["rejected"]))))
+
+    def run_committee(self):
+        if not self._need():
+            return
+        if not self.demo_mode:
+            members = [m for (n, m), v in zip(PRESETS, self.preset_vars) if v.get()]
+            if len(members) < 2:
+                messagebox.showinfo(self.T("title"), self.T("committee")); return
+            self.session.set_committee(members)
+        self.run_bg(lambda: self.session.run_committee(log=self.logf, cancel=self.cancel), lambda r: self.logf(self.T("done")))
+
+    def do_select(self):
+        if not self._need():
+            return
+        try:
+            rec = self.session.project.current()
+            com = json.loads((self.session.project.round_dir(rec["n"]) / "committee.json").read_text(encoding="utf-8"))
+            lo, hi = suggest_thresholds(com["uncertainty"])
+        except Exception:
+            messagebox.showinfo(self.T("title"), self.session.next_action()["text"]); return
+        params = SelectionParams(n_select=int(self.nsel.get()), lo=lo, hi=hi)
+        self.run_bg(lambda: self.session.select(params), self._show_selection)
+
+    def _show_detail(self, _event=None):
+        sel = self.tree.selection()
+        text = self.tree.item(sel[0], "values")[3] if sel else ""
+        self.detail.delete("1.0", "end"); self.detail.insert("1.0", str(text))
+
+    def _show_selection(self, out):
+        self.tree.delete(*self.tree.get_children())
+        key = "explain_tr" if self.lang == "tr" else "explain_en"
+        for r in sorted(out["rows"], key=lambda r: (0, r["rank"]) if r["status"] == "selected" else (1, -r["uncertainty"])):
+            self.tree.insert("", "end", values=(r["id"], r["status"], f"{r['uncertainty']:.3f}", r[key]))
+        self.nb.select(self.tabs[2])
+
+    def _profile(self) -> DFTProfile:
+        p = DFTProfile()
+        p.xc_functional = self.dft_vars["xc_functional"].get().strip()
+        p.cut_off_energy_ev = float(self.dft_vars["cut_off_energy_ev"].get().replace(",", "."))
+        p.kpoints_mp_spacing = float(self.dft_vars["kpoints_mp_spacing"].get().replace(",", "."))
+        p.spin_polarised = bool(self.spin_var.get())
+        return p
+
+    def prepare(self):
+        if not self._need():
+            return
+        try:
+            prof = self._profile()
+        except ValueError:
+            messagebox.showerror(self.T("err"), "DFT profile: number expected"); return
+        self.run_bg(lambda: self.session.prepare_castep(prof, n_valid=int(self.nval.get())), self._after_prepare)
+
+    def _after_prepare(self, r):
+        self.logf(f"CASTEP: {r['folder']}")
+        self.open_folder()
+
+    def open_folder(self):
+        if not self._need():
+            return
+        rec = self.session.project.current()
+        if not rec:
+            return
+        folder = self.session.project.round_dir(rec["n"]) / "castep"
+        import os, subprocess
+        try:
+            if sys.platform.startswith("win"):
+                os.startfile(str(folder))  # type: ignore[attr-defined]
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", str(folder)])
+            else:
+                subprocess.Popen(["xdg-open", str(folder)])
+        except Exception:
+            messagebox.showinfo(self.T("title"), str(folder))
+
+    def load_castep(self):
+        if not self._need():
+            return
+        paths = ()
+        if not self.demo_mode:
+            paths = filedialog.askopenfilenames(title=self.T("load"), filetypes=[("CASTEP", "*.castep")])
+            if not paths:
+                return
+
+        def work():
+            if self.demo_mode:      # the example has no CASTEP: write the files a real run would produce
+                rec = self.session.project.current()
+                root = self.session.project.round_dir(rec["n"]) / "castep"
+                by_id = self.session.pool_by_id()
+                for al_id in rec.get("castep_ids", []):
+                    if not (root / al_id / f"{al_id}.castep").exists():
+                        demo.write_fake_castep(by_id[al_id], root / al_id, al_id)
+                self.logf("demo: simulated .castep files written")
+            res = self.session.import_castep(paths or None)
+            for r in res:
+                if not r.ok:
+                    self.logf(f"REJECTED {r.seed}: " + "; ".join(r.reasons))
+                for w in r.warnings:
+                    self.logf(f"warning {r.seed}: {w}")
+            return res
+        self.run_bg(work, lambda res: self.logf(self.T("imp").format(ok=sum(r.ok for r in res), bad=sum(not r.ok for r in res))))
+
+    def fine_tune(self):
+        if not self._need():
+            return
+        cfg = FineTuneConfig(method=self.method.get(), max_epochs=int(self.epochs.get()))
+        self.run_bg(lambda: self.session.fine_tune(cfg, log=self.logf, cancel=self.cancel), self._show_tune)
+
+    def _show_tune(self, ft):
+        tr = self.lang == "tr"
+        m = ft.get("metrics") or {}
+        lines = []
+        if m:
+            lines.append((f"Kuvvet RMSE (doğrulama kümesi, {m['n_valid']} yapı): " if tr else f"Force RMSE (validation set, {m['n_valid']} structures): ")
+                          + f"{m['force_rmse_before']:.3f} -> {m['force_rmse_after']:.3f} eV/A")
+            if m.get("calibration_rho") is not None:
+                lines.append((f"Kalibrasyon (Spearman): {m['calibration_rho']:.2f}  (komite belirsizliği gerçek hatayı ne kadar izliyor; 1 = çok iyi)"
+                              if tr else f"Calibration (Spearman): {m['calibration_rho']:.2f}  (how well committee spread follows the real error; 1 = very good)"))
+            if m["n_valid"] < 10:
+                lines.append("UYARI: doğrulama kümesi küçük (<10 yapı); bu sayılar yön gösterir, kesin sonuç değildir."
+                             if tr else "WARNING: the validation set is small (<10 structures); these numbers are indicative, not conclusive.")
+        for s in ft.get("stability") or []:
+            k = s.get("index", -1) + 1
+            if s.get("ok"):
+                lines.append((f"Kararlılık testi (kısa MD, 300 K), doğrulama yapısı {k}: OK" if tr else f"Stability test (short MD, 300 K), validation structure {k}: OK"))
+            else:
+                lines.append((f"Kararlılık testi, yapı {k}: BAŞARISIZ - {s.get('reason', '')}" if tr else f"Stability test, structure {k}: FAILED - {s.get('reason', '')}"))
+        for n in ft.get("notes", []):
+            lines.append(n)
+        self.tune_lbl.config(text="\n".join(lines))
+        self.nb.select(self.tabs[4])
+
+    def finish_round(self):
+        if self._need():
+            self.session.finish_round(); self._refresh()
+
+    def write_report(self):
+        if not self._need():
+            return
+        files = self.session.write_report()
+        messagebox.showinfo(self.T("title"), "\n".join(str(f) for f in files))
+
+    def do_next(self):
+        if not self._need():
+            return
+        k = self.session.next_action()["key"]
+        {"add_pool": self.add_files, "set_committee": lambda: self.nb.select(self.tabs[1]), "run_committee": self.run_committee,
+         "select": self.do_select, "prepare": self.prepare, "run_castep": self.load_castep, "finetune": self.fine_tune,
+         "finish_round": self.finish_round, "done": self.write_report}.get(k, lambda: None)()
+
+
+def main() -> None:
+    root = tk.Tk()
+    App(root)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

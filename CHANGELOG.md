@@ -1,5 +1,20 @@
 # Değişiklikler / Changelog
 
+## 1.5.0 (hazırlık; henüz yayımlanmadı / in preparation, not released)
+
+### MLIP Active Learning Studio (yeni program / new program)
+- **Aktif öğrenme döngüsü:** havuz → komite belirsizliği → belirsizlik ve çeşitliliğe göre seçim (her satırda "neden") → CASTEP girdileri → Materials Studio'da yapılan hesabın `.castep` çıktısı → etiketli veri → MACE ince ayarı (naive, replay, LoRA; üç tohumlu komite) → yeni tur. / *Active-learning loop: pool, committee uncertainty, selection with a reason per row, CASTEP inputs, `.castep` output from Materials Studio, labelled data, MACE fine-tuning (naive, replay, LoRA; three-seed committee), next round.*
+- **Gerçek Materials Studio 2017 çıktıları** için kendi `.castep` ayrıştırıcısı: serbest enerji, kuvvetler, gerilme tensörü; yeniden yönlendirilmiş hücrede kuvvet ve gerilme geri döndürülür; atomlar tür ve kesirli koordinatla eşlenir. DFT profili (PBE, 571,4 eV, 0,04 1/Å) içe aktarırken dosyayla karşılaştırılır. / *Own `.castep` reader for real Materials Studio 2017 output; forces and stress are rotated back for re-oriented cells; atoms matched by species and fractional position; DFT profile checked against each file.*
+- **Doğrulama yapıları** (eğitimde kullanılmaz), önce/sonra kuvvet RMSE, kalibrasyon (Spearman) ve kısa MD kararlılık testi. / *Held-out validation structures, before/after force RMSE, calibration and a short MD stability test.*
+- **Yöntem metni taslağı** (TR/EN, gerçek sayılarla, CASTEP / ASE / MACE kaynakları); cilalanan metinde sayı değişirse uyarı. / *Methods-text draft with real numbers and references.*
+- **"Örnekle dene":** CASTEP olmadan tüm döngü; aynı örnek otomatik test olarak çalışır. / *"Try the example" runs the whole loop without CASTEP and doubles as the end-to-end test.*
+- Arayüz: adım şeridi, "Şu an ne yapmalıyım?" kutusu, yarım ekranda kullanılabilir pencere, log ve tablolarda sağ tık / kopyala, **Yardım** düğmesi (`ACTIVE_LEARNING.md`). / *Window: step strip, guidance box, usable at half-screen width, right-click copy in log and tables, Help button.*
+- Belirsizlik eşik önerisi artık güçlü (MAD tabanlı): küçük havuzda bozuk bir yapı üst eşiği şişirmez. / *Suggested uncertainty thresholds are robust (MAD-based): a broken structure no longer inflates the upper threshold in a small pool.*
+
+### Paketleme ve hat / Packaging and pipeline
+- **Tek kurulum, iki program:** PyInstaller tek klasörde iki çalıştırılabilir dosya üretir (`MLIP Studio Next.exe`, `MLIP Active Learning Studio.exe`); Inno Setup iki Başlat menüsü girişi ve isteğe bağlı iki masaüstü kısayolu ekler; model motorları ortaktır. MLIP Studio Next'te *Araçlar > MLIP Active Learning Studio...* ikinci programı açar. / *One installation, two programs: PyInstaller builds both executables into one folder, Inno Setup adds both shortcuts, model environments are shared; MLIP Studio Next opens the second program from its Tools menu.*
+- **GitHub Actions:** Aktif öğrenme testleri, işçi uçtan uca testi ve pencere testi (Linux, xvfb) sürüm hattına eklendi. / *CI runs the Active Learning tests, the worker end-to-end test and the window test (Linux, xvfb).*
+
 ## 1.4.0 (önerilen sürüm, 2026-12-05)
 
 ### Yayın hazırlığı (kullanıcıya hazır paket)

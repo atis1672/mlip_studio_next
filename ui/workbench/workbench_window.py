@@ -333,6 +333,8 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Compute Setup...", command=lambda: self.compute_panel.open_setup_window())
         m_tools.add_command(label="Model Catalogue...", command=lambda: self.compute_panel.open_catalog())
         m_tools.add_command(label="Compatibility Table...", command=lambda: self.compute_panel.open_matrix())
+        m_tools.add_separator()
+        m_tools.add_command(label="MLIP Active Learning Studio...", command=self.open_active_learning_program)
 
         # Language: the variable's trace applies the change (no command, to avoid doing it twice).
         m_lang = tk.Menu(menubar, tearoff=0)
@@ -2011,6 +2013,14 @@ class MaterialsWorkbenchApp:
     def open_plots_window(self, kind: str = "EOS") -> None:
         self.center_tabs.select(self.comp_workspace)
         self.status_var.set(f"Switched to Comparison & Plots Workspace ({kind})")
+
+    def open_active_learning_program(self) -> None:
+        """Starts MLIP Active Learning Studio (separate program, same installation and model environments)."""
+        from core.platform_utils import open_active_learning
+        try:
+            open_active_learning()
+        except Exception as exc:
+            messagebox.showerror("MLIP Active Learning Studio", f"{exc}", parent=self.root)
 
     def open_help_window(self, tab: str | None = None, check_updates: bool = False) -> None:
         """Help window: guide, physics & maths, installation, FAQ, licences, about / updates."""

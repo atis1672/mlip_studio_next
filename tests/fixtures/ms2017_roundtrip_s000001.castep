@@ -1,0 +1,593 @@
+ Job started on host DELLS
+ at Wed Dec  9 01:31:10 2026
+
+ +-------------------------------------------------+
+ |                                                 |
+ |      CCC   AA    SSS  TTTTT  EEEEE  PPPP        |
+ |     C     A  A  S       T    E      P   P       |
+ |     C     AAAA   SS     T    EEE    PPPP        |
+ |     C     A  A     S    T    E      P           |
+ |      CCC  A  A  SSS     T    EEEEE  P           |
+ |                                                 |
+ +-------------------------------------------------+
+ |                                                 |
+ | Materials Studio CASTEP version 2017            |
+ | Ab Initio Total Energy Program                  |
+ |                                                 |
+ | Authors:                                        |
+ | M. Segall, M. Probert, C. Pickard, P. Hasnip,   |
+ | S. Clark, K. Refson, J. R. Yates, M. Payne      |
+ |                                                 |
+ | Contributors:                                   |
+ | P. Lindan, P. Haynes, J. White, V. Milman,      |
+ | N. Govind, M. Gibson, P. Tulip, V. Cocula,      |
+ | B. Montanari, D. Quigley, M. Glover,            |
+ | L. Bernasconi, A. Perlov, M. Plummer,           |
+ | E. McNellis, J. Meyer, J. Gale, D. Jochym       |
+ | J. Aarons, B. Walker, R. Gillen, D. Jones       |
+ | T. Green, I. J. Bush, C. J. Armstrong,          |
+ | E. J. Higgins, E. L. Brown, M. S. McFly         |
+ |                                                 |
+ | Copyright (c) 2000 - 2016                       |
+ |                                                 |
+ | Please cite                                     |
+ |                                                 |
+ |     "First principles methods using CASTEP"     |
+ |                                                 |
+ |         Zeitschrift fuer Kristallographie       |
+ |           220(5-6) pp. 567-570 (2005)           |
+ |                                                 |
+ | S. J. Clark, M. D. Segall, C. J. Pickard,       |
+ | P. J. Hasnip, M. J. Probert, K. Refson,         |
+ | M. C. Payne                                     |
+ |                                                 |
+ |       in all publications arising from          |
+ |              your use of CASTEP                 |
+ |                                                 |
+ +-------------------------------------------------+
+ 
+ 
+ This version was compiled for x86_64-windows-msvc2008 on May 05 2016
+ Intel(R) Math Kernel Library Version 11.1.2 
+ Fundamental constants values: CODATA 2010
+ 
+License checkout of MS_castep successful
+ 
+ 
+ Atomic calculation performed for O: 1s2 2s2 2p4
+ 
+ Converged in 61 iterations to an ae energy of -2040.902 eV
+ 
+ Identity difference: 4.10E-04
+ 
+   ============================================================                
+   | Pseudopotential Report - Date of generation  9-12-2026   |                
+   ------------------------------------------------------------                
+   | Element: O Ionic charge:  6.00 Level of theory: PBE      |                
+   | Atomic Solver: Koelling-Harmon                           |                
+   |                                                          |                
+   |               Reference Electronic Structure             |                
+   |         Orbital         Occupation         Energy        |                
+   |            2s              2.000           -0.881        |                
+   |            2p              4.000           -0.332        |                
+   |                                                          |                
+   |                 Pseudopotential Definition               |                
+   |        Beta     l      e      Rc     scheme   norm       |                
+   |          1      0   -0.881   1.100     qc      0         |                
+   |          2      0    0.250   1.100     qc      0         |                
+   |          3      1   -0.332   1.100     qc      0         |                
+   |          4      1    0.250   1.100     qc      0         |                
+   |         loc     2    0.000   1.100     pn      0         |                
+   |                                                          |                
+   | Augmentation charge Rinner = 0.769                       |                
+   | Partial core correction Rc = 0.769                       |                
+   ------------------------------------------------------------                
+   | "2|1.1|14|18|21|20UU:21UU(qc=7)[]"                       |                
+   ------------------------------------------------------------                
+   |      Author: Chris J. Pickard, Cambridge University      |                
+   ============================================================                
+ 
+ Doing a self consistent calculation for the test configuration
+ 
+ Atomic calculation performed for O: 1s2 2s2 2p4
+ 
+ Converged in 61 iterations to an ae energy of -2040.902 eV
+ 
+ ---------------------------------------
+ AE eigenvalue nl 10 =      -18.91475256
+ AE eigenvalue nl 20 =       -0.88057101
+ AE eigenvalue nl 21 =       -0.33186952
+ ---------------------------------------
+ PS eigenvalue nl 20 =       -0.88059206
+ PS eigenvalue nl 21 =       -0.33182157
+ ---------------------------------------
+ Maximum eigenvalue error:   4.80E-05
+ 
+ Derived cutoff energies: C=  14 M=  17 F=  20 E=  22
+ 
+ 
+ ***************************************
+ 
+ Atomic calculation performed for Ti: 1s2 2s2 2p6 3s2 3p6 3d2 4s2
+ 
+ Converged in 79 iterations to an ae energy of -23226.658 eV
+ 
+ Identity difference: 7.37E-03
+ 
+   ============================================================                
+   | Pseudopotential Report - Date of generation  9-12-2026   |                
+   ------------------------------------------------------------                
+   | Element: Ti Ionic charge: 12.00 Level of theory: PBE     |                
+   | Atomic Solver: Koelling-Harmon                           |                
+   |                                                          |                
+   |               Reference Electronic Structure             |                
+   |         Orbital         Occupation         Energy        |                
+   |            3s              2.000           -2.302        |                
+   |            3p              6.000           -1.428        |                
+   |            4s              2.000           -0.164        |                
+   |            3d              2.000           -0.157        |                
+   |                                                          |                
+   |                 Pseudopotential Definition               |                
+   |        Beta     l      e      Rc     scheme   norm       |                
+   |          1      0   -2.302   1.793     qc      0         |                
+   |          2      0   -0.164   1.793     qc      0         |                
+   |          3      0    0.250   1.793     qc      0         |                
+   |          4      1   -1.428   1.793     qc      0         |                
+   |          5      1    0.250   1.793     qc      0         |                
+   |          6      2   -0.157   1.793     qc      0         |                
+   |          7      2    0.250   1.793     qc      0         |                
+   |         loc     3    0.000   1.793     pn      0         |                
+   |                                                          |                
+   | Augmentation charge Rinner = 1.263                       |                
+   | Partial core correction Rc = 1.263                       |                
+   ------------------------------------------------------------                
+   | "3|1.8|10|12|14|30U:40UU:31UU:32UU(qc=5.5)[]"            |                
+   ------------------------------------------------------------                
+   |      Author: Chris J. Pickard, Cambridge University      |                
+   ============================================================                
+ 
+ Doing a self consistent calculation for the test configuration
+ 
+ Atomic calculation performed for Ti: 1s2 2s2 2p6 3s2 3p6 3d2 4s2
+ 
+ Converged in 79 iterations to an ae energy of -23226.658 eV
+ 
+ ---------------------------------------
+ AE eigenvalue nl 10 =     -178.92794418
+ AE eigenvalue nl 20 =      -19.73204424
+ AE eigenvalue nl 21 =      -16.32622453
+ AE eigenvalue nl 30 =       -2.30173789
+ AE eigenvalue nl 31 =       -1.42811001
+ AE eigenvalue nl 32 =       -0.15651121
+ AE eigenvalue nl 40 =       -0.16415844
+ ---------------------------------------
+ PS eigenvalue nl 30 =       -2.30160647
+ PS eigenvalue nl 31 =       -1.42799454
+ PS eigenvalue nl 32 =       -0.15643340
+ PS eigenvalue nl 40 =       -0.16414548
+ ---------------------------------------
+ Maximum eigenvalue error:   1.31E-04
+ 
+ Derived cutoff energies: C=   9 M=  12 F=  12 E=  14
+ 
+ 
+ ***************************************
+ 
+ Pseudo atomic calculation performed for O 2s2 2p4
+ 
+ Converged in 24 iterations to a total energy of -432.6196 eV
+ 
+ 
+ Pseudo atomic calculation performed for Ti 3s2 3p6 3d2 4s2
+ 
+ Converged in 34 iterations to a total energy of -1586.9818 eV
+ 
+ Calculation not parallelised.
+
+ ************************************ Title ************************************
+ CASTEP calculation from Materials Studio
+
+ ***************************** General Parameters ******************************
+  
+ output verbosity                               : normal  (1)
+ write checkpoint data to                       : s000001.check
+ type of calculation                            : single point energy
+ stress calculation                             : on
+ density difference calculation                 : off
+ electron localisation func (ELF) calculation   : off
+ Hirshfeld analysis                             : on
+ unlimited duration calculation
+ timing information                             : on
+ memory usage estimate                          : on
+ write final potential to formatted file        : off
+ write final density to formatted file          : off
+ write BibTeX reference list                    : on
+ write OTFG pseudopotential files               : on
+ checkpoint writing                             : both castep_bin and check files
+  
+ output         length unit                     : A
+ output           mass unit                     : amu
+ output           time unit                     : ps
+ output         charge unit                     : e
+ output           spin unit                     : hbar/2
+ output         energy unit                     : eV
+ output          force unit                     : eV/A
+ output       velocity unit                     : A/ps
+ output       pressure unit                     : GPa
+ output     inv_length unit                     : 1/A
+ output      frequency unit                     : cm-1
+ output force constant unit                     : eV/A**2
+ output         volume unit                     : A**3
+ output   IR intensity unit                     : (D/A)**2/amu
+ output         dipole unit                     : D
+ output         efield unit                     : eV/A/e
+ output        entropy unit                     : J/mol/K
+  
+ wavefunctions paging                           : none
+ random number generator seed                   : randomised (13124127)
+ data distribution                              : optimal for this architecture
+ optimization strategy                          : balance speed and memory
+
+ *********************** Exchange-Correlation Parameters ***********************
+  
+ using functional                               : Perdew Burke Ernzerhof
+ relativistic treatment                         : Koelling-Harmon
+ DFT+D: Semi-empirical dispersion correction    : off
+
+ ************************* Pseudopotential Parameters **************************
+  
+ pseudopotential representation                 : reciprocal space
+ <beta|phi> representation                      : reciprocal space
+ spin-orbit coupling                            : off
+
+ **************************** Basis Set Parameters *****************************
+  
+ plane wave basis set cut-off                   :   571.4000   eV
+ size of standard grid                          :     1.7500
+ size of   fine   grid                          :     2.1000
+ size of   fine   gmax                          :    25.7175   1/A
+ largest prime factor in FFT                    :          5
+ finite basis set correction                    : automatic
+ number of sample energies                      :          3
+           sample  spacing                      :     5.0000   eV
+
+ **************************** Electronic Parameters ****************************
+  
+ number of  electrons                           :  96.00    
+ net charge of system                           :  0.000    
+ treating system as non-spin-polarized
+ number of bands                                :         58
+
+ ********************* Electronic Minimization Parameters **********************
+  
+ Method: Treating system as metallic with density mixing treatment of electrons,
+         and number of  SD  steps               :          1
+         and number of  CG  steps               :          4
+  
+ total energy / atom convergence tol.           : 0.1000E-05   eV
+ eigen-energy convergence tolerance             : 0.2069E-06   eV
+ max force / atom convergence tol.              : ignored
+ convergence tolerance window                   :          3   cycles
+ max. number of SCF cycles                      :        100
+ number of fixed-spin iterations                :         10
+ smearing scheme                                : Gaussian
+ smearing width                                 : 0.1000       eV
+ Fermi energy convergence tolerance             : 0.2721E-13   eV
+ periodic dipole correction                     : NONE
+
+ ************************** Density Mixing Parameters **************************
+  
+ density-mixing scheme                          : Pulay
+ max. length of mixing history                  :         20
+ charge density mixing amplitude                : 0.5000    
+ cut-off energy for mixing                      :  571.4       eV
+ charge density mixing g-vector                 :  1.500       1/A
+
+ *********************** Population Analysis Parameters ************************
+  
+ Population analysis with cutoff                :  3.000       A
+
+ *******************************************************************************
+  
+ 
+                           -------------------------------
+                                      Unit Cell
+                           -------------------------------
+        Real Lattice(A)                      Reciprocal Lattice(1/A)
+   3.7845000   0.0000000   0.0000000        1.6602419   0.0000000   0.0000000
+   0.0000000   3.7845000   0.0000000        0.0000000   1.6602419   0.0000000
+   0.0000000   0.0000000   9.5143000        0.0000000   0.0000000   0.6603939
+ 
+                       Lattice parameters(A)       Cell Angles
+                    a =    3.784500          alpha =   90.000000
+                    b =    3.784500          beta  =   90.000000
+                    c =    9.514300          gamma =   90.000000
+ 
+                       Current cell volume =  136.267993       A**3
+ 
+                           -------------------------------
+                                     Cell Contents
+                           -------------------------------
+                         Total number of ions in cell =   12
+                      Total number of species in cell =    2
+                        Max number of any one species =    8
+ 
+            xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+            x  Element    Atom        Fractional coordinates of atoms  x
+            x            Number           u          v          w      x
+            x----------------------------------------------------------x
+            x  O            1         0.023631   0.005767   0.208607   x 
+            x  O            2         0.475380   0.496335   0.706236   x 
+            x  O            3         0.998907   0.491716   0.457870   x 
+            x  O            4         0.493695   0.982642   0.962749   x 
+            x  O            5         0.511644   0.022587   0.542163   x 
+            x  O            6         0.994653   0.492795   0.033773   x 
+            x  O            7         0.512979   0.485453   0.285672   x 
+            x  O            8         0.997283   0.019635   0.793144   x 
+            x  Ti           1         0.986474   0.990580   0.003286   x 
+            x  Ti           2         0.497879   0.489842   0.498791   x 
+            x  Ti           3         0.009844   0.526108   0.243462   x 
+            x  Ti           4         0.491724   0.989381   0.737287   x 
+            xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+ 
+ 
+                         No user defined ionic velocities
+ 
+                           -------------------------------
+                                   Details of Species
+                           -------------------------------
+ 
+                               Mass of species in AMU
+                                    O   15.9989996
+                                    Ti   47.9000015
+ 
+                          Electric Quadrupole Moment (Barn)
+                                    O   -0.0255800 Isotope 17
+                                    Ti    0.3020000 Isotope 47
+ 
+                          Files used for pseudopotentials:
+                                    O 2|1.1|14|18|21|20UU:21UU(qc=7)[]
+                                    Ti 3|1.8|10|12|14|30U:40UU:31UU:32UU(qc=5.5)[]
+ 
+                           -------------------------------
+                              k-Points For BZ Sampling
+                           -------------------------------
+                       MP grid size for SCF calculation is  7  7  3
+                            with an offset of   0.000  0.000  0.000
+                       Number of kpoints used =            74
+ 
+                           -------------------------------
+                               Symmetry and Constraints
+                           -------------------------------
+ 
+                      Maximum deviation from symmetry =  0.00000         ANG
+ 
+         There are no symmetry operations specified or generated for this cell
+         There are no ionic constraints specified or generated for this cell
+                      Point group of crystal =     1: C1, 1, 1
+                      Space group of crystal =     1: P1, P 1
+ 
+ 
+                         Centre of mass is NOT constrained
+ 
+                         Number of cell constraints= 0
+                         Cell constraints are:  1 2 3 4 5 6
+ 
+                         External pressure/stress (GPa)
+                          0.00000   0.00000   0.00000
+                                    0.00000   0.00000
+                                              0.00000
+  
++---------------- MEMORY AND SCRATCH DISK ESTIMATES PER PROCESS --------------+
+|                                                     Memory          Disk    |
+| Baseline code, static data and system overhead        0.0 MB         0.0 MB |
+| BLAS internal memory storage                          0.0 MB         0.0 MB |
+| Model and support data                              405.4 MB       143.1 MB |
+| Electronic energy minimisation requirements         600.0 MB         0.0 MB |
+| Force calculation requirements                       13.0 MB         0.0 MB |
+| Stress calculation requirements                      14.9 MB         0.0 MB |
+|                                               ----------------------------- |
+| Approx. total storage required per process         1005.4 MB       143.1 MB |
+|                                                                             |
+| Requirements will fluctuate during execution and may exceed these estimates |
++-----------------------------------------------------------------------------+
+Calculating finite basis set correction with  3 cut-off energies.
+Calculating total energy with cut-off of  561.400eV.
+------------------------------------------------------------------------ <-- SCF
+SCF loop      Energy           Fermi           Energy gain       Timer   <-- SCF
+                               energy          per atom          (sec)   <-- SCF
+------------------------------------------------------------------------ <-- SCF
+Initial  -8.93773367E+003  0.00000000E+000                        15.19  <-- SCF
+      1  -9.60104009E+003  7.40494872E+000   5.52755346E+001      73.92  <-- SCF
+      2  -9.92186980E+003  7.53852584E+000   2.67358093E+001     119.92  <-- SCF
+      3  -9.93154778E+003  7.33497985E+000   8.06498443E-001     172.78  <-- SCF
+      4  -9.91824193E+003  5.33318216E+000  -1.10882094E+000     220.94  <-- SCF
+      5  -9.91312206E+003  6.21557504E+000  -4.26655488E-001     272.16  <-- SCF
+      6  -9.91271232E+003  5.84118133E+000  -3.41448463E-002     331.27  <-- SCF
+      7  -9.91278352E+003  5.70691589E+000   5.93315272E-003     389.52  <-- SCF
+      8  -9.91276274E+003  5.79417104E+000  -1.73158790E-003     445.81  <-- SCF
+      9  -9.91275412E+003  5.87339070E+000  -7.18127062E-004     506.45  <-- SCF
+     10  -9.91275548E+003  5.89422060E+000   1.12915893E-004     569.89  <-- SCF
+     11  -9.91275533E+003  5.87886203E+000  -1.26882901E-005     628.41  <-- SCF
+     12  -9.91275540E+003  5.87544397E+000   5.71482670E-006     682.12  <-- SCF
+     13  -9.91275540E+003  5.87637842E+000  -4.76109130E-008     716.03  <-- SCF
+     14  -9.91275540E+003  5.87536223E+000   2.88527681E-007     747.09  <-- SCF
+------------------------------------------------------------------------ <-- SCF
+ 
+Final energy, E             =  -9912.755398686     eV
+Final free energy (E-TS)    =  -9912.755398686     eV
+(energies not corrected for finite basis set)
+ 
+NB est. 0K energy (E-0.5TS)      =  -9912.755398686     eV
+ 
+Calculating total energy with cut-off of  566.400eV.
+------------------------------------------------------------------------ <-- SCF
+SCF loop      Energy           Fermi           Energy gain       Timer   <-- SCF
+                               energy          per atom          (sec)   <-- SCF
+------------------------------------------------------------------------ <-- SCF
+Initial  -9.91275539E+003  0.00000000E+000                       753.11  <-- SCF
+      1  -9.91282050E+003  5.87043464E+000   5.42524841E-003     794.78  <-- SCF
+      2  -9.91282051E+003  5.87043463E+000   1.19611762E-006     834.59  <-- SCF
+      3  -9.91282053E+003  5.87311188E+000   1.39393688E-006     871.17  <-- SCF
+      4  -9.91282054E+003  5.87383944E+000   1.24872801E-006     901.83  <-- SCF
+      5  -9.91282054E+003  5.87428896E+000   1.10529615E-007     931.09  <-- SCF
+      6  -9.91282054E+003  5.87415153E+000   3.89171901E-009     960.45  <-- SCF
+------------------------------------------------------------------------ <-- SCF
+ 
+Final energy, E             =  -9912.820543085     eV
+Final free energy (E-TS)    =  -9912.820543085     eV
+(energies not corrected for finite basis set)
+ 
+NB est. 0K energy (E-0.5TS)      =  -9912.820543085     eV
+ 
+Calculating total energy with cut-off of  571.400eV.
+------------------------------------------------------------------------ <-- SCF
+SCF loop      Energy           Fermi           Energy gain       Timer   <-- SCF
+                               energy          per atom          (sec)   <-- SCF
+------------------------------------------------------------------------ <-- SCF
+Initial  -9.91282054E+003  0.00000000E+000                       966.48  <-- SCF
+      1  -9.91287751E+003  5.87495390E+000   4.74744812E-003    1008.42  <-- SCF
+      2  -9.91287752E+003  5.87495390E+000   1.00772101E-006    1040.73  <-- SCF
+      3  -9.91287754E+003  5.87349696E+000   1.30342218E-006    1069.39  <-- SCF
+      4  -9.91287755E+003  5.87450535E+000   8.24282895E-007    1097.72  <-- SCF
+      5  -9.91287755E+003  5.87415994E+000   3.12608336E-007    1126.66  <-- SCF
+      6  -9.91287755E+003  5.87405740E+000   4.51649253E-009    1159.84  <-- SCF
+------------------------------------------------------------------------ <-- SCF
+ 
+Final energy, E             =  -9912.877553756     eV
+Final free energy (E-TS)    =  -9912.877553756     eV
+(energies not corrected for finite basis set)
+ 
+NB est. 0K energy (E-0.5TS)      =  -9912.877553756     eV
+ 
+ For future reference: finite basis dEtot/dlog(Ecut) =      -6.842594eV
+ Total energy corrected for finite basis set =   -9912.876950 eV
+ 
+ *********************** Forces ***********************
+ *                                                    *
+ *            Cartesian components (eV/A)             *
+ * -------------------------------------------------- *
+ *                   x            y            z      *
+ *                                                    *
+ * O         1     -0.16716     -0.34248      0.23667 *
+ * O         2      0.19741      0.81567     -0.37054 *
+ * O         3      0.47206      0.49194     -0.12017 *
+ * O         4      0.18038      0.05891     -0.45938 *
+ * O         5     -0.00218     -1.99232     -1.06386 *
+ * O         6     -0.03476      0.37914      1.16458 *
+ * O         7     -0.35452      0.35893      0.45746 *
+ * O         8     -0.33445     -0.33700     -0.67464 *
+ * Ti        1     -0.01541      0.22604     -1.55063 *
+ * Ti        2     -0.00069      0.69379     -0.80947 *
+ * Ti        3      0.00988     -0.59735      0.02869 *
+ * Ti        4      0.04945      0.24475      3.16128 *
+ *                                                    *
+ ******************************************************
+ 
+ ***************** Stress Tensor *****************
+ *                                               *
+ *          Cartesian components (GPa)           *
+ * --------------------------------------------- *
+ *             x             y             z     *
+ *                                               *
+ *  x      0.726556      0.160919     -0.646973  *
+ *  y      0.160919    -12.774227      0.840120  *
+ *  z     -0.646973      0.840120     -4.916674  *
+ *                                               *
+ *  Pressure:    5.6548                          *
+ *                                               *
+ *************************************************
+ 
+ Pseudo atomic calculation performed for O 2s2 2p4
+ 
+ Converged in 24 iterations to a total energy of -432.6196 eV
+ 
+ 
+ Pseudo atomic calculation performed for Ti 3s2 3p6 3d2 4s2
+ 
+ Converged in 34 iterations to a total energy of -1586.9818 eV
+ 
+Charge spilling parameter for spin component 1 = 0.15%
+ 
+     Atomic Populations (Mulliken)
+     -----------------------------
+Species   Ion     s      p      d      f     Total  Charge (e)
+==============================================================
+  O        1     1.85   4.81   0.00   0.00   6.65    -0.65
+  O        2     1.85   4.80   0.00   0.00   6.65    -0.65
+  O        3     1.85   4.82   0.00   0.00   6.67    -0.67
+  O        4     1.85   4.81   0.00   0.00   6.66    -0.66
+  O        5     1.84   4.80   0.00   0.00   6.64    -0.64
+  O        6     1.85   4.80   0.00   0.00   6.65    -0.65
+  O        7     1.85   4.81   0.00   0.00   6.66    -0.66
+  O        8     1.85   4.81   0.00   0.00   6.66    -0.66
+  Ti       1     2.25   6.29   2.14   0.00  10.68     1.32
+  Ti       2     2.25   6.29   2.15   0.00  10.69     1.31
+  Ti       3     2.25   6.30   2.14   0.00  10.70     1.30
+  Ti       4     2.25   6.29   2.13   0.00  10.68     1.32
+==============================================================
+ 
+            Bond              Population      Length (A)
+============================================================
+          O 5 -- Ti 2              0.57        1.81659
+          O 1 -- Ti 3              0.69        1.84605
+          O 5 -- Ti 4              0.33        1.86224
+          O 2 -- Ti 4              0.66        1.89019
+          O 4 -- Ti 1              0.78        1.90462
+          O 6 -- Ti 1              0.66        1.90632
+          O 3 -- Ti 2              0.75        1.92809
+          O 7 -- Ti 3              0.70        1.92894
+          O 8 -- Ti 4              0.72        1.94858
+          O 1 -- Ti 1              0.26        1.95939
+          O 2 -- Ti 2              0.29        1.97568
+          O 6 -- Ti 3              0.30        1.99985
+          O 8 -- Ti 1              0.27        2.00279
+          O 7 -- Ti 2              0.29        2.02855
+          O 3 -- Ti 3              0.25        2.04451
+          O 4 -- Ti 4              0.23        2.14528
+          O 2 -- O 5              -0.11        2.38121
+          O 3 -- O 7              -0.11        2.46305
+          O 4 -- O 8              -0.12        2.48051
+          O 1 -- O 6              -0.10        2.48520
+          O 3 -- O 5              -0.09        2.68250
+          O 2 -- O 8              -0.09        2.68555
+          O 1 -- O 7              -0.09        2.69497
+          O 4 -- O 6              -0.10        2.73134
+         Ti 1 -- Ti 3             -0.66        2.88433
+          O 6 -- O 8              -0.02        2.90655
+          O 1 -- O 4              -0.02        2.94008
+         Ti 2 -- Ti 4             -0.68        2.95355
+          O 2 -- O 3              -0.02        2.97250
+============================================================
+ 
+ 
+     Hirshfeld Analysis
+     ------------------
+Species   Ion     Hirshfeld Charge (e)  Spin (hbar/2)
+===================================================
+  O        1                -0.28        0.00
+  O        2                -0.28        0.00
+  O        3                -0.29        0.00
+  O        4                -0.29        0.00
+  O        5                -0.28        0.00
+  O        6                -0.28        0.00
+  O        7                -0.29        0.00
+  O        8                -0.29        0.00
+  Ti       1                 0.55        0.00
+  Ti       2                 0.58        0.00
+  Ti       3                 0.57        0.00
+  Ti       4                 0.58        0.00
+===================================================
+ 
+
+Writing analysis data to s000001.castep_bin
+
+Writing model to s000001.check
+ 
+ A BibTeX formatted list of references used in this run has been written to 
+ s000001.bib
+ 
+Initialisation time =     11.48 s
+Calculation time    =   1186.58 s
+Finalisation time   =      1.11 s
+Total time          =   1199.17 s

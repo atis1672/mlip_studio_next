@@ -15,16 +15,18 @@ sys.path.insert(0, ROOT)
 from core.version import __version__  # noqa: E402
 
 hidden = ["tkinter", "matplotlib.backends.backend_tkagg", "PIL._tkinter_finder", "certifi"]
-for pkg in ("core", "services", "ui", "gui"):
+for pkg in ("core", "services", "ui", "gui", "active_learning"):
     hidden += collect_submodules(pkg)
 
 datas = []
-for name in ("LICENSE", "THIRD_PARTY_LICENSES.md", "README.md", "INSTALL.md", "CHANGELOG.md", "CITATION.cff"):
+for name in ("LICENSE", "THIRD_PARTY_LICENSES.md", "README.md", "INSTALL.md", "CHANGELOG.md", "CITATION.cff", "ACTIVE_LEARNING.md"):
     p = os.path.join(ROOT, name)
     if os.path.exists(p):
         datas.append((p, "."))
 datas.append((os.path.join(ROOT, "installer"), "installer"))
 datas.append((os.path.join(ROOT, "services", "calculators", "mlip_worker.py"), os.path.join("services", "calculators")))
+# MLIP Active Learning Studio starts its own worker script in the model environment, like mlip_worker.py.
+datas.append((os.path.join(ROOT, "active_learning", "al_worker.py"), "active_learning"))
 datas += collect_data_files("ase")
 datas += collect_data_files("certifi")
 
@@ -32,20 +34,36 @@ icon = os.path.join(SPECPATH, "icon.ico") if sys.platform.startswith("win") else
 if icon and not os.path.exists(icon):
     icon = None
 
+EXCLUDES = ["torch", "tensorflow", "pytest", "IPython", "notebook", "jupyter"]
+
 a = Analysis(
     [os.path.join(ROOT, "launch_workbench.py")],
     pathex=[ROOT],
     datas=datas,
     hiddenimports=hidden,
-    excludes=["torch", "tensorflow", "pytest", "IPython", "notebook", "jupyter"],
+    excludes=EXCLUDES,
     noarchive=False,
 )
-pyz = PYZ(a.pure)
+b = Analysis(
+    [os.path.join(ROOT, "launch_active_learning.py")],
+    pathex=[ROOT],
+    datas=datas,
+    hiddenimports=hidden,
+    excludes=EXCLUDES,
+    noarchive=False,
+)
+# Both programs share one folder and one copy of Python, Tk, numpy, scipy and ase.
+MERGE((a, "launch_workbench", "MLIP Studio Next"), (b, "launch_active_learning", "MLIP Active Learning Studio"))
+pyz_a = PYZ(a.pure)
+pyz_b = PYZ(b.pure)
 
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="MLIP Studio Next", console=False, icon=icon)
-exe_console = EXE(pyz, a.scripts, [], exclude_binaries=True, name="MLIP Studio Next (console)", console=True, icon=icon)
+exe = EXE(pyz_a, a.scripts, [], exclude_binaries=True, name="MLIP Studio Next", console=False, icon=icon)
+exe_console = EXE(pyz_a, a.scripts, [], exclude_binaries=True, name="MLIP Studio Next (console)", console=True, icon=icon)
+exe_al = EXE(pyz_b, b.scripts, [], exclude_binaries=True, name="MLIP Active Learning Studio", console=False, icon=icon)
+exe_al_console = EXE(pyz_b, b.scripts, [], exclude_binaries=True, name="MLIP Active Learning Studio (console)", console=True, icon=icon)
 
-coll = COLLECT(exe, exe_console, a.binaries, a.datas, strip=False, upx=False, name="MLIPStudioNext")
+coll = COLLECT(exe, exe_console, exe_al, exe_al_console, a.binaries, a.datas, b.binaries, b.datas,
+               strip=False, upx=False, name="MLIPStudioNext")
 
 if sys.platform == "darwin":
     app = BUNDLE(

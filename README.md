@@ -64,6 +64,15 @@ Linux/macOS: run `bash installer/install.sh` (creates the same Python 3.12 envir
 - **Language:** Turkish / English from the "Dil / Language" menu.
 - **AI assistant (optional):** local `Ollama` models, `Gemini (Google AI)`, `OpenAI / Compatible`, and `Anthropic (Claude)` with your own API key, secret redaction and local-path sanitization. Ollama models whose name ends in `:cloud` run on Ollama's servers; the app warns you before using one.
 
+## MLIP Active Learning Studio (v1.5.0)
+
+*Türkçe:* Aynı kurulumla gelen ikinci program. Potansiyelinizi **az sayıda DFT hesabıyla** geliştirir: aday yapılar arasında modelin en çok yanıldığı ve birbirine en az benzeyenleri seçer, CASTEP girdilerini hazırlar, **Materials Studio'da yaptığınız** hesabın `.castep` çıktısını okur, MACE'i ince ayarlar ve yeni turu açar. Her seçimin gerekçesi ve makale için yöntem metni taslağı (TR/EN) otomatik yazılır. Başlatmak için `MLIP_Active_Learning.bat` (Linux/macOS: `MLIP_Active_Learning.sh`) ya da MLIP Studio Next'te *Araçlar > MLIP Active Learning Studio*. CASTEP gerekmeden denemek için "Örnekle dene" düğmesi vardır. Kılavuz: [`ACTIVE_LEARNING.md`](ACTIVE_LEARNING.md) (programda **Yardım**).
+
+*English:* A second program in the same installation. It improves your potential with **as few DFT calculations as possible**: it picks the structures where the model is least certain and which differ most from each other, prepares the CASTEP inputs, reads the `.castep` output of the calculation **you run in Materials Studio**, fine-tunes MACE and opens the next round. Each pick comes with its reason, and a draft methods text (TR/EN) is written for your paper. Start it with `MLIP_Active_Learning.bat` (Linux/macOS: `MLIP_Active_Learning.sh`) or from MLIP Studio Next via *Tools > MLIP Active Learning Studio*. "Try the example" runs the whole loop without CASTEP. Guide: [`ACTIVE_LEARNING.md`](ACTIVE_LEARNING.md) (in the program: **Help**).
+
+- It **does not run CASTEP** and does not connect to a cluster; fine-tuning is MACE only in this version.
+- Honest limits (committee from one foundation model, small validation sets, ASL licences) are listed in the guide.
+
 ## Model licences
 
 Licences differ **per checkpoint**. The app shows the licence of the selected checkpoint and asks for your explicit acceptance before the first use of a restricted (ASL) model.

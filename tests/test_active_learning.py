@@ -1,0 +1,305 @@
+"""Tests for MLIP Active Learning Studio (no ML packages needed: the demo world uses Lennard-Jones models)."""
+import json, os, sys, tempfile
+from pathlib import Path
+PROJ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJ))
+os.environ["MLIP_STUDIO_SETTINGS_DIR"] = tempfile.mkdtemp()
+import numpy as np
+from ase.build import bulk
+
+from active_learning import demo
+from active_learning.backends import ModelBackend
+from active_learning.castep_io import parse_castep, write_job, write_cell, write_param, scan_text
+from active_learning.engine import ALSession, SessionError
+from active_learning.finetune import FineTuneConfig, DemoFineTuner, MaceFineTuner, build_command, parse_help_flags
+from active_learning.fingerprint import fingerprint, fingerprints, species_universe
+from active_learning.labeled import load_labeled, split_roles
+from active_learning.pool import check_structure, rattle_variants, strain_variants, load_structures
+from active_learning.profile import DFTProfile
+from active_learning.project import ALProject, ProjectError
+from active_learning.report import check_numbers, methods_text
+from active_learning.selection import SelectionParams, select, suggest_thresholds
+from active_learning.explain import explain
+from active_learning.uncertainty import per_atom_force_std, structure_uncertainty
+
+results = []
+def check(name, cond, extra=""):
+    results.append((name, bool(cond))); print(("PASS " if cond else "FAIL ") + name + (f"  [{extra}]" if (extra and not cond) else ""))
+
+# ---- uncertainty ------------------------------------------------------------------------------
+f = np.zeros((3, 2, 3)); f[0, 0] = [1, 0, 0]; f[1, 0] = [-1, 0, 0]; f[2, 0] = [0, 0, 0]
+s = per_atom_force_std(f)
+check("std of force vectors", abs(s[0] - np.sqrt(2.0 / 3.0)) < 1e-12 and s[1] == 0)
+check("structure score is the max atom", structure_uncertainty(f)["atom"] == 0)
+try:
+    per_atom_force_std(f[:1]); check("one member rejected", False)
+except ValueError:
+    check("one member rejected", True)
+
+# ---- fingerprint ------------------------------------------------------------------------------
+tio2 = demo.build_anatase()
+sp = species_universe([tio2])
+big = tio2.repeat((2, 2, 1))
+d_size = np.linalg.norm(fingerprint(tio2, sp) - fingerprint(big, sp))
+vac = tio2.repeat((2, 2, 2)); del vac[0]
+perfect = tio2.repeat((2, 2, 2))
+noise = perfect.copy(); noise.rattle(0.01, seed=1)
+d_vac = np.linalg.norm(fingerprint(vac, sp) - fingerprint(perfect, sp))
+d_noise = np.linalg.norm(fingerprint(noise, sp) - fingerprint(perfect, sp))
+check("fingerprint independent of cell size", d_size < 0.05 * np.linalg.norm(fingerprint(tio2, sp)), d_size)
+check("single vacancy is clearly larger than 0.01 A rattle noise", d_vac > 1.5 * d_noise, (d_vac, d_noise))
+other = bulk("Cu", "fcc", a=3.6, cubic=True)
+check("species resolved: different elements differ", np.linalg.norm(fingerprint(other, ["Cu", "O", "Ti"]) - fingerprint(tio2, ["Cu", "O", "Ti"])) > 0.1)
+
+# ---- selection --------------------------------------------------------------------------------
+rng = np.random.default_rng(3)
+u = np.array([0.01, 0.2, 0.3, 0.25, 2.0, 0.4, 0.05, 0.31])
+fp = rng.normal(size=(8, 6)); fp[2] = fp[7] + 1e-4       # structure 2 and 7 nearly identical
+r1 = select(u, fp, np.zeros((0, 6)), SelectionParams(n_select=3, lo=0.15, hi=1.0))
+r2 = select(u, fp, np.zeros((0, 6)), SelectionParams(n_select=3, lo=0.15, hi=1.0))
+st = {x.index: x.status for x in r1.records}
+check("below lower threshold = well_known", st[0] == "well_known" and st[6] == "well_known")
+check("above upper threshold = flagged, not picked", st[4] == "flagged")
+check("cold start: first pick is the most uncertain candidate", r1.selected()[0].index == 5 and r1.cold_start)
+check("near-identical structures are not picked together", not ({2, 7} <= {x.index for x in r1.selected()}))
+check("selection deterministic", [x.index for x in r1.selected()] == [x.index for x in r2.selected()])
+check("n_select respected", len(r1.selected()) == 3)
+lab = fp[[5, 1]]
+r3 = select(u, fp, lab, SelectionParams(n_select=2, lo=0.15, hi=1.0))
+check("with labelled set: diversity measured against it", all(x.diversity is not None for x in r3.selected()) and not r3.cold_start)
+lo, hi = suggest_thresholds(u); check("suggested thresholds ordered", 0 < lo < hi)
+txt = explain(r1.selected()[0], r1, "tr", "O12", "s000006")
+check("explanation (tr) has numbers and atom", "0,40" in txt and "O12" in txt and "0,15" in txt, txt)
+check("explanation (en) uses decimal point", "0.40" in explain(r1.selected()[0], r1, "en"))
+check("flagged explanation warns", "fiziksel" in explain([x for x in r1.records if x.status == "flagged"][0], r1, "tr"))
+
+# ---- profile and CASTEP input -----------------------------------------------------------------
+prof = DFTProfile()
+check("default profile valid", prof.validate() == [])
+check("defaults follow the real Materials Studio run (571.4 eV, 0.04 1/A, PBE)", prof.cut_off_energy_ev == 571.4 and prof.kpoints_mp_spacing == 0.04 and prof.xc_functional == "PBE")
+check("bad profile detected", DFTProfile(cut_off_energy_ev=10).validate() != [])
+cell = write_cell(tio2, prof); param = write_param(prof)
+check("cell has blocks and k spacing", "%BLOCK LATTICE_CART" in cell and "%BLOCK POSITIONS_FRAC" in cell and "KPOINTS_MP_SPACING : 0.04" in cell)
+check("param: single point, stress on", "TASK : SinglePoint" in param and "CALCULATE_STRESS : TRUE" in param and "CUT_OFF_ENERGY : 571.4 eV" in param)
+spin = DFTProfile(spin_polarised=True, initial_spin={"Ti": 1.0})
+check("initial spin written", "SPIN=1" in write_cell(tio2, spin) and "SPIN_POLARISED : TRUE" in write_param(spin))
+tmp = Path(tempfile.mkdtemp())
+write_job(tio2, tmp / "j1", "j1", prof)
+check("job files written", all((tmp / "j1" / n).exists() for n in ("j1.cell", "j1.param", "j1.cif", "order.json")))
+
+# ---- .castep parsing --------------------------------------------------------------------------
+frame = demo.make_pool(3)[1]
+good = demo.write_fake_castep(frame, tmp / "c", "good")
+r = parse_castep(good, frame)
+E, F, S = demo.label(frame)
+check("parse: ok", r.ok, r.reasons)
+check("parse: energy is the free energy", r.ok and abs(r.energy - (E - 0.0001)) < 1e-6)
+check("parse: forces match", r.ok and np.abs(r.forces - F).max() < 1e-4)
+check("parse: stress read (3x3)", r.ok and r.stress is not None and np.abs(r.stress - S).max() < 1e-6)
+perm = frame[np.random.default_rng(5).permutation(len(frame))]
+rp = parse_castep(demo.write_fake_castep(perm, tmp / "c", "perm"), perm)
+Ep, Fp, Sp = demo.label(perm)
+check("parse: forces go back to the original atom order", rp.ok and np.abs(rp.forces - Fp).max() < 1e-4, rp.reasons)
+bad = parse_castep(demo.write_fake_castep(frame, tmp / "c", "bad", converged=False), frame)
+check("reject: SCF not converged", (not bad.ok) and "converge" in " ".join(bad.reasons))
+cut = parse_castep(demo.write_fake_castep(frame, tmp / "c", "cut", finish=False), frame)
+check("reject: unfinished run", (not cut.ok) and "finish" in " ".join(cut.reasons))
+moved = frame.copy(); moved.positions[0] += 0.4
+check("reject: atoms do not match written structure", not parse_castep(good, moved).ok)
+other_cell = frame.copy(); other_cell.set_cell(other_cell.cell.array * 1.05, scale_atoms=True)
+check("reject: different cell", not parse_castep(good, other_cell).ok)
+check("reject: missing file", not parse_castep(tmp / "nope.castep", frame).ok)
+geo = Path(tmp / "c" / "geo.castep"); geo.write_text(good.read_text(encoding="utf-8").replace("single point energy", "geometry optimization"), encoding="utf-8")
+check("reject: not a single point", not parse_castep(geo, frame).ok)
+check("scan_text finds normal end", scan_text(good.read_text(encoding="utf-8"))["normal_end"])
+
+# ---- a real Materials Studio 2017 file (tests/fixtures) ------------------------------------------
+from ase import Atoms as _A
+_cell = [[3.7845, 0, 0], [0, 3.7845, 0], [0, 0, 9.5143]]
+_sp = [("O", (0, 0, .2081)), ("O", (.5, .5, .7081)), ("O", (0, .5, .4581)), ("O", (.5, 0, .9581)), ("O", (.5, 0, .5419)), ("O", (0, .5, .0419)),
+       ("O", (.5, .5, .2919)), ("O", (0, 0, .7919)), ("Ti", (0, 0, 0)), ("Ti", (.5, .5, .5)), ("Ti", (0, .5, .25)), ("Ti", (.5, 0, .75))]
+_orig = _A([s for s, _ in _sp[::-1]], scaled_positions=[p for _, p in _sp[::-1]], cell=_cell, pbc=True)
+_real = PROJ / "tests" / "fixtures" / "ms2017_anatase.castep"
+rr = parse_castep(_real, _orig)
+check("real MS2017 file: accepted", rr.ok, rr.reasons)
+check("real MS2017 file: free energy", rr.ok and abs(rr.energy + 9913.348168121) < 1e-6)
+check("real MS2017 file: forces mapped to original order (Ti4 is first in the reversed original)", rr.ok and abs(rr.forces[0][0] + 0.00004) < 1e-9 and abs(rr.forces[-1][2] - 0.09411) < 1e-9, str(rr.forces[:1]) if rr.ok else "")
+check("real MS2017 file: missing stress is a warning, not a rejection", rr.ok and rr.stress is None and any("stress" in w for w in rr.warnings))
+check("real MS2017 file: cut-off, functional, k-grid recognised", rr.castep_info.get("cut_off_ev") == 571.4 and rr.castep_info.get("mp_grid") == [7, 7, 3] and "Perdew" in rr.castep_info.get("functional_text", ""))
+mm = ALSession._profile_mismatch(rr.castep_info, {"cut_off_energy_ev": 500, "xc_functional": "PBE", "kpoints_mp_spacing": 0.05}, _orig)
+check("real file vs draft profile: cut-off and k-grid warned, PBE name accepted", len(mm) == 2 and any("571" in m for m in mm) and any("7x7x3" in m for m in mm), mm)
+check("real file vs matching profile: no warning", ALSession._profile_mismatch(rr.castep_info, {"cut_off_energy_ev": 571.4, "xc_functional": "PBE", "kpoints_mp_spacing": 0.04}, _orig) == [])
+
+rs = parse_castep(PROJ / "tests" / "fixtures" / "ms2017_anatase_stress.castep", _orig)
+check("real file with stress: accepted", rs.ok, rs.reasons)
+check("real file with stress: last of the 3 finite-basis energies is used (571.4 eV level)", rs.ok and abs(rs.energy + 9913.348168072) < 1e-6, rs.energy)
+check("real file with stress: stress read in eV/A^3 (-4.886 GPa)", rs.ok and rs.stress is not None and abs(rs.stress[0][0] + 4.886163 / 160.21766208) < 1e-6 and abs(rs.stress[2][2] + 6.204379 / 160.21766208) < 1e-6, str(rs.stress))
+check("real file with stress: pressure sign consistent (-trace/3 = +5.3256 GPa)", rs.ok and abs(-np.trace(rs.stress) / 3 * 160.21766208 - 5.3256) < 1e-3)
+check("real file with stress: no stress warning", rs.ok and not any("stress" in w for w in rs.warnings))
+
+# round trip: structure written by this program -> Materials Studio 2017 -> .castep
+_o = json.loads((PROJ / "tests" / "fixtures" / "ms2017_roundtrip_order.json").read_text(encoding="utf-8"))
+_written = _A(_o["symbols"], scaled_positions=_o["scaled_positions"], cell=_o["cell"], pbc=True)
+rt = parse_castep(PROJ / "tests" / "fixtures" / "ms2017_roundtrip_s000001.castep", _written)
+check("round trip (program CIF -> Materials Studio): accepted without warnings", rt.ok and not rt.warnings, (rt.reasons, rt.warnings))
+check("round trip: forces and stress read, atom order kept", rt.ok and abs(rt.forces[0][0] + 0.16716) < 1e-9 and abs(rt.forces[11][2] - 3.16128) < 1e-9 and rt.stress is not None and abs(rt.stress[1][1] * 160.21766208 + 12.774227) < 1e-4)
+check("round trip: matching profile gives no warning", ALSession._profile_mismatch(rt.castep_info, {"cut_off_energy_ev": 571.4, "xc_functional": "PBE", "kpoints_mp_spacing": 0.04}, _written) == [])
+
+# triclinic cell whose orientation is lost in the CIF (Materials Studio re-orients it)
+from scipy.spatial.transform import Rotation as _Rot
+tri = demo.make_pool(8)[3]
+tri.set_cell(tri.cell.array @ np.array([[1.0, 0.02, 0.01], [0.0, 1.0, -0.015], [0.0, 0.0, 1.0]]), scale_atoms=True)
+_Rm = _Rot.from_euler("zyx", [31, -17, 8], degrees=True).as_matrix()
+tri_rot = tri.copy(); tri_rot.set_cell(tri.cell.array @ _Rm, scale_atoms=False); tri_rot.positions = tri.positions @ _Rm
+Et, Ft, St = demo.label(tri)
+rtri = parse_castep(demo.write_fake_castep(tri_rot, tmp / "c", "tri"), tri)
+check("re-oriented triclinic cell is accepted", rtri.ok, rtri.reasons)
+check("forces and stress are rotated back to the written frame", rtri.ok and np.abs(rtri.forces - Ft).max() < 1e-4 and np.abs(rtri.stress - St).max() < 1e-6, (np.abs(rtri.forces - Ft).max() if rtri.ok else ""))
+sheared = tri.copy(); sheared.set_cell(tri.cell.array @ np.array([[1.0, 0.1, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]), scale_atoms=True)
+check("a really different (sheared) cell is still rejected", not parse_castep(demo.write_fake_castep(sheared, tmp / "c", "sh"), tri).ok)
+
+# ---- pool helpers -----------------------------------------------------------------------------
+check("check_structure accepts anatase", check_structure(tio2) == [])
+crash = tio2.copy(); crash.positions[1] = crash.positions[0] + 0.3
+check("check_structure finds close atoms", any("too close" in p for p in check_structure(crash)))
+nocell = tio2.copy(); nocell.set_cell([0, 0, 0])
+check("check_structure needs a cell", any("cell" in p for p in check_structure(nocell)))
+check("rattle/strain variants", len(rattle_variants(tio2, 3)) == 3 and len(strain_variants(tio2, 2)) == 2)
+from ase.io import write as ase_write
+ase_write(str(tmp / "t.xyz"), [tio2, tio2], format="extxyz")
+check("multi-frame file gives several structures", len(load_structures(tmp / "t.xyz")) == 2)
+
+# ---- project ----------------------------------------------------------------------------------
+proot = Path(tempfile.mkdtemp()) / "proj"
+pr = ALProject.create(proot, "test")
+check("project folders", all((proot / d).is_dir() for d in ("pool", "rounds", "labeled", "profile", "report")))
+check("project reopens", ALProject.open(proot).data["name"] == "test")
+try:
+    ALProject.create(proot, "again"); check("create twice refused", False)
+except ProjectError:
+    check("create twice refused", True)
+d = json.loads((proot / "project.json").read_text(encoding="utf-8")); d["schema_version"] = 99
+(proot / "project.json").write_text(json.dumps(d), encoding="utf-8")
+try:
+    ALProject.open(proot); check("newer schema refused", False)
+except ProjectError:
+    check("newer schema refused", True)
+(proot / "project.json").write_text("{broken", encoding="utf-8")
+try:
+    ALProject.open(proot); check("damaged project.json reported", False)
+except ProjectError:
+    check("damaged project.json reported", True)
+
+# ---- fine-tune command ------------------------------------------------------------------------
+cfg = FineTuneConfig(method="replay")
+cmd, notes = build_command(cfg, "py", "n", "t.xyz", "v.xyz", 1, atomic_numbers=[8, 22], flags=None, has_stress=True)
+check("replay flags", "--multiheads_finetuning=True" in cmd and "--pt_train_file=mp" in cmd and "--atomic_numbers=[8, 22]" in cmd)
+check("keys match labelled file", "--energy_key=REF_energy" in cmd and "--forces_key=REF_forces" in cmd and "--stress_key=REF_stress" in cmd)
+cmd2, notes2 = build_command(FineTuneConfig(method="lora"), "py", "n", "t.xyz", None, 1, flags={"--name", "--foundation_model", "--train_file", "--lora", "--lora_rank"})
+check("lora flags", "--lora=True" in cmd2 and "--lora_rank=4" in cmd2)
+check("unsupported flags are left out and reported", "--E0s=average" not in cmd2 and any("--E0s" in n for n in notes2))
+check("help parser", {"--lr", "--E0s"} <= parse_help_flags("  --lr LR   x\n  --E0s E0S"))
+bad_pre = MaceFineTuner(python="/nonexistent/python").preflight()
+check("preflight reports a missing MACE environment", bad_pre["ok"] is False and bad_pre["problems"])
+
+# ---- number check and report text -------------------------------------------------------------
+check("number check passes for reformatting", check_numbers("RMSE 0,12 ve 3 tur", "RMSE 0.12 ve 3 tur")["ok"])
+chk = check_numbers("RMSE 0,12 ve 3 tur", "RMSE 0,21 ve 3 tur")
+check("number check catches a changed number", (not chk["ok"]) and chk["missing"] == ["0.12"] and chk["added"] == ["0.21"])
+
+# ---- the whole loop with the demo world -------------------------------------------------------
+backend = ModelBackend(python_override=sys.executable)
+tuner = DemoFineTuner()
+root = Path(tempfile.mkdtemp()) / "demo"
+pj = ALProject.create(root, "demo")
+S = ALSession(pj, backend, tuner, lang="en")
+check("next action: add pool", S.next_action()["key"] == "add_pool")
+add = S.add_structures(demo.make_pool(24) + [crash])
+check("pool: 24 added, close-atom structure rejected", len(add["added"]) == 24 and len(add["rejected"]) == 1, add)
+add2 = S.add_structures(demo.make_pool(24))
+check("pool: duplicates are skipped", add2["duplicates"] == 24 and not add2["added"])
+check("next action: choose committee", S.next_action()["key"] == "set_committee")
+S.set_committee(demo.members_for_round(1))
+check("next action: run committee", S.next_action()["key"] == "run_committee")
+logs = []
+com = S.run_committee(log=logs.append)
+check("committee ran through the worker process", len(com["ids"]) == 24 and any("[PROGRESS]" in l for l in logs))
+u1 = np.array(com["uncertainty"])
+check("committee uncertainty finite and varied", np.isfinite(u1).all() and u1.std() > 0)
+sel = S.select(SelectionParams(n_select=6))
+check("6 selected", len(sel["selected_ids"]) == 6 and sel["cold_start"])
+check("explanations written", (pj.round_dir(1) / "explanations_tr.txt").read_text(encoding="utf-8").count("\n") == 6)
+sel_b = S.select(SelectionParams(n_select=4))
+check("re-running selection replaces the previous one", len(sel_b["selected_ids"]) == 4 and S.counts()["selected"] == 4)
+sel = S.select(SelectionParams(n_select=6))
+try:
+    S.prepare_castep(DFTProfile(cut_off_energy_ev=10)); check("bad profile blocks CASTEP preparation", False)
+except SessionError:
+    check("bad profile blocks CASTEP preparation", True)
+prep = S.prepare_castep(DFTProfile(), n_valid=4, seed=11)
+check("CASTEP folders for selected + validation structures", len(prep["ids"]) == 10 and all((Path(prep["folder"]) / i / f"{i}.cell").exists() for i in prep["ids"]))
+steps = Path(prep["folder"])
+check("batch and instruction files", all((steps / n).exists() for n in ("run_all.bat", "run_all.sh", "ADIMLAR.txt", "STEPS.txt")))
+check("Materials Studio guide written with profile values", "571.4" in (steps / "MATERIALS_STUDIO_STEPS.txt").read_text(encoding="utf-8") and "PBE" in (steps / "MATERIALS_STUDIO_ADIMLAR.txt").read_text(encoding="utf-8"))
+check("bat file uses CRLF, sh file LF", b"\r\n" in (steps / "run_all.bat").read_bytes() and b"\r" not in (steps / "run_all.sh").read_bytes())
+check("validation structures are not in the selection", not (set(pj.current()["valid_ids"]) & set(pj.current()["selected_ids"])))
+check("next action: run CASTEP", S.next_action()["key"] == "run_castep")
+by_id = S.pool_by_id()
+for i in prep["ids"][:-1]:
+    demo.write_fake_castep(by_id[i], steps / i, i)
+demo.write_fake_castep(by_id[prep["ids"][-1]], steps / prep["ids"][-1], prep["ids"][-1], converged=False)
+imp = S.import_castep()
+check("9 imported, 1 rejected with a reason", sum(r.ok for r in imp) == 9 and sum(not r.ok for r in imp) == 1)
+lab = load_labeled(pj.labeled_file)
+tr, va = split_roles(lab)
+check("labelled set has train and validation roles", len(tr) + len(va) == 9 and len(va) >= 3)
+check("labels carry REF keys", all("REF_energy" in a.info and "REF_forces" in a.arrays and "REF_stress" in a.info for a in lab))
+check("matching profile gives no mismatch warning", S._profile_mismatch({"cut_off_ev": 500.0, "functional_text": "Perdew Burke Ernzerhof (PBE)"}, {"cut_off_energy_ev": 500, "xc_functional": "PBE"}) == [])
+check("cut-off and functional mismatch are warned", len(S._profile_mismatch({"cut_off_ev": 340.0, "functional_text": "Local Density Approximation"}, {"cut_off_energy_ev": 500, "xc_functional": "PBE"})) == 2)
+check("cut-off read from .castep text", scan_text(good.read_text(encoding="utf-8")).get("cut_off_ev") == 571.4)
+imp2 = S.import_castep()
+check("importing again does not duplicate", len(load_labeled(pj.labeled_file)) == 9)
+check("rejected one stays selected (can be re-run)", pj.status_of(prep["ids"][-1]) == "selected")
+ft = S.fine_tune(FineTuneConfig(), log=logs.append)
+m = ft["metrics"]
+check("fine-tune: before/after metrics on validation set", m is not None and m["force_rmse_after"] < m["force_rmse_before"], m)
+check("stability test ran", ft["stability"] and all(x["ok"] for x in ft["stability"]), ft["stability"])
+check("committee replaced by the fine-tuned one", (pj.data["committee"]["origin"] == "finetuned"))
+check("next action after fine-tune", S.next_action()["key"] in ("finish_round", "done"))
+S.finish_round()
+check("round closed; unlabeled selected go back to the pool", pj.status_of(prep["ids"][-1]) == "pool")
+com2 = S.run_committee()
+u2 = np.array(com2["uncertainty"])
+check("round 2 opened automatically", pj.data["current_round"] == 2 and len(pj.data["rounds"]) == 2)
+check("committee agrees more after fine-tuning (mean uncertainty falls)", u2.mean() < u1.mean(), (u1.mean(), u2.mean()))
+sel2 = S.select(SelectionParams(n_select=5))
+check("round 2 is not a cold start and uses labelled structures", not sel2["cold_start"] and any(r["diversity"] is not None for r in sel2["rows"] if r["status"] == "selected"))
+check("already labelled structures are never scored again", not (set(com2["ids"]) & {a.info["al_id"] for a in lab}))
+# resume after "closing the program"
+pj2 = ALProject.open(pj.root)
+S2 = ALSession(pj2, backend, tuner, lang="tr")
+check("resume: state and next step restored", pj2.data["current_round"] == 2 and S2.next_action()["key"] == "prepare")
+files = S2.write_report()
+tr_text = files[0].read_text(encoding="utf-8"); en_text = files[1].read_text(encoding="utf-8")
+check("method text written in both languages", "Aktif öğrenme" in tr_text and "Active learning" in en_text)
+check("method text carries the real numbers", "2 turda" in tr_text and "PBE" in tr_text and "571.4" in en_text)
+check("method text lists references", "CASTEP" in en_text and "ASE" in en_text and "MACE" in en_text)
+
+# ---- the user guide names the buttons the window really has ---------------------------------
+import re as _re
+guide = (Path(__file__).resolve().parents[1] / "ACTIVE_LEARNING.md").read_text(encoding="utf-8")
+check("guide has both languages", "<!-- TR -->" in guide and "<!-- EN -->" in guide)
+g_tr, g_en = guide.split("<!-- EN -->", 1)
+import ast as _ast  # read the window texts without importing tkinter (the test also runs where there is none)
+_tree = _ast.parse((Path(__file__).resolve().parents[1] / "active_learning" / "gui.py").read_text(encoding="utf-8-sig"))
+_TXT = next(_ast.literal_eval(n.value) for n in _tree.body if isinstance(n, _ast.Assign) and getattr(n.targets[0], "id", "") == "TXT")
+check("guide (TR) uses the real button names", all(_TXT["tr"][k].rstrip("…") in g_tr for k in ("go", "finish", "load", "now")))
+check("guide (EN) uses the real button names", all(_TXT["en"][k].rstrip("…") in g_en for k in ("go", "finish", "load", "now")))
+check("guide shows the default DFT profile", "571" in g_tr and "571" in g_en and "0,04" in g_tr and "0.04" in g_en)
+check("window texts exist in both languages", set(_TXT["tr"]) == set(_TXT["en"]))
+
+failed = [n for n, ok in results if not ok]
+print(f"\n{len(results) - len(failed)}/{len(results)} passed")
+if failed:
+    print("FAILED:", failed)
+    sys.exit(1)
