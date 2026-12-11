@@ -126,6 +126,16 @@ class ALSession:
             rec = self.project.start_round()
         return rec
 
+    def reopen_last_round(self) -> bool:
+        """After "close round" the labelled data is still there; allow fine-tuning again (e.g. with other settings) by reopening the last round."""
+        rounds = self.project.data["rounds"]
+        if not rounds or rounds[-1]["stage"] != "closed":
+            return False
+        rounds[-1]["stage"] = "labeled"
+        self.project.data["current_round"] = len(rounds)
+        self.project.save()
+        return True
+
     def committee_members(self) -> list:
         return (self.project.data.get("committee") or {}).get("members", [])
 
@@ -339,6 +349,8 @@ class ALSession:
         return res
 
     def fine_tune(self, cfg, log=None, cancel=None, run_stability: bool = True, target_force_rmse: float = 0.05) -> dict:
+        if self.project.current() is None or self.project.current()["stage"] == "closed":
+            self.reopen_last_round()
         rec = self._round(create=False)
         labeled = load_labeled(self.project.labeled_file)
         train, valid = split_roles(labeled)

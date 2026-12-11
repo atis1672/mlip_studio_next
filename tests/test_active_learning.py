@@ -281,6 +281,8 @@ check("committee replaced by the fine-tuned one", (pj.data["committee"]["origin"
 check("next action after fine-tune", S.next_action()["key"] in ("finish_round", "done"))
 S.finish_round()
 check("round closed; unlabeled selected go back to the pool", pj.status_of(prep["ids"][-1]) == "pool")
+check("a closed round can be reopened for another fine-tune", S.reopen_last_round() and pj.current()["stage"] == "labeled" and not S.reopen_last_round())
+S.finish_round()
 com2 = S.run_committee()
 u2 = np.array(com2["uncertainty"])
 check("round 2 opened automatically", pj.data["current_round"] == 2 and len(pj.data["rounds"]) == 2)
