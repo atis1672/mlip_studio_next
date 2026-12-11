@@ -1,53 +1,30 @@
-## MLIP Studio Next v1.4.0
+## MLIP Studio Next v1.5.0
 
-**EN:** A desktop workbench for machine-learning interatomic potentials (MLIP): MACE, SevenNet, ORB, MatterSim, CHGNet. Free for academic use.
-**TR:** Makine öğrenmeli atomlar arası potansiyeller (MLIP) için masaüstü çalışma ortamı: MACE, SevenNet, ORB, MatterSim, CHGNet. Akademik kullanım için ücretsizdir.
+**EN:** Adds a second program to the same installation: **MLIP Active Learning Studio**, which improves a MACE potential with as few DFT calculations as possible. Free for academic use.
+**TR:** Aynı kurulumla gelen ikinci program: **MLIP Active Learning Studio**, bir MACE potansiyelini en az sayıda DFT hesabıyla geliştirir. Akademik kullanım için ücretsizdir.
 
 ---
 
 ## English
 
 ### What's new
-- **New interface:** a dedicated "Calculation setup" window, model catalogue, model x calculation compatibility table, and calculation-specific input and result pages (NEB, adsorption, phonons, MD, elastic constants).
-- **Complete Help window:** user guide, short physics and mathematics background (EOS, elastic constants, MD, MSD/RDF, phonons, NEB, surface and defect energies), installation guide, FAQ, licences, About.
-- **Update check:** Help > Check for updates. Nothing is ever downloaded automatically; the startup check is off by default.
-- **3D viewer:** perspective/orthographic fix, mouse-wheel zoom on Linux.
-- **Installation guide for Windows, Linux and macOS:** `INSTALL.md` and Help > Installation Guide.
-- Sample data is off by default; projects start empty.
+- **MLIP Active Learning Studio:** pool -> models -> uncertainty -> selection (with a written reason for each pick) -> CASTEP inputs -> you run CASTEP (e.g. in Materials Studio) -> `.castep` import -> MACE fine-tuning -> next round, plus a draft methods text (TR/EN).
+- **Same-model before/after:** the result screen compares the foundation model alone with the fine-tuned seeds (force, stress, energy), separately from the committee mean.
+- **Selectable stress weight** (default 30) for fine-tuning.
+- **Clearer `.castep` import:** the cell-mismatch message lists a, b, c, alpha, beta, gamma, the differences and a hint; loaded/rejected counts and the labelled count are logged.
+- **Fixes:** UTF-8 child processes on Turkish Windows, MACE 0.3.17 multihead handling for naive/LoRA, a closed round can be fine-tuned again, replay uses 300 foundation samples.
 
-### Installation
-Install from source; see `INSTALL.md` (Windows: `Install.bat`, Linux/macOS: `installer/install.sh`).
-
-### Known limits
-- **The Windows `.exe` installer is not published in this release;** please install from source.
-- **Linux and macOS support is experimental:** scripts are written and syntax-checked but not tested end to end.
-- Thermal conductivity (BTE) and fine-tuning are not available in this version.
-
-### Licence
-The software is MIT-licensed. **Model checkpoints are not redistributed;** models are downloaded from their owners' pages. Some MACE models (OMAT, MATPES, OFF23, POLAR, OMOL, MDP, MH) are under the ASL licence and allow **academic, non-commercial use only**. Anyone needing commercial use must obtain models directly from their owners under the applicable licence (MIT / Apache / BSD models are recommended). Details: `THIRD_PARTY_LICENSES.md`.
-
----
+### Note
+- Fine-tuning: **naive** is the recommended method; replay and LoRA are experimental. The program does not run CASTEP.
 
 ## Türkçe
 
 ### Yenilikler
-- **Yeni arayüz:** ayrı "Hesap kurulumu" penceresi, model kataloğu, model x hesap uyumluluk tablosu, her hesaba özel giriş ve sonuç sayfaları (NEB, adsorpsiyon, fonon, MD, elastik sabitler).
-- **Tam Yardım penceresi:** kullanım kılavuzu, kısa fizik ve matematik altyapısı (EOS, elastik sabitler, MD, MSD/RDF, fonon, NEB, yüzey/kusur enerjileri), kurulum rehberi, SSS, lisanslar, hakkında.
-- **Güncelleme denetimi:** Yardım > Güncellemeleri denetle. Hiçbir şey kendiliğinden indirilmez; açılışta denetim varsayılan olarak kapalıdır.
-- **3B görünüm:** perspektif/ortografik düzeltmesi, Linux'ta fare tekerleği ile yakınlaştırma.
-- **Windows, Linux ve macOS kurulum rehberi:** `INSTALL.md` ve Yardım > Kurulum Rehberi.
-- Örnek veriler varsayılan olarak kapalı; projeler boş başlar.
+- **MLIP Active Learning Studio:** havuz -> modeller -> belirsizlik -> seçim (her seçim için yazılı gerekçe) -> CASTEP girdileri -> CASTEP'i siz çalıştırırsınız (örn. Materials Studio) -> `.castep` içe aktarma -> MACE ince ayarı -> sonraki tur; ayrıca yöntem metni taslağı (TR/EN).
+- **Aynı modelin önce/sonrası:** sonuç ekranı temel modeli tek başına ve ince ayarlı tohumları (kuvvet, stres, enerji) karşılaştırır; komite ortalaması ayrı satırdadır.
+- İnce ayar için **seçilebilir stres ağırlığı** (varsayılan 30).
+- **Daha açık `.castep` içe aktarma:** hücre uyuşmazlığı mesajı a, b, c, alfa, beta, gama değerlerini, farkları ve bir ipucunu verir; yüklenen/reddedilen ve etiketli sayıları Log'a yazılır.
+- **Düzeltmeler:** Türkçe Windows'ta UTF-8 alt süreçler, naive/LoRA için MACE 0.3.17 çok başlık ayarı, kapalı turda ince ayarın yeniden çalıştırılması, replay için 300 temel örnek.
 
-### Kurulum
-Kaynaktan kurulum için `INSTALL.md` dosyasına bakın (Windows: `Install.bat`, Linux/macOS: `installer/install.sh`).
-
-### Bilinen sınırlar
-- **Windows `.exe` kurucusu bu sürümde yayınlanmadı;** lütfen kaynaktan kurun.
-- **Linux ve macOS desteği deneyseldir:** betikler yazıldı ve sözdizimi denetlendi, ancak uçtan uca denenmedi.
-- Isıl iletkenlik (BTE) ve ince ayar bu sürümde yok.
-
-### Lisans
-Yazılım MIT lisanslıdır. **Model dosyaları dağıtılmaz;** modeller sahiplerinin sayfalarından indirilir. Bazı MACE modelleri (OMAT, MATPES, OFF23, POLAR, OMOL, MDP, MH) ASL lisanslıdır ve **yalnızca akademik, ticari olmayan** kullanıma izin verir. Ticari kullanım isteyenler modelleri doğrudan sahiplerinden, geçerli lisansıyla edinmelidir (MIT / Apache / BSD lisanslı modeller önerilir). Ayrıntı: `THIRD_PARTY_LICENSES.md`.
-
----
-**Full changelog / Tam değişiklik listesi:** `CHANGELOG.md`
+### Not
+- İnce ayar: önerilen yöntem **naive**; replay ve LoRA deneyseldir. Program CASTEP'i çalıştırmaz.
