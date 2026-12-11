@@ -32,7 +32,7 @@ class FineTuneConfig:
     e0s: str = "average"                # E0 source; "average" = estimated from the training data
     lora_rank: int = 4
     use_stress: bool = True
-    stress_weight: float = 1.0          # weight of the stress term in the universal loss (MACE default 1; forces use 100)
+    stress_weight: float = 30.0         # weight of the stress term in the universal loss (MACE default 1, which let the stress error triple; 30 halved it in the anatase trial)
     replay_dataset: str = "mp"          # only for method == "replay"
     replay_samples: int = 300           # replay: number of foundation-data structures MACE mixes in (its default 10000 is far too slow on CPU)
     extra_args: list = field(default_factory=list)

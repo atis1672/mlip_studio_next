@@ -172,7 +172,7 @@ class App:
         ttk.Label(row, text="epochs").pack(side="left")
         self.epochs = tk.IntVar(value=40); ttk.Spinbox(row, from_=1, to=500, textvariable=self.epochs, width=5).pack(side="left", padx=6)
         ttk.Label(row, text="stress weight" if self.lang != "tr" else "stres ağırlığı").pack(side="left")
-        self.stress_w = tk.StringVar(value="1"); ttk.Combobox(row, textvariable=self.stress_w, values=["1", "10", "30", "100"], width=5, state="readonly").pack(side="left", padx=6)
+        self.stress_w = tk.StringVar(value="30"); ttk.Combobox(row, textvariable=self.stress_w, values=["1", "10", "30", "100"], width=5, state="readonly").pack(side="left", padx=6)
         self.b_tune = ttk.Button(f, command=self.fine_tune); self.b_tune.pack(anchor="w", pady=6)
         self.b_fin = ttk.Button(f, command=self.finish_round); self.b_fin.pack(anchor="w")
         self.b_rep = ttk.Button(f, command=self.write_report); self.b_rep.pack(anchor="w", pady=6)
