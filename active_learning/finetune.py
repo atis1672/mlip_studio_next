@@ -32,6 +32,7 @@ class FineTuneConfig:
     e0s: str = "average"                # E0 source; "average" = estimated from the training data
     lora_rank: int = 4
     use_stress: bool = True
+    stress_weight: float = 1.0          # weight of the stress term in the universal loss (MACE default 1; forces use 100)
     replay_dataset: str = "mp"          # only for method == "replay"
     replay_samples: int = 300           # replay: number of foundation-data structures MACE mixes in (its default 10000 is far too slow on CPU)
     extra_args: list = field(default_factory=list)
@@ -73,6 +74,8 @@ def build_command(cfg: FineTuneConfig, python: str, name: str, train_file, valid
     ]
     if cfg.use_stress and has_stress:
         optional.append(("--loss", "universal"))
+        if float(cfg.stress_weight) != 1.0:
+            optional.append(("--stress_weight", f"{float(cfg.stress_weight):g}"))
     if cfg.method in ("naive", "lora"):
         # MACE >= 0.3.14 defaults to multihead fine-tuning, which refuses --E0s=average; naive/LoRA must switch it off
         optional.append(("--multiheads_finetuning", "False"))

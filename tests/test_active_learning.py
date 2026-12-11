@@ -327,6 +327,10 @@ check("LoRA fine-tune switches multihead fine-tuning off", "--multiheads_finetun
 _cr, _nr = build_command(FineTuneConfig(method="replay"), "py", "n", "t.xyz", "v.xyz", 1)
 check("replay fine-tune keeps multihead on and avoids average E0s", "--multiheads_finetuning=True" in _cr and "--E0s=average" not in _cr and "--E0s=estimated" in _cr and _nr)
 check("replay limits the foundation-data sample (CPU speed)", "--num_samples_pt=300" in _cr and not any(c.startswith("--num_samples_pt") for c in _cn))
+_cs, _ = build_command(FineTuneConfig(stress_weight=30), "py", "n", "t.xyz", "v.xyz", 1, has_stress=True)
+_c1, _ = build_command(FineTuneConfig(), "py", "n", "t.xyz", "v.xyz", 1, has_stress=True)
+_c0, _ = build_command(FineTuneConfig(stress_weight=30), "py", "n", "t.xyz", "v.xyz", 1, has_stress=False)
+check("stress weight is passed only when changed and stress is used", "--stress_weight=30" in _cs and not any(c.startswith("--stress_weight") for c in _c1 + _c0))
 
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")

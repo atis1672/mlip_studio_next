@@ -171,6 +171,8 @@ class App:
         self.method = tk.StringVar(value="naive"); ttk.Combobox(row, textvariable=self.method, values=["naive", "replay", "lora"], width=8, state="readonly").pack(side="left", padx=6)
         ttk.Label(row, text="epochs").pack(side="left")
         self.epochs = tk.IntVar(value=40); ttk.Spinbox(row, from_=1, to=500, textvariable=self.epochs, width=5).pack(side="left", padx=6)
+        ttk.Label(row, text="stress weight" if self.lang != "tr" else "stres ağırlığı").pack(side="left")
+        self.stress_w = tk.StringVar(value="1"); ttk.Combobox(row, textvariable=self.stress_w, values=["1", "10", "30", "100"], width=5, state="readonly").pack(side="left", padx=6)
         self.b_tune = ttk.Button(f, command=self.fine_tune); self.b_tune.pack(anchor="w", pady=6)
         self.b_fin = ttk.Button(f, command=self.finish_round); self.b_fin.pack(anchor="w")
         self.b_rep = ttk.Button(f, command=self.write_report); self.b_rep.pack(anchor="w", pady=6)
@@ -512,7 +514,7 @@ class App:
     def fine_tune(self):
         if not self._need():
             return
-        cfg = FineTuneConfig(method=self.method.get(), max_epochs=int(self.epochs.get()))
+        cfg = FineTuneConfig(method=self.method.get(), max_epochs=int(self.epochs.get()), stress_weight=float(self.stress_w.get() or 1))
         self.run_bg(lambda: self.session.fine_tune(cfg, log=self.logf, cancel=self.cancel), self._show_tune)
 
     def _show_tune(self, ft):
