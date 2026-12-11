@@ -10,14 +10,14 @@ from ase.build import bulk
 from active_learning import demo
 from active_learning.backends import ModelBackend
 from active_learning.castep_io import parse_castep, write_job, write_cell, write_param, scan_text
-from active_learning.engine import ALSession, SessionError
+from active_learning.engine import ALSession, SessionError, base_member_index
 from active_learning.finetune import FineTuneConfig, DemoFineTuner, MaceFineTuner, build_command, parse_help_flags
 from active_learning.fingerprint import fingerprint, fingerprints, species_universe
 from active_learning.labeled import load_labeled, split_roles
 from active_learning.pool import check_structure, rattle_variants, strain_variants, load_structures
 from active_learning.profile import DFTProfile
 from active_learning.project import ALProject, ProjectError
-from active_learning.report import check_numbers, methods_text
+from active_learning.report import check_numbers, methods_text, tune_summary_lines
 from active_learning.selection import SelectionParams, select, suggest_thresholds
 from active_learning.explain import explain
 from active_learning.uncertainty import per_atom_force_std, structure_uncertainty
@@ -263,6 +263,18 @@ check("rejected one stays selected (can be re-run)", pj.status_of(prep["ids"][-1
 ft = S.fine_tune(FineTuneConfig(), log=logs.append)
 m = ft["metrics"]
 check("fine-tune: before/after metrics on validation set", m is not None and m["force_rmse_after"] < m["force_rmse_before"], m)
+check("fine-tune: per-model and stress numbers are reported", m.get("n_tuned") == 3 and m.get("tuned_force_mean") is not None
+      and m.get("tuned_force_min") <= m["tuned_force_mean"] <= m.get("tuned_force_max"), m)
+check("fine-tune: stress error is computed before and after", m.get("stress_before") is not None and m.get("stress_after") is not None, m)
+check("base member lookup by foundation name", base_member_index([{"family": "MACE-MP", "variant": "small"}, {"family": "MACE-MP", "variant": "medium"}, {"family": "SevenNet", "variant": "medium"}], "medium") == 1
+      and base_member_index([{"family": "Demo"}], "medium") is None)
+_m = {"n_valid": 11, "force_rmse_before": 0.068, "force_rmse_after": 0.069, "base_label": "MACE-MP medium", "base_force_before": 0.102, "n_tuned": 3,
+      "tuned_force_mean": 0.082, "tuned_force_min": 0.071, "tuned_force_max": 0.095, "base_stress_before": 0.005, "tuned_stress_mean": 0.016,
+      "base_energy_centered_before": 0.03, "tuned_energy_centered_mean": 0.04}
+_l = "\n".join(tune_summary_lines(_m, True))
+check("result lines: same model before/after, stress, committee apart", "0.102 -> 0.082" in _l and "0.0050 -> 0.0160" in _l and "Komite ortalaması" in _l and "DİKKAT" in _l, _l)
+check("result lines fall back to committee numbers without a base model", "0.068 -> 0.069" in "\n".join(tune_summary_lines({"n_valid": 5, "force_rmse_before": 0.068, "force_rmse_after": 0.069}, False)))
+check("report text uses the same-model numbers", "0,102" in methods_text({"members": ["a"], "rounds": 1, "selected_total": 1, "labeled_total": 1, "valid_total": 1, "lo": .1, "hi": .5, "profile": {}, "finetune": {"seeds": [1]}, "metrics": _m}, "tr"))
 check("stability test ran", ft["stability"] and all(x["ok"] for x in ft["stability"]), ft["stability"])
 check("committee replaced by the fine-tuned one", (pj.data["committee"]["origin"] == "finetuned"))
 check("next action after fine-tune", S.next_action()["key"] in ("finish_round", "done"))

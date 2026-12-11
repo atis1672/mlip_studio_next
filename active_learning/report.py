@@ -36,7 +36,13 @@ def methods_text(facts: dict, lang: str = "tr") -> str:
         if ft:
             t += (f"Model, {ft.get('foundation', '-')} temel modelinden {ft.get('method', '-')} yöntemiyle, {len(ft.get('seeds', []))} farklı tohumla "
                   f"{ft.get('max_epochs', '-')} epoch ince ayarlandı. ")
-        if met:
+        if met and met.get("base_force_before") is not None and met.get("tuned_force_mean") is not None:
+            t += (f"Doğrulama kümesinde {met.get('base_label') or 'temel model'} modelinin kuvvet RMSE değeri {_n(met['base_force_before'], lang, 3)} eV/Å "
+                  f"değerinden, ince ayarlı modellerin ortalaması olarak {_n(met['tuned_force_mean'], lang, 3)} eV/Å değerine değişti")
+            if met.get("base_stress_before") is not None and met.get("tuned_stress_mean") is not None:
+                t += (f"; stres RMSE değeri {_n(met['base_stress_before'], lang, 4)} eV/Å³ değerinden {_n(met['tuned_stress_mean'], lang, 4)} eV/Å³ değerine değişti")
+            t += ". "
+        elif met:
             t += (f"Doğrulama kümesinde kuvvet RMSE değeri {_n(met['force_rmse_before'], lang, 3)} eV/Å değerinden "
                   f"{_n(met['force_rmse_after'], lang, 3)} eV/Å değerine değişti.")
         t += "\n\nKaynaklar:\n" + "\n".join(f"- {r}" for r in REFS) + "\nModel ağırlıkları kendi sahiplerinin sayfalarından indirilmiştir; lisansları ilgili model sayfalarına tabidir."
@@ -52,7 +58,13 @@ def methods_text(facts: dict, lang: str = "tr") -> str:
     if ft:
         t += (f"The model was fine-tuned from the {ft.get('foundation', '-')} foundation model with the {ft.get('method', '-')} protocol using {len(ft.get('seeds', []))} seeds "
               f"for {ft.get('max_epochs', '-')} epochs. ")
-    if met:
+    if met and met.get("base_force_before") is not None and met.get("tuned_force_mean") is not None:
+        t += (f"On the validation set the force RMSE of the {met.get('base_label') or 'foundation'} model changed from {_n(met['base_force_before'], lang, 3)} eV/Å "
+              f"to {_n(met['tuned_force_mean'], lang, 3)} eV/Å (mean of the fine-tuned models)")
+        if met.get("base_stress_before") is not None and met.get("tuned_stress_mean") is not None:
+            t += f"; the stress RMSE changed from {_n(met['base_stress_before'], lang, 4)} eV/Å³ to {_n(met['tuned_stress_mean'], lang, 4)} eV/Å³"
+        t += ". "
+    elif met:
         t += (f"On the validation set the force RMSE changed from {_n(met['force_rmse_before'], lang, 3)} eV/Å to {_n(met['force_rmse_after'], lang, 3)} eV/Å.")
     t += "\n\nReferences:\n" + "\n".join(f"- {r}" for r in REFS) + "\nModel weights were downloaded from their owners' pages and remain under their own licences."
     return t
@@ -81,4 +93,38 @@ def write_report(folder, text_tr: str, text_en: str) -> list[Path]:
         p = folder / name
         p.write_text(text + "\n", encoding="utf-8")
         out.append(p)
+    return out
+
+
+def tune_summary_lines(m: dict, tr: bool) -> list:
+    """Before/after lines for the fine-tune result. The first block compares the SAME model (the foundation model alone, then its
+    fine-tuned versions); the committee mean is shown separately because the committee also holds other model families."""
+    def f(x, nd=3):
+        return "-" if x is None else f"{x:.{nd}f}"
+    out = []
+    n = m.get("n_valid", 0)
+    if m.get("base_force_before") is not None:
+        lab = m.get("base_label") or "-"
+        out.append((f"Aynı modelin önce/sonrası ({lab} -> ince ayarlı, {m.get('n_tuned', 0)} tohum), doğrulama kümesi {n} yapı:"
+                    if tr else f"Same model before/after ({lab} -> fine-tuned, {m.get('n_tuned', 0)} seeds), validation set {n} structures:"))
+        rng = (f"  ({'aralık' if tr else 'range'} {f(m.get('tuned_force_min'))}-{f(m.get('tuned_force_max'))})"
+               if m.get("tuned_force_min") is not None else "")
+        out.append(("  Kuvvet RMSE: " if tr else "  Force RMSE: ") + f"{f(m['base_force_before'])} -> {f(m.get('tuned_force_mean'))} eV/Å" + rng)
+        if m.get("base_stress_before") is not None and m.get("tuned_stress_mean") is not None:
+            out.append(("  Stres RMSE: " if tr else "  Stress RMSE: ") + f"{f(m['base_stress_before'], 4)} -> {f(m['tuned_stress_mean'], 4)} eV/Å³")
+        if m.get("base_energy_centered_before") is not None and m.get("tuned_energy_centered_mean") is not None:
+            out.append(("  Enerji RMSE (ortalaması çıkarılmış): " if tr else "  Energy RMSE (mean offset removed): ")
+                       + f"{f(m['base_energy_centered_before'], 4)} -> {f(m['tuned_energy_centered_mean'], 4)} eV/atom")
+        out.append(("Komite ortalaması (ayrı sayılır; komitede başka model aileleri de var): " if tr else
+                    "Committee mean (counted separately; the committee also holds other model families): ")
+                   + f"{f(m['force_rmse_before'])} -> {f(m['force_rmse_after'])} eV/Å")
+        sb, st = m.get("base_stress_before"), m.get("tuned_stress_mean")
+        if sb is not None and st is not None and st > 1.5 * sb:
+            out.append("DİKKAT: stres hatası arttı; ince ayar az sayıdaki etikete fazla uymuş olabilir (epoch/öğrenme oranını azaltın veya 'replay' deneyin)."
+                       if tr else "NOTE: the stress error went up; the fine-tune may be over-fitting the few labels (fewer epochs / lower learning rate, or try 'replay').")
+    else:
+        out.append((f"Kuvvet RMSE (doğrulama kümesi, {n} yapı): " if tr else f"Force RMSE (validation set, {n} structures): ")
+                   + f"{f(m['force_rmse_before'])} -> {f(m['force_rmse_after'])} eV/Å")
+        if m.get("stress_before") is not None and m.get("stress_after") is not None:
+            out.append(("Stres RMSE: " if tr else "Stress RMSE: ") + f"{f(m['stress_before'], 4)} -> {f(m['stress_after'], 4)} eV/Å³")
     return out

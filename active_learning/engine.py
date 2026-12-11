@@ -42,6 +42,23 @@ def _dump(path: Path, data) -> None:
     _atomic_write(path, json.dumps(data, indent=1, ensure_ascii=False, default=_json_default))
 
 
+def _voigt(stress) -> np.ndarray:
+    """3x3 stress -> Voigt order xx, yy, zz, yz, xz, xy (the order ASE uses)."""
+    m = np.asarray(stress, dtype=float).reshape(3, 3)
+    return np.array([m[0, 0], m[1, 1], m[2, 2], m[1, 2], m[0, 2], m[0, 1]])
+
+
+def base_member_index(members, foundation) -> int | None:
+    """Index of the committee member that is the foundation model being fine-tuned (e.g. MACE-MP "medium"), else None."""
+    f = str(foundation or "").lower()
+    if not f:
+        return None
+    for i, m in enumerate(members):
+        if not m.get("model_path") and str(m.get("family", "")).upper().startswith("MACE") and str(m.get("variant", "")).lower() == f:
+            return i
+    return None
+
+
 class ALSession:
     def __init__(self, project, backend, tuner, lang: str = "tr"):
         self.project, self.backend, self.tuner, self.lang = project, backend, tuner, lang
@@ -275,6 +292,8 @@ class ALSession:
 
     # ---------------------------------------------------------------- fine-tune
     def _metrics(self, members, frames) -> dict:
+        """Errors against the DFT labels. Returns the ensemble mean ("force_rmse" ...) and, in "members",
+        the same numbers for every model on its own, so a model can be compared with its own fine-tuned version."""
         pred = self.backend.predict(members, frames)
         ok = pred.valid_members()
         if not ok:
@@ -282,13 +301,27 @@ class ALSession:
         F_ref = [np.asarray(a.arrays["REF_forces"]) for a in frames]
         E_ref = np.array([a.info["REF_energy"] for a in frames])
         n = np.array([len(a) for a in frames])
-        mean_f = [np.mean([pred.forces[m][s] for m in ok], axis=0) for s in range(len(frames))]
-        mean_e = np.mean(pred.energies[ok], axis=0)
-        err = np.concatenate([(mf - fr).ravel() for mf, fr in zip(mean_f, F_ref)])
-        de = (mean_e - E_ref) / n
-        res = {"n": len(frames), "force_rmse": float(np.sqrt(np.mean(err ** 2))),
-               "energy_rmse_per_atom_raw": float(np.sqrt(np.mean(de ** 2))),
-               "energy_rmse_per_atom_centered": float(np.sqrt(np.mean((de - de.mean()) ** 2)))}
+        S_ref = np.array([_voigt(a.info["REF_stress"]) for a in frames]) if all("REF_stress" in a.info for a in frames) else None
+        stress = getattr(pred, "stress", None)
+
+        def summarize(idx):
+            mean_f = [np.mean([pred.forces[m][s] for m in idx], axis=0) for s in range(len(frames))]
+            mean_e = np.mean(pred.energies[idx], axis=0)
+            err = np.concatenate([(mf - fr).ravel() for mf, fr in zip(mean_f, F_ref)])
+            de = (mean_e - E_ref) / n
+            out = {"force_rmse": float(np.sqrt(np.mean(err ** 2))),
+                   "energy_rmse_per_atom_raw": float(np.sqrt(np.mean(de ** 2))),
+                   "energy_rmse_per_atom_centered": float(np.sqrt(np.mean((de - de.mean()) ** 2))),
+                   "stress_rmse": None}
+            if stress is not None and S_ref is not None:
+                ms = np.mean(stress[idx], axis=0)
+                if np.isfinite(ms).all():
+                    out["stress_rmse"] = float(np.sqrt(np.mean((ms - S_ref) ** 2)))
+            return out, mean_f
+
+        core, mean_f = summarize(ok)
+        res = {"n": len(frames), **core,
+               "members": [{"index": int(m), "label": pred.labels[m], **summarize([m])[0]} for m in ok]}
         if len(ok) >= 2 and len(frames) >= 5:
             from scipy.stats import spearmanr
             u = [structure_uncertainty(np.stack([pred.forces[m][s] for m in ok]))["max"] for s in range(len(frames))]
@@ -304,6 +337,7 @@ class ALSession:
         if not train:
             raise SessionError("no labelled training structures yet")
         before = self._metrics(self.committee_members(), valid) if valid and self.committee_members() else None
+        base_idx = base_member_index(self.committee_members(), getattr(cfg, "foundation", ""))
         folder = self.project.round_dir(rec["n"])
         files = export_for_training(labeled, folder / "training")
         has_stress = all("REF_stress" in a.info for a in train)
@@ -323,6 +357,25 @@ class ALSession:
             metrics = {"force_rmse_before": before["force_rmse"], "force_rmse_after": after["force_rmse"],
                        "energy_centered_before": before["energy_rmse_per_atom_centered"], "energy_centered_after": after["energy_rmse_per_atom_centered"],
                        "calibration_rho": before.get("calibration_rho"), "n_valid": after["n"]}
+            # like-for-like: the foundation model alone before, each fine-tuned model on its own after
+            base = next((x for x in before["members"] if x["index"] == base_idx), None) if base_idx is not None else None
+            tuned = after["members"]
+
+            def _vals(key):
+                return [t[key] for t in tuned if t.get(key) is not None]
+            fr, sr, er = _vals("force_rmse"), _vals("stress_rmse"), _vals("energy_rmse_per_atom_centered")
+            metrics.update({
+                "stress_before": before.get("stress_rmse"), "stress_after": after.get("stress_rmse"),
+                "n_tuned": len(tuned),
+                "tuned_force_mean": float(np.mean(fr)) if fr else None,
+                "tuned_force_min": float(min(fr)) if fr else None, "tuned_force_max": float(max(fr)) if fr else None,
+                "tuned_stress_mean": float(np.mean(sr)) if sr else None,
+                "tuned_energy_centered_mean": float(np.mean(er)) if er else None,
+                "base_label": base["label"] if base else None,
+                "base_force_before": base["force_rmse"] if base else None,
+                "base_stress_before": base["stress_rmse"] if base else None,
+                "base_energy_centered_before": base["energy_rmse_per_atom_centered"] if base else None,
+            })
         rec["finetune"] = {"config": out.config, "notes": out.notes, "models": out.models, "metrics": metrics, "stability": stability,
                            "n_train": files["n_train"], "n_valid": files["n_valid"]}
         rec["stage"] = "finetuned"

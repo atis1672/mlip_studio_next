@@ -4,7 +4,7 @@
 
 It needs only ASE and NumPy plus the model package; it imports nothing from this program.
 Tasks:
-  predict    energies and forces of every member on every structure
+  predict    energies, forces and (where offered) stress of every member on every structure
   stability  short Langevin MD with the first member; reports whether the run stayed sane
 """
 import importlib.util
@@ -56,6 +56,7 @@ def task_predict(spec, out_path):
     total = int(natoms.sum())
     energies = np.full((M, S), np.nan)
     forces = np.full((M, total, 3), np.nan)
+    stress = np.full((M, S, 6), np.nan)   # eV/A^3, Voigt; stays NaN for models without stress
     errors = {}
     offsets = np.concatenate([[0], np.cumsum(natoms)])
     for m, member in enumerate(members):
@@ -75,9 +76,13 @@ def task_predict(spec, out_path):
                 forces[m, offsets[s]:offsets[s + 1]] = a.get_forces()
             except Exception as exc:
                 errors[f"{label}:{s}"] = str(exc)
+            try:
+                stress[m, s] = a.get_stress()
+            except Exception:
+                pass  # not every model offers stress; the metric is then left out
             if (s + 1) % 5 == 0 or s + 1 == S:
                 log(f"[PROGRESS] {label} {s + 1}/{S}")
-    np.savez(out_path, energies=energies, forces=forces, natoms=natoms)
+    np.savez(out_path, energies=energies, forces=forces, stress=stress, natoms=natoms)
     Path(str(out_path) + ".errors.json").write_text(json.dumps(errors), encoding="utf-8")
     log("[DONE] predict")
 

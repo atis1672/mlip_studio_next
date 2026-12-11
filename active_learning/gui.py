@@ -22,6 +22,7 @@ from active_learning.finetune import DemoFineTuner, FineTuneConfig, MaceFineTune
 from active_learning.pool import load_structures, rattle_variants, strain_variants
 from active_learning.profile import DFTProfile
 from active_learning.project import ALProject, ProjectError
+from active_learning.report import tune_summary_lines
 from active_learning.selection import SelectionParams, suggest_thresholds
 import json
 
@@ -519,8 +520,7 @@ class App:
         m = ft.get("metrics") or {}
         lines = []
         if m:
-            lines.append((f"Kuvvet RMSE (doğrulama kümesi, {m['n_valid']} yapı): " if tr else f"Force RMSE (validation set, {m['n_valid']} structures): ")
-                          + f"{m['force_rmse_before']:.3f} -> {m['force_rmse_after']:.3f} eV/Å")
+            lines.extend(tune_summary_lines(m, tr))
             if m.get("calibration_rho") is not None:
                 lines.append((f"Kalibrasyon (Spearman): {m['calibration_rho']:.2f}  (komite belirsizliği gerçek hatayı ne kadar izliyor; 1 = çok iyi)"
                               if tr else f"Calibration (Spearman): {m['calibration_rho']:.2f}  (how well committee spread follows the real error; 1 = very good)"))

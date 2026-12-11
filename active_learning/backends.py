@@ -34,6 +34,7 @@ class Predictions:
     forces: list                          # per member: list of (atoms_i, 3) arrays
     labels: list
     errors: dict = field(default_factory=dict)
+    stress: np.ndarray | None = None      # (members, structures, 6) Voigt, eV/A^3; NaN where a model gives none
 
     def forces_for(self, s: int) -> np.ndarray:
         return np.stack([f[s] for f in self.forces])  # (members, atoms, 3)
@@ -117,6 +118,7 @@ class ModelBackend:
         energies = np.full((M, S), np.nan)
         forces: list = [[None] * S for _ in range(M)]
         errors: dict = {}
+        stress = np.full((M, S, 6), np.nan)
         groups: dict = {}
         for m, mem in enumerate(members):
             groups.setdefault(_env_key_for(mem), []).append(m)
@@ -127,6 +129,8 @@ class ModelBackend:
             offs = np.concatenate([[0], np.cumsum(natoms)])
             for local, m in enumerate(idxs):
                 energies[m] = data["energies"][local]
+                if "stress" in data.files:
+                    stress[m] = data["stress"][local]
                 for s in range(S):
                     forces[m][s] = data["forces"][local, offs[s]:offs[s + 1]]
             try:
@@ -134,7 +138,7 @@ class ModelBackend:
             except Exception:
                 pass
         labels = [mem.get("label", f"member{i}") for i, mem in enumerate(members)]
-        return Predictions(energies=energies, forces=forces, labels=labels, errors=errors)
+        return Predictions(energies=energies, forces=forces, labels=labels, errors=errors, stress=stress)
 
     def stability(self, member: dict, frames: list, steps: int = 200, temperature_k: float = 300.0, log=None, cancel=None) -> list:
         out = self._run_group(_env_key_for(member), [member], frames, "stability", log, cancel,
