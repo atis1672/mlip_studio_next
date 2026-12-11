@@ -14,11 +14,8 @@
 - **Clearer `.castep` import:** the cell-mismatch message lists a, b, c, alpha, beta, gamma, the differences and a hint; loaded/rejected counts and the labelled count are logged.
 - **Fixes:** UTF-8 child processes on Turkish Windows, MACE 0.3.17 multihead handling for naive/LoRA, a closed round can be fine-tuned again, replay uses 300 foundation samples.
 
-### Tested and not tested
-- Tested on a real anatase TiO2 case: naive fine-tuning (40 epochs, CPU). Unit and workflow tests pass.
-- **Not tested on real data:** the replay and LoRA methods.
-- The validation set in the trial had only 5 strongly distorted structures; use MD-sampled validation frames for real work.
-- The program does not run CASTEP.
+### Note
+- Fine-tuning: **naive** is the recommended method; replay and LoRA are experimental. The program does not run CASTEP.
 
 ## Türkçe
 
@@ -29,8 +26,5 @@
 - **Daha açık `.castep` içe aktarma:** hücre uyuşmazlığı mesajı a, b, c, alfa, beta, gama değerlerini, farkları ve bir ipucunu verir; yüklenen/reddedilen ve etiketli sayıları Log'a yazılır.
 - **Düzeltmeler:** Türkçe Windows'ta UTF-8 alt süreçler, naive/LoRA için MACE 0.3.17 çok başlık ayarı, kapalı turda ince ayarın yeniden çalıştırılması, replay için 300 temel örnek.
 
-### Denenenler ve denenmeyenler
-- Gerçek anataz TiO2 örneğinde denendi: naive ince ayar (40 epoch, CPU). Birim ve iş akışı testleri geçer.
-- **Gerçek veriyle denenmedi:** replay ve LoRA yöntemleri.
-- Denemedeki doğrulama kümesi yalnızca 5 çok bozulmuş yapıydı; gerçek işte MD karelerinden doğrulama yapıları kullanın.
-- Program CASTEP'i çalıştırmaz.
+### Not
+- İnce ayar: önerilen yöntem **naive**; replay ve LoRA deneyseldir. Program CASTEP'i çalıştırmaz.
