@@ -48,6 +48,14 @@ def _voigt(stress) -> np.ndarray:
     return np.array([m[0, 0], m[1, 1], m[2, 2], m[1, 2], m[0, 2], m[0, 1]])
 
 
+def foundation_member(foundation) -> dict:
+    """Committee-style member dict for a MACE foundation model given as alias (small/medium/...) or path to a .model file."""
+    f = str(foundation or "medium")
+    if Path(f).suffix == ".model" or Path(f).exists():
+        return {"label": f"foundation-{Path(f).stem}", "family": "MACE_MP", "model_path": f, "variant": Path(f).stem}
+    return {"label": f"MACE-MP-{f}", "family": "MACE_MP", "variant": f}
+
+
 def base_member_index(members, foundation) -> int | None:
     """Index of the committee member that is the foundation model being fine-tuned (e.g. MACE-MP "medium"), else None."""
     f = str(foundation or "").lower()
@@ -338,6 +346,14 @@ class ALSession:
             raise SessionError("no labelled training structures yet")
         before = self._metrics(self.committee_members(), valid) if valid and self.committee_members() else None
         base_idx = base_member_index(self.committee_members(), getattr(cfg, "foundation", ""))
+        base_alone = None
+        if valid and base_idx is None:
+            # after an earlier fine-tune the committee no longer holds the foundation model: evaluate it on its own
+            try:
+                base_alone = self._metrics([foundation_member(getattr(cfg, "foundation", ""))], valid)["members"][0]
+            except Exception as exc:
+                if log:
+                    log(f"[WARN] the foundation model could not be evaluated alone: {exc}")
         folder = self.project.round_dir(rec["n"])
         files = export_for_training(labeled, folder / "training")
         has_stress = all("REF_stress" in a.info for a in train)
@@ -353,12 +369,13 @@ class ALSession:
                 stability = [{"index": -1, "ok": False, "reason": f"stability test could not run: {exc}"}]
         self.set_committee(out.members, origin="finetuned")
         metrics = None
-        if before and after:
-            metrics = {"force_rmse_before": before["force_rmse"], "force_rmse_after": after["force_rmse"],
-                       "energy_centered_before": before["energy_rmse_per_atom_centered"], "energy_centered_after": after["energy_rmse_per_atom_centered"],
+        if after and (before or base_alone):
+            before = before or {}
+            metrics = {"force_rmse_before": before.get("force_rmse"), "force_rmse_after": after["force_rmse"],
+                       "energy_centered_before": before.get("energy_rmse_per_atom_centered"), "energy_centered_after": after["energy_rmse_per_atom_centered"],
                        "calibration_rho": before.get("calibration_rho"), "n_valid": after["n"]}
             # like-for-like: the foundation model alone before, each fine-tuned model on its own after
-            base = next((x for x in before["members"] if x["index"] == base_idx), None) if base_idx is not None else None
+            base = next((x for x in before["members"] if x["index"] == base_idx), None) if base_idx is not None else base_alone
             tuned = after["members"]
 
             def _vals(key):

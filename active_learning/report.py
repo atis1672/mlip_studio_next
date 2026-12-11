@@ -42,7 +42,7 @@ def methods_text(facts: dict, lang: str = "tr") -> str:
             if met.get("base_stress_before") is not None and met.get("tuned_stress_mean") is not None:
                 t += (f"; stres RMSE değeri {_n(met['base_stress_before'], lang, 4)} eV/Å³ değerinden {_n(met['tuned_stress_mean'], lang, 4)} eV/Å³ değerine değişti")
             t += ". "
-        elif met:
+        elif met and met.get('force_rmse_before') is not None:
             t += (f"Doğrulama kümesinde kuvvet RMSE değeri {_n(met['force_rmse_before'], lang, 3)} eV/Å değerinden "
                   f"{_n(met['force_rmse_after'], lang, 3)} eV/Å değerine değişti.")
         t += "\n\nKaynaklar:\n" + "\n".join(f"- {r}" for r in REFS) + "\nModel ağırlıkları kendi sahiplerinin sayfalarından indirilmiştir; lisansları ilgili model sayfalarına tabidir."
@@ -64,7 +64,7 @@ def methods_text(facts: dict, lang: str = "tr") -> str:
         if met.get("base_stress_before") is not None and met.get("tuned_stress_mean") is not None:
             t += f"; the stress RMSE changed from {_n(met['base_stress_before'], lang, 4)} eV/Å³ to {_n(met['tuned_stress_mean'], lang, 4)} eV/Å³"
         t += ". "
-    elif met:
+    elif met and met.get('force_rmse_before') is not None:
         t += (f"On the validation set the force RMSE changed from {_n(met['force_rmse_before'], lang, 3)} eV/Å to {_n(met['force_rmse_after'], lang, 3)} eV/Å.")
     t += "\n\nReferences:\n" + "\n".join(f"- {r}" for r in REFS) + "\nModel weights were downloaded from their owners' pages and remain under their own licences."
     return t

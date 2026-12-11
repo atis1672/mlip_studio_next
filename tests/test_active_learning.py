@@ -10,7 +10,7 @@ from ase.build import bulk
 from active_learning import demo
 from active_learning.backends import ModelBackend
 from active_learning.castep_io import parse_castep, write_job, write_cell, write_param, scan_text
-from active_learning.engine import ALSession, SessionError, base_member_index
+from active_learning.engine import ALSession, SessionError, base_member_index, foundation_member
 from active_learning.finetune import FineTuneConfig, DemoFineTuner, MaceFineTuner, build_command, parse_help_flags
 from active_learning.fingerprint import fingerprint, fingerprints, species_universe
 from active_learning.labeled import load_labeled, split_roles
@@ -266,6 +266,7 @@ check("fine-tune: before/after metrics on validation set", m is not None and m["
 check("fine-tune: per-model and stress numbers are reported", m.get("n_tuned") == 3 and m.get("tuned_force_mean") is not None
       and m.get("tuned_force_min") <= m["tuned_force_mean"] <= m.get("tuned_force_max"), m)
 check("fine-tune: stress error is computed before and after", m.get("stress_before") is not None and m.get("stress_after") is not None, m)
+check("foundation model can be evaluated alone", foundation_member("small") == {"label": "MACE-MP-small", "family": "MACE_MP", "variant": "small"} and foundation_member("x/y/m.model")["model_path"] == "x/y/m.model")
 check("base member lookup by foundation name", base_member_index([{"family": "MACE-MP", "variant": "small"}, {"family": "MACE-MP", "variant": "medium"}, {"family": "SevenNet", "variant": "medium"}], "medium") == 1
       and base_member_index([{"family": "Demo"}], "medium") is None)
 _m = {"n_valid": 11, "force_rmse_before": 0.068, "force_rmse_after": 0.069, "base_label": "MACE-MP medium", "base_force_before": 0.102, "n_tuned": 3,
