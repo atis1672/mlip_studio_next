@@ -6,7 +6,7 @@
 
 #define MyAppName "MLIP Studio Next"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.4.0"
+  #define MyAppVersion "1.5.0"
 #endif
 #define MyAppExe "MLIP Studio Next.exe"
 #define MyAlExe "MLIP Active Learning Studio.exe"

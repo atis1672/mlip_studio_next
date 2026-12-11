@@ -2,8 +2,8 @@
 message: "If you use MLIP Studio Next in academic or computational materials research, please cite it using the metadata below."
 type: software
 title: "MLIP Studio Next — Materials AI Workbench"
-version: "1.4.0"
-date-released: "2026-12-04"
+version: "1.5.0"
+date-released: "2026-12-11"
 license: MIT
 authors:
   - family-names: "Onen"

@@ -1,6 +1,6 @@
 # Değişiklikler / Changelog
 
-## 1.5.0 (hazırlık; henüz yayımlanmadı / in preparation, not released)
+## 1.5.0 (önerilen sürüm, 2026-12-11)
 
 ### MLIP Active Learning Studio (yeni program / new program)
 - **Aktif öğrenme döngüsü:** havuz → komite belirsizliği → belirsizlik ve çeşitliliğe göre seçim (her satırda "neden") → CASTEP girdileri → Materials Studio'da yapılan hesabın `.castep` çıktısı → etiketli veri → MACE ince ayarı (naive, replay, LoRA; üç tohumlu komite) → yeni tur. / *Active-learning loop: pool, committee uncertainty, selection with a reason per row, CASTEP inputs, `.castep` output from Materials Studio, labelled data, MACE fine-tuning (naive, replay, LoRA; three-seed committee), next round.*
