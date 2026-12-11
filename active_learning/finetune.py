@@ -33,6 +33,7 @@ class FineTuneConfig:
     lora_rank: int = 4
     use_stress: bool = True
     replay_dataset: str = "mp"          # only for method == "replay"
+    replay_samples: int = 300           # replay: number of foundation-data structures MACE mixes in (its default 10000 is far too slow on CPU)
     extra_args: list = field(default_factory=list)
 
     def to_dict(self) -> dict:
@@ -80,7 +81,8 @@ def build_command(cfg: FineTuneConfig, python: str, name: str, train_file, valid
             # multihead fine-tuning cannot use average E0s; let MACE estimate them against the foundation model
             optional = [(k, "estimated" if k == "--E0s" else v) for k, v in optional]
             notes.append("replay: --E0s=average is not allowed with multihead fine-tuning; --E0s=estimated was used")
-        optional += [("--multiheads_finetuning", "True"), ("--pt_train_file", cfg.replay_dataset)]
+        optional += [("--multiheads_finetuning", "True"), ("--pt_train_file", cfg.replay_dataset),
+                     ("--num_samples_pt", str(int(cfg.replay_samples)))]
         if atomic_numbers:
             optional.append(("--atomic_numbers", "[" + ", ".join(str(int(z)) for z in sorted(atomic_numbers)) + "]"))
     if cfg.method == "lora":

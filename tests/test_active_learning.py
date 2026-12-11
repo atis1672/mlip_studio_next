@@ -326,6 +326,7 @@ _cl, _ = build_command(FineTuneConfig(method="lora"), "py", "n", "t.xyz", "v.xyz
 check("LoRA fine-tune switches multihead fine-tuning off", "--multiheads_finetuning=False" in _cl)
 _cr, _nr = build_command(FineTuneConfig(method="replay"), "py", "n", "t.xyz", "v.xyz", 1)
 check("replay fine-tune keeps multihead on and avoids average E0s", "--multiheads_finetuning=True" in _cr and "--E0s=average" not in _cr and "--E0s=estimated" in _cr and _nr)
+check("replay limits the foundation-data sample (CPU speed)", "--num_samples_pt=300" in _cr and not any(c.startswith("--num_samples_pt") for c in _cn))
 
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")
