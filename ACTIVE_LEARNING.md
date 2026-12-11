@@ -31,6 +31,8 @@ Program **CASTEP'i çalıştırmaz.** Girdi dosyalarını hazırlar, hesabı siz
 
 ### Sonuçları nasıl okumalı?
 
+- **Aynı modelin önce/sonrası:** temel model (örn. MACE-MP-medium) tek başına ve ince ayarlı üç tohumun ortalaması (aralığıyla), doğrulama yapılarında; kuvvet, **stres** ve enerji (sabit kayma çıkarılmış). Komite ortalaması ayrı bir satırdır, çünkü komitede başka model aileleri de olabilir. Stres hatası belirgin artarsa ekran uyarır. Varsayılan **stres ağırlığı 30**'dur (MACE'in 1'i, az sayıda etiketle stresi bozabiliyor); İnce ayar sekmesinden değiştirilebilir.
+- **Enerji hatası:** CASTEP ile model arasındaki sabit kayma çıkarılarak verilir; tek bileşimli (örn. yalnız TiO₂) veride Ti ve O'nun ayrı referans enerjileri belirlenemez.
 - **Kuvvet RMSE (önce/sonra):** doğrulama yapılarında hata. Doğrulama yapıları rastgele seçilir ve eğitimde hiç kullanılmaz; bu yüzden rapordaki hata dürüsttür. En az 10 doğrulama yapısı ayırın; 5 yapıyla sonuç kabadır.
 - **Kalibrasyon (Spearman):** komite sapmasının gerçek hatayla uyumu. 1'e yakın iyidir; küçük doğrulama kümelerinde yanıltıcı olabilir. Zayıfsa eşikleri buna göre okuyun.
 - **"Bitti":** doğrulama hatası hedefin (varsayılan 0,05 eV/Å) altına inince çıkan bir **öneridir**; karar sizindir.
@@ -42,6 +44,8 @@ Program **CASTEP'i çalıştırmaz.** Girdi dosyalarını hazırlar, hesabı siz
 - Komite aynı temel modelden türediği için üyeler birlikte yanılabilir; belirsizlik gerçek hatayı küçümseyebilir. Kalibrasyon satırı buna işarettir.
 - Çeşitlilik ölçüsü element çiftlerine ayrılmış mesafe histogramıdır; kimyasal çevre farklarının tamamını yakalamaz.
 - Program CASTEP'i çalıştırmaz ve hesap kümesine bağlanmaz.
+- **Replay** yöntemi MACE'in temel veri kümesinden örnek karıştırır ve CPU'da çok yavaştır; program varsayılan olarak 300 yapı karıştırır. Önce **naive** yöntemini deneyin.
+- Küçük (5 yapılık) bir doğrulama kümesi ve çok bozulmuş yapılar denge yakınındaki doğruluk hakkında bilgi vermez; MD karelerinden doğrulama yapıları ekleyin.
 - ASL lisanslı MACE modelleri yalnız akademik, ticari olmayan kullanım içindir.
 
 ### Dosyalar
@@ -50,7 +54,7 @@ Proje klasöründe `pool/`, `rounds/round_001/` (komite sonucu, seçim tablosu, 
 
 ### Sorun giderme
 
-- *"CASTEP dosyasındaki hücre farklı":* Materials Studio hücreyi değiştirmiş olabilir; programın yazdığı CIF'i hiç düzenlemeden içe aktarın.
+- *"CASTEP dosyasındaki hücre farklı":* mesaj a, b, c, α, β, γ için dosyadaki ve beklenen değerleri ve farkı verir. Fark büyükse büyük olasılıkla başka bir yapının ya da başka bir turun `.castep` dosyasını seçtiniz, ya da Materials Studio hücreyi değiştirdi; küçükse yuvarlama farkıdır. Programın yazdığı CIF'i hiç düzenlemeden içe aktarın.
 - *Profil uyarısı:* `.castep` dosyasındaki kesme enerjisi/fonksiyonel, DFT profilindekinden farklı. Ya hesabı profile göre yenileyin ya da profili hesaba göre güncelleyin; ikisini karıştırmayın.
 - *İnce ayar komutu bulunamadı:* MACE ortamı kurulu değildir veya sürümü eski; **Install.bat**'ı yeniden çalıştırın.
 - Log sekmesinde sağ tık: tümünü seç / kopyala / kaydet. Hata bildirirken log'u ekleyin.
@@ -90,6 +94,8 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 
 ### Reading the results
 
+- **Same model before/after:** the foundation model alone (e.g. MACE-MP-medium) against the mean of the three fine-tuned seeds (with their range) on the validation structures: force, **stress** and energy (constant offset removed). The committee mean is a separate line because the committee can hold other model families. The window warns if the stress error rises clearly. The default **stress weight is 30** (MACE's 1 can degrade stress when few labels exist); change it on the Fine-tune tab.
+- **Energy error:** given with the constant offset between CASTEP and the model removed; for single-composition data (e.g. TiO₂ only) separate reference energies for Ti and O cannot be determined.
 - **Force RMSE (before/after):** the error on validation structures. They are chosen at random and never used in training, so the reported error is honest. Keep at least 10 validation structures; with 5 the result is rough.
 - **Calibration (Spearman):** how well the committee spread follows the real error. Close to 1 is good; it can mislead on small validation sets.
 - **"Done":** a **suggestion** shown when the validation error falls below the target (default 0.05 eV/Å); the decision is yours.
@@ -98,6 +104,8 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 ### Limits (v1.5.0)
 
 - Fine-tuning is **MACE only**; SevenNet, ORB and MatterSim come in later versions.
+- The **replay** method mixes in samples from MACE's foundation data and is very slow on CPU; the program mixes 300 structures by default. Try **naive** first.
+- A small validation set (5 structures) of strongly distorted structures says little about accuracy near equilibrium; add validation structures taken from MD frames.
 - The committee derives from one foundation model, so its members can be wrong together and the uncertainty can understate the real error. The calibration line is the warning sign.
 - Diversity uses element-resolved distance histograms and does not capture every difference in chemical environment.
 - The program does not run CASTEP or connect to a compute cluster.
@@ -109,7 +117,7 @@ The project folder holds `pool/`, `rounds/round_001/` (committee result, selecti
 
 ### Troubleshooting
 
-- *"unit cell in the .castep file differs":* Materials Studio may have changed the cell; import the CIF written by the program without editing it.
+- *"unit cell in the .castep file differs":* the message gives the file and expected values and the difference for a, b, c, alpha, beta, gamma. A large difference usually means the `.castep` file belongs to another structure or round, or Materials Studio changed the cell; a small one is rounding. Import the CIF written by the program without editing it.
 - *Profile warning:* cut-off or functional in the `.castep` file differs from the DFT profile. Either rerun the calculation with the profile or update the profile to match it; do not mix the two.
 - *Fine-tuning command not found:* the MACE environment is missing or too old; run **Install.bat** again.
 - Right-click in the Log tab: select all / copy / save. Attach the log when you report a problem.

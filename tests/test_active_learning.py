@@ -9,7 +9,7 @@ from ase.build import bulk
 
 from active_learning import demo
 from active_learning.backends import ModelBackend
-from active_learning.castep_io import parse_castep, write_job, write_cell, write_param, scan_text
+from active_learning.castep_io import _cell_mismatch_message, parse_castep, write_job, write_cell, write_param, scan_text
 from active_learning.engine import ALSession, SessionError, base_member_index, foundation_member
 from active_learning.finetune import FineTuneConfig, DemoFineTuner, MaceFineTuner, build_command, parse_help_flags
 from active_learning.fingerprint import fingerprint, fingerprints, species_universe
@@ -333,6 +333,12 @@ _cs, _ = build_command(FineTuneConfig(), "py", "n", "t.xyz", "v.xyz", 1, has_str
 _c1, _ = build_command(FineTuneConfig(stress_weight=1), "py", "n", "t.xyz", "v.xyz", 1, has_stress=True)
 _c0, _ = build_command(FineTuneConfig(), "py", "n", "t.xyz", "v.xyz", 1, has_stress=False)
 check("stress weight 30 is the default, left out at 1 and when stress is not used", "--stress_weight=30" in _cs and not any(c.startswith("--stress_weight") for c in _c1 + _c0))
+_c_a = np.array([[3.7845, 0, 0], [0, 3.7845, 0], [0, 0, 9.5143]])
+_c_b = np.array([[3.80, 0, 0], [0, 3.7845, 0], [0, 0, 9.5143]])
+_msg_small = _cell_mismatch_message(_c_b, _c_a)
+check("cell mismatch names the parameters, values, difference and tolerance", all(k in _msg_small for k in ("a: file 3.8000", "expected 3.7845", "diff +0.0155", "gamma", "tolerance 0.002")), _msg_small)
+check("small cell difference is called rounding, large one another structure", "rounding" in _msg_small and "another structure" in _cell_mismatch_message(2 * _c_a, _c_a))
+check("steps text points to the DFT tab", "DFT" in __import__("active_learning.castep_io", fromlist=["x"]).STEPS_TR and "CASTEP\" sekmesinde" not in __import__("active_learning.castep_io", fromlist=["x"]).STEPS_TR)
 
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")

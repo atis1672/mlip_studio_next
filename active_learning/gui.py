@@ -38,7 +38,8 @@ TXT = {
         "folder": "Klasörü aç", "tune": "İnce ayarı çalıştır", "finish": "Turu bitir", "report": "Rapor yaz",
         "col": ("Yapı", "Durum", "Belirsizlik", "Neden"), "nofiles": "Önce bir proje açın veya oluşturun.",
         "err": "Hata", "done": "Bitti.", "need_project": "Önce proje açın.", "project_name": "Proje adı",
-        "added": "{a} yapı eklendi, {d} kopya, {r} reddedildi.", "imp": "{ok} dosya yüklendi, {bad} reddedildi.",
+        "added": "{a} yapı eklendi, {d} kopya, {r} reddedildi.", "imp": "{ok} dosya yüklendi, {bad} reddedildi.", "imp_total": "Etiketli yapı sayısı şimdi: {l}.",
+        "imp_none": "Hiçbir dosya yüklenmedi, bu yüzden DFT adımında kalındı. Nedenler yukarıdaki REJECTED satırlarında; yanlış tur klasöründen ya da başka bir yapının .castep dosyasını seçmiş olabilirsiniz.",
         "state": "Tur {n} · havuz {p} · seçili {s} · etiketli {l}",
         "welcome": "Hoş geldiniz.\n\n1. İlk kez mi kullanıyorsunuz? Üstteki \"Örnekle dene\" düğmesine basın. CASTEP gerekmez; tüm döngüyü birkaç dakikada gösterir.\n2. Kendi çalışmanız için \"Yeni proje\": bir klasör seçin, sonra Havuz sekmesinden yapı dosyalarınızı (CIF, xyz, MD kareleri) ekleyin.\n3. Önceki çalışmanıza devam etmek için \"Proje aç\" ve proje klasörünü seçin.\n\nHer adımda \"Şu an ne yapmalıyım?\" kutusu bir sonraki işi söyler; \"Yap\" düğmesi onu çalıştırır.",
         "m_copy": "Kopyala", "m_all": "Tümünü seç", "m_copyall": "Tümünü kopyala", "m_clear": "Temizle", "m_save": "Dosyaya kaydet…",
@@ -55,7 +56,8 @@ TXT = {
         "folder": "Open folder", "tune": "Run fine-tuning", "finish": "Close round", "report": "Write report",
         "col": ("Structure", "Status", "Uncertainty", "Why"), "nofiles": "Open or create a project first.",
         "err": "Error", "done": "Done.", "need_project": "Open a project first.", "project_name": "Project name",
-        "added": "{a} added, {d} duplicates, {r} rejected.", "imp": "{ok} files loaded, {bad} rejected.",
+        "added": "{a} added, {d} duplicates, {r} rejected.", "imp": "{ok} files loaded, {bad} rejected.", "imp_total": "Labelled structures now: {l}.",
+        "imp_none": "No file was loaded, so the DFT step stays open. The reasons are in the REJECTED lines above; you may have picked a .castep file from another round or another structure.",
         "state": "Round {n} · pool {p} · selected {s} · labelled {l}",
         "welcome": "Welcome.\n\n1. First time? Press \"Try the example\" above. No CASTEP needed; it shows the whole loop in a few minutes.\n2. For your own work press \"New project\": choose a folder, then add your structure files (CIF, xyz, MD frames) on the Pool tab.\n3. To continue earlier work press \"Open project\" and choose the project folder.\n\nAt every step the \"What should I do now?\" box names the next job and \"Do it\" runs it.",
         "m_copy": "Copy", "m_all": "Select all", "m_copyall": "Copy all", "m_clear": "Clear", "m_save": "Save to file…",
@@ -136,8 +138,8 @@ class App:
         self.b_sel = ttk.Button(row, command=self.do_select); self.b_sel.pack(side="left", padx=6)
         wrap = ttk.Frame(f); wrap.pack(fill="both", expand=True, pady=6)
         self.tree = ttk.Treeview(wrap, show="headings", height=14, columns=("id", "st", "u", "why"))
-        for c, w, st in (("id", 80, False), ("st", 80, False), ("u", 80, False), ("why", 420, True)):
-            self.tree.column(c, width=w, anchor="w", stretch=st, minwidth=60)
+        for c, w, st, mw in (("id", 95, False, 90), ("st", 105, False, 100), ("u", 110, False, 105), ("why", 420, True, 200)):
+            self.tree.column(c, width=w, anchor="w", stretch=st, minwidth=mw)
         ys = ttk.Scrollbar(wrap, orient="vertical", command=self.tree.yview)
         xs = ttk.Scrollbar(wrap, orient="horizontal", command=self.tree.xview)
         self.tree.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
@@ -509,7 +511,14 @@ class App:
                 for w in r.warnings:
                     self.logf(f"warning {r.seed}: {w}")
             return res
-        self.run_bg(work, lambda res: self.logf(self.T("imp").format(ok=sum(r.ok for r in res), bad=sum(not r.ok for r in res))))
+        def done(res):
+            ok, bad = sum(r.ok for r in res), sum(not r.ok for r in res)
+            self.logf(self.T("imp").format(ok=ok, bad=bad))
+            c = self.session.counts()
+            self.logf(self.T("imp_total").format(l=c.get("labeled", 0)))
+            if ok == 0:
+                self.logf(self.T("imp_none"))
+        self.run_bg(work, done)
 
     def fine_tune(self):
         if not self._need():

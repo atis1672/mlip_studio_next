@@ -82,14 +82,14 @@ STEPS_TR = """MLIP Active Learning Studio - DFT adımları
 1. Bu klasördeki her alt klasör bir yapıdır (.cell, .param ve .cif dosyaları içerir).
 2. CASTEP'i her yapı için çalıştırın (Materials Studio'dan veya "{cmd} <ad>" komutuyla; toplu çalıştırma için run_all dosyası var).
 3. Sonuçta her klasörde <ad>.castep dosyası oluşmalı. Dosyaları klasörlerinden çıkarmayın.
-4. Programa dönün, "CASTEP" sekmesinde ".castep dosyalarını yükle"ye basın.
+4. Programa dönün, "DFT" sekmesinde "CASTEP çıktılarını yükle…" düğmesine basın.
 5. SCF'si yakınsamayan hesaplar etiket olarak alınmaz; nedeniyle birlikte listelenir.
 """
 STEPS_EN = """MLIP Active Learning Studio - DFT steps
 1. Every sub-folder here is one structure (it holds .cell, .param and .cif files).
 2. Run CASTEP for each structure (from Materials Studio or with "{cmd} <name>"; run_all does it in batch).
 3. Every folder should end up with a <name>.castep file. Do not move the files out of their folders.
-4. Go back to the program and press "Load .castep files" on the CASTEP tab.
+4. Go back to the program and press "Load CASTEP outputs…" on the DFT tab.
 5. Calculations whose SCF did not converge are not accepted as labels; they are listed with the reason.
 """
 
@@ -203,6 +203,33 @@ def scan_text(text: str) -> dict:
     return info
 
 
+def _cell_abc(cell) -> list:
+    """a, b, c (A) and alpha, beta, gamma (deg) of a 3x3 cell."""
+    v = np.asarray(cell, float)
+    L = np.linalg.norm(v, axis=1)
+    ang = []
+    for i, j in ((1, 2), (0, 2), (0, 1)):
+        c = float(np.dot(v[i], v[j]) / (L[i] * L[j]))
+        ang.append(float(np.degrees(np.arccos(max(-1.0, min(1.0, c))))))
+    return [*L.tolist(), *ang]
+
+
+def _cell_mismatch_message(parsed_cell, expected_cell, atol: float = 2e-3) -> str:
+    """Say WHICH cell parameters differ, by how much, and what that usually means."""
+    p, e = _cell_abc(parsed_cell), _cell_abc(expected_cell)
+    names = ("a", "b", "c", "alpha", "beta", "gamma")
+    units = ("A", "A", "A", "deg", "deg", "deg")
+    rows = [f"{n}: file {x:.4f} / expected {y:.4f} {u} (diff {x - y:+.4f})" for n, x, y, u in zip(names, p, e, units)]
+    diffs = [abs(x - y) for x, y in zip(p, e)]
+    big = max(diffs[:3]) > 0.05 or max(diffs[3:]) > 0.5
+    hint = ("The difference is large: this is probably the .castep of another structure or another round, "
+            "or the cell was changed (symmetrisation, supercell, cell optimisation) in Materials Studio."
+            if big else
+            "The difference is small: likely rounding or a slightly re-built cell; check that the cell was not symmetrised or optimised.")
+    return ("unit cell in .castep differs from the one that was written (metric tensor tolerance "
+            f"{atol:g}). " + "; ".join(rows) + ". " + hint)
+
+
 def _match_order(parsed: Atoms, original: Atoms, tol_ang: float = 0.01):
     """Match the atoms of a .castep file to the written structure.
 
@@ -217,10 +244,7 @@ def _match_order(parsed: Atoms, original: Atoms, tol_ang: float = 0.01):
         return None, f"atom count differs ({len(parsed)} in .castep, {len(original)} expected)", None
     cp, co = np.asarray(parsed.cell.array, float), np.asarray(original.cell.array, float)
     if not np.allclose(cp @ cp.T, co @ co.T, atol=2e-3):          # metric tensor: independent of orientation
-        a1 = np.linalg.norm(cp, axis=1).round(3).tolist()
-        a2 = np.linalg.norm(co, axis=1).round(3).tolist()
-        return None, (f"unit cell in .castep differs from the one that was written (file: {a1} A, expected: {a2} A). "
-                      "Was this file calculated from this structure's own CIF, with the cell left unchanged?"), None
+        return None, _cell_mismatch_message(cp, co), None
     R = np.linalg.solve(co, cp)
     if not np.allclose(R @ R.T, np.eye(3), atol=2e-3) or np.linalg.det(R) < 0:
         return None, "the cell in the .castep file is a mirrored or distorted version of the written cell", None
