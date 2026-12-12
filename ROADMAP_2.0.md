@@ -1,0 +1,34 @@
+# MLIP Studio Next 2.0 yol haritası (taslak) / Roadmap (draft)
+
+Durum: taslak, tarihsiz. Sürüm 1.5.0 üzerine kurulur; 1.5.0'ın sağlam çalışma temeli korunur.
+*Status: draft, no dates. Builds on 1.5.0 and keeps its stable base.*
+
+## İlke
+Aktif öğrenme döngüsünü **tekrarlanabilir, izlenebilir ve ölçeklenebilir** bir hatta taşımak: tek bir belirsizlik ölçütüne güvenmek yerine aday üretimi, çeşitlilik, referans hesap doğrulaması ve model güncellemesi birlikte ele alınır. Kümeye doğrudan otomasyon yoktur; akış dosya tabanlıdır.
+
+## Önce (temel)
+1. **v1.5.1 sağlamlaştırma:** atomik dosya yazma, geçici klasör temizliği, iş kuyruğu kalıcılığı, yarım kalan turun güvenli sürdürülmesi, CUDA/CPU uyuşmazlığı uyarısı.
+2. **Tur manifesti:** girdi dosyası SHA-256 değerleri, model ve paket sürümleri, tohumlar, DFT profili, eşikler; yöntem metni buradan üretilir.
+3. **Doğrulama kümesi politikası:** sabit, eğitime hiç girmeyen; aynı MD yörüngesi eğitim ve doğrulama arasında bölünmez; yeterli büyüklük ve içerik uyarısı.
+4. **Etiket tutarlılığı denetimi:** tüm etiketler aynı DFT profilinden; karışık profil uyarısı; enerji referansı (E0) belirsizliği notu.
+
+## Sonra
+5. **Belirsizlik ve durdurma:** komitede farklı model aileleri; kalibrasyon grafiği; durdurma önerisi doğrulama hatası platosu, belirsizlik düşüşü ve uzun MD kararlılığını birlikte değerlendirir; EOS, g(r), MSD gibi gözlenebilirler küçük DFT referanslarıyla karşılaştırılır.
+6. **HPC dosya akışı:** CASTEP girdileri, manifest, sha256 listesi ve örnek Slurm betiği tek pakette; dönen `.castep` çıktıları toplu ve kısmi olarak içe alınır, SCF ve bütünlük denetlenir.
+7. **Tur bazlı raporlama:** enerji, kuvvet ve gerilme hataları her tur için özetlenir.
+
+## En son
+8. **Aday üretimi:** model yörüngelerinden MD örneklemesi (yüksek sıcaklık, hacim ve gerilme çeşitleri dahil), hücre germe, atomik titreştirme; Monte Carlo isteğe bağlı. Çakışma ve en küçük mesafe gibi fiziksel filtreler, reddedilen adaylar gerekçeyle.
+9. **Seçim:** çeşitlilik tabanlı (öznitelik vektörleri üzerinde) ve tahmini DFT maliyetine duyarlı, bütçeli seçim.
+10. **Arşiv paketi:** bir turun manifest, etiket, model ve raporunun tek dosya olarak dışa aktarılması.
+
+## Kabul koşulları
+- Gerçek `.castep` çıktılarıyla regresyon testleri ve uçtan uca CI testi.
+- Replay ve LoRA en az bir sistemde ölçülmeden "desteklenen" sayılmaz (şu an deneysel).
+- En az ikinci bir sistemde (örn. perovskit) deneme.
+
+## Kapsam dışı
+Ek DFT kodları, uzak kümeye doğrudan otomasyon, CASTEP'in program tarafından çalıştırılması.
+
+## Korunacaklar (1.5.0'dan)
+Varsayılan CASTEP profili (PBE, 571,4 eV, k-aralığı 0,04 1/Å, stres açık), UTF-8 güvenliği, ayrıntılı hücre uyuşmazlığı mesajı, içe aktarma sayaçları, aynı modelin önce/sonrası karşılaştırması, stres ağırlığı 30, replay sınırı.
