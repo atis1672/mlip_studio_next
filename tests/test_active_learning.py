@@ -415,6 +415,10 @@ try:
 finally:
     del sys.frozen
 check("whole demo round also works as if packaged (in-process worker)", _rf["imported"] == _r["imported"])
+from active_learning.selfcheck import run_demo_round as _rdr
+_warn_log = []
+_rdr(log=_warn_log.append)
+check("demo round: no warnings in the log (the Demo model has no foundation model to evaluate)", not [l for l in _warn_log if "[WARN]" in l], [l for l in _warn_log if "[WARN]" in l])
 # --- round manifest: versions, checksums, verification, report sentence, never blocks a step
 import active_learning.manifest as _mf
 _root = Path(_r["root"])

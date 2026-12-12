@@ -514,7 +514,8 @@ class ALSession:
         before = self._metrics(self.committee_members(), valid) if valid and self.committee_members() else None
         base_idx = base_member_index(self.committee_members(), getattr(cfg, "foundation", ""))
         base_alone = None
-        if valid and base_idx is None:
+        demo_only = bool(self.committee_members()) and all(m.get("family") == "Demo" for m in self.committee_members())
+        if valid and base_idx is None and not demo_only:      # the Demo model has no foundation model to evaluate
             # after an earlier fine-tune the committee no longer holds the foundation model: evaluate it on its own
             try:
                 base_alone = self._metrics([foundation_member(getattr(cfg, "foundation", ""))], valid)["members"][0]
