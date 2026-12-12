@@ -164,7 +164,7 @@ class App:
         self.spin_var = tk.BooleanVar(value=False); ttk.Checkbutton(f, text="spin_polarised", variable=self.spin_var).pack(anchor="w")
         row = ttk.Frame(f); row.pack(fill="x", pady=4)
         self.l_nval = ttk.Label(row); self.l_nval.pack(side="left")
-        self.nval = tk.IntVar(value=5); ttk.Spinbox(row, from_=0, to=50, textvariable=self.nval, width=5).pack(side="left", padx=6)
+        self.nval = tk.IntVar(value=10); ttk.Spinbox(row, from_=0, to=50, textvariable=self.nval, width=5).pack(side="left", padx=6)
         self.b_prep = ttk.Button(f, command=self.prepare); self.b_prep.pack(anchor="w", pady=4)
         self.b_load = ttk.Button(f, command=self.load_castep); self.b_load.pack(anchor="w", pady=4)
         self.b_folder = ttk.Button(f, command=self.open_folder); self.b_folder.pack(anchor="w")
