@@ -144,13 +144,13 @@ for rel_path in ("installer/install.sh", "installer/uninstall.sh", "MLIP_Studio_
     p = PROJ / rel_path
     check(f"{rel_path} exists, LF line endings", p.exists() and b"\r" not in p.read_bytes())
     if HAVE_BASH and p.exists():
-        check(f"{rel_path} bash syntax", subprocess.run(["bash", "-n", p.as_posix()]).returncode == 0)
+        check(f"{rel_path} bash syntax", subprocess.run(["bash", "-n", rel_path], cwd=PROJ).returncode == 0)   # relative path: WSL bash cannot open C:/... paths
 reqdir = PROJ / "installer" / "requirements"
 tmp = Path(tempfile.mkdtemp()) / "f.txt"
 if HAVE_BASH and (reqdir / "mace.txt").exists():
     out = subprocess.run(
-        ["bash", "-c", f"grep -viE '^(colorama|win32-setctime|pywin32|pywinpty)==' '{(reqdir / 'mace.txt').as_posix()}'"],
-        capture_output=True, text=True).stdout
+        ["bash", "-c", "grep -viE '^(colorama|win32-setctime|pywin32|pywinpty)==' installer/requirements/mace.txt"],
+        capture_output=True, text=True, cwd=PROJ).stdout
     check("Windows-only pins are filtered for Linux/macOS", "colorama==" not in out and "ase==" in out)
 for rel_path in ("packaging/mlip_studio.spec", "packaging/windows/MLIPStudioNext.iss", "packaging/build_windows.bat", "packaging/github_workflow_release.yml"):
     check(f"{rel_path} exists", (PROJ / rel_path).exists())
