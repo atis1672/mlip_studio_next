@@ -1,6 +1,6 @@
 # MLIP Studio Next 2.0 yol haritası (taslak) / Roadmap (draft)
 
-Durum: taslak, tarihsiz. Sürüm 1.5.2 üzerine kurulur; 1.5.0'ın sağlam çalışma temeli korunur.
+Durum: taslak, tarihsiz. Sürüm 2.0.0'da madde 2, 3 ve 4'ün çekirdeği tamamlandı; kalanlar 2.x sürümlerinde; 1.5.0'ın sağlam çalışma temeli korunur.
 *Status: draft, no dates. Builds on 1.5.2 and keeps the stable base of 1.5.0.*
 
 ## İlke

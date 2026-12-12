@@ -1,40 +1,32 @@
-## MLIP Studio Next v1.5.2
+## MLIP Studio Next v2.0.0
 
-**EN:** A fix and usability release for MLIP Active Learning Studio. **If you installed v1.5.0 or v1.5.1, please update:** in those installers adding structures to the pool and "Try the example" could fail. No new features. Free for academic use.
-**TR:** MLIP Active Learning Studio için düzeltme ve kullanılabilirlik sürümü. **v1.5.0 veya v1.5.1 kurduysanız lütfen güncelleyin:** o kurulum paketlerinde havuza yapı ekleme ve "Örnekle dene" çalışmayabilir. Yeni özellik yok. Akademik kullanım için ücretsizdir.
+**EN:** Major release of MLIP Active Learning Studio: every round now records what is needed to repeat and defend it, and the validation set is drawn independently of the training data. Works on top of v1.5.2; v1.5.0 and v1.5.1 should be replaced.
+**TR:** MLIP Active Learning Studio için majör sürüm: her tur, tekrarlanması ve savunulması için gerekenleri kaydeder; doğrulama kümesi eğitim verisinden bağımsız seçilir. v1.5.2 üzerine kurulur; v1.5.0 ve v1.5.1 yerine bunu kurun.
 
 ---
 
 ## English
 
 ### What's new
-- **Demo fix:** in the installed program the committee step opened a second empty window instead of running ("worker failed"); the Demo model now runs in the same process.
-- **Automatic tests:** the release build now runs a whole demo round in the packaged program and through the real window, checks the bundle contents, and tests the installed program after a silent install before the release is published. See `TESTING.md`.
-- **Installer fix:** the file-format modules of ASE (`extxyz`, `cif`, ...) are now bundled; they were missing from the v1.5.0 and v1.5.1 installers.
-- **Errors are visible:** an error in a button is shown in an error box, in the Log and in `~/.mlip_active_learning_error.log` instead of disappearing.
-- The packaged program has a `--selftest` (pool, `.extxyz`, CIF); the release build runs it.
-- **Rewritten user guide** (Help button): ten things to watch, shown in highlighted boxes; quick start; interruptions and recovery; common mistakes; a short glossary.
-- **Styled help window:** headings, bold text, code and highlighted boxes; the text wraps to the window width.
-- The fine-tune result text, the pool line and the status line **wrap instead of being cut** when the window is narrowed.
-- The default number of **validation structures is now 10** (was 5), as the guide recommends. This means more DFT calculations per project; change it in the box if you need fewer.
+- **Round manifest:** every round folder gets `manifest.json`, updated after each step: program, Python and package versions (including the model environments), committee members, selection settings, validation seed, DFT profile and SHA-256 checksums of CASTEP inputs and outputs, labelled data, training and model files. "Write report" collects all rounds in `report/manifest_rounds.json` and adds the software versions to the methods text.
+- **Independent validation set:** structures from the same file or MD trajectory form one group; validation is drawn group-wise and only from groups without training picks. If too few independent structures exist, the round keeps a warning.
+- **One DFT profile per project:** preparing CASTEP inputs warns when the settings differ from an earlier round, so labels from different DFT setups are not mixed.
+- Includes everything in v1.5.2 (installer fix, demo fix, automatic tests, rewritten guide).
 
 ### Note
 - Fine-tuning: **naive** is the recommended method; replay and LoRA are experimental. The program does not run CASTEP.
-- The job queue of MLIP Studio Next is still kept in memory only and is lost when the program closes.
+- The job queue of MLIP Studio Next is still kept in memory only. Monte Carlo sampling and a cluster (Slurm) file package are planned for the next releases.
+- The installer is not code-signed: Windows SmartScreen shows "More info" then "Run anyway".
 
 ## Türkçe
 
 ### Yenilikler
-- **Otomatik testler:** yayın derlemesi artık paketlenmiş programda ve gerçek pencerede tam bir demo turu çalıştırır, paket içeriğini denetler ve release yayınlanmadan önce kurulu programı sessiz kurulumla sınar. Ayrıntı: `TESTING.md`.
-- **Demo düzeltmesi:** kurulu programda Committee adımı çalışmak yerine ikinci bir boş pencere açıyordu ("worker failed"); Demo modeli artık aynı süreçte çalışır.
-- **Kurulum paketi düzeltmesi:** ASE'nin dosya biçimi modülleri (`extxyz`, `cif` …) artık pakete giriyor; v1.5.0 ve v1.5.1 kurulum paketlerinde eksikti.
-- **Hatalar görünür:** bir düğmedeki hata kaybolmak yerine hata kutusunda, Log'da ve `~/.mlip_active_learning_error.log` dosyasında görünür.
-- Paketlenmiş programın `--selftest` modu var (havuz, `.extxyz`, CIF); sürüm derlemesi bunu çalıştırır.
-- **Yeniden yazılan kullanım kılavuzu** (Yardım düğmesi): vurgulu kutularda dikkat edilecek on nokta; hızlı başlangıç; kesinti ve kurtarma; sık yapılan hatalar; kısa sözlük.
-- **Biçimlendirilmiş yardım penceresi:** başlıklar, kalın yazı, kod ve vurgu kutuları; metin pencere genişliğine göre sarılır.
-- Fine-tune sonuç metni, havuz satırı ve durum satırı pencere daralınca **kesilmez, alt alta iner.**
-- **Doğrulama yapısı sayısı varsayılanı artık 10** (önceden 5); kılavuz bunu öneriyor. Proje başına daha fazla DFT hesabı demektir; gerekirse kutudan değiştirin.
+- **Tur manifesti:** her tur klasöründe `manifest.json` bulunur ve her adımdan sonra güncellenir: program, Python ve paket sürümleri (model ortamları dahil), komite üyeleri, seçim ayarları, doğrulama tohumu, DFT profili ve CASTEP girdi/çıktılarının, etiketli verinin, eğitim ve model dosyalarının SHA-256 değerleri. "Rapor yaz" tüm turları `report/manifest_rounds.json` içinde toplar ve yazılım sürümlerini yöntem metnine ekler.
+- **Bağımsız doğrulama kümesi:** aynı dosyadan veya aynı MD yörüngesinden gelen yapılar tek grup sayılır; doğrulama, eğitim için seçilmiş gruplar dışından çekilir. Bağımsız yapı yetmezse turda uyarı tutulur.
+- **Projede tek DFT profili:** CASTEP girdileri hazırlanırken ayarlar önceki turdan farklıysa uyarılır; farklı DFT ayarlarıyla hesaplanmış etiketler karışmaz.
+- v1.5.2'deki her şeyi içerir (kurulum paketi düzeltmesi, demo düzeltmesi, otomatik testler, yeniden yazılan kılavuz).
 
 ### Not
-- İnce ayar: önerilen yöntem **naive**; replay ve LoRA deneyseldir. Program CASTEP'i çalıştırmaz.
-- MLIP Studio Next'in iş kuyruğu hâlâ yalnızca bellekte tutulur; program kapanınca kaybolur.
+- İnce ayar: **naive** önerilen yöntemdir; replay ve LoRA deneyseldir. Program CASTEP'i çalıştırmaz.
+- MLIP Studio Next iş kuyruğu hâlâ yalnızca bellekte tutulur. Monte Carlo örnekleme ve küme (Slurm) dosya paketi sonraki sürümler için planlıdır.
+- Kurulum paketi kod imzalı değildir: Windows SmartScreen'de "Ek bilgi" sonra "Yine de çalıştır".
