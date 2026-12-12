@@ -27,7 +27,9 @@ datas.append((os.path.join(ROOT, "installer"), "installer"))
 datas.append((os.path.join(ROOT, "services", "calculators", "mlip_worker.py"), os.path.join("services", "calculators")))
 # MLIP Active Learning Studio starts its own worker script in the model environment, like mlip_worker.py.
 datas.append((os.path.join(ROOT, "active_learning", "al_worker.py"), "active_learning"))
-datas += collect_data_files("ase")
+# ASE ships its own test suite data inside the package; the program never uses it.
+datas += [d for d in collect_data_files("ase")
+          if not any(part in ("test", "tests") for part in d[1].replace("\\", "/").split("/"))]
 datas += collect_data_files("certifi")
 
 icon = os.path.join(SPECPATH, "icon.ico") if sys.platform.startswith("win") else None
