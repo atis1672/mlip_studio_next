@@ -7,7 +7,10 @@ import numpy as np
 from ase import Atoms
 from ase.data import covalent_radii
 from ase.io import read as ase_read, write as ase_write
+
 from ase.neighborlist import neighbor_list
+
+from active_learning.fileio import atomic_save
 
 STRUCTURE_SUFFIXES = {".cif", ".xyz", ".extxyz", ".traj", ".vasp", ".poscar", ".contcar", ".json"}
 
@@ -96,7 +99,7 @@ def save_pool(structures, path) -> None:
         b = a.copy()
         b.calc = None
         clean.append(b)
-    ase_write(str(path), clean, format="extxyz")
+    atomic_save(path, lambda tmp: ase_write(tmp, clean, format="extxyz"))
 
 
 def load_pool(path) -> list[Atoms]:

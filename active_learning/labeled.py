@@ -7,6 +7,7 @@ import numpy as np
 from ase import Atoms
 from ase.io import read as ase_read, write as ase_write
 
+from active_learning.fileio import atomic_save
 from active_learning.constants import KEY_ENERGY, KEY_FORCES, KEY_STRESS, ROLE_TRAIN, ROLE_VALID
 
 
@@ -31,8 +32,8 @@ def load_labeled(path) -> list[Atoms]:
 
 
 def save_labeled(frames, path) -> None:
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    ase_write(str(path), list(frames), format="extxyz")
+    frames = list(frames)
+    atomic_save(path, lambda tmp: ase_write(tmp, frames, format="extxyz"))
 
 
 def split_roles(frames) -> tuple[list[Atoms], list[Atoms]]:

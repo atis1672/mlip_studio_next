@@ -364,6 +364,19 @@ from ase.build import bulk as _bulk
 _pr = _fb.predict([{"label": "a", "family": "MACE_MP"}], [_bulk("Cu")])
 check("predict removes its work folders after reading the result", len(_calls) >= 1 and all(not w.exists() for w in _calls))
 
+# --- a project closed in the middle of a step is repaired when it is opened
+from active_learning.constants import ST_LABELED as _STL, ST_SELECTED as _STS
+from active_learning.labeled import save_labeled as _save_lab
+_S3 = ALSession(ALProject.open(pj.root), backend, tuner, lang="en")
+check("reconcile: nothing to repair in a healthy project", _S3.reconcile() == [])
+_lid = load_labeled(pj.labeled_file)[0].info["al_id"]
+_S3.project.set_status(_lid, _STS)                       # as if the last import was interrupted after labeled.extxyz was written
+(_S3.project.root / "labeled" / "labeled.extxyz.abc.tmp").write_text("x", encoding="utf-8")
+_msgs = _S3.reconcile()
+check("reconcile: label status and leftover temp files are repaired", _S3.project.status_of(_lid) == _STL and not list(_S3.project.root.rglob("*.tmp")) and len(_msgs) == 2, _msgs)
+_before = pj.labeled_file.read_bytes()
+_save_lab(load_labeled(pj.labeled_file), pj.labeled_file)
+check("labelled data is written atomically and unchanged", pj.labeled_file.read_bytes() == _before and not list(pj.root.rglob("*.tmp")))
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")
 if failed:

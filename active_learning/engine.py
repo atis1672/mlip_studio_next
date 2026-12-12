@@ -136,6 +136,38 @@ class ALSession:
         self.project.save()
         return True
 
+    def reconcile(self) -> list[str]:
+        """Repair a project that was closed in the middle of a step; called when a project is opened.
+
+        Returns short messages (English) for what was repaired; an empty list means nothing was needed.
+        """
+        msgs = []
+        for f in sorted(self.project.root.rglob("*.tmp")):
+            if f.is_file():
+                try:
+                    f.unlink()
+                    msgs.append(f"removed leftover temporary file {f.name}")
+                except OSError:
+                    pass
+        try:
+            labeled = load_labeled(self.project.labeled_file)
+        except Exception as exc:
+            return msgs + [f"the labelled data file could not be read: {exc}"]
+        have = [a.info.get("al_id") for a in labeled if a.info.get("al_id")]
+        known = {a.info["al_id"] for a in self.pool()}
+        fixed = [i for i in have if i in known and self.project.status_of(i) != ST_LABELED]
+        for i in fixed:
+            self.project.set_status(i, ST_LABELED)
+        rec = self.project.current()
+        if rec is not None and rec["stage"] == "inputs" and rec.get("castep_ids") and any(i in have for i in rec["castep_ids"]):
+            rec["stage"] = "labeled"
+            msgs.append("the round was moved to the 'labelled' step: labelled structures were found")
+        if fixed:
+            msgs.append(f"{len(fixed)} structure(s) were marked as labelled again (the last import was interrupted)")
+        if fixed or any("moved" in m for m in msgs):
+            self.project.save()
+        return msgs
+
     def committee_members(self) -> list:
         return (self.project.data.get("committee") or {}).get("members", [])
 
@@ -372,7 +404,13 @@ class ALSession:
         z = sorted({int(z) for a in labeled for z in a.numbers})
         out = self.tuner.run(cfg, files["train"], files["valid"], folder / "models", rec["n"], atomic_numbers=z,
                              has_stress=has_stress, log=log, cancel=cancel)
-        after = self._metrics(out.members, valid) if valid else None
+        try:
+            after = self._metrics(out.members, valid) if valid else None
+        except Exception as exc:  # the trained models must not be lost because the evaluation failed
+            after = None
+            out.notes = list(out.notes) + [f"the models were saved, but the validation could not be evaluated: {exc}"]
+            if log:
+                log(f"[WARN] validation failed after fine-tuning: {exc}")
         stability = None
         if run_stability and valid:
             try:

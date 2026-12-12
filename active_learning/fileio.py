@@ -21,3 +21,20 @@ def atomic_write(path, text: str) -> None:
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
+
+
+def atomic_save(path, writer) -> None:
+    """Like atomic_write, for files another library writes (``writer(tmp_path)`` must create the file).
+
+    The target is replaced only after the writer finished, so a crash never leaves a half-written data file.
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + ".", suffix=".tmp")
+    os.close(fd)
+    try:
+        writer(tmp)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)

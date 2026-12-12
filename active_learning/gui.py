@@ -348,6 +348,11 @@ class App:
         else:
             backend, tuner = ModelBackend(), MaceFineTuner()
         self.session = ALSession(project, backend, tuner, lang=self.lang)
+        try:  # a project closed in the middle of a step is repaired before anything is shown
+            for m in self.session.reconcile():
+                self.logf("[INFO] " + m)
+        except Exception as exc:
+            self.logf(f"[WARN] project check failed: {exc}")
         self._refresh()
 
     def new_project(self):
