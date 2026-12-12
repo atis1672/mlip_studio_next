@@ -18,22 +18,14 @@ from datetime import datetime
 from pathlib import Path
 
 from active_learning.constants import SCHEMA_VERSION, ST_POOL
+from active_learning.fileio import atomic_write
 
 
 class ProjectError(Exception):
     pass
 
 
-def _atomic_write(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + ".", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        os.replace(tmp, path)
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
+_atomic_write = atomic_write
 
 
 class ALProject:

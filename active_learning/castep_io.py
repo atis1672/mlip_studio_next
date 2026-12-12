@@ -21,6 +21,7 @@ import numpy as np
 from ase import Atoms
 from ase.io import read as ase_read, write as ase_write
 
+from active_learning.fileio import atomic_write
 from active_learning.profile import DFTProfile
 
 _NEGATIVE = ("not converged", "has not converged", "did not converge", "convergence failure",
@@ -74,7 +75,7 @@ def write_job(atoms: Atoms, folder, seed: str, profile: DFTProfile) -> Path:
     order = {"seed": seed, "symbols": atoms.get_chemical_symbols(),
              "cell": [list(map(float, v)) for v in atoms.cell],
              "scaled_positions": [list(map(float, p)) for p in atoms.get_scaled_positions(wrap=False)]}
-    (folder / "order.json").write_text(json.dumps(order, indent=1), encoding="utf-8")
+    atomic_write(folder / "order.json", json.dumps(order, indent=1))
     return folder
 
 

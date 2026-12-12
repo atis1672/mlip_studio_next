@@ -9,6 +9,8 @@ import json
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
+from active_learning.fileio import atomic_write
+
 
 @dataclass
 class DFTProfile:
@@ -48,8 +50,7 @@ class DFTProfile:
         return cls(**known)
 
     def save(self, path) -> None:
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        Path(path).write_text(json.dumps(self.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
+        atomic_write(path, json.dumps(self.to_dict(), indent=2, ensure_ascii=False))
 
     @classmethod
     def load(cls, path) -> "DFTProfile":

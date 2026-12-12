@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import sys
+import shutil
 import tempfile
 import threading
 from dataclasses import dataclass, field
@@ -108,12 +109,29 @@ class ModelBackend:
         worker = tmp / "al_worker.py"
         worker.write_text(WORKER.read_text(encoding="utf-8"), encoding="utf-8")
         out = tmp / ("out.npz" if task == "predict" else "out.json")
-        rc = run_process([self.python_for(key), "-u", str(worker), str(tmp / "spec.json"), str(out)], log=log, cancel=cancel)
-        if rc != 0 or not out.exists():
-            raise RuntimeError(f"worker for '{key}' failed (exit code {rc}); see the log")
+        try:
+            rc = run_process([self.python_for(key), "-u", str(worker), str(tmp / "spec.json"), str(out)], log=log, cancel=cancel)
+            if rc != 0 or not out.exists():
+                raise RuntimeError(f"worker for '{key}' failed (exit code {rc}); see the log")
+        except BaseException:
+            shutil.rmtree(tmp, ignore_errors=True)       # a failed or cancelled run leaves nothing behind
+            raise
         return out
 
+    @staticmethod
+    def _discard(out) -> None:
+        """Remove the work folder of a finished _run_group call (its result has been read)."""
+        shutil.rmtree(Path(out).parent, ignore_errors=True)
+
     def predict(self, members: list, frames: list, log=None, cancel=None) -> Predictions:
+        outs: list = []
+        try:
+            return self._predict(members, frames, log, cancel, outs)
+        finally:
+            for out in outs:            # work folders of finished groups; also after a later group failed
+                self._discard(out)
+
+    def _predict(self, members: list, frames: list, log, cancel, outs: list) -> Predictions:
         M, S = len(members), len(frames)
         energies = np.full((M, S), np.nan)
         forces: list = [[None] * S for _ in range(M)]
@@ -125,6 +143,7 @@ class ModelBackend:
         natoms = [len(a) for a in frames]
         for key, idxs in groups.items():
             out = self._run_group(key, [members[i] for i in idxs], frames, "predict", log, cancel)
+            outs.append(out)
             data = np.load(out)
             offs = np.concatenate([[0], np.cumsum(natoms)])
             for local, m in enumerate(idxs):
@@ -133,6 +152,7 @@ class ModelBackend:
                     stress[m] = data["stress"][local]
                 for s in range(S):
                     forces[m][s] = data["forces"][local, offs[s]:offs[s + 1]]
+            data.close()                    # release the file so the work folder can be removed on Windows
             try:
                 errors.update(json.loads(Path(str(out) + ".errors.json").read_text(encoding="utf-8")))
             except Exception:
@@ -143,4 +163,7 @@ class ModelBackend:
     def stability(self, member: dict, frames: list, steps: int = 200, temperature_k: float = 300.0, log=None, cancel=None) -> list:
         out = self._run_group(_env_key_for(member), [member], frames, "stability", log, cancel,
                               extra={"steps": steps, "temperature_k": temperature_k})
-        return json.loads(Path(out).read_text(encoding="utf-8"))["results"]
+        try:
+            return json.loads(Path(out).read_text(encoding="utf-8"))["results"]
+        finally:
+            self._discard(out)

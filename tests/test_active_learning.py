@@ -340,6 +340,29 @@ check("cell mismatch names the parameters, values, difference and tolerance", al
 check("small cell difference is called rounding, large one another structure", "rounding" in _msg_small and "another structure" in _cell_mismatch_message(2 * _c_a, _c_a))
 check("steps text points to the DFT tab", "DFT" in __import__("active_learning.castep_io", fromlist=["x"]).STEPS_TR and "CASTEP\" sekmesinde" not in __import__("active_learning.castep_io", fromlist=["x"]).STEPS_TR)
 
+# --- v1.5.1: atomic writes and work-folder cleanup ---
+import tempfile as _tf
+from active_learning.fileio import atomic_write as _aw
+_d = Path(_tf.mkdtemp(prefix="al_t_"))
+_aw(_d / "x.json", "one"); _aw(_d / "x.json", "two")
+check("atomic_write replaces the file and leaves no temp file", (_d / "x.json").read_text(encoding="utf-8") == "two" and [p.name for p in _d.iterdir()] == ["x.json"])
+_dp = DFTProfile(); _dp.save(_d / "sub" / "profile.json")
+check("profile saved atomically and reloads", DFTProfile.load(_d / "sub" / "profile.json").to_dict() == _dp.to_dict() and not list((_d / "sub").glob("*.tmp")))
+from active_learning.backends import ModelBackend as _MB
+_mb = _MB()
+_calls = []
+class _FakeBackend(_MB):
+    def _run_group(self, key, members, frames, task, log, cancel, extra=None):
+        w = Path(_tf.mkdtemp(prefix="mlip_al_t_"))
+        _calls.append(w)
+        n = sum(len(a) for a in frames)
+        np.savez(w / "out.npz", energies=np.zeros((len(members), len(frames))), forces=np.zeros((len(members), n, 3)), stress=np.zeros((len(members), len(frames), 6)))
+        return w / "out.npz"
+_fb = _FakeBackend()
+from ase.build import bulk as _bulk
+_pr = _fb.predict([{"label": "a", "family": "MACE_MP"}], [_bulk("Cu")])
+check("predict removes its work folders after reading the result", len(_calls) >= 1 and all(not w.exists() for w in _calls))
+
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")
 if failed:
