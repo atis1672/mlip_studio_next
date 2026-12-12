@@ -274,6 +274,7 @@ _m = {"n_valid": 11, "force_rmse_before": 0.068, "force_rmse_after": 0.069, "bas
       "base_energy_centered_before": 0.03, "tuned_energy_centered_mean": 0.04}
 _l = "\n".join(tune_summary_lines(_m, True))
 check("result lines: same model before/after, stress, committee apart", "0.102 -> 0.082" in _l and "0.0050 -> 0.0160" in _l and "Komite ortalaması" in _l and "DİKKAT" in _l, _l)
+check("energy line explains the E0 offset (TR and EN)", "E0" in _l and "tek bileşimli" in _l.lower() and "single composition" in "\n".join(tune_summary_lines(_m, False)), _l)
 check("result lines fall back to committee numbers without a base model", "0.068 -> 0.069" in "\n".join(tune_summary_lines({"n_valid": 5, "force_rmse_before": 0.068, "force_rmse_after": 0.069}, False)))
 check("report text uses the same-model numbers", "0,102" in methods_text({"members": ["a"], "rounds": 1, "selected_total": 1, "labeled_total": 1, "valid_total": 1, "lo": .1, "hi": .5, "profile": {}, "finetune": {"seeds": [1]}, "metrics": _m}, "tr"))
 check("stability test ran", ft["stability"] and all(x["ok"] for x in ft["stability"]), ft["stability"])

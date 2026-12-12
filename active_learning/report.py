@@ -115,6 +115,8 @@ def tune_summary_lines(m: dict, tr: bool) -> list:
         if m.get("base_energy_centered_before") is not None and m.get("tuned_energy_centered_mean") is not None:
             out.append(("  Enerji RMSE (ortalaması çıkarılmış): " if tr else "  Energy RMSE (mean offset removed): ")
                        + f"{f(m['base_energy_centered_before'], 4)} -> {f(m['tuned_energy_centered_mean'], 4)} eV/atom")
+        out.append("  Not: DFT ve model enerjilerinin sıfır noktası farklıdır (E0); bu yüzden enerji hatası ortalama ofset çıkarılarak verilir. Tek bileşimli veride mutlak enerji hatası güvenilir bir ölçüt değildir; kuvvet ve stres hatasına bakın."
+                   if tr else "  Note: DFT and model energies have different zero points (E0), so the energy error is given with the mean offset removed. With a single composition the absolute energy error is not a reliable measure; look at the force and stress errors.")
         out.append(("Komite ortalaması (ayrı sayılır; komitede başka model aileleri de var): " if tr else
                     "Committee mean (counted separately; the committee also holds other model families): ")
                    + f"{f(m['force_rmse_before'])} -> {f(m['force_rmse_after'])} eV/Å")
