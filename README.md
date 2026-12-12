@@ -64,7 +64,7 @@ Linux/macOS: run `bash installer/install.sh` (creates the same Python 3.12 envir
 - **Language:** Turkish / English from the "Dil / Language" menu.
 - **AI assistant (optional):** local `Ollama` models, `Gemini (Google AI)`, `OpenAI / Compatible`, and `Anthropic (Claude)` with your own API key, secret redaction and local-path sanitization. Ollama models whose name ends in `:cloud` run on Ollama's servers; the app warns you before using one.
 
-## MLIP Active Learning Studio (v1.5.0)
+## MLIP Active Learning Studio (v1.5.1)
 
 *Türkçe:* Aynı kurulumla gelen ikinci program. Potansiyelinizi **az sayıda DFT hesabıyla** geliştirir: aday yapılar arasında modelin en çok yanıldığı ve birbirine en az benzeyenleri seçer, CASTEP girdilerini hazırlar, **Materials Studio'da yaptığınız** hesabın `.castep` çıktısını okur, MACE'i ince ayarlar ve yeni turu açar. Her seçimin gerekçesi ve makale için yöntem metni taslağı (TR/EN) otomatik yazılır. Başlatmak için `MLIP_Active_Learning.bat` (Linux/macOS: `MLIP_Active_Learning.sh`) ya da MLIP Studio Next'te *Araçlar > MLIP Active Learning Studio*. CASTEP gerekmeden denemek için "Örnekle dene" düğmesi vardır. Kılavuz: [`ACTIVE_LEARNING.md`](ACTIVE_LEARNING.md) (programda **Yardım**).
 

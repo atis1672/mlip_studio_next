@@ -1,30 +1,34 @@
-## MLIP Studio Next v1.5.0
+## MLIP Studio Next v1.5.1
 
-**EN:** Adds a second program to the same installation: **MLIP Active Learning Studio**, which improves a MACE potential with as few DFT calculations as possible. Free for academic use.
-**TR:** Aynı kurulumla gelen ikinci program: **MLIP Active Learning Studio**, bir MACE potansiyelini en az sayıda DFT hesabıyla geliştirir. Akademik kullanım için ücretsizdir.
+**EN:** A hardening release for MLIP Active Learning Studio: no new features, fewer ways to lose data. Free for academic use.
+**TR:** MLIP Active Learning Studio için sağlamlaştırma sürümü: yeni özellik yok, veri kaybı riskleri azaltıldı. Akademik kullanım için ücretsizdir.
 
 ---
 
 ## English
 
 ### What's new
-- **MLIP Active Learning Studio:** pool -> models -> uncertainty -> selection (with a written reason for each pick) -> CASTEP inputs -> you run CASTEP (e.g. in Materials Studio) -> `.castep` import -> MACE fine-tuning -> next round, plus a draft methods text (TR/EN).
-- **Same-model before/after:** the result screen compares the foundation model alone with the fine-tuned seeds (force, stress, energy), separately from the committee mean.
-- **Selectable stress weight** (default 30) for fine-tuning.
-- **Clearer `.castep` import:** the cell-mismatch message lists a, b, c, alpha, beta, gamma, the differences and a hint; loaded/rejected counts and the labelled count are logged.
-- **Fixes:** UTF-8 child processes on Turkish Windows, MACE 0.3.17 multihead handling for naive/LoRA, a closed round can be fine-tuned again, replay uses 300 foundation samples.
+- **Safer saving:** labelled data, the pool, the DFT profile and `order.json` are written atomically, so closing or crashing during a save cannot leave a half-written file.
+- **Interrupted imports are repaired** when the project is opened; leftover temporary files are removed and the log says what was done.
+- **Fine-tuned models are kept** even if the validation step fails afterwards; the reason is shown in the result notes.
+- Temporary work folders of model runs are removed after errors and cancellations.
+- **E0 note** on the result screen: why the energy error is given with the mean offset removed, and why the absolute energy error is not reliable for a single composition.
+- Smaller installer: ASE test data is no longer bundled (about 3 MB).
 
 ### Note
 - Fine-tuning: **naive** is the recommended method; replay and LoRA are experimental. The program does not run CASTEP.
+- The job queue of MLIP Studio Next is still kept in memory only and is lost when the program closes.
 
 ## Türkçe
 
 ### Yenilikler
-- **MLIP Active Learning Studio:** havuz -> modeller -> belirsizlik -> seçim (her seçim için yazılı gerekçe) -> CASTEP girdileri -> CASTEP'i siz çalıştırırsınız (örn. Materials Studio) -> `.castep` içe aktarma -> MACE ince ayarı -> sonraki tur; ayrıca yöntem metni taslağı (TR/EN).
-- **Aynı modelin önce/sonrası:** sonuç ekranı temel modeli tek başına ve ince ayarlı tohumları (kuvvet, stres, enerji) karşılaştırır; komite ortalaması ayrı satırdadır.
-- İnce ayar için **seçilebilir stres ağırlığı** (varsayılan 30).
-- **Daha açık `.castep` içe aktarma:** hücre uyuşmazlığı mesajı a, b, c, alfa, beta, gama değerlerini, farkları ve bir ipucunu verir; yüklenen/reddedilen ve etiketli sayıları Log'a yazılır.
-- **Düzeltmeler:** Türkçe Windows'ta UTF-8 alt süreçler, naive/LoRA için MACE 0.3.17 çok başlık ayarı, kapalı turda ince ayarın yeniden çalıştırılması, replay için 300 temel örnek.
+- **Daha güvenli kayıt:** etiketli veri, havuz, DFT profili ve `order.json` atomik yazılır; kayıt sırasında kapanma veya çökme yarım dosya bırakmaz.
+- **Yarım kalan içe aktarmalar** proje açılırken onarılır; artakalan geçici dosyalar silinir ve log ne yapıldığını yazar.
+- **İnce ayarlı modeller korunur:** sonradan doğrulama adımı hata verse bile modeller kaybolmaz; neden sonuç notlarında görünür.
+- Model çalıştırmalarının geçici çalışma klasörleri hata ve iptalden sonra da silinir.
+- Sonuç ekranında **E0 notu:** enerji hatasının neden ortalama ofset çıkarılarak verildiği ve tek bileşimli veride mutlak enerji hatasına neden güvenilmemesi gerektiği.
+- Daha küçük kurulum paketi: ASE test verisi artık pakete girmiyor (yaklaşık 3 MB).
 
 ### Not
 - İnce ayar: önerilen yöntem **naive**; replay ve LoRA deneyseldir. Program CASTEP'i çalıştırmaz.
+- MLIP Studio Next'in iş kuyruğu hâlâ yalnızca bellekte tutulur; program kapanınca kaybolur.

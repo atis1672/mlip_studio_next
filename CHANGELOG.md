@@ -1,5 +1,16 @@
 # Değişiklikler / Changelog
 
+## 1.5.1 (önerilen sürüm, 2026-12-12)
+
+Sağlamlaştırma sürümü: yeni özellik yok; veri kaybı riskleri kapatıldı. / *Hardening release: no new features; data-loss risks closed.*
+
+- **Atomik yazma:** etiketli veri (`labeled.extxyz`), havuz, DFT profili ve `order.json` önce geçici dosyaya yazılıp sonra yerine konur; yazarken kapanma dosyayı bozamaz. / *Atomic writes: labelled data, pool, DFT profile and `order.json` are written to a temporary file first, so a crash cannot leave a half-written file.*
+- **Yarım kalan içe aktarma onarılır:** proje açılırken etiketli yapıların durumu ve tur adımı düzeltilir, artakalan `.tmp` dosyaları silinir; ne yapıldığı log'a yazılır. / *An interrupted import is repaired when the project is opened; leftover temporary files are removed and the log says what was done.*
+- **İnce ayar sonrası doğrulama hata verirse eğitilen modeller korunur;** neden notlarda görünür. / *If validation fails after fine-tuning, the trained models are kept and the reason is shown in the notes.*
+- Model çalıştırmalarının geçici çalışma klasörleri hata veya iptalde de silinir. / *Temporary work folders of model runs are removed after errors and cancellations too.*
+- Sonuç ekranında **E0 (enerji ofseti) notu:** enerji hatasının neden ortalama ofset çıkarılarak verildiği ve tek bileşimli veride mutlak enerji hatasına güvenilmemesi gerektiği yazılır. / *Result screen: a note on the E0 energy offset.*
+- Kurulum paketinden ASE test verisi çıkarıldı (yaklaşık 3 MB). / *ASE test data left out of the installer (about 3 MB).*
+
 ## 1.5.0 (önerilen sürüm, 2026-12-11)
 
 ### MLIP Active Learning Studio (yeni program / new program)
