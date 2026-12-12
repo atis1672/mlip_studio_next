@@ -17,6 +17,9 @@ from core.version import __version__  # noqa: E402
 hidden = ["tkinter", "matplotlib.backends.backend_tkagg", "PIL._tkinter_finder", "certifi"]
 for pkg in ("core", "services", "ui", "gui", "active_learning"):
     hidden += collect_submodules(pkg)
+# ASE loads its file-format readers by name while the program runs (ase.io.extxyz, ase.io.cif, ...), so PyInstaller cannot see them:
+# without this the installed program cannot read or write .extxyz/.cif files. ASE's own tests and its GUI are not needed.
+hidden += collect_submodules("ase", filter=lambda n: not (n == "ase.test" or n.startswith("ase.test.") or n == "ase.gui" or n.startswith("ase.gui.")))
 
 datas = []
 for name in ("LICENSE", "THIRD_PARTY_LICENSES.md", "README.md", "INSTALL.md", "CHANGELOG.md", "CITATION.cff", "ACTIVE_LEARNING.md"):

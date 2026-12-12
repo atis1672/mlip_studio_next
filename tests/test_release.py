@@ -160,6 +160,10 @@ check("spec bundles worker and installer", "mlip_worker.py" in spec and '"instal
 iss = (PROJ / "packaging/windows/MLIPStudioNext.iss").read_text(encoding="utf-8")
 check("iss: per-user install and engines step", "PrivilegesRequired=lowest" in iss and "-SkipGui" in iss and "-EnginesOnly" in iss)
 check("spec builds both programs in one folder", "launch_active_learning.py" in spec and "MERGE(" in spec and "al_worker.py" in spec and "MLIP Active Learning Studio" in spec)
+check("spec bundles ASE's file-format modules (ase.io.extxyz / cif are loaded by name at run time)", 'collect_submodules("ase"' in spec and "ase.test" in spec)
+_launcher = (PROJ / "launch_active_learning.py").read_text(encoding="utf-8")
+_wf = (PROJ / "packaging/github_workflow_release.yml").read_text(encoding="utf-8")
+check("the built program has a --selftest and the installer job runs it", "--selftest" in _launcher and "--selftest" in _wf and "Smoke test" in _wf)
 check("iss: shortcuts for Active Learning Studio", "MLIP Active Learning Studio.exe" in iss and "aldesktopicon" in iss)
 # A "/" or "\\" in a shortcut name makes Inno create a sub-folder and the install fails (path not found).
 _names = re.findall(r"^(?:turkish|english)\.(Engines|RemoveEngines|Console|AlConsole)=(.*)$", iss, re.M)

@@ -103,7 +103,7 @@ Program **CASTEP'i çalıştırmaz.** Girdi dosyalarını hazırlar, hesabı siz
 - **Doğrulama yapıları:** eğitimde kullanılmayan, yalnız modelin doğruluğunu ölçmek için ayrılan etiketli yapılar.
 - **İnce ayar:** hazır temel modeli sizin etiketlerinizle yeniden eğitmek. **Naive:** yalnız kendi etiketlerinizle ince ayar.
 
-### Sınırlar (v1.5.1)
+### Sınırlar (v1.5.2)
 
 - İnce ayar yalnız **MACE** içindir; SevenNet, ORB ve MatterSim sonraki sürümlerde.
 - Komite aynı temel modelden türediği için üyeler birlikte yanılabilir; belirsizlik gerçek hatayı küçümseyebilir. Kalibrasyon satırı buna işarettir.
@@ -234,7 +234,7 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 - **Validation structures:** labelled structures kept out of training, used only to measure the model's accuracy.
 - **Fine-tuning:** retraining the ready-made foundation model with your labels. **Naive:** fine-tuning on your own labels only.
 
-### Limits (v1.5.1)
+### Limits (v1.5.2)
 
 - Fine-tuning is **MACE only**; SevenNet, ORB and MatterSim come in later versions.
 - The **replay** method mixes in samples from MACE's foundation data and is very slow on CPU; the program mixes 300 structures by default. Try **naive** first.

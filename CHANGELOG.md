@@ -1,5 +1,18 @@
 # Değişiklikler / Changelog
 
+## 1.5.2 (önerilen sürüm, 2026-12-12)
+
+Düzeltme ve kullanılabilirlik sürümü: yeni özellik yok. / *Fix and usability release: no new features.*
+
+- **Kurulum paketi düzeltmesi (önemli):** ASE'nin dosya biçimi modülleri (`extxyz`, `cif` …) çalışırken adıyla yüklenir ve v1.5.0 ile v1.5.1 kurulum paketlerine girmemişti; kurulu Active Learning Studio'da havuza yapı eklemek ve "Örnekle dene" çalışmayabilirdi. Modüller artık pakete giriyor. / *Installer fix (important): ASE loads its file-format modules by name at run time and they were missing from the v1.5.0 and v1.5.1 installers, so adding structures to the pool and "Try the example" could fail in the installed Active Learning Studio. The modules are now bundled.*
+- **Hatalar artık görünür:** pencereli programda düğme hataları sessizce kayboluyordu; şimdi hata kutusunda ve Log'da, ayrıca `~/.mlip_active_learning_error.log` dosyasında görünür. Bir arka plan işinin hatası Log'u durdurmaz. / *Errors are now visible: button errors used to vanish silently in the windowed program; they now appear in an error box, in the Log and in `~/.mlip_active_learning_error.log`.*
+- **Kendi kendini sınama:** paketlenmiş program `--selftest` ile pencere açmadan havuz, `.extxyz` ve CIF okuma/yazmayı dener; kurulum paketi derlenirken CI bunu çalıştırır. / *Self-test: the packaged program can check pool, `.extxyz` and CIF read/write with `--selftest`; the CI runs it when the installer is built.*
+
+- **Yeniden yazılan AL kılavuzu:** "dikkat edilecek on nokta" (sarı kutularla), hızlı başlangıç, kesinti ve kurtarma, sık yapılan hatalar, kısa sözlük; Türkçe ve İngilizce. / *Rewritten Active Learning guide: ten things to watch (in highlighted boxes), quick start, interruptions and recovery, common mistakes, short glossary; Turkish and English.*
+- **Biçimlendirilmiş yardım penceresi:** başlıklar, kalın yazı, kod ve vurgu kutuları; metin pencere genişliğine göre sarılır. / *Styled help window: headings, bold, code and highlighted boxes; text wraps to the window width.*
+- Fine-tune sonuç metni, havuz ve durum satırları pencere daralınca kesilmez, alt alta iner. / *The fine-tune result text, pool and status lines wrap instead of being cut when the window is narrowed.*
+- **Doğrulama yapısı sayısı varsayılanı 5'ten 10'a çıktı** (kılavuz en az 10 öneriyor; her tur için ek DFT hesabı demektir, kutudan değiştirilebilir). / *The default number of validation structures is now 10 instead of 5 (the guide recommends at least 10; it means extra DFT calculations, and it can be changed in the box).*
+
 ## 1.5.1 (önerilen sürüm, 2026-12-12)
 
 Sağlamlaştırma sürümü: yeni özellik yok; veri kaybı riskleri kapatıldı. / *Hardening release: no new features; data-loss risks closed.*

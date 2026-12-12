@@ -37,7 +37,7 @@ TXT = {
         "dft": "DFT profili", "prep": "CASTEP girdilerini hazırla", "load": "CASTEP çıktılarını yükle…",
         "folder": "Klasörü aç", "tune": "İnce ayarı çalıştır", "finish": "Turu bitir", "report": "Rapor yaz",
         "col": ("Yapı", "Durum", "Belirsizlik", "Neden"), "nofiles": "Önce bir proje açın veya oluşturun.",
-        "err": "Hata", "done": "Bitti.", "need_project": "Önce proje açın.", "project_name": "Proje adı",
+        "err": "Hata", "err_hint": "Ayrıntı Log sekmesinde. Hata bildirirken Log'u ve ~/.mlip_active_learning_error.log dosyasını ekleyin.", "done": "Bitti.", "need_project": "Önce proje açın.", "project_name": "Proje adı",
         "added": "{a} yapı eklendi, {d} kopya, {r} reddedildi.", "imp": "{ok} dosya yüklendi, {bad} reddedildi.", "imp_total": "Etiketli yapı sayısı şimdi: {l}.",
         "imp_none": "Hiçbir dosya yüklenmedi, bu yüzden DFT adımında kalındı. Nedenler yukarıdaki REJECTED satırlarında; yanlış tur klasöründen ya da başka bir yapının .castep dosyasını seçmiş olabilirsiniz.",
         "state": "Tur {n} · havuz {p} · seçili {s} · etiketli {l}",
@@ -55,7 +55,7 @@ TXT = {
         "dft": "DFT profile", "prep": "Prepare CASTEP inputs", "load": "Load CASTEP outputs…",
         "folder": "Open folder", "tune": "Run fine-tuning", "finish": "Close round", "report": "Write report",
         "col": ("Structure", "Status", "Uncertainty", "Why"), "nofiles": "Open or create a project first.",
-        "err": "Error", "done": "Done.", "need_project": "Open a project first.", "project_name": "Project name",
+        "err": "Error", "err_hint": "Details are in the Log tab. When you report it, attach the Log and the file ~/.mlip_active_learning_error.log.", "done": "Done.", "need_project": "Open a project first.", "project_name": "Project name",
         "added": "{a} added, {d} duplicates, {r} rejected.", "imp": "{ok} files loaded, {bad} rejected.", "imp_total": "Labelled structures now: {l}.",
         "imp_none": "No file was loaded, so the DFT step stays open. The reasons are in the REJECTED lines above; you may have picked a .castep file from another round or another structure.",
         "state": "Round {n} · pool {p} · selected {s} · labelled {l}",
@@ -81,6 +81,7 @@ class App:
         root.title(TXT["tr"]["title"])
         root.geometry("940x760"); root.minsize(640, 520)
         self._build()
+        root.report_callback_exception = self._on_callback_error
         root.after(150, self._poll)
         self._refresh()
 
@@ -348,22 +349,44 @@ class App:
                 self.q.put(("err", f"{exc}", traceback.format_exc()))
         threading.Thread(target=work, daemon=True).start()
 
+    def _on_callback_error(self, exc_type, exc, tb):
+        """An error in a button handler used to vanish in the windowed program; show it, log it and keep the window alive."""
+        text = "".join(traceback.format_exception(exc_type, exc, tb))
+        try:
+            self.log.insert("end", text + "\n"); self.log.see("end")
+        except Exception:
+            pass
+        try:
+            with open(Path.home() / ".mlip_active_learning_error.log", "a", encoding="utf-8") as fh:
+                fh.write(text + "\n")
+        except Exception:
+            pass
+        try:
+            self._finish()
+            messagebox.showerror(self.T("err"), f"{exc}\n\n" + self.T("err_hint"))
+        except Exception:
+            pass
+
     def _poll(self):
         try:
             while True:
                 kind, a, b = self.q.get_nowait()
-                if kind == "log":
-                    self.log.insert("end", a + "\n"); self.log.see("end")
-                elif kind == "ok":
-                    self._finish(); b and b(a)
-                elif kind == "err":
-                    self._finish(); self.log.insert("end", (b or "") + "\n")
-                    messagebox.showerror(self.T("err"), a)
-                elif kind == "msg":
-                    self._finish(); self.log.insert("end", a + "\n")
+                try:
+                    if kind == "log":
+                        self.log.insert("end", a + "\n"); self.log.see("end")
+                    elif kind == "ok":
+                        self._finish(); b and b(a)
+                    elif kind == "err":
+                        self._finish(); self.log.insert("end", (b or "") + "\n")
+                        messagebox.showerror(self.T("err"), a)
+                    elif kind == "msg":
+                        self._finish(); self.log.insert("end", a + "\n")
+                except Exception as exc:  # one failing handler must not stop the message loop
+                    self._on_callback_error(type(exc), exc, exc.__traceback__)
         except queue.Empty:
             pass
-        self.root.after(150, self._poll)
+        finally:
+            self.root.after(150, self._poll)
 
     def _finish(self):
         self.busy = False; self.prog.stop(); self._refresh()

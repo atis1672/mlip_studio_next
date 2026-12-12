@@ -76,6 +76,12 @@ jobs:
       - name: Build
         shell: cmd
         run: packaging\build_windows.bat
+      - name: Smoke test the built program
+        shell: pwsh
+        run: |
+          # Runs the packaged console program without a window: pool, .extxyz round trip, CIF. A missing file-format module fails here.
+          & "dist\MLIPStudioNext\MLIP Active Learning Studio (console).exe" --selftest
+          if ($LASTEXITCODE -ne 0) { throw "selftest failed with exit code $LASTEXITCODE" }
       - name: Checksum
         shell: pwsh
         run: |
