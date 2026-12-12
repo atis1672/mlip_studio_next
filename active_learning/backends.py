@@ -125,6 +125,30 @@ class ModelBackend:
             raise FileNotFoundError(f"The '{key}' environment is not installed (expected {exe}).")
         return str(exe)
 
+    MODEL_PACKAGES = ("torch", "mace-torch", "e3nn", "ase", "numpy", "sevenn", "orb-models", "mattersim", "chgnet")
+
+    def package_versions(self, members: list) -> dict:
+        """Versions of the model packages in every environment the members use: {env key: {package: version}}.
+        Best effort for the manifest: an environment that cannot be asked is left out, and the Demo model has none."""
+        code = ("import json, importlib.metadata as m\nout = {}\nfor n in %r:\n    try:\n        out[n] = m.version(n)\n    except Exception:\n"
+                "        pass\nprint('PKGVERSIONS ' + json.dumps(out))" % (self.MODEL_PACKAGES,))
+        out: dict = {}
+        for key in sorted({_env_key_for(m) for m in members}):
+            if key == "demo":
+                continue
+            try:
+                py = self.python_for(key)
+                if getattr(sys, "frozen", False) and Path(py).resolve() == Path(sys.executable).resolve():
+                    continue
+                r = subprocess.run([py, "-c", code], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                   timeout=60, env=utf8_env())
+                for line in (r.stdout or "").splitlines():
+                    if line.startswith("PKGVERSIONS "):
+                        out[key] = json.loads(line[len("PKGVERSIONS "):])
+            except Exception:
+                continue
+        return out
+
     def _run_group(self, key, members, frames, task, log, cancel, extra=None):
         tmp = Path(tempfile.mkdtemp(prefix="mlip_al_"))
         structs = tmp / "structures.extxyz"

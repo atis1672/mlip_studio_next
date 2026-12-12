@@ -414,6 +414,55 @@ try:
 finally:
     del sys.frozen
 check("whole demo round also works as if packaged (in-process worker)", _rf["imported"] == _r["imported"])
+# --- round manifest: versions, checksums, verification, report sentence, never blocks a step
+import active_learning.manifest as _mf
+_root = Path(_r["root"])
+_MS = ALSession(ALProject.open(_root), ModelBackend(python_override=sys.executable), DemoFineTuner(), lang="en")
+_m = _MS.read_manifest(1)
+check("manifest: written for the round with program, pool, committee, selection, DFT, labels, fine-tune",
+      _m and all(k in _m for k in ("program", "pool", "committee", "selection", "dft", "labels", "finetune")) and _m["stage"] == "closed", sorted(_m or {}))
+check("manifest: program and package versions recorded", _m["program"]["version"] and "ase" in _m["program"]["packages"] and "numpy" in _m["program"]["packages"])
+check("manifest: committee members, selected and validation ids, validation seed, DFT profile",
+      len(_m["committee"]["members"]) == 3 and len(_m["selection"]["selected_ids"]) > 0 and len(_m["selection"]["validation_ids"]) > 0
+      and _m["selection"]["validation_seed"] == 0 and _m["dft"]["profile"]["xc_functional"])
+check("manifest: SHA-256 of CASTEP inputs and imported outputs", len(_m["dft"]["inputs"]) > 0 and len(_m["dft"]["outputs_imported"]) == _r["imported"]
+      and all(len(e["sha256"]) == 64 for e in _m["dft"]["inputs"] + _m["dft"]["outputs_imported"]))
+check("manifest: an untouched round verifies clean", _MS.verify_manifest(1) == [], _MS.verify_manifest(1))
+_pool_bytes = (_root / "pool" / "pool.extxyz").read_bytes()
+(_root / "pool" / "pool.extxyz").write_bytes(_pool_bytes + b"\n")
+_vm = _MS.verify_manifest(1)
+(_root / "pool" / "pool.extxyz").write_bytes(_pool_bytes)
+check("manifest: a changed pool file is reported by verify, and restoring it clears the report",
+      any("changed: pool/pool.extxyz" in x for x in _vm) and _MS.verify_manifest(1) == [], _vm)
+_cf = next(iter((_m["dft"]["outputs_imported"])))
+(_root / _cf["path"]).unlink() if not Path(_cf["path"]).is_absolute() else Path(_cf["path"]).unlink()
+check("manifest: a deleted CASTEP output is reported as missing", any(x.startswith("missing:") for x in _MS.verify_manifest(1)))
+_rep = _MS.write_report()
+check("report: also writes manifest_rounds.json with every round", any(Path(f).name == "manifest_rounds.json" for f in _rep))
+_en = (_root / "report" / "methods_en.md").read_text(encoding="utf-8"); _tr = (_root / "report" / "yontem_tr.md").read_text(encoding="utf-8")
+check("report: both languages state software versions and where the checksums are kept",
+      "Software: MLIP Active Learning Studio" in _en and "manifest.json" in _en and "Yazılım: MLIP Active Learning Studio" in _tr and "manifest.json" in _tr)
+# model files are checksummed (real MACE runs put model paths into the fine-tune record)
+_fake_model = _root / "rounds" / "round_001" / "models" / "r001_s1.model"
+_fake_model.parent.mkdir(parents=True, exist_ok=True); _fake_model.write_bytes(b"weights")
+_MS.project.data["rounds"][0]["finetune"]["models"] = [str(_fake_model)]
+_MS.write_manifest(1)
+_m2 = _MS.read_manifest(1)
+check("manifest: fine-tuned model files are listed with their SHA-256",
+      _m2["finetune"]["models"] and _m2["finetune"]["models"][0]["path"].endswith("r001_s1.model") and _m2["finetune"]["models"][0]["sha256"] == _mf.sha256_file(_fake_model))
+check("manifest: committee member with a model file records its SHA-256", _MS._member_spec({"label": "x", "family": "MACE_MP", "model_path": str(_fake_model)})["model_sha256"] == _mf.sha256_file(_fake_model))
+# a failing manifest must never stop a step
+_orig_build = _mf.build
+_mf.build = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom"))
+try:
+    _blocked = _MS.write_manifest(1)
+    _S9 = ALSession(ALProject.create(Path(tempfile.mkdtemp(prefix="al_mf_")) / "p", "mf"), ModelBackend(python_override=sys.executable), DemoFineTuner(), lang="en")
+    _S9.add_structures(demo.make_pool(6)); _S9.set_committee(demo.members_for_round(1))
+    _ok9 = len(_S9.run_committee()["ids"]) == 6
+finally:
+    _mf.build = _orig_build
+check("manifest: a failing manifest returns None and never blocks a step", _blocked is None and _ok9)
+check("backend: the Demo model has no environment versions to ask for", ModelBackend(python_override=sys.executable).package_versions(demo.members_for_round(1)) == {})
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")
 if failed:

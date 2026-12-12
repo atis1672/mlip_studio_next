@@ -1,5 +1,9 @@
 # Değişiklikler / Changelog
 
+## Yayımlanmamış / Unreleased (sürüm numarası onay bekliyor)
+
+- **Tur manifesti:** her turun klasörüne `rounds/round_NNN/manifest.json` yazılır ve her adımdan sonra güncellenir: program, Python ve paket sürümleri (model ortamlarındaki torch, mace-torch, e3nn, ase, numpy … dahil), komite üyeleri ve model dosyası SHA-256 değerleri, seçim ayarları ve eşikler, doğrulama tohumu, DFT profili, CASTEP girdi/çıktı dosyalarının, etiketli verinin, eğitim ve model dosyalarının SHA-256 değerleri. Dosya sonradan değişirse veya kaybolursa `verify` bunu bildirir. "Rapor yaz" tüm turları `report/manifest_rounds.json` içinde toplar ve yöntem metnine yazılım sürümlerini ekler. Manifest hiçbir adımı engellemez. / *Round manifest: every round folder gets `rounds/round_NNN/manifest.json`, updated after each step, with program, Python and package versions (including those of the model environments), committee members and model SHA-256, selection settings, validation seed, DFT profile and SHA-256 of CASTEP inputs/outputs, labelled data, training and model files. `verify` reports files that changed or went missing. "Write report" collects all rounds into `report/manifest_rounds.json` and adds the software versions to the methods text. The manifest never blocks a step.*
+
 ## 1.5.2 (önerilen sürüm, 2026-12-12)
 
 Düzeltme ve kullanılabilirlik sürümü: yeni özellik yok. / *Fix and usability release: no new features.*

@@ -115,7 +115,7 @@ Program **CASTEP'i çalıştırmaz.** Girdi dosyalarını hazırlar, hesabı siz
 
 ### Dosyalar
 
-Proje klasöründe `pool/`, `rounds/round_001/` (komite sonucu, seçim tablosu, açıklamalar, `castep/` iş klasörleri, `models/`), `labeled/` (etiketli veri, `.extxyz`), `profile/dft_profile.json`, `report/` bulunur. Dosyaları elle düzenlemeyin; tüm değişiklikleri program yapar.
+Proje klasöründe `pool/`, `rounds/round_001/` (komite sonucu, seçim tablosu, açıklamalar, `castep/` iş klasörleri, `models/`), `labeled/` (etiketli veri, `.extxyz`), `profile/dft_profile.json`, `report/` bulunur. Her turun klasöründe `manifest.json` vardır: kullanılan program ve paket sürümleri, komite üyeleri, seçim ayarları, doğrulama tohumu, DFT profili ve havuz, girdi, çıktı, etiketli veri, eğitim ve model dosyalarının SHA-256 değerleri. Her adımdan sonra kendiliğinden güncellenir; "Rapor yaz" hepsini `report/manifest_rounds.json` içinde toplar ve yöntem metnine yazılım sürümlerini ekler. Dosyaları elle düzenlemeyin; tüm değişiklikleri program yapar.
 
 ### Sorun giderme
 
@@ -246,7 +246,7 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 
 ### Files
 
-The project folder holds `pool/`, `rounds/round_001/` (committee result, selection table, explanations, `castep/` job folders, `models/`), `labeled/` (labelled data, `.extxyz`), `profile/dft_profile.json` and `report/`. Do not edit the files by hand; the program makes all the changes.
+The project folder holds `pool/`, `rounds/round_001/` (committee result, selection table, explanations, `castep/` job folders, `models/`), `labeled/` (labelled data, `.extxyz`), `profile/dft_profile.json` and `report/`. Every round folder also holds `manifest.json`: program and package versions, committee members, selection settings, validation seed, DFT profile and SHA-256 checksums of the pool, inputs, outputs, labelled data, training and model files. It is updated after every step; "Write report" collects all rounds in `report/manifest_rounds.json` and adds the software versions to the methods text. Do not edit the files by hand; the program makes all the changes.
 
 ### Troubleshooting
 

@@ -6,12 +6,13 @@ No GUI code lives here, so everything is testable without a display.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 from ase import Atoms
 
-from active_learning import castep_io, explain as explain_mod, report as report_mod
+from active_learning import castep_io, explain as explain_mod, manifest as manifest_mod, report as report_mod
 from active_learning.constants import (ROLE_TRAIN, ROLE_VALID, ST_LABELED, ST_POOL, ST_REJECTED, ST_SELECTED)
 from active_learning.fingerprint import fingerprints, species_universe
 from active_learning.labeled import export_for_training, load_labeled, make_labeled, save_labeled, split_roles
@@ -168,6 +169,53 @@ class ALSession:
             self.project.save()
         return msgs
 
+    # ---------------------------------------------------------------- manifest
+    def write_manifest(self, n: int | None = None) -> Path | None:
+        """(Re)write rounds/round_NNN/manifest.json from the round as it stands (see manifest.py). It never blocks a step:
+        when something goes wrong the step carries on and None is returned."""
+        try:
+            n = n or int(self.project.data["current_round"])
+            if n < 1 or n > len(self.project.data["rounds"]):
+                return None
+            rec = self.project.data["rounds"][n - 1]
+            data = manifest_mod.build(self.project, n, env_versions=rec.get("env_versions"))
+            path = self.project.round_dir(n) / "manifest.json"
+            _dump(path, data)
+            return path
+        except Exception:
+            return None
+
+    def read_manifest(self, n: int | None = None) -> dict | None:
+        n = n or int(self.project.data["current_round"])
+        try:
+            return json.loads((self.project.round_dir(n) / "manifest.json").read_text(encoding="utf-8"))
+        except Exception:
+            return None
+
+    def verify_manifest(self, n: int | None = None) -> list[str]:
+        """Files of a round that changed or disappeared since its manifest was written (empty = all match)."""
+        m = self.read_manifest(n)
+        if m is None:
+            return ["no manifest for this round"]
+        return manifest_mod.verify(self.project, m)
+
+    def _note_env_versions(self, rec: dict, members: list) -> None:
+        try:
+            ask = getattr(self.backend, "package_versions", None)
+            if ask and members:
+                rec.setdefault("env_versions", {}).update(ask(members))
+        except Exception:
+            pass
+
+    @staticmethod
+    def _member_spec(m: dict) -> dict:
+        spec = {k: v for k, v in m.items() if k in ("label", "family", "variant", "options", "model_path")}
+        if spec.get("model_path"):
+            digest = manifest_mod.sha256_file(spec["model_path"])
+            if digest:
+                spec["model_sha256"] = digest
+        return spec
+
     def committee_members(self) -> list:
         return (self.project.data.get("committee") or {}).get("members", [])
 
@@ -206,7 +254,10 @@ class ALSession:
         _dump(self.project.round_dir(rec["n"]) / "committee.json", data)
         rec["stage"] = "committee"
         rec["members"] = data["members"]
+        rec["committee_spec"] = [self._member_spec(m) for m in members]
+        self._note_env_versions(rec, members)
         self.project.save()
+        self.write_manifest()
         return data
 
     def select(self, params: SelectionParams) -> dict:
@@ -246,6 +297,7 @@ class ALSession:
             (self.project.round_dir(rec["n"]) / f"explanations_{lang}.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
         rec.update({"stage": "selected", "selected_ids": sel_ids, "lo": res.lo, "hi": res.hi, "n_select": params.n_select})
         self.project.save()
+        self.write_manifest()
         return out
 
     # ---------------------------------------------------------------- CASTEP
@@ -258,6 +310,7 @@ class ALSession:
         for i in ids:
             self.project.set_status(i, ST_SELECTED, rec["n"], reason="validation")
         rec["valid_ids"] = sorted(set(rec.get("valid_ids", [])) | set(ids))
+        rec["valid_seed"] = int(seed)
         self.project.save()
         return ids
 
@@ -281,6 +334,7 @@ class ALSession:
         rec["castep_ids"] = ids
         rec["profile"] = profile.to_dict()
         self.project.save()
+        self.write_manifest()
         return {"folder": str(root), "ids": ids}
 
     def import_castep(self, paths=None, energy_kind: str = "free_energy") -> list:
@@ -304,17 +358,20 @@ class ALSession:
                 if r.ok:
                     role = ROLE_VALID if al_id in rec.get("valid_ids", []) else ROLE_TRAIN
                     labeled.append(make_labeled(r.atoms, r.energy, r.forces, r.stress, al_id, role, rec["n"], energy_kind))
+                    rec.setdefault("castep_files", {})[al_id] = {"path": str(f), "sha256": manifest_mod.sha256_file(f)}
                     have.add(al_id)
                     self.project.set_status(al_id, ST_LABELED, rec["n"])
             results.append(r)
             log.append({"id": al_id, "ok": r.ok, "reasons": r.reasons, "warnings": r.warnings})
         save_labeled(labeled, self.project.labeled_file) if labeled else None
         rec["import_log"] = log
+        rec["energy_kind"] = energy_kind
         if rec.get("castep_ids") and all(i in have for i in rec["castep_ids"]):
             rec["stage"] = "labeled"
         elif any(r.ok for r in results):
             rec["stage"] = "labeled" if rec["stage"] in ("inputs", "labeled") else rec["stage"]
         self.project.save()
+        self.write_manifest()
         return results
 
     @staticmethod
@@ -443,11 +500,13 @@ class ALSession:
                 "base_stress_before": base["stress_rmse"] if base else None,
                 "base_energy_centered_before": base["energy_rmse_per_atom_centered"] if base else None,
             })
+        self._note_env_versions(rec, out.members)
         rec["finetune"] = {"config": out.config, "notes": out.notes, "models": out.models, "metrics": metrics, "stability": stability,
                            "n_train": files["n_train"], "n_valid": files["n_valid"]}
         rec["stage"] = "finetuned"
         rec["done"] = bool(after and after["force_rmse"] <= target_force_rmse)
         self.project.save()
+        self.write_manifest()
         return rec["finetune"]
 
     def finish_round(self) -> None:
@@ -456,7 +515,9 @@ class ALSession:
             if self.project.status_of(al_id) == ST_SELECTED:
                 self.project.set_status(al_id, ST_POOL)
         rec["stage"] = "closed"
+        rec["closed"] = datetime.now().isoformat(timespec="seconds")
         self.project.save()
+        self.write_manifest()
 
     # ---------------------------------------------------------------- guidance and report
     def next_action(self) -> dict:
@@ -494,7 +555,15 @@ class ALSession:
         metrics = next((r["finetune"]["metrics"] for r in reversed(rounds) if r.get("finetune") and r["finetune"].get("metrics")), None)
         lo = next((r["lo"] for r in reversed(rounds) if "lo" in r), 0.0)
         hi = next((r["hi"] for r in reversed(rounds) if "hi" in r), 0.0)
-        return {"members": next((r.get("members") for r in reversed(rounds) if r.get("members")), []), "rounds": len(rounds),
+        software = None
+        for r in reversed(rounds):
+            m = self.read_manifest(r["n"])
+            if m:
+                software = {"program": m.get("program"), "model_environments": m.get("model_environments") or {}, "rounds_with_manifest": 0}
+                break
+        if software:
+            software["rounds_with_manifest"] = sum(1 for r in rounds if (self.project.round_dir(r["n"]) / "manifest.json").exists())
+        return {"software": software, "members": next((r.get("members") for r in reversed(rounds) if r.get("members")), []), "rounds": len(rounds),
                 "selected_total": sum(len(r.get("selected_ids", [])) for r in rounds), "labeled_total": len(labeled), "valid_total": len(valid),
                 "lo": lo, "hi": hi, "n_select": next((r.get("n_select") for r in reversed(rounds) if r.get("n_select")), None),
                 "profile": next((r["profile"] for r in reversed(rounds) if r.get("profile")), None),
@@ -503,4 +572,10 @@ class ALSession:
     def write_report(self) -> list:
         facts = self.report_facts()
         tr, en = report_mod.methods_text(facts, "tr"), report_mod.methods_text(facts, "en")
-        return report_mod.write_report(self.project.root / "report", tr, en)
+        files = report_mod.write_report(self.project.root / "report", tr, en)
+        allm = [m for m in (self.read_manifest(r["n"]) for r in self.project.data["rounds"]) if m]
+        if allm:               # all round manifests in one file next to the method text (handy for an archive or a submission)
+            target = self.project.root / "report" / "manifest_rounds.json"
+            _dump(target, {"project": self.project.data.get("name"), "rounds": allm})
+            files.append(target)
+        return files

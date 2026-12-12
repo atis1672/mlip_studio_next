@@ -16,6 +16,24 @@ def _n(x, lang, nd=2):
     return s.replace(".", ",") if lang == "tr" else s
 
 
+def _software_sentence(sw: dict | None, lang: str) -> str:
+    """Software versions and where the checksums are kept, from the round manifests (empty when there is no manifest)."""
+    if not sw or not sw.get("program"):
+        return ""
+    pr = sw["program"]
+    pk = ", ".join(f"{k} {v}" for k, v in (pr.get("packages") or {}).items())
+    envs = "; ".join(f"{k}: " + ", ".join(f"{a} {b}" for a, b in v.items()) for k, v in (sw.get("model_environments") or {}).items() if v)
+    if lang == "tr":
+        t = f"Yazılım: {pr.get('name', '')} {pr.get('version', '')}, Python {pr.get('python', '')}" + (f" ({pk})" if pk else "") + "."
+        if envs:
+            t += f" Model ortamları: {envs}."
+        return t + " Her turun girdi ve çıktı dosyalarının SHA-256 değerleri ile kullanılan sürümler, proje klasöründeki rounds/round_NNN/manifest.json dosyalarında kayıtlıdır."
+    t = f"Software: {pr.get('name', '')} {pr.get('version', '')}, Python {pr.get('python', '')}" + (f" ({pk})" if pk else "") + "."
+    if envs:
+        t += f" Model environments: {envs}."
+    return t + " The SHA-256 checksums of every round's input and output files and the versions used are recorded in rounds/round_NNN/manifest.json in the project folder."
+
+
 def methods_text(facts: dict, lang: str = "tr") -> str:
     """``facts`` keys: members (list of labels), rounds, selected_total, labeled_total, valid_total, lo, hi,
     n_select, profile (dict), finetune (dict|None), metrics (dict|None)."""
@@ -45,6 +63,9 @@ def methods_text(facts: dict, lang: str = "tr") -> str:
         elif met and met.get('force_rmse_before') is not None:
             t += (f"Doğrulama kümesinde kuvvet RMSE değeri {_n(met['force_rmse_before'], lang, 3)} eV/Å değerinden "
                   f"{_n(met['force_rmse_after'], lang, 3)} eV/Å değerine değişti.")
+        sw = _software_sentence(facts.get("software"), "tr")
+        if sw:
+            t += "\n\n" + sw
         t += "\n\nKaynaklar:\n" + "\n".join(f"- {r}" for r in REFS) + "\nModel ağırlıkları kendi sahiplerinin sayfalarından indirilmiştir; lisansları ilgili model sayfalarına tabidir."
         return t
     t = (f"Active learning was run as a pool-based loop for {facts['rounds']} round(s). In every round the forces of the candidate structures were "
@@ -66,6 +87,9 @@ def methods_text(facts: dict, lang: str = "tr") -> str:
         t += ". "
     elif met and met.get('force_rmse_before') is not None:
         t += (f"On the validation set the force RMSE changed from {_n(met['force_rmse_before'], lang, 3)} eV/Å to {_n(met['force_rmse_after'], lang, 3)} eV/Å.")
+    sw = _software_sentence(facts.get("software"), "en")
+    if sw:
+        t += "\n\n" + sw
     t += "\n\nReferences:\n" + "\n".join(f"- {r}" for r in REFS) + "\nModel weights were downloaded from their owners' pages and remain under their own licences."
     return t
 
