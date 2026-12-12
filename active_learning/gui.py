@@ -521,7 +521,8 @@ class App:
             prof = self._profile()
         except ValueError:
             messagebox.showerror(self.T("err"), "DFT profile: number expected"); return
-        self.run_bg(lambda: self.session.prepare_castep(prof, n_valid=int(self.nval.get())), self._after_prepare)
+        n_valid = int(self.nval.get())      # Tk variables are read here, in the main thread, never inside the background job
+        self.run_bg(lambda: self.session.prepare_castep(prof, n_valid=n_valid), self._after_prepare)
 
     def _after_prepare(self, r):
         self.logf(f"CASTEP: {r['folder']}")

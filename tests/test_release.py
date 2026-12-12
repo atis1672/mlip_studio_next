@@ -200,6 +200,9 @@ _REVIEWED = {"active_learning/backends.py",     # runs the Demo worker in-proces
              "core/platform_utils.py"}          # folder lookups, no process start
 check("sys.executable is used only in reviewed files (it is the application itself when packaged)", _users <= _REVIEWED or print(sorted(_users - _REVIEWED)))
 _bk = (PROJ / "active_learning/backends.py").read_text(encoding="utf-8")
+# Tk variables must be read in the main thread: a .get() inside a background job fails when no main loop runs (and is fragile when one does).
+_gsrc = (PROJ / "active_learning/gui.py").read_text(encoding="utf-8")
+check("gui: no Tk variable is read inside a run_bg lambda", not [l for l in _gsrc.splitlines() if "run_bg(lambda" in l and ".get()" in l])
 check("backends: a packaged program runs the Demo worker in-process", 'getattr(sys, "frozen", False)' in _bk and "run_worker_inprocess" in _bk)
 
 # 2. packaging/check_bundle.py finds what a built package must contain
