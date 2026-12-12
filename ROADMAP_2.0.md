@@ -1,13 +1,14 @@
 # MLIP Studio Next 2.0 yol haritası (taslak) / Roadmap (draft)
 
-Durum: taslak, tarihsiz. Sürüm 1.5.1 üzerine kurulur; 1.5.0'ın sağlam çalışma temeli korunur.
-*Status: draft, no dates. Builds on 1.5.1 and keeps the stable base of 1.5.0.*
+Durum: taslak, tarihsiz. Sürüm 1.5.2 üzerine kurulur; 1.5.0'ın sağlam çalışma temeli korunur.
+*Status: draft, no dates. Builds on 1.5.2 and keeps the stable base of 1.5.0.*
 
 ## İlke
 Aktif öğrenme döngüsünü **tekrarlanabilir, izlenebilir ve ölçeklenebilir** bir hatta taşımak: tek bir belirsizlik ölçütüne güvenmek yerine aday üretimi, çeşitlilik, referans hesap doğrulaması ve model güncellemesi birlikte ele alınır. Kümeye doğrudan otomasyon yoktur; akış dosya tabanlıdır.
 
 ## Önce (temel)
-1. **Sağlamlaştırma devamı:** v1.5.1'de yapıldı: atomik dosya yazma, geçici klasör temizliği, yarım kalan içe aktarmanın onarımı, ince ayar modellerinin korunması. Kaldı: **iş kuyruğu kalıcılığı** (nereye kaydedileceği, kapanışta "Çalışıyor" işin durumu ve iş tanımındaki yapı verisinin boyutu kararlaştırılmalı; arayüz denemesi gerekir), CUDA/CPU uyuşmazlığı uyarısı, havuz varyantı penceresi, "+ Yeni" ile yüklü yapıların temizlenmesi.
+1. **Sağlamlaştırma devamı:** v1.5.1'de yapıldı: atomik dosya yazma, geçici klasör temizliği, yarım kalan içe aktarmanın onarımı, ince ayar modellerinin korunması. v1.5.2'de yapıldı: kurulum paketindeki ASE modülleri, paketlenmiş programda worker, görünür hata kutuları, otomatik test sistemi (`TESTING.md`). Kaldı: **iş kuyruğu kalıcılığı** (nereye kaydedileceği, kapanışta "Çalışıyor" işin durumu ve iş tanımındaki yapı verisinin boyutu kararlaştırılmalı; arayüz denemesi gerekir), CUDA/CPU uyuşmazlığı uyarısı, havuz varyantı penceresi, "+ Yeni" ile yüklü yapıların temizlenmesi.
+   Küçük arayüz maddeleri (v1.5.2 denemesinden): turu bitirince başlıkta "Tur N tamamlandı" gösterilmesi; DFT girdileri hazırlanınca açılan klasör için kısa açıklama ("bu dosyaları Materials Studio'ya götürün; örnekte yapılacak bir şey yok"); ince ayar ve DFT sekmelerindeki kontrol satırlarının dar pencerede alt alta inmesi; yardım ve rapor ekranında "Tur" sayacının anlamının açıklanması.
 2. **Tur manifesti:** girdi dosyası SHA-256 değerleri, model ve paket sürümleri, tohumlar, DFT profili, eşikler; yöntem metni buradan üretilir.
 3. **Doğrulama kümesi politikası:** sabit, eğitime hiç girmeyen; aynı MD yörüngesi eğitim ve doğrulama arasında bölünmez; yeterli büyüklük ve içerik uyarısı.
 4. **Etiket tutarlılığı denetimi:** tüm etiketler aynı DFT profilinden; karışık profil uyarısı; enerji referansı (E0) belirsizliği notu.
