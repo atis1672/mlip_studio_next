@@ -98,7 +98,8 @@ class App:
         self.lang_var = tk.StringVar(value="TR")
         ttk.Combobox(top, textvariable=self.lang_var, values=["TR", "EN"], width=4, state="readonly").pack(side="right")
         self.lang_var.trace_add("write", lambda *_: self._set_lang())
-        self.state_lbl = ttk.Label(r, padding=(8, 0)); self.state_lbl.pack(fill="x")
+        self.state_lbl = ttk.Label(r, padding=(8, 0), justify="left"); self.state_lbl.pack(fill="x")
+        self._autowrap(self.state_lbl, r, margin=24)
         self.stepper = ttk.Frame(r, padding=6); self.stepper.pack(fill="x")
         self.step_lbls = []
         for _ in range(7):
@@ -119,9 +120,10 @@ class App:
     def _tab_pool(self, f):
         self.b_add = ttk.Button(f, command=self.add_files); self.b_add.pack(anchor="w")
         self.b_var = ttk.Button(f, command=self.add_variants); self.b_var.pack(anchor="w", pady=4)
-        self.pool_lbl = ttk.Label(f); self.pool_lbl.pack(anchor="w", pady=6)
+        self.pool_lbl = ttk.Label(f, justify="left"); self.pool_lbl.pack(anchor="w", pady=6)
+        self._autowrap(self.pool_lbl, f)
         self.welcome_lbl = ttk.Label(f, wraplength=700, justify="left", padding=8); self.welcome_lbl.pack(anchor="w", pady=10)
-        f.bind("<Configure>", lambda e: self.welcome_lbl.config(wraplength=max(300, e.width - 40)))
+        f.bind("<Configure>", lambda e: self.welcome_lbl.config(wraplength=max(300, e.width - 40)), add="+")
 
     def _tab_models(self, f):
         self.l_com = ttk.Label(f); self.l_com.pack(anchor="w")
@@ -179,6 +181,12 @@ class App:
         self.b_fin = ttk.Button(f, command=self.finish_round); self.b_fin.pack(anchor="w")
         self.b_rep = ttk.Button(f, command=self.write_report); self.b_rep.pack(anchor="w", pady=6)
         self.tune_lbl = ttk.Label(f, wraplength=600, justify="left"); self.tune_lbl.pack(anchor="w", pady=6)
+        self._autowrap(self.tune_lbl, f)
+
+    @staticmethod
+    def _autowrap(label, container, margin=40, minimum=200):
+        """Let a label's text wrap to the width of its container, so narrowing the window never cuts a line."""
+        container.bind("<Configure>", lambda e: label.config(wraplength=max(minimum, e.width - margin)), add="+")
 
     def _tab_log(self, f):
         bar = ttk.Frame(f); bar.pack(fill="x", pady=(0, 4))
@@ -250,11 +258,34 @@ class App:
             md = (head.split("<!-- TR -->", 1)[-1] if self.lang == "tr" else en).strip()
         if not md:
             md = self.T("help_missing") + ver.REPO_URL + "/blob/main/ACTIVE_LEARNING.md"
-        win = tk.Toplevel(self.root); win.title(self.T("title") + " — " + self.T("help")); win.geometry("760x640")
+        win = tk.Toplevel(self.root); win.title(self.T("title") + " — " + self.T("help")); win.geometry("760x640"); win.minsize(320, 300)
         frm = ttk.Frame(win); frm.pack(fill="both", expand=True)
         sb = ttk.Scrollbar(frm); sb.pack(side="right", fill="y")
-        txt = tk.Text(frm, wrap="word", padx=10, pady=8, yscrollcommand=sb.set); txt.pack(fill="both", expand=True); sb.config(command=txt.yview)
-        txt.insert("1.0", "\n".join(l.lstrip("#").lstrip() if l.startswith("#") else l for l in md.replace("**", "").replace("`", "").split("\n")))
+        txt = tk.Text(frm, wrap="word", padx=10, pady=8, yscrollcommand=sb.set); txt.pack(side="left", fill="both", expand=True); sb.config(command=txt.yview)
+        try:  # headings, callouts, bold and code; the text wraps to the window width at any size
+            from tkinter import font as tkfont
+            from active_learning.helptext import parse
+            base = tkfont.nametofont("TkDefaultFont").copy(); base.configure(size=max(10, abs(int(base.cget("size")))))
+            bold, ital = base.copy(), base.copy(); bold.configure(weight="bold"); ital.configure(slant="italic")
+            head = {n: base.copy() for n in ("h1", "h2", "h3")}
+            for n, d in (("h1", 6), ("h2", 4), ("h3", 2)):
+                head[n].configure(weight="bold", size=base.cget("size") + d)
+            txt.config(font=base)
+            txt.tag_configure("h1", font=head["h1"], spacing1=6, spacing3=6)
+            txt.tag_configure("h2", font=head["h2"], spacing1=10, spacing3=4)
+            txt.tag_configure("h3", font=head["h3"], spacing1=14, spacing3=4, foreground="#1a4a7a")
+            txt.tag_configure("warn", background="#fff3cd", foreground="#3b2f00", lmargin1=12, lmargin2=12, rmargin=10, spacing1=2, spacing3=2)
+            txt.tag_configure("li", lmargin1=12, lmargin2=28)
+            txt.tag_configure("li2", lmargin1=34, lmargin2=50)
+            txt.tag_configure("b", font=bold); txt.tag_configure("i", font=ital)
+            txt.tag_configure("code", font=tkfont.nametofont("TkFixedFont"), background="#eeeeee")
+            for text, tags in parse(md):
+                txt.insert("end", text, tags)
+            for n in ("b", "i", "code"):
+                txt.tag_raise(n)
+        except Exception:  # never lose the guide because of styling: show it as plain text
+            txt.delete("1.0", "end")
+            txt.insert("1.0", "\n".join(l.lstrip("#").lstrip() if l.startswith("#") else l for l in md.replace("**", "").replace("`", "").split("\n")))
         txt.config(state="disabled")
         def menu(e):
             m = tk.Menu(win, tearoff=0)

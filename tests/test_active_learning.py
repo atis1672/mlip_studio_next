@@ -377,6 +377,17 @@ check("reconcile: label status and leftover temp files are repaired", _S3.projec
 _before = pj.labeled_file.read_bytes()
 _save_lab(load_labeled(pj.labeled_file), pj.labeled_file)
 check("labelled data is written atomically and unchanged", pj.labeled_file.read_bytes() == _before and not list(pj.root.rglob("*.tmp")))
+# --- help text: styles, no stray markup, ten attention callouts in each language
+from active_learning.helptext import parse as _hparse, plain as _hplain
+_seg = _hparse("### Title\n> **Bold** and `code` and *it*\n- item\n1. step\nplain")
+check("help renderer: headings, callouts, bold, code, italic, lists",
+      ("Title\n", ("h3",)) in _seg and ("Bold", ("warn", "b")) in _seg and ("code", ("warn", "code")) in _seg and ("it", ("warn", "i")) in _seg
+      and ("\u2022 ", ("li",)) in _seg and ("1. ", ("li",)) in _seg, _seg)
+for _name, _part in (("TR", g_tr), ("EN", g_en)):
+    _shown = _hplain(_part)
+    check(f"help ({_name}): no raw markup left over", "**" not in _shown and "`" not in _shown and "<!--" not in _shown and "###" not in _shown)
+    check(f"help ({_name}): ten attention callouts", sum(1 for t, tg in _hparse(_part) if tg and tg[0] == "warn" and t.startswith(tuple("123456789")) ) == 10, _name)
+check("help: both languages explain recovery and common mistakes", "Kesinti ve kurtarma" in g_tr and "Sık yapılan hatalar" in g_tr and "Interruptions and recovery" in g_en and "Common mistakes" in g_en)
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")
 if failed:

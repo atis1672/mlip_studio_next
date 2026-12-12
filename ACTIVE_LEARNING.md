@@ -9,21 +9,58 @@ Makine öğrenmeli potansiyelinizi (MLIP) **az sayıda DFT hesabıyla** gelişti
 
 Program **CASTEP'i çalıştırmaz.** Girdi dosyalarını hazırlar, hesabı siz Materials Studio'da (veya komut satırında) yaparsınız, çıktıyı program geri okur.
 
+### Önce bunu okuyun: dikkat edilecek on nokta
+
+> **1. Aynı DFT ayarı, her yapıda.** Fonksiyonel, kesme enerjisi, k-nokta aralığı ve pseudopotansiyel tüm yapılarda aynı olmalı. Biri farklıysa etiketler birbiriyle uyumsuz olur ve model bozulur.
+
+> **2. Dosya adlarını değiştirmeyin.** Program, `.castep` dosyasının adından yapıyı tanır (örn. `s000001.castep`). Yeniden adlandırılan dosya "bu havuzun yapısı değil" diye reddedilir.
+
+> **3. Materials Studio'da hücreyi ve atomları değiştirmeyin.** Programın yazdığı CIF'i düzenlemeden hesaplayın; simetri azaltma, ilkel hücreye geçme ve geometri optimizasyonu hücreyi değiştirir. "Stress" kutusunu işaretleyin; işaretlemezseniz etiketlerde gerilme olmaz ve gerilme hatası ölçülemez.
+
+> **4. En az 10 doğrulama yapısı ayırın.** "Doğrulama yapısı sayısı" kutusu varsayılan olarak 5'tir; 5 yapıyla sonuç yalnız kaba bir fikir verir. Doğrulama yapıları da DFT hesabı gerektirir, bunu bütçenize katın.
+
+> **5. "Fiziksel olmayabilir" işaretli yapılara DFT'den önce bakın.** Atomları çok yakın ya da aşırı bozulmuş yapıda SCF yakınsamaz ve hesap boşa gider. Şüpheli yapıyı seçimden çıkarın.
+
+> **6. Eski turun dosyalarını yüklemeyin.** Bir klasörde önceki turlardan kalan `.castep` dosyaları varsa bunları seçmeyin; "başka yapı", "zaten yüklendi" ya da "hücre farklı" uyarısı alırsınız.
+
+> **7. Yakınsamayan hesap etiket olmaz.** Program onu reddeder ve yapı seçili kalır; hesabı düzeltip yeniden çalıştırın. Reddedilen dosya sayısı ve nedeni Log'da yazar.
+
+> **8. "Bitti" bir öneridir, kanıt değildir.** Doğrulama hatası hedefin altına inse bile sonucu doğrulama yapılarının sayısı ve türüyle birlikte değerlendirin. Karar sizindir.
+
+> **9. İnce ayar için önce naive yöntemini kullanın.** Replay ve LoRA deneyseldir, gerçek veriyle yeterince denenmedi; replay CPU'da çok yavaştır.
+
+> **10. İnce ayar sırasında bilgisayar uykuya girmesin.** CPU'da ince ayar uzun sürebilir. Güç ayarlarından uykuyu kapatın, programı kapatmayın. Kapanırsa o ince ayar yeniden başlar; etiketli veriniz zarar görmez.
+
+### Hızlı başlangıç (ilk kez kullananlar için)
+
+1. **Önce deneyin:** üstteki **Örnekle dene** düğmesine basın. CASTEP gerekmez; tüm döngü birkaç dakikada, ekrandaki adımlarla gösterilir. Örnekteki sayılar gerçek bir malzemeye ait değildir, yalnız akışı gösterir.
+2. **Kendi çalışmanız için:** **Yeni proje**'ye basın, boş bir klasör seçin ve proje adını yazın.
+3. **Havuz** sekmesinde **Dosya ekle…** ile yapılarınızı ekleyin (CIF, xyz, MD kareleri).
+4. Her adımda **Şu an ne yapmalıyım?** kutusu sıradaki işi söyler; **Yap** düğmesi onu çalıştırır. Takılırsanız bu kutuya bakın.
+5. Önceki çalışmanıza dönmek için **Proje aç** ve proje klasörünü seçin.
+
 ### Bir tur, yedi adım
 
 Üstteki şerit adımları gösterir, "Şu an ne yapmalıyım?" kutusu sıradaki işi söyler, **Yap** düğmesi onu çalıştırır.
 
-1. **Havuz:** aday yapıları ekleyin (CIF, xyz, MD kareleri; isterseniz rastgele kaydırma/gerinim ile türetin). Atomları çok yakın yapılar ve kopyalar elenir.
-2. **Modeller:** komite için model seçin (varsayılan MACE-MP medium). İlk turda hazır temel model kullanılır, eğitim gerekmez.
-3. **Belirsizlik:** komite her yapının kuvvetlerini hesaplar. Yapının puanı, komite üyelerinin kuvvet vektörleri arasındaki en büyük atom başına standart sapmadır (eV/Å).
-4. **Seçim:** belirsiz ve birbirinden farklı yapılar seçilir. Alt eşiğin altındakiler "model zaten biliyor" diye elenir; üst eşiğin üstündekiler **fiziksel olmayabilir** diye işaretlenir ve DFT'ye gönderilmeden önce sizin kontrolünüzü ister. Her satırın "Neden" sütunu sayıları gösterir.
-5. **DFT:** program her yapı için bir klasör hazırlar (`.cell`, `.param`, `.cif`, toplu çalıştırma betiği ve `MATERIALS_STUDIO_ADIMLAR.txt`). Hesabı yapıp `.castep` dosyalarını klasörlere koyun, **CASTEP çıktılarını yükle**'ye basın.
-6. **İnce ayar:** etiketli yapılarla MACE ince ayarlanır (üç tohumlu komite). Doğrulama yapılarında hata önce/sonra gösterilir, kısa bir MD kararlılık testi yapılır.
-7. **Rapor ve yeni tur:** yöntem metni (Türkçe ve İngilizce) yazılır; **Turu bitir** sonra yeni turu açar.
+1. **Havuz:** aday yapıları ekleyin. İyi bir havuz çeşitlidir: denge yapısı, farklı sıcaklıklardaki MD kareleri, kusurlu ya da yüzeyli yapılar. İsterseniz rastgele kaydırma/gerinim ile türetilmiş kopyalar ekleyebilirsiniz.
+   - Atomları çok yakın yapılar, kopyalar ve 300 atomdan büyük yapılar elenir; nedenleri Log'da yazar.
+   - *Dikkat:* havuza yalnız aşırı bozulmuş yapılar koymayın; model denge yakınında nasıl davrandığını öğrenemez.
+2. **Modeller:** komite için en az iki model seçin (varsayılan MACE-MP medium). İlk turda hazır temel modeller kullanılır, eğitim gerekmez. Modeller ilk kullanımda indirilebilir, bağlantı gerekebilir.
+3. **Belirsizlik:** komite her yapının kuvvetlerini hesaplar. Yapının puanı, komite üyelerinin kuvvet vektörleri arasındaki en büyük atom başına standart sapmadır (eV/Å). Büyük havuzda CPU'da zaman alır; **İptal** düğmesi vardır.
+4. **Seçim:** belirsiz ve birbirinden farklı yapılar seçilir.
+   - Alt eşiğin altındakiler "model zaten biliyor" diye elenir.
+   - Üst eşiğin üstündekiler **fiziksel olmayabilir** diye işaretlenir ve DFT'den önce sizin kontrolünüzü ister.
+   - Her satırın "Neden" sütunu seçimin sayılarını gösterir. Satıra sağ tıklayıp kopyalayabilirsiniz.
+5. **DFT:** **CASTEP girdilerini hazırla**'ya basın. Program her yapı için bir klasör yazar (`.cell`, `.param`, `.cif`, toplu çalıştırma betiği ve `MATERIALS_STUDIO_ADIMLAR.txt`). Hesabı yapın, `.castep` dosyalarını klasörlere koyun, **CASTEP çıktılarını yükle**'ye basın ve dosyaları seçin.
+   - Yükleme sonunda Log "kaç dosya yüklendi, kaç tanesi reddedildi" ve "Etiketli yapı sayısı şimdi" satırlarını yazar. Hiç dosya yüklenmediyse DFT adımında kalırsınız; nedenler Log'daki REJECTED satırlarındadır.
+6. **İnce ayar:** etiketli yapılarla MACE ince ayarlanır (üç tohum yeni komiteyi oluşturur). Doğrulama yapılarında hata önce/sonra gösterilir, kısa bir MD kararlılık testi yapılır.
+   - Varsayılanlar: 40 epoch, öğrenme oranı 0,01, stres ağırlığı 30. İnce ayar sekmesinden değiştirilebilir; pencere CPU'da tahmini süreyi uyarır.
+7. **Rapor ve yeni tur:** **Rapor yaz** yöntem metnini (Türkçe ve İngilizce) üretir; **Turu bitir** yeni turu açar. DFT'ye gönderilmemiş seçili yapılar havuza döner. Kapatılmış turu, başka ayarlarla yeniden ince ayarlamak için tekrar açabilirsiniz.
 
 ### DFT hesabı için kurallar
 
-- **Aynı ayarlar herkese:** fonksiyonel, kesme enerjisi, k-nokta aralığı ve pseudopotansiyel tüm yapılarda aynı olmalıdır; aksi hâlde etiketler birbiriyle uyumsuz olur. Program ayarları "DFT profili" olarak kaydeder ve içe aktarırken `.castep` dosyasıyla karşılaştırıp uyarır.
+- **Aynı ayarlar herkese:** program ayarları "DFT profili" olarak kaydeder ve içe aktarırken her `.castep` dosyasıyla karşılaştırıp uyarır.
 - Varsayılan profil Materials Studio 2017 "Fine" kalitesine göre (PBE, 571,4 eV, k-aralığı 0,04 1/Å) ayarlıdır. **Kesme enerjisi elemente göre değişir**; başka bir sistemde profilinizi kendi hesabınıza göre güncelleyin.
 - Materials Studio'da hücreyi ve atomları **değiştirmeyin**, "Stress" kutusunu işaretleyin. Program hücreyi yeniden yönlendirmişse kuvvetleri ve gerilmeyi kendisi geri döndürür.
 - Yakınsamamış ya da yarım kalan hesaplar etiket olarak alınmaz; neden listelenir ve yapı seçili kalır, yeniden çalıştırabilirsiniz.
@@ -31,12 +68,40 @@ Program **CASTEP'i çalıştırmaz.** Girdi dosyalarını hazırlar, hesabı siz
 
 ### Sonuçları nasıl okumalı?
 
-- **Aynı modelin önce/sonrası:** temel model (örn. MACE-MP-medium) tek başına ve ince ayarlı üç tohumun ortalaması (aralığıyla), doğrulama yapılarında; kuvvet, **stres** ve enerji (sabit kayma çıkarılmış). Komite ortalaması ayrı bir satırdır, çünkü komitede başka model aileleri de olabilir. Stres hatası belirgin artarsa ekran uyarır. Varsayılan **stres ağırlığı 30**'dur (MACE'in 1'i, az sayıda etiketle stresi bozabiliyor); İnce ayar sekmesinden değiştirilebilir.
-- **Enerji hatası:** CASTEP ile model arasındaki sabit kayma çıkarılarak verilir; tek bileşimli (örn. yalnız TiO₂) veride Ti ve O'nun ayrı referans enerjileri belirlenemez.
-- **Kuvvet RMSE (önce/sonra):** doğrulama yapılarında hata. Doğrulama yapıları rastgele seçilir ve eğitimde hiç kullanılmaz; bu yüzden rapordaki hata dürüsttür. En az 10 doğrulama yapısı ayırın; 5 yapıyla sonuç kabadır.
-- **Kalibrasyon (Spearman):** komite sapmasının gerçek hatayla uyumu. 1'e yakın iyidir; küçük doğrulama kümelerinde yanıltıcı olabilir. Zayıfsa eşikleri buna göre okuyun.
+- **Aynı modelin önce/sonrası:** temel model (örn. MACE-MP-medium) tek başına ve ince ayarlı üç tohumun ortalaması (aralığıyla), doğrulama yapılarında; kuvvet, **stres** ve enerji (sabit kayma çıkarılmış). Komite ortalaması ayrı bir satırdır, çünkü komitede başka model aileleri de olabilir. Stres hatası belirgin artarsa ekran uyarır. Varsayılan **stres ağırlığı 30**'dur (MACE'in 1'i, az sayıda etiketle stresi bozabiliyor).
+- **Enerji hatası:** CASTEP ile model arasındaki sabit kayma (E0) çıkarılarak verilir; tek bileşimli (örn. yalnız TiO₂) veride Ti ve O'nun ayrı referans enerjileri belirlenemez, bu yüzden mutlak enerji hatasına değil kuvvet ve stres hatasına bakın.
+- **Kuvvet RMSE (önce/sonra):** doğrulama yapılarında hata. Doğrulama yapıları rastgele seçilir ve eğitimde hiç kullanılmaz; bu yüzden rapordaki hata dürüsttür. Sayı küçükse (10'dan az) ekran uyarır.
+- **Kalibrasyon (Spearman):** komite sapmasının gerçek hatayla uyumu. 1'e yakın iyidir; küçük doğrulama kümelerinde yanıltıcı olabilir. Zayıfsa belirsizlik eşiklerine fazla güvenmeyin.
 - **"Bitti":** doğrulama hatası hedefin (varsayılan 0,05 eV/Å) altına inince çıkan bir **öneridir**; karar sizindir.
 - **Kararlılık testi:** yeni modelle kısa MD; atom çakışması ve enerji sürüklenmesi denetlenir. Geçmesi uzun MD'nin kararlı olacağını garanti etmez.
+
+### Kesinti ve kurtarma
+
+- **Her adımdan sonra proje kaydedilir.** Etiketli veri, havuz, DFT profili ve proje dosyası önce geçici dosyaya yazılıp yerine konur; kayıt sırasında kapanma yarım dosya bırakmaz.
+- **Programı DFT beklerken kapatabilirsiniz.** Açınca kaldığınız yerden devam edersiniz.
+- **İçe aktarma ortasında kapanırsa**, proje açılırken program durumu onarır ve ne yaptığını Log'a `[INFO]` satırı olarak yazar.
+- **İnce ayar sırasında kapanırsa** o ince ayar yeniden başlar; etiketli veri korunur. İnce ayar bitip doğrulama hata verirse eğitilen modeller **kaybolmaz**; neden sonuç notlarında görünür.
+- **Büyük bir değişiklikten önce** (örn. replay ya da LoRA denemek) proje klasörünün bir kopyasını alın.
+
+### Sık yapılan hatalar
+
+- `.castep` ya da CIF dosyasını yeniden adlandırmak.
+- Programın yazdığı CIF'i Materials Studio'da açıp kaydetmek (hücre ya da simetri değişir).
+- Bazı yapılarda farklı kesme enerjisi ya da k-aralığı kullanmak.
+- Stress'i işaretlemeden hesaplamak.
+- Doğrulama yapılarını eğitime katmaya çalışmak ya da çok az doğrulama yapısı ayırmak.
+- Önceki turun `.castep` dosyalarını yeni ture yüklemek.
+- Yalnız komite ortalamasına bakıp temel modelle aynı-model karşılaştırmasını görmezden gelmek.
+- Replay ya da LoRA'yı ilk deneme olarak seçmek.
+- Proje klasörünü program açıkken taşımak ya da içindeki dosyaları elle düzenlemek.
+
+### Kısa sözlük
+
+- **Havuz:** aday yapıların tamamı. **Tur:** seçimden ince ayara kadar bir döngü.
+- **Komite:** birlikte tahmin yapan birkaç model; birbirinden ayrılmaları belirsizliktir.
+- **Etiket:** DFT'den gelen enerji, kuvvet ve gerilme. **Etiketli veri:** etiketleri olan yapılar.
+- **Doğrulama yapıları:** eğitimde kullanılmayan, yalnız modelin doğruluğunu ölçmek için ayrılan etiketli yapılar.
+- **İnce ayar:** hazır temel modeli sizin etiketlerinizle yeniden eğitmek. **Naive:** yalnız kendi etiketlerinizle ince ayar.
 
 ### Sınırlar (v1.5.1)
 
@@ -50,13 +115,16 @@ Program **CASTEP'i çalıştırmaz.** Girdi dosyalarını hazırlar, hesabı siz
 
 ### Dosyalar
 
-Proje klasöründe `pool/`, `rounds/round_001/` (komite sonucu, seçim tablosu, açıklamalar, `castep/` iş klasörleri), `labeled/` (etiketli veri, `.extxyz`), `profile/dft_profile.json`, `report/` bulunur. Hiçbir şey üzerine yazılmaz; her adımdan sonra kaydedilir, programı kapatıp açtığınızda kaldığınız yerden devam edersiniz.
+Proje klasöründe `pool/`, `rounds/round_001/` (komite sonucu, seçim tablosu, açıklamalar, `castep/` iş klasörleri, `models/`), `labeled/` (etiketli veri, `.extxyz`), `profile/dft_profile.json`, `report/` bulunur. Dosyaları elle düzenlemeyin; tüm değişiklikleri program yapar.
 
 ### Sorun giderme
 
 - *"CASTEP dosyasındaki hücre farklı":* mesaj a, b, c, α, β, γ için dosyadaki ve beklenen değerleri ve farkı verir. Fark büyükse büyük olasılıkla başka bir yapının ya da başka bir turun `.castep` dosyasını seçtiniz, ya da Materials Studio hücreyi değiştirdi; küçükse yuvarlama farkıdır. Programın yazdığı CIF'i hiç düzenlemeden içe aktarın.
+- *"Bu havuzun yapısı değil":* dosya adı bir yapı numarasıyla eşleşmiyor; dosyayı yeniden adlandırdıysanız eski adına döndürün.
+- *"Zaten yüklendi":* bu yapı daha önce içe aktarıldı; yeniden yüklemenize gerek yok.
 - *Profil uyarısı:* `.castep` dosyasındaki kesme enerjisi/fonksiyonel, DFT profilindekinden farklı. Ya hesabı profile göre yenileyin ya da profili hesaba göre güncelleyin; ikisini karıştırmayın.
 - *İnce ayar komutu bulunamadı:* MACE ortamı kurulu değildir veya sürümü eski; **Install.bat**'ı yeniden çalıştırın.
+- *Stres hatası arttı uyarısı:* ince ayar az sayıdaki etikete fazla uymuş olabilir; epoch ya da öğrenme oranını azaltın, stres ağırlığını gözden geçirin.
 - Log sekmesinde sağ tık: tümünü seç / kopyala / kaydet. Hata bildirirken log'u ekleyin.
 
 ### Atıf
@@ -72,21 +140,58 @@ It improves your machine-learning interatomic potential (MLIP) with **as few DFT
 
 The program **does not run CASTEP.** It prepares the input files, you run the calculation in Materials Studio (or on the command line), and the program reads the output back.
 
+### Read this first: ten things to watch
+
+> **1. The same DFT settings for every structure.** Functional, cut-off energy, k-point spacing and pseudopotentials must be identical. If one differs, the labels are inconsistent and the model gets worse.
+
+> **2. Do not rename files.** The program recognises a structure from the name of its `.castep` file (e.g. `s000001.castep`). A renamed file is rejected as "not a structure of this pool".
+
+> **3. Do not change the cell or atoms in Materials Studio.** Calculate the CIF written by the program unedited; symmetry reduction, switching to the primitive cell and geometry optimisation change the cell. Tick "Stress"; if you do not, the labels have no stress and the stress error cannot be measured.
+
+> **4. Keep at least 10 validation structures.** The "Validation structures" box defaults to 5; with 5 the result is only a rough idea. Validation structures need DFT too, so include them in your budget.
+
+> **5. Check structures flagged "may be unphysical" before DFT.** With atoms very close or a heavily distorted structure the SCF does not converge and the calculation is wasted. Remove doubtful structures from the selection.
+
+> **6. Do not load files of an earlier round.** If a folder still holds `.castep` files from earlier rounds, do not select them; you would get "another structure", "already imported" or "cell differs" warnings.
+
+> **7. An unconverged calculation is not a label.** The program rejects it and the structure stays selected; fix and rerun it. The number of rejected files and the reason are in the Log.
+
+> **8. "Done" is a suggestion, not proof.** Even when the validation error falls below the target, judge the result together with the number and kind of validation structures. The decision is yours.
+
+> **9. Use the naive method for fine-tuning first.** Replay and LoRA are experimental and not tested enough on real data; replay is very slow on CPU.
+
+> **10. Do not let the computer sleep during fine-tuning.** On CPU it can take long. Turn off sleep in the power settings and do not close the program. If it is closed, that fine-tuning starts again; your labelled data is not harmed.
+
+### Quick start (first time)
+
+1. **Try it first:** press **Try the example** above. No CASTEP needed; the whole loop is shown in a few minutes with the on-screen steps. The numbers in the example do not belong to a real material, they only show the flow.
+2. **For your own work:** press **New project**, choose an empty folder and type a project name.
+3. On the **Pool** tab add your structures with **Add files…** (CIF, xyz, MD frames).
+4. At every step the **What should I do now?** box names the next job and the **Do it** button runs it. If you get stuck, look at this box.
+5. To return to earlier work press **Open project** and choose the project folder.
+
 ### One round, seven steps
 
 The strip at the top shows the steps, the "What should I do now?" box names the next job, and the **Do it** button runs it.
 
-1. **Pool:** add candidate structures (CIF, xyz, MD frames; optionally generate variants by random displacement or strain). Structures with atoms too close and duplicates are removed.
-2. **Models:** choose the committee (default MACE-MP medium). The first round uses ready-made foundation models; no training is needed.
-3. **Uncertainty:** the committee computes the forces of every structure. A structure's score is the largest per-atom standard deviation of the force vector across committee members (eV/Å).
-4. **Selection:** uncertain and mutually different structures are picked. Those below the lower threshold are dropped as "already known"; those above the upper threshold are flagged because they **may be unphysical** and need your check before DFT. The "Why" column shows the numbers.
-5. **DFT:** the program prepares one folder per structure (`.cell`, `.param`, `.cif`, a batch script and `MATERIALS_STUDIO_STEPS.txt`). Run the calculations, put the `.castep` files in the folders and press **Load CASTEP outputs**.
+1. **Pool:** add candidate structures. A good pool is varied: the equilibrium structure, MD frames at different temperatures, defective or surface structures. You can also add copies made by random displacement or strain.
+   - Structures with atoms too close, duplicates and structures above 300 atoms are removed; the reasons are in the Log.
+   - *Attention:* do not fill the pool with strongly distorted structures only; the model then never learns how it behaves near equilibrium.
+2. **Models:** choose at least two models for the committee (default MACE-MP medium). The first round uses ready-made foundation models, no training is needed. Models may be downloaded on first use, which may need a connection.
+3. **Uncertainty:** the committee computes the forces of every structure. A structure's score is the largest per-atom standard deviation of the force vector across committee members (eV/Å). On CPU a large pool takes time; there is a **Cancel** button.
+4. **Selection:** uncertain and mutually different structures are picked.
+   - Those below the lower threshold are dropped as "already known".
+   - Those above the upper threshold are flagged because they **may be unphysical** and need your check before DFT.
+   - The "Why" column of every row shows the numbers behind the pick. Right-click a row to copy it.
+5. **DFT:** press **Prepare CASTEP inputs**. The program writes one folder per structure (`.cell`, `.param`, `.cif`, a batch script and `MATERIALS_STUDIO_STEPS.txt`). Run the calculations, put the `.castep` files in the folders, press **Load CASTEP outputs** and select the files.
+   - After loading, the Log states how many files were loaded and rejected and "Labelled structures now". If no file was loaded, you stay at the DFT step; the reasons are in the REJECTED lines of the Log.
 6. **Fine-tuning:** MACE is fine-tuned on the labelled structures (three seeds form the next committee). The error on the validation structures is shown before and after, and a short MD stability test is run.
-7. **Report and next round:** methods text (Turkish and English) is written; **Close round** opens the next one.
+   - Defaults: 40 epochs, learning rate 0.01, stress weight 30. You can change them on the Fine-tune tab; the window warns about the estimated time on CPU.
+7. **Report and next round:** **Write report** produces the methods text (Turkish and English); **Close round** opens the next one. Selected structures that were not sent to DFT return to the pool. You can reopen a closed round to fine-tune again with other settings.
 
 ### Rules for the DFT calculations
 
-- **The same settings for every structure:** functional, cut-off energy, k-point spacing and pseudopotentials must be identical, otherwise the labels are inconsistent. The program stores them as the "DFT profile" and compares them with each `.castep` file on import.
+- **The same settings for every structure:** the program stores them as the "DFT profile" and compares them with each `.castep` file on import.
 - The default profile matches Materials Studio 2017 "Fine" quality (PBE, 571.4 eV, k-spacing 0.04 1/Å). **The cut-off depends on the elements**; for another system, update the profile to match your own calculation.
 - In Materials Studio do **not** change the cell or the atoms, and tick "Stress". If the cell was re-oriented, the program rotates forces and stress back itself.
 - Unconverged or unfinished calculations are not used as labels; the reason is listed and the structure stays selected so you can rerun it.
@@ -94,12 +199,40 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 
 ### Reading the results
 
-- **Same model before/after:** the foundation model alone (e.g. MACE-MP-medium) against the mean of the three fine-tuned seeds (with their range) on the validation structures: force, **stress** and energy (constant offset removed). The committee mean is a separate line because the committee can hold other model families. The window warns if the stress error rises clearly. The default **stress weight is 30** (MACE's 1 can degrade stress when few labels exist); change it on the Fine-tune tab.
-- **Energy error:** given with the constant offset between CASTEP and the model removed; for single-composition data (e.g. TiO₂ only) separate reference energies for Ti and O cannot be determined.
-- **Force RMSE (before/after):** the error on validation structures. They are chosen at random and never used in training, so the reported error is honest. Keep at least 10 validation structures; with 5 the result is rough.
-- **Calibration (Spearman):** how well the committee spread follows the real error. Close to 1 is good; it can mislead on small validation sets.
+- **Same model before/after:** the foundation model alone (e.g. MACE-MP-medium) against the mean of the three fine-tuned seeds (with their range) on the validation structures: force, **stress** and energy (constant offset removed). The committee mean is a separate line because the committee can hold other model families. The window warns if the stress error rises clearly. The default **stress weight is 30** (MACE's 1 can degrade stress when few labels exist).
+- **Energy error:** given with the constant offset (E0) between CASTEP and the model removed; for single-composition data (e.g. TiO₂ only) separate reference energies for Ti and O cannot be determined, so look at the force and stress errors rather than the absolute energy error.
+- **Force RMSE (before/after):** the error on validation structures. They are chosen at random and never used in training, so the reported error is honest. The window warns if there are fewer than 10.
+- **Calibration (Spearman):** how well the committee spread follows the real error. Close to 1 is good; it can mislead on small validation sets. If it is weak, do not trust the uncertainty thresholds too much.
 - **"Done":** a **suggestion** shown when the validation error falls below the target (default 0.05 eV/Å); the decision is yours.
 - **Stability test:** a short MD with the new model; atom overlaps and energy drift are checked. Passing does not guarantee that long MD will be stable.
+
+### Interruptions and recovery
+
+- **The project is saved after every step.** Labelled data, the pool, the DFT profile and the project file are written to a temporary file first and then put in place; closing during a save cannot leave a half-written file.
+- **You may close the program while waiting for DFT.** When you open it you continue where you stopped.
+- **If the program closed in the middle of an import**, the program repairs the state when the project is opened and writes what it did to the Log as an `[INFO]` line.
+- **If it closed during fine-tuning**, that fine-tuning starts again; the labelled data is kept. If fine-tuning finishes but validation then fails, the trained models are **not lost**; the reason is shown in the result notes.
+- **Before a big change** (e.g. trying replay or LoRA) copy the project folder.
+
+### Common mistakes
+
+- Renaming a `.castep` or CIF file.
+- Opening the CIF written by the program in Materials Studio and saving it (cell or symmetry changes).
+- Using a different cut-off or k-spacing for some structures.
+- Calculating without "Stress".
+- Trying to train on the validation structures, or keeping too few of them.
+- Loading `.castep` files of an earlier round into the new round.
+- Looking only at the committee mean and ignoring the same-model comparison with the foundation model.
+- Choosing replay or LoRA as the first attempt.
+- Moving the project folder while the program is open, or editing the files inside it by hand.
+
+### Short glossary
+
+- **Pool:** all candidate structures. **Round:** one loop from selection to fine-tuning.
+- **Committee:** several models that predict together; their disagreement is the uncertainty.
+- **Label:** the energy, forces and stress from DFT. **Labelled data:** structures that have labels.
+- **Validation structures:** labelled structures kept out of training, used only to measure the model's accuracy.
+- **Fine-tuning:** retraining the ready-made foundation model with your labels. **Naive:** fine-tuning on your own labels only.
 
 ### Limits (v1.5.1)
 
@@ -113,13 +246,16 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 
 ### Files
 
-The project folder holds `pool/`, `rounds/round_001/` (committee result, selection table, explanations, `castep/` job folders), `labeled/` (labelled data, `.extxyz`), `profile/dft_profile.json` and `report/`. Nothing is overwritten; the project is saved after every step, so after closing the program you continue where you stopped.
+The project folder holds `pool/`, `rounds/round_001/` (committee result, selection table, explanations, `castep/` job folders, `models/`), `labeled/` (labelled data, `.extxyz`), `profile/dft_profile.json` and `report/`. Do not edit the files by hand; the program makes all the changes.
 
 ### Troubleshooting
 
 - *"unit cell in the .castep file differs":* the message gives the file and expected values and the difference for a, b, c, alpha, beta, gamma. A large difference usually means the `.castep` file belongs to another structure or round, or Materials Studio changed the cell; a small one is rounding. Import the CIF written by the program without editing it.
+- *"not a structure of this pool":* the file name does not match a structure id; if you renamed the file, restore its original name.
+- *"already imported":* this structure was imported before; you do not need to load it again.
 - *Profile warning:* cut-off or functional in the `.castep` file differs from the DFT profile. Either rerun the calculation with the profile or update the profile to match it; do not mix the two.
 - *Fine-tuning command not found:* the MACE environment is missing or too old; run **Install.bat** again.
+- *Stress error went up:* the fine-tune may be over-fitting the few labels; reduce epochs or learning rate and review the stress weight.
 - Right-click in the Log tab: select all / copy / save. Attach the log when you report a problem.
 
 ### Citation
