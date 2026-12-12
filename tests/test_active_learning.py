@@ -16,6 +16,7 @@ from active_learning.fingerprint import fingerprint, fingerprints, species_unive
 from active_learning.labeled import load_labeled, split_roles
 from active_learning.pool import check_structure, rattle_variants, strain_variants, load_structures
 from active_learning.profile import DFTProfile
+from active_learning.constants import ST_REJECTED
 from active_learning.project import ALProject, ProjectError
 from active_learning.report import check_numbers, methods_text, tune_summary_lines
 from active_learning.selection import SelectionParams, select, suggest_thresholds
@@ -463,6 +464,58 @@ finally:
     _mf.build = _orig_build
 check("manifest: a failing manifest returns None and never blocks a step", _blocked is None and _ok9)
 check("backend: the Demo model has no environment versions to ask for", ModelBackend(python_override=sys.executable).package_versions(demo.members_for_round(1)) == {})
+# --- validation split by source group, and one DFT profile for the whole project
+_groups = ALSession.structure_group
+_ga, _gb, _gc = demo.make_pool(3)
+_ga.info["source"] = "md.xyz#4"; _gb.info["source"] = "md.xyz#9"; _gc.info["source"] = "md.xyz|rattle0.05#2"
+check("group: frames of one trajectory and its variants share a group", _groups(_ga) == _groups(_gb) == _groups(_gc) == "md.xyz")
+_gd = demo.make_pool(1)[0]; _gd.info["source"] = "other.cif"
+check("group: another file is another group", _groups(_gd) == "other.cif")
+
+def _split_session(tag):
+    S = ALSession(ALProject.create(Path(tempfile.mkdtemp(prefix="al_grp_")) / "p", tag), ModelBackend(python_override=sys.executable), DemoFineTuner(), lang="en")
+    pool = []
+    for gi, src in enumerate(["trajA.xyz", "trajB.xyz", "trajC.xyz", "trajD.xyz", "trajE.xyz"]):
+        for k, a in enumerate(demo.make_pool(4, seed=20 + gi)):
+            a.info["source"] = f"{src}#{k}"
+            pool.append(a)
+    S.add_structures(pool)
+    S.set_committee(demo.members_for_round(1)); S.run_committee()
+    return S
+_S5 = _split_session("grp")
+_rec5 = _S5.project.current()
+_by = _S5.pool_by_id()
+_rec5["selected_ids"] = [i for i, a in _by.items() if _groups(a) == "trajA.xyz"][:3]     # training picks come from trajA only
+_v1 = _S5.pick_validation(4, seed=3)
+_vg = {_groups(_by[i]) for i in _v1}
+check("validation: whole groups, none shared with the training picks", len(_v1) == 4 and "trajA.xyz" not in _vg and len(_vg) == 1, (_v1, _vg))
+_S6 = _split_session("grp2"); _S6.project.current()["selected_ids"] = _rec5["selected_ids"]
+_S6.pick_validation(4, seed=3)
+check("validation: same seed and pool give the same split (fixed, repeatable)", _S6.project.current()["valid_ids"] == _rec5["valid_ids"], (_S6.project.current()["valid_ids"], _rec5["valid_ids"]))
+_again = _S5.pick_validation(4, seed=99)
+check("validation: ids already drawn stay in the stored set", set(_v1) <= set(_S5.project.current()["valid_ids"]))
+_S7 = _split_session("grp3")                                           # only trajE is free of training picks
+_r7 = _S7.project.current(); _b7 = _S7.pool_by_id()
+_r7["selected_ids"] = [i for i, a in _b7.items() if _groups(a) != "trajE.xyz"][:4]
+for i, a in _b7.items():
+    if _groups(a) != "trajE.xyz":
+        _S7.project.set_status(i, ST_REJECTED, _r7["n"])
+_S7.pick_validation(6, seed=1)
+check("validation: only the 4 independent structures are drawn, no warning needed", len(_r7["valid_ids"]) == 4 and not _r7.get("warnings"), _r7)
+_S8x = _split_session("grp4")                                          # training picks touch every group: fill-up with a warning
+_r8 = _S8x.project.current(); _b8 = _S8x.pool_by_id()
+_r8["selected_ids"] = [next(i for i, a in _b8.items() if _groups(a) == g) for g in ("trajA.xyz", "trajB.xyz", "trajC.xyz", "trajD.xyz", "trajE.xyz")]
+_S8x.pick_validation(3, seed=1)
+check("validation: when every group has training picks, the split is filled up and a warning is kept",
+      len(_r8["valid_ids"]) == 3 and any("same file or trajectory" in w for w in _r8.get("warnings", [])), _r8.get("warnings"))
+_p1 = DFTProfile().to_dict(); _p2 = dict(_p1, cut_off_energy_ev=_p1["cut_off_energy_ev"] + 100)
+_S8 = _split_session("prof")
+_S8.project.data["rounds"][0]["profile"] = _p1
+_S8.project.data["rounds"].append({"n": 2, "stage": "new", "profile": _p2})
+_c = _S8.profile_conflicts(_p2, upto=2)
+check("profile: a different cut-off in a later round is reported with both values", len(_c) == 1 and "cut_off_energy_ev" in _c[0] and "round 1" in _c[0], _c)
+check("profile: the same profile gives no conflict", _S8.profile_conflicts(_p1, upto=2) == [])
+check("profile: round 1 never conflicts with itself", _S8.profile_conflicts(_p1, upto=1) == [])
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")
 if failed:

@@ -31,7 +31,9 @@ def _need(cond, message):
 
 def _expect(session, key, after):
     got = session.next_action()["key"]
-    _need(got == key, f"after '{after}' the program should ask for '{key}', but it asks for '{got}'")
+    # after fine-tuning the target may already be reached ("done"); the round can be closed in both cases
+    ok = got == key or (key == "finish_round" and got == "done")
+    _need(ok, f"after '{after}' the program should ask for '{key}', but it asks for '{got}'")
 
 
 def run_demo_round(root=None, log=print, n_pool: int = 24, n_select: int = 5, n_valid: int = 3) -> dict:

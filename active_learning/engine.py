@@ -6,6 +6,7 @@ No GUI code lives here, so everything is testable without a display.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -178,7 +179,7 @@ class ALSession:
             if n < 1 or n > len(self.project.data["rounds"]):
                 return None
             rec = self.project.data["rounds"][n - 1]
-            data = manifest_mod.build(self.project, n, env_versions=rec.get("env_versions"))
+            data = manifest_mod.build(self.project, n, env_versions=rec.get("env_versions"), warnings=rec.get("warnings"))
             path = self.project.round_dir(n) / "manifest.json"
             _dump(path, data)
             return path
@@ -301,12 +302,53 @@ class ALSession:
         return out
 
     # ---------------------------------------------------------------- CASTEP
+    @staticmethod
+    def structure_group(a) -> str:
+        """Structures that came from the same file or the same trajectory (``md.xyz#17``, ``md.xyz|rattle0.05#3``) share a group.
+        Neighbouring frames of one trajectory are almost copies of each other, so they must not end up on both sides of the
+        training / validation split."""
+        src = str(a.info.get("source", "")) or a.info.get("al_id", "")
+        return re.sub(r"\s*#\d+$", "", src.split("|")[0]).strip()
+
     def pick_validation(self, n: int, seed: int = 0) -> list[str]:
+        """Choose ``n`` validation structures at random (fixed ``seed``), whole groups at a time and only from groups that have
+        no structure selected for training or already used for training. When that leaves too few, the rest is filled up from
+        the remaining pool and a warning is kept in ``rec["warnings"]``. Validation ids are stored and never re-drawn."""
         rec = self._round(create=False)
-        pool = [a.info["al_id"] for a in self.pool() if self.project.status_of(a.info["al_id"]) == ST_POOL]
+        pool_atoms = [a for a in self.pool() if self.project.status_of(a.info["al_id"]) == ST_POOL]
+        pool = [a.info["al_id"] for a in pool_atoms]
         n = min(n, len(pool))
         rng = np.random.default_rng(seed)
-        ids = sorted(rng.choice(pool, size=n, replace=False).tolist()) if n else []
+        grp = {a.info["al_id"]: self.structure_group(a) for a in self.pool()}
+        train_groups = {grp[i] for i in rec.get("selected_ids", []) if i in grp}
+        try:
+            train_groups |= {self.structure_group(a) for a in load_labeled(self.project.labeled_file) if a.info.get("al_role") != ROLE_VALID}
+        except Exception:
+            pass
+        free = [i for i in pool if grp[i] not in train_groups]
+        ids: list[str] = []
+        if n:
+            groups: dict = {}
+            for i in free:
+                groups.setdefault(grp[i], []).append(i)
+            order = list(groups)
+            rng.shuffle(order)
+            for g in order:
+                members = sorted(groups[g])
+                if len(ids) + len(members) <= n:
+                    ids += members
+                elif not ids:
+                    ids += sorted(rng.choice(members, size=n, replace=False).tolist())
+                if len(ids) >= n:
+                    break
+            if len(ids) < n:
+                rest = [i for i in pool if i not in ids]
+                ids += rng.choice(rest, size=min(n - len(ids), len(rest)), replace=False).tolist() if rest else []
+                if len(ids) and any(grp[i] in train_groups for i in ids):
+                    rec.setdefault("warnings", []).append(
+                        "Some validation structures come from the same file or trajectory as training structures, so the validation "
+                        "error may look better than it is. Add structures from other sources to the pool for a stricter check.")
+            ids = sorted(ids)
         for i in ids:
             self.project.set_status(i, ST_SELECTED, rec["n"], reason="validation")
         rec["valid_ids"] = sorted(set(rec.get("valid_ids", [])) | set(ids))
@@ -333,9 +375,12 @@ class ALSession:
         rec["stage"] = "inputs"
         rec["castep_ids"] = ids
         rec["profile"] = profile.to_dict()
+        conflicts = self.profile_conflicts(rec["profile"], upto=rec["n"])
+        if conflicts:
+            rec.setdefault("warnings", []).extend(w for w in conflicts if w not in rec.get("warnings", []))
         self.project.save()
         self.write_manifest()
-        return {"folder": str(root), "ids": ids}
+        return {"folder": str(root), "ids": ids, "warnings": conflicts}
 
     def import_castep(self, paths=None, energy_kind: str = "free_energy") -> list:
         rec = self._round(create=False)
@@ -373,6 +418,27 @@ class ALSession:
         self.project.save()
         self.write_manifest()
         return results
+
+    PROFILE_KEYS = ("xc_functional", "cut_off_energy_ev", "kpoints_mp_spacing", "spin_polarised", "species_pot", "elec_energy_tol_ev")
+
+    def profile_conflicts(self, profile: dict | None = None, upto: int | None = None) -> list[str]:
+        """Labels from different rounds must come from one DFT setup, otherwise energies and forces are mixed. Compares the
+        given profile (default: the current round's) with that of every earlier round and describes each difference."""
+        rounds = self.project.data["rounds"]
+        upto = upto or len(rounds)
+        profile = profile or (rounds[upto - 1].get("profile") if upto <= len(rounds) else None)
+        out = []
+        if not profile:
+            return out
+        for r in rounds[:upto - 1]:
+            old = r.get("profile")
+            if not old:
+                continue
+            diffs = [f"{k}: round {r['n']} {old.get(k)!r} -> now {profile.get(k)!r}" for k in self.PROFILE_KEYS if old.get(k) != profile.get(k)]
+            if diffs:
+                out.append(f"DFT settings differ from round {r['n']} ({'; '.join(diffs)}). Labels computed with different settings must "
+                           "not be mixed in one training set: use the same profile for the whole project or restart the labels.")
+        return out
 
     @staticmethod
     def _profile_mismatch(info: dict, profile: dict | None, atoms=None) -> list:

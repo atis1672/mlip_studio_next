@@ -45,7 +45,7 @@ def run_gui_check(log=print, narrow_width: int = 640, step_timeout: float = 180.
 
         def expect(key, after):
             got = app.session.next_action()["key"]
-            if got != key:
+            if got != key and not (key == "finish_round" and got == "done"):   # target reached early: the round can still be closed
                 raise GuiCheckError(f"after '{after}' the window should ask for '{key}', but it asks for '{got}'")
             log(f"ok: {after}")
 
