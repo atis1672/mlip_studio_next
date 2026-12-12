@@ -403,6 +403,17 @@ finally:
     del sys.frozen
     _bk.run_process = _orig_run_process
 check("packaged program: the Demo worker runs in-process, no child process is started", not _calls and len(_found["ids"]) == 6, (_calls, _found["ids"]))
+# --- a whole demo round with the engine calls the buttons use (the same function the packaged program's --selftest runs)
+from active_learning.selfcheck import run_demo_round as _round
+_r = _round(log=lambda m: None)
+check("whole demo round: pool, committee, selection, CASTEP inputs, import, fine-tune, close round, report",
+      _r["pool"] == 24 and _r["imported"] > 0 and len(_r["report"]) >= 1 and _r["metrics"], _r)
+sys.frozen = True
+try:
+    _rf = _round(log=lambda m: None)
+finally:
+    del sys.frozen
+check("whole demo round also works as if packaged (in-process worker)", _rf["imported"] == _r["imported"])
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")
 if failed:

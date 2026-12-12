@@ -1,8 +1,10 @@
-# Copy this file to .github/workflows/release.yml to enable CI (tests; GitHub release on version tags).
+# Copy this file to .github/workflows/release.yml to enable CI (tests; Windows installer; GitHub release on version tags).
 name: release
 
-# Tests run on every push / pull request. Pushing a tag such as v1.5.0 also creates a GitHub release
-# with the notes from RELEASE_NOTES.md. The Windows installer is built only on manual run (workflow_dispatch).
+# Tests run on every push / pull request. Pushing a tag such as v1.5.2 builds the Windows installer, checks it (bundle contents,
+# a whole demo round and the window in the built program, a silent install and the same checks on the installed program) and only
+# then creates the GitHub release: bilingual notes from RELEASE_NOTES.md, the installer, its .sha256 file and the SHA-256 line.
+# A manual run (Actions > release > Run workflow) builds and checks the installer too and keeps it as a downloadable artifact.
 on:
   push:
     branches: [main]
@@ -42,28 +44,9 @@ jobs:
           python tests/test_worker_e2e.py
           xvfb-run -a python tests/test_active_learning_gui.py
 
-  release:
-    # Creates the GitHub release (bilingual notes from RELEASE_NOTES.md) when a v* tag passes the tests.
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Check tag matches core/version.py
-        run: |
-          VER=$(python -c "from core.version import __version__; print(__version__)")
-          test "v$VER" = "${GITHUB_REF_NAME}" || { echo "Tag ${GITHUB_REF_NAME} != version v$VER"; exit 1; }
-      - name: Publish release
-        uses: softprops/action-gh-release@v2
-        with:
-          body_path: RELEASE_NOTES.md
-
   windows-installer:
-    # Manual only (Actions > release > Run workflow): builds the Windows installer as a downloadable artifact.
-    if: github.event_name == 'workflow_dispatch'
+    # Runs on a manual run and on a version tag. Builds the installer and fails before anything is published if the built program is broken.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     needs: tests
     runs-on: windows-latest
     steps:
@@ -76,10 +59,17 @@ jobs:
       - name: Build
         shell: cmd
         run: packaging\build_windows.bat
+      - name: Check the bundle contents
+        shell: pwsh
+        run: |
+          # ASE file-format modules, worker scripts and the Active Learning modules must be inside the package.
+          python packaging\check_bundle.py dist\MLIPStudioNext build\mlip_studio
+          if ($LASTEXITCODE -ne 0) { throw "bundle check failed with exit code $LASTEXITCODE" }
       - name: Smoke test the built program
         shell: pwsh
         run: |
-          # Runs the packaged console program without a window: pool, .extxyz round trip, CIF. A missing file-format module fails here.
+          # Runs the packaged console program without a window through a whole demo round: pool, committee, selection, CASTEP inputs,
+          # simulated CASTEP import, fine-tune, close round, report, CIF. A missing module or a worker that cannot start fails here.
           & "dist\MLIPStudioNext\MLIP Active Learning Studio (console).exe" --selftest
           if ($LASTEXITCODE -ne 0) { throw "selftest failed with exit code $LASTEXITCODE" }
       - name: Checksum
@@ -89,6 +79,23 @@ jobs:
             $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
             "$h  $($_.Name)" | Out-File -Encoding ascii "$($_.FullName).sha256"
           }
+      - name: Install silently and test the installed program
+        shell: pwsh
+        run: |
+          # The file that users will download is installed (per user, silent) and tested: version, a whole demo round, and the window.
+          $setup = (Get-ChildItem dist_installer\*.exe | Select-Object -First 1).FullName
+          $target = Join-Path $env:RUNNER_TEMP "mlip_installed"
+          $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/DIR=$target" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "silent install failed with exit code $($p.ExitCode)" }
+          $exe = Join-Path $target "MLIP Active Learning Studio (console).exe"
+          if (-not (Test-Path $exe)) { throw "installed program not found: $exe" }
+          $expected = (python -c "from core.version import __version__; print(__version__)").Trim()
+          $got = (& $exe --version | Select-Object -Last 1).Trim()
+          if ($got -ne $expected) { throw "installed version '$got' is not the expected '$expected'" }
+          & $exe --selftest
+          if ($LASTEXITCODE -ne 0) { throw "selftest of the installed program failed with exit code $LASTEXITCODE" }
+          & $exe --guitest
+          if ($LASTEXITCODE -ne 0) { throw "window test of the installed program failed with exit code $LASTEXITCODE" }
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
@@ -96,3 +103,39 @@ jobs:
           path: |
             dist_installer/*.exe
             dist_installer/*.sha256
+
+  release:
+    # Creates the GitHub release when a v* tag has passed the tests and the installer checks: notes, installer, .sha256 file, SHA-256 line.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [tests, windows-installer]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check tag matches core/version.py
+        run: |
+          VER=$(python -c "from core.version import __version__; print(__version__)")
+          test "v$VER" = "${GITHUB_REF_NAME}" || { echo "Tag ${GITHUB_REF_NAME} != version v$VER"; exit 1; }
+      - name: Download the installer
+        uses: actions/download-artifact@v4
+        with:
+          name: MLIPStudioNext-windows-installer
+          path: installer_files
+      - name: Compose the release notes with the checksum
+        run: |
+          cp RELEASE_NOTES.md release_body.md
+          for f in installer_files/*.sha256; do
+            HASH=$(cut -d' ' -f1 "$f")
+            NAME=$(basename "$f" .sha256)
+            printf '\n\nSHA-256 (%s): %s\n' "$NAME" "$HASH" >> release_body.md
+          done
+          tail -4 release_body.md
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release_body.md
+          files: |
+            installer_files/*.exe
+            installer_files/*.sha256

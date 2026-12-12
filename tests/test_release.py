@@ -181,5 +181,60 @@ check("uninstall.ps1 has -EnginesOnly", "$EnginesOnly" in ups)
 mt = re.search(r"\$TorchVersion\s*=\s*'([0-9.]+)'", ps)
 check("torch version readable by install.sh", mt is not None)
 
+
+# --- guards against "works from source, breaks in the installed program" -------------------------------------------------------
+# 1. sys.executable is the application itself in the packaged program: starting it with a script opens a second window instead of running
+#    the script. Only reviewed files may use it; a new file fails here until someone checks it works when packaged.
+_SKIP = {".git", ".buildenv", "build", "dist", "dist_installer", "tests", "__pycache__", "node_modules", ".venv", "venv"}
+_users = set()
+for _d, _dirs, _files in os.walk(PROJ):
+    _dirs[:] = [x for x in _dirs if x not in _SKIP and not x.startswith(".")]
+    for _f in _files:
+        if _f.endswith(".py"):
+            _path = Path(_d) / _f
+            if any("sys.executable" in ln and not ln.lstrip().startswith("#") for ln in _path.read_text(encoding="utf-8", errors="replace").splitlines()):
+                _users.add(_path.relative_to(PROJ).as_posix())
+_REVIEWED = {"active_learning/backends.py",     # runs the Demo worker in-process when frozen
+             "active_learning/gui.py",          # only hands it to ModelBackend(python_override=...)
+             "active_learning/selfcheck.py",    # same
+             "core/platform_utils.py"}          # folder lookups, no process start
+check("sys.executable is used only in reviewed files (it is the application itself when packaged)", _users <= _REVIEWED or print(sorted(_users - _REVIEWED)))
+_bk = (PROJ / "active_learning/backends.py").read_text(encoding="utf-8")
+check("backends: a packaged program runs the Demo worker in-process", 'getattr(sys, "frozen", False)' in _bk and "run_worker_inprocess" in _bk)
+
+# 2. packaging/check_bundle.py finds what a built package must contain
+sys.path.insert(0, str(PROJ / "packaging"))
+import check_bundle as _cb
+_tmp = Path(tempfile.mkdtemp())
+_dist, _build = _tmp / "dist", _tmp / "build"
+for _rel in _cb.REQUIRED_FILES:
+    (_dist / "_internal" / _rel).parent.mkdir(parents=True, exist_ok=True)
+    (_dist / "_internal" / _rel).write_text("x", encoding="utf-8")
+for _exe in _cb.REQUIRED_EXES:
+    (_dist / _exe).write_text("x", encoding="utf-8")
+_build.mkdir(parents=True)
+(_build / "PYZ-00.toc").write_text("[" + ",".join(f"('{m}', 'x.py', 'PYMODULE')" for m in _cb.REQUIRED_MODULES) + "]", encoding="utf-8")
+check("check_bundle: a complete package passes", _cb.check(_dist, _build) == [] or print(_cb.check(_dist, _build)))
+(_build / "PYZ-00.toc").write_text("[" + ",".join(f"('{m}', 'x.py', 'PYMODULE')" for m in _cb.REQUIRED_MODULES if m != "ase.io.extxyz") + "]", encoding="utf-8")
+check("check_bundle: a missing ASE format module (the v1.5.0/v1.5.1 bug) is reported", any("ase.io.extxyz" in m for m in _cb.check(_dist, _build)))
+(_build / "PYZ-00.toc").write_text("[" + ",".join(f"('{m}', 'x.py', 'PYMODULE')" for m in _cb.REQUIRED_MODULES) + "]", encoding="utf-8")
+(_dist / "_internal" / "active_learning" / "al_worker.py").unlink()
+check("check_bundle: a missing worker script is reported", any("al_worker.py" in m for m in _cb.check(_dist, _build)))
+check("check_bundle: a missing package folder is reported", _cb.check(_tmp / "nothing", _build) != [])
+
+# 3. the launcher and the workflow wire the checks together
+for _flag in ("--selftest", "--guitest", "--version"):
+    check(f"launcher understands {_flag}", _flag in _launcher)
+check("selftest runs a whole round, guitest drives the window",
+      "run_demo_round" in _launcher and "run_gui_check" in _launcher and (PROJ / "active_learning/selfcheck.py").exists() and (PROJ / "active_learning/guicheck.py").exists())
+check("workflow: installer is built on a version tag and a manual run", "windows-installer" in wf and "startsWith(github.ref, 'refs/tags/v')" in wf and "workflow_dispatch" in wf)
+check("workflow: bundle check, smoke test, silent install and window test of the installed program",
+      "check_bundle.py" in wf and "--selftest" in wf and "/VERYSILENT" in wf and "--guitest" in wf and "--version" in wf)
+check("workflow: the release waits for the tests and the installer checks, then attaches installer and checksum",
+      "needs: [tests, windows-installer]" in wf and "download-artifact" in wf and "installer_files/*.exe" in wf and "installer_files/*.sha256" in wf and "SHA-256 (" in wf)
+check("workflow: window test also runs from source on Linux", "xvfb-run -a python tests/test_active_learning_gui.py" in wf)
+_gui_test = (PROJ / "tests/test_active_learning_gui.py").read_text(encoding="utf-8")
+check("the Linux window test drives a whole round and the narrow window", "run_gui_check" in _gui_test)
+
 print(f"\n{sum(ok for _, ok in results)}/{len(results)} passed")
 sys.exit(0 if all(ok for _, ok in results) else 1)

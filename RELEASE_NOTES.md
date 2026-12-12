@@ -9,6 +9,7 @@
 
 ### What's new
 - **Demo fix:** in the installed program the committee step opened a second empty window instead of running ("worker failed"); the Demo model now runs in the same process.
+- **Automatic tests:** the release build now runs a whole demo round in the packaged program and through the real window, checks the bundle contents, and tests the installed program after a silent install before the release is published. See `TESTING.md`.
 - **Installer fix:** the file-format modules of ASE (`extxyz`, `cif`, ...) are now bundled; they were missing from the v1.5.0 and v1.5.1 installers.
 - **Errors are visible:** an error in a button is shown in an error box, in the Log and in `~/.mlip_active_learning_error.log` instead of disappearing.
 - The packaged program has a `--selftest` (pool, `.extxyz`, CIF); the release build runs it.
@@ -24,6 +25,7 @@
 ## Türkçe
 
 ### Yenilikler
+- **Otomatik testler:** yayın derlemesi artık paketlenmiş programda ve gerçek pencerede tam bir demo turu çalıştırır, paket içeriğini denetler ve release yayınlanmadan önce kurulu programı sessiz kurulumla sınar. Ayrıntı: `TESTING.md`.
 - **Demo düzeltmesi:** kurulu programda Committee adımı çalışmak yerine ikinci bir boş pencere açıyordu ("worker failed"); Demo modeli artık aynı süreçte çalışır.
 - **Kurulum paketi düzeltmesi:** ASE'nin dosya biçimi modülleri (`extxyz`, `cif` …) artık pakete giriyor; v1.5.0 ve v1.5.1 kurulum paketlerinde eksikti.
 - **Hatalar görünür:** bir düğmedeki hata kaybolmak yerine hata kutusunda, Log'da ve `~/.mlip_active_learning_error.log` dosyasında görünür.

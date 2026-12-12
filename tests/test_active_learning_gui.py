@@ -33,4 +33,12 @@ check("selection table filled", len(app.tree.get_children()) > 0)
 app.lang_var.set("EN"); root.update()
 check("language switch", app.lang == "en" and app.now_lbl.cget("text") != "")
 root.destroy()
+# the same check the packaged program runs with --guitest: a whole round through the buttons, then a narrow window
+from active_learning.guicheck import run_gui_check
+try:
+    run_gui_check(log=print)
+    check("window: whole round through the buttons, long lines wrap in a narrow window", True)
+except Exception as exc:
+    import traceback; traceback.print_exc()
+    check(f"window: whole round through the buttons ({exc})", False)
 sys.exit(0 if ok else 1)

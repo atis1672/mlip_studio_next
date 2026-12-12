@@ -1,0 +1,52 @@
+"""One command for your own computer: runs every test, the whole demo round (without and with a window) and looks at the model environments.
+
+    python tests/local_check.py            (from the repository folder; use the same Python as for the program, e.g. the .buildenv one)
+
+It is the part that the cloud cannot do: the real model environments (mace, sevenn, orb, mattersim, chgnet) are too large for CI, so they are
+only checked here. Environments that are not installed are reported, not treated as a failure.
+"""
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+IMPORTS = {"mace": "mace", "sevenn": "sevenn", "orb": "orb_models", "mattersim": "mattersim", "chgnet": "chgnet"}
+rows, failed = [], False
+
+
+def run(label, cmd, timeout=900):
+    global failed
+    print(f"... {label}", flush=True)
+    try:
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        ok = r.returncode == 0
+        tail = (r.stdout.strip().splitlines() or r.stderr.strip().splitlines() or [""])[-1]
+    except Exception as exc:
+        ok, tail = False, str(exc)
+    failed = failed or not ok
+    rows.append((label, "OK" if ok else "FAILED", tail[:110]))
+    return ok
+
+
+for name in ("test_workflow.py", "test_release.py", "test_active_learning.py", "test_worker_e2e.py"):
+    run(f"unit tests: {name}", [sys.executable, str(ROOT / "tests" / name)])
+run("whole demo round without a window (--selftest)", [sys.executable, str(ROOT / "launch_active_learning.py"), "--selftest"])
+run("whole demo round through the window (--guitest)", [sys.executable, str(ROOT / "launch_active_learning.py"), "--guitest"])
+
+from core.env_registry import resolve_env_python  # noqa: E402
+for key, module in IMPORTS.items():
+    try:
+        py = resolve_env_python(key)
+    except Exception as exc:
+        rows.append((f"environment {key}", "not installed", str(exc)[:110])); continue
+    if not Path(py).exists():
+        rows.append((f"environment {key}", "not installed", str(py))); continue
+    run(f"environment {key}: import {module}", [str(py), "-c", f"import {module}, sys; print({module}.__name__, 'imports OK, Python', sys.version.split()[0])"], timeout=300)
+
+print("\n" + "=" * 78)
+for label, state, note in rows:
+    print(f"{state:14} {label}" + (f"   [{note}]" if note else ""))
+print("=" * 78)
+print("SOMETHING FAILED" if failed else "ALL CHECKS PASSED")
+sys.exit(1 if failed else 0)
