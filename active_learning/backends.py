@@ -6,6 +6,7 @@ environment and run one after another. ``python_override`` is a test hook.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -83,6 +84,32 @@ def run_process(cmd, log=None, cancel: threading.Event | None = None, cwd=None, 
             proc.kill()
 
 
+def run_worker_inprocess(spec_path, out, log=None) -> int:
+    """Run al_worker in this process. Used by the packaged program: there ``sys.executable`` is the application itself, so
+    starting it with a script would open a second window instead of running the worker. Only the Demo model uses this path;
+    real model families always run in their own environment's Python."""
+    import traceback
+    try:
+        mod_spec = importlib.util.spec_from_file_location("al_worker_inprocess", str(WORKER))
+        mod = importlib.util.module_from_spec(mod_spec)
+        mod_spec.loader.exec_module(mod)
+        if log:
+            mod.log = lambda msg: log(str(msg))
+        spec = json.loads(Path(spec_path).read_text(encoding="utf-8"))
+        task = spec.get("task", "predict")
+        if task == "predict":
+            mod.task_predict(spec, str(out))
+        elif task == "stability":
+            mod.task_stability(spec, str(out))
+        else:
+            raise ValueError(f"unknown task {task}")
+        return 0
+    except Exception:
+        if log:
+            log(traceback.format_exc())
+        return 1
+
+
 class ModelBackend:
     def __init__(self, python_override: str | None = None, device: str = "cpu", precision: str = "float64"):
         self.python_override = python_override
@@ -110,7 +137,11 @@ class ModelBackend:
         worker.write_text(WORKER.read_text(encoding="utf-8"), encoding="utf-8")
         out = tmp / ("out.npz" if task == "predict" else "out.json")
         try:
-            rc = run_process([self.python_for(key), "-u", str(worker), str(tmp / "spec.json"), str(out)], log=log, cancel=cancel)
+            py = self.python_for(key)
+            if getattr(sys, "frozen", False) and Path(py).resolve() == Path(sys.executable).resolve():
+                rc = run_worker_inprocess(tmp / "spec.json", out, log=log)     # the packaged exe cannot be its own worker
+            else:
+                rc = run_process([py, "-u", str(worker), str(tmp / "spec.json"), str(out)], log=log, cancel=cancel)
             if rc != 0 or not out.exists():
                 raise RuntimeError(f"worker for '{key}' failed (exit code {rc}); see the log")
         except BaseException:

@@ -388,6 +388,21 @@ for _name, _part in (("TR", g_tr), ("EN", g_en)):
     check(f"help ({_name}): no raw markup left over", "**" not in _shown and "`" not in _shown and "<!--" not in _shown and "###" not in _shown)
     check(f"help ({_name}): ten attention callouts", sum(1 for t, tg in _hparse(_part) if tg and tg[0] == "warn" and t.startswith(tuple("123456789")) ) == 10, _name)
 check("help: both languages explain recovery and common mistakes", "Kesinti ve kurtarma" in g_tr and "Sık yapılan hatalar" in g_tr and "Interruptions and recovery" in g_en and "Common mistakes" in g_en)
+# --- packaged program: sys.executable is the application itself, so the Demo worker must run in this process, not start a new window
+import active_learning.backends as _bk
+_calls = []
+_orig_run_process = _bk.run_process
+_bk.run_process = lambda *a, **k: (_calls.append(a), 99)[1]
+sys.frozen = True
+try:
+    _SF = ALSession(ALProject.create(Path(tempfile.mkdtemp(prefix="al_frozen_")) / "p", "frozen"), ModelBackend(python_override=sys.executable), DemoFineTuner(), lang="en")
+    _SF.add_structures(demo.make_pool(6))
+    _SF.set_committee(demo.members_for_round(1))
+    _found = _SF.run_committee()
+finally:
+    del sys.frozen
+    _bk.run_process = _orig_run_process
+check("packaged program: the Demo worker runs in-process, no child process is started", not _calls and len(_found["ids"]) == 6, (_calls, _found["ids"]))
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")
 if failed:
