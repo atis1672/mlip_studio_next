@@ -1,13 +1,13 @@
 # MLIP Studio Next 2.0 yol haritası (taslak) / Roadmap (draft)
 
-Durum: taslak, tarihsiz. Sürüm 1.5.0 üzerine kurulur; 1.5.0'ın sağlam çalışma temeli korunur.
-*Status: draft, no dates. Builds on 1.5.0 and keeps its stable base.*
+Durum: taslak, tarihsiz. Sürüm 1.5.1 üzerine kurulur; 1.5.0'ın sağlam çalışma temeli korunur.
+*Status: draft, no dates. Builds on 1.5.1 and keeps the stable base of 1.5.0.*
 
 ## İlke
 Aktif öğrenme döngüsünü **tekrarlanabilir, izlenebilir ve ölçeklenebilir** bir hatta taşımak: tek bir belirsizlik ölçütüne güvenmek yerine aday üretimi, çeşitlilik, referans hesap doğrulaması ve model güncellemesi birlikte ele alınır. Kümeye doğrudan otomasyon yoktur; akış dosya tabanlıdır.
 
 ## Önce (temel)
-1. **v1.5.1 sağlamlaştırma:** atomik dosya yazma, geçici klasör temizliği, iş kuyruğu kalıcılığı, yarım kalan turun güvenli sürdürülmesi, CUDA/CPU uyuşmazlığı uyarısı.
+1. **Sağlamlaştırma devamı:** v1.5.1'de yapıldı: atomik dosya yazma, geçici klasör temizliği, yarım kalan içe aktarmanın onarımı, ince ayar modellerinin korunması. Kaldı: **iş kuyruğu kalıcılığı** (nereye kaydedileceği, kapanışta "Çalışıyor" işin durumu ve iş tanımındaki yapı verisinin boyutu kararlaştırılmalı; arayüz denemesi gerekir), CUDA/CPU uyuşmazlığı uyarısı, havuz varyantı penceresi, "+ Yeni" ile yüklü yapıların temizlenmesi.
 2. **Tur manifesti:** girdi dosyası SHA-256 değerleri, model ve paket sürümleri, tohumlar, DFT profili, eşikler; yöntem metni buradan üretilir.
 3. **Doğrulama kümesi politikası:** sabit, eğitime hiç girmeyen; aynı MD yörüngesi eğitim ve doğrulama arasında bölünmez; yeterli büyüklük ve içerik uyarısı.
 4. **Etiket tutarlılığı denetimi:** tüm etiketler aynı DFT profilinden; karışık profil uyarısı; enerji referansı (E0) belirsizliği notu.

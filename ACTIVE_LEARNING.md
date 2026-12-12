@@ -38,7 +38,7 @@ Program **CASTEP'i çalıştırmaz.** Girdi dosyalarını hazırlar, hesabı siz
 - **"Bitti":** doğrulama hatası hedefin (varsayılan 0,05 eV/Å) altına inince çıkan bir **öneridir**; karar sizindir.
 - **Kararlılık testi:** yeni modelle kısa MD; atom çakışması ve enerji sürüklenmesi denetlenir. Geçmesi uzun MD'nin kararlı olacağını garanti etmez.
 
-### Sınırlar (v1.5.0)
+### Sınırlar (v1.5.1)
 
 - İnce ayar yalnız **MACE** içindir; SevenNet, ORB ve MatterSim sonraki sürümlerde.
 - Komite aynı temel modelden türediği için üyeler birlikte yanılabilir; belirsizlik gerçek hatayı küçümseyebilir. Kalibrasyon satırı buna işarettir.
@@ -101,7 +101,7 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 - **"Done":** a **suggestion** shown when the validation error falls below the target (default 0.05 eV/Å); the decision is yours.
 - **Stability test:** a short MD with the new model; atom overlaps and energy drift are checked. Passing does not guarantee that long MD will be stable.
 
-### Limits (v1.5.0)
+### Limits (v1.5.1)
 
 - Fine-tuning is **MACE only**; SevenNet, ORB and MatterSim come in later versions.
 - The **replay** method mixes in samples from MACE's foundation data and is very slow on CPU; the program mixes 300 structures by default. Try **naive** first.
