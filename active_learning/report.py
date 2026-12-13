@@ -63,6 +63,10 @@ def methods_text(facts: dict, lang: str = "tr") -> str:
         elif met and met.get('force_rmse_before') is not None:
             t += (f"Doğrulama kümesinde kuvvet RMSE değeri {_n(met['force_rmse_before'], lang, 3)} eV/Å değerinden "
                   f"{_n(met['force_rmse_after'], lang, 3)} eV/Å değerine değişti.")
+        pc = met.get("paired")
+        if pc:
+            t += (f"Aynı doğrulama yapılarında komite ortalamasının kuvvet RMSE değeri {_n(pc['before'], lang, 3)} eV/Å değerinden {_n(pc['after'], lang, 3)} eV/Å değerine değişti; "
+                  f"yapılar yeniden örneklenerek (bootstrap) bulunan fark {_n(pc['diff'], lang, 3)} eV/Å, %{int(round(100 * pc['level']))} aralığı [{_n(pc['lo'], lang, 3)}; {_n(pc['hi'], lang, 3)}] eV/Å ({pc['n']} yapı). ")
         sw = _software_sentence(facts.get("software"), "tr")
         if sw:
             t += "\n\n" + sw
@@ -87,6 +91,10 @@ def methods_text(facts: dict, lang: str = "tr") -> str:
         t += ". "
     elif met and met.get('force_rmse_before') is not None:
         t += (f"On the validation set the force RMSE changed from {_n(met['force_rmse_before'], lang, 3)} eV/Å to {_n(met['force_rmse_after'], lang, 3)} eV/Å.")
+    pc = met.get("paired")
+    if pc:
+        t += (f"On the same validation structures the force RMSE of the committee mean changed from {_n(pc['before'], lang, 3)} eV/Å to {_n(pc['after'], lang, 3)} eV/Å; "
+              f"the difference found by resampling the structures (bootstrap) was {_n(pc['diff'], lang, 3)} eV/Å with a {int(round(100 * pc['level']))} % interval of [{_n(pc['lo'], lang, 3)}; {_n(pc['hi'], lang, 3)}] eV/Å ({pc['n']} structures). ")
     sw = _software_sentence(facts.get("software"), "en")
     if sw:
         t += "\n\n" + sw
@@ -117,6 +125,42 @@ def write_report(folder, text_tr: str, text_en: str) -> list[Path]:
         p = folder / name
         p.write_text(text + "\n", encoding="utf-8")
         out.append(p)
+    return out
+
+
+def _ci(d: dict, nd: int = 3) -> str:
+    return f"{d['rmse']:.{nd}f} [{d['lo']:.{nd}f}; {d['hi']:.{nd}f}]"
+
+
+def statistics_lines(m: dict, tr: bool) -> list:
+    """Intervals, the paired before/after change and the conformal error bound (plan items M1, M2). Empty when
+    the round has no such numbers. Every figure is copied from ``m``; nothing is estimated here."""
+    out = []
+    bi, ai, pc, cf = m.get("force_before_ci"), m.get("force_after_ci"), m.get("paired"), m.get("conformal")
+    if bi and ai:
+        lv = int(round(100 * ai.get("level", 0.95)))
+        out.append((f"Kuvvet RMSE, %{lv} aralık (yapılar yeniden örneklenerek), eV/Å: önce {_ci(bi)} -> sonra {_ci(ai)}" if tr else
+                    f"Force RMSE, {lv} % interval (structures resampled), eV/Å: before {_ci(bi)} -> after {_ci(ai)}"))
+    if pc:
+        lv = int(round(100 * pc.get("level", 0.95)))
+        verdict = (("fark anlamlı (aralık sıfırı içermiyor)" if pc["diff"] > 0 else "ince ayar sonrası hata arttı (aralık sıfırı içermiyor)") if pc["significant"]
+                   else "fark anlamlı değil (aralık sıfırı içeriyor)")
+        verdict_en = (("the change is significant (interval excludes zero)" if pc["diff"] > 0 else "the error went up after the fine-tune (interval excludes zero)")
+                      if pc["significant"] else "the change is not significant (interval includes zero)")
+        out.append((f"Önce/sonra farkı: {pc['diff']:.3f} eV/Å, %{lv} aralık [{pc['lo']:.3f}; {pc['hi']:.3f}]; {pc['n']} yapının {pc['n_better']} tanesinde hata azaldı; {verdict}" if tr else
+                    f"Before/after change: {pc['diff']:.3f} eV/Å, {lv} % interval [{pc['lo']:.3f}; {pc['hi']:.3f}]; the error fell in {pc['n_better']} of {pc['n']} structures; {verdict_en}"))
+    if cf:
+        lv = int(round(100 * (1 - cf["alpha"])))
+        if cf["finite"]:
+            out.append((f"Hata sınırı (conformal, %{lv}, ince ayar öncesi komite): yapı başına kuvvet RMSE <= {cf['q']:.2f} x komite belirsizliği; "
+                        f"bu doğrulama kümesinde birini dışarıda bırakarak sınama kapsaması {cf['loo_coverage']:.2f} (bu bir garanti değil, tahmindir)" if tr else
+                        f"Error bound (conformal, {lv} %, committee before the fine-tune): per-structure force RMSE <= {cf['q']:.2f} x committee uncertainty; "
+                        f"leave-one-out coverage on this validation set {cf['loo_coverage']:.2f} (an estimate, not a guarantee)"))
+        else:
+            out.append((f"Hata sınırı verilmedi: %{lv} için en az {cf['n_min']} doğrulama yapısı gerekir, burada {cf['n']} var" if tr else
+                        f"No error bound given: {lv} % needs at least {cf['n_min']} validation structures, there are {cf['n']}"))
+    for w in m.get("stats_warnings") or []:
+        out.append(("UYARI (istatistik): " if tr else "WARNING (statistics): ") + w)
     return out
 
 

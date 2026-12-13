@@ -22,7 +22,7 @@ from active_learning.finetune import DemoFineTuner, FineTuneConfig, MaceFineTune
 from active_learning.pool import load_structures, rattle_variants, strain_variants
 from active_learning.profile import DFTProfile
 from active_learning.project import ALProject, ProjectError
-from active_learning.report import tune_summary_lines
+from active_learning.report import statistics_lines, tune_summary_lines
 from active_learning.selection import SelectionParams, suggest_thresholds
 import json
 
@@ -595,6 +595,7 @@ class App:
             if m.get("calibration_rho") is not None:
                 lines.append((f"Kalibrasyon (Spearman): {m['calibration_rho']:.2f}  (komite belirsizliği gerçek hatayı ne kadar izliyor; 1 = çok iyi)"
                               if tr else f"Calibration (Spearman): {m['calibration_rho']:.2f}  (how well committee spread follows the real error; 1 = very good)"))
+            lines.extend(statistics_lines(m, tr))
             if m["n_valid"] < 10:
                 lines.append("UYARI: doğrulama kümesi küçük (<10 yapı); bu sayılar yön gösterir, kesin sonuç değildir."
                              if tr else "WARNING: the validation set is small (<10 structures); these numbers are indicative, not conclusive.")

@@ -266,6 +266,15 @@ m = ft["metrics"]
 check("validation statistics are part of the metrics", "stats_warnings" in m and "force_after_ci" in m and m["force_after_ci"]["lo"] <= m["force_after_ci"]["hi"], sorted(m))
 check("paired before/after change is reported and consistent", "paired" in m and abs(m["paired"]["after"] - m["force_rmse_after"]) < 1e-9 and abs(m["paired"]["before"] - m["force_rmse_before"]) < 1e-9, m.get("paired"))
 check("the metrics stay JSON-serialisable", bool(json.dumps(m, default=str)))
+from active_learning.report import statistics_lines
+_sl = statistics_lines(m, True)
+check("statistics lines are written from the metrics", any(f"{m['paired']['diff']:.3f}" in x for x in _sl) and any("aralık" in x for x in _sl), _sl)
+check("statistics lines exist in English too", any("interval" in x for x in statistics_lines(m, False)))
+check("methods text carries the paired change (both languages)",
+      f"{m['paired']['diff']:.3f}".replace(".", ",") in methods_text(S.report_facts(), "tr") and f"{m['paired']['diff']:.3f}" in methods_text(S.report_facts(), "en"))
+check("no statistics lines when the round has none", statistics_lines({"force_rmse_before": 0.1}, True) == [])
+_cf = statistics_lines({"conformal": {"alpha": 0.1, "n": 5, "q": float("inf"), "finite": False, "n_min": 9, "loo_coverage": 1.0}}, True)
+check("too few structures: the line says no bound is given", len(_cf) == 1 and "verilmedi" in _cf[0] and "9" in _cf[0], _cf)
 check("fine-tune: before/after metrics on validation set", m is not None and m["force_rmse_after"] < m["force_rmse_before"], m)
 check("fine-tune: per-model and stress numbers are reported", m.get("n_tuned") == 3 and m.get("tuned_force_mean") is not None
       and m.get("tuned_force_min") <= m["tuned_force_mean"] <= m.get("tuned_force_max"), m)

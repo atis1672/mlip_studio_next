@@ -512,12 +512,11 @@ class ALSession:
         """Bootstrap intervals, the paired before/after change and the conformal factor (plan items M1 and M2).
         Anything that cannot be computed is left out and the reason goes to ``stats_warnings``."""
         from .stats import bootstrap_rmse_ci, conformal_scale, paired_rmse_change, small_sample_warning
-        out: dict = {"stats_warnings": []}
+        out: dict = {"stats_warnings": [], "small_sample_warning": None}
         pb, pa = (before or {}).get("per_structure"), (after or {}).get("per_structure")
         n = (after or {}).get("n", 0)
         warn = small_sample_warning(n)
-        if warn:
-            out["stats_warnings"].append(warn)
+        out["small_sample_warning"] = warn
         try:
             if pa and len(pa["sumsq"]) >= 2:
                 out["force_after_ci"] = bootstrap_rmse_ci(pa["sumsq"], pa["count"])
