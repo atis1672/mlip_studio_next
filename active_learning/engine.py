@@ -680,7 +680,13 @@ class ALSession:
                 break
         if software:
             software["rounds_with_manifest"] = sum(1 for r in rounds if (self.project.round_dir(r["n"]) / "manifest.json").exists())
-        return {"software": software, "members": next((r.get("members") for r in reversed(rounds) if r.get("members")), []), "rounds": len(rounds),
+        from .citations import model_references
+        all_specs = [s for r in rounds for s in (r.get("committee_spec") or [])]
+        specs = [s for s in all_specs if not s.get("model_path")]
+        demo_only = bool(all_specs) and all(s.get("family") == "Demo" for s in all_specs)   # the Demo model has no foundation model
+        found = bool(last_ft and last_ft["config"].get("foundation") and not demo_only
+                     and not str(last_ft["config"].get("foundation")).lower().endswith((".model", ".pt", ".pth")))
+        return {"model_refs": model_references(specs, foundation_used=found), "software": software, "members": next((r.get("members") for r in reversed(rounds) if r.get("members")), []), "rounds": len(rounds),
                 "selected_total": sum(len(r.get("selected_ids", [])) for r in rounds), "labeled_total": len(labeled), "valid_total": len(valid),
                 "lo": lo, "hi": hi, "n_select": next((r.get("n_select") for r in reversed(rounds) if r.get("n_select")), None),
                 "profile": next((r["profile"] for r in reversed(rounds) if r.get("profile")), None),

@@ -34,6 +34,14 @@ def _software_sentence(sw: dict | None, lang: str) -> str:
     return t + " The SHA-256 checksums of every round's input and output files and the versions used are recorded in rounds/round_NNN/manifest.json in the project folder."
 
 
+def _refs(facts: dict) -> list:
+    out = list(REFS)
+    for r in facts.get("model_refs") or []:
+        if r not in out:
+            out.append(r)
+    return out
+
+
 def methods_text(facts: dict, lang: str = "tr") -> str:
     """``facts`` keys: members (list of labels), rounds, selected_total, labeled_total, valid_total, lo, hi,
     n_select, profile (dict), finetune (dict|None), metrics (dict|None)."""
@@ -70,7 +78,7 @@ def methods_text(facts: dict, lang: str = "tr") -> str:
         sw = _software_sentence(facts.get("software"), "tr")
         if sw:
             t += "\n\n" + sw
-        t += "\n\nKaynaklar:\n" + "\n".join(f"- {r}" for r in REFS) + "\nModel ağırlıkları kendi sahiplerinin sayfalarından indirilmiştir; lisansları ilgili model sayfalarına tabidir."
+        t += "\n\nKaynaklar:\n" + "\n".join(f"- {r}" for r in _refs(facts)) + "\nModel ağırlıkları kendi sahiplerinin sayfalarından indirilmiştir; lisansları ilgili model sayfalarına tabidir."
         return t
     t = (f"Active learning was run as a pool-based loop for {facts['rounds']} round(s). In every round the forces of the candidate structures were "
          f"computed with {mem}; the structure uncertainty was defined as the largest per-atom standard deviation of the force vector across the models (eV/Å). "
@@ -98,7 +106,7 @@ def methods_text(facts: dict, lang: str = "tr") -> str:
     sw = _software_sentence(facts.get("software"), "en")
     if sw:
         t += "\n\n" + sw
-    t += "\n\nReferences:\n" + "\n".join(f"- {r}" for r in REFS) + "\nModel weights were downloaded from their owners' pages and remain under their own licences."
+    t += "\n\nReferences:\n" + "\n".join(f"- {r}" for r in _refs(facts)) + "\nModel weights were downloaded from their owners' pages and remain under their own licences."
     return t
 
 

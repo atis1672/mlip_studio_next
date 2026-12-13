@@ -280,6 +280,16 @@ check("statistics lines are written from the metrics", any(f"{m['paired']['diff'
 check("statistics lines exist in English too", any("interval" in x for x in statistics_lines(m, False)))
 check("methods text carries the paired change (both languages)",
       f"{m['paired']['diff']:.3f}".replace(".", ",") in methods_text(S.report_facts(), "tr") and f"{m['paired']['diff']:.3f}" in methods_text(S.report_facts(), "en"))
+from active_learning.citations import model_references, refs_for_member
+_cr = model_references([{"family": "MACE_OFF23", "variant": "small"}, {"family": "ORB", "variant": "orb-v3-conservative-inf-omat"},
+                        {"family": "ORB", "variant": "orb-v3-direct-20-omat"}, {"family": "Demo"}, {"family": "MACE_OMOL"}])
+check("references: one per family, no repeats, nothing for Demo or an unchecked family", len(_cr) == 2 and any("10.1021/jacs.4c07099" in x for x in _cr) and any("2504.06231" in x for x in _cr), _cr)
+check("references: an older Orb variant gets the first Orb paper", "2410.22570" in refs_for_member({"family": "ORB", "variant": "orb-v2"})[0])
+check("references: a fine-tuned foundation model adds the MACE-MP paper", any("2401.00096" in x for x in model_references([], foundation_used=True)))
+check("references: no members, no references", model_references([]) == [])
+_f = dict(S.report_facts()); _f["model_refs"] = _cr
+check("methods text lists the model references (both languages)", all(x in methods_text(_f, lg) for x in _cr for lg in ("tr", "en")))
+check("demo project adds no model references", S.report_facts()["model_refs"] == [], S.report_facts()["model_refs"])
 from active_learning.manifest import license_warnings, member_license
 check("licence: MIT model allows commercial use", member_license({"family": "MACE_MP", "variant": "medium"}) == {"key": "MIT", "commercial_allowed": True, "url": "https://opensource.org/license/mit"}, member_license({"family": "MACE_MP", "variant": "medium"}))
 _asl = member_license({"family": "MACE_OFF23", "variant": "small"})
