@@ -164,6 +164,32 @@ def statistics_lines(m: dict, tr: bool) -> list:
     return out
 
 
+def symmetry_lines(sym: dict | None, tr: bool) -> list:
+    """Result of the translation/rotation/permutation checks, copied from ``sym`` (see physics.py)."""
+    if not sym:
+        return []
+    if sym.get("error"):
+        return [("Simetri sınaması çalışmadı: " if tr else "Symmetry check did not run: ") + str(sym["error"])]
+    names = {"translation": ("öteleme", "translation"), "rotation": ("dönme", "rotation"), "permutation": ("atom sırası", "atom order")}
+    out = []
+    for mem in sym.get("members", []):
+        if mem.get("error"):
+            out.append((f"Simetri sınaması, {mem['label']}: yapılamadı - {mem['error']}" if tr else f"Symmetry check, {mem['label']}: not done - {mem['error']}"))
+            continue
+        bad = [r for r in mem["rows"] if not r["ok"]]
+        if not bad:
+            worst_e = max((r["max_dE_per_atom"] for r in mem["rows"]), default=0.0)
+            worst_f = max((r["max_dF"] for r in mem["rows"]), default=0.0)
+            out.append((f"Simetri sınaması, {mem['label']}: OK ({sym['n_structures']} yapı; en büyük sapma {worst_e:.1e} eV/atom, {worst_f:.1e} eV/Å)" if tr else
+                        f"Symmetry check, {mem['label']}: OK ({sym['n_structures']} structures; largest deviation {worst_e:.1e} eV/atom, {worst_f:.1e} eV/Å)"))
+        else:
+            for r in bad:
+                i = 0 if tr else 1
+                out.append((f"Simetri sınaması, {mem['label']}: {names[r['kind']][i]} değişmezliği BOZUK (enerji {r['max_dE_per_atom']:.1e} eV/atom, kuvvet {r['max_dF']:.1e} eV/Å); bu modele güvenmeyin" if tr else
+                            f"Symmetry check, {mem['label']}: {names[r['kind']][i]} invariance BROKEN (energy {r['max_dE_per_atom']:.1e} eV/atom, force {r['max_dF']:.1e} eV/Å); do not trust this model"))
+    return out
+
+
 def tune_summary_lines(m: dict, tr: bool) -> list:
     """Before/after lines for the fine-tune result. The first block compares the SAME model (the foundation model alone, then its
     fine-tuned versions); the committee mean is shown separately because the committee also holds other model families."""

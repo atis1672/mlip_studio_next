@@ -22,7 +22,7 @@ from active_learning.finetune import DemoFineTuner, FineTuneConfig, MaceFineTune
 from active_learning.pool import load_structures, rattle_variants, strain_variants
 from active_learning.profile import DFTProfile
 from active_learning.project import ALProject, ProjectError
-from active_learning.report import statistics_lines, tune_summary_lines
+from active_learning.report import statistics_lines, symmetry_lines, tune_summary_lines
 from active_learning.selection import SelectionParams, suggest_thresholds
 import json
 
@@ -605,6 +605,7 @@ class App:
                 lines.append((f"Kararlılık testi (kısa MD, 300 K), doğrulama yapısı {k}: OK" if tr else f"Stability test (short MD, 300 K), validation structure {k}: OK"))
             else:
                 lines.append((f"Kararlılık testi, yapı {k}: BAŞARISIZ - {s.get('reason', '')}" if tr else f"Stability test, structure {k}: FAILED - {s.get('reason', '')}"))
+        lines.extend(symmetry_lines(ft.get("symmetry"), tr))
         for n in ft.get("notes", []):
             lines.append(n)
         self.tune_lbl.config(text="\n".join(lines))

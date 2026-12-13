@@ -507,6 +507,22 @@ class ALSession:
             res["per_structure"]["rmse"] = [float(x) for x in e]
         return res
 
+    def symmetry_check(self, members, frames, n: int = 3, seed: int = 0, log=None, cancel=None) -> dict:
+        """Translation, rotation and permutation checks (plan item M3) on the first ``n`` structures, for every model."""
+        from .physics import build_frames, evaluate
+        use = list(frames[:n])
+        if not use:
+            return {"n_structures": 0, "seed": seed, "members": []}
+        all_frames, layout = build_frames(use, seed=seed)
+        pred = self.backend.predict(members, all_frames, log=log, cancel=cancel)
+        out = []
+        for m in pred.valid_members():
+            try:
+                out.append({"label": pred.labels[m], "rows": evaluate(pred.energies[m], pred.forces[m], layout)})
+            except ValueError as exc:
+                out.append({"label": pred.labels[m], "rows": [], "error": str(exc)})
+        return {"n_structures": len(use), "seed": seed, "members": out}
+
     @staticmethod
     def _validation_statistics(before: dict, after: dict) -> dict:
         """Bootstrap intervals, the paired before/after change and the conformal factor (plan items M1 and M2).
@@ -568,6 +584,12 @@ class ALSession:
                 stability = self.backend.stability(out.members[0], valid[:3], log=log, cancel=cancel)
             except Exception as exc:  # the test must never block the round
                 stability = [{"index": -1, "ok": False, "reason": f"stability test could not run: {exc}"}]
+        symmetry = None
+        if run_stability and valid:
+            try:
+                symmetry = self.symmetry_check(out.members, valid, log=log, cancel=cancel)
+            except Exception as exc:  # the check must never block the round
+                symmetry = {"n_structures": 0, "members": [], "error": f"symmetry check could not run: {exc}"}
         self.set_committee(out.members, origin="finetuned")
         metrics = None
         if after and (before or base_alone):
@@ -596,7 +618,7 @@ class ALSession:
                 "base_energy_centered_before": base["energy_rmse_per_atom_centered"] if base else None,
             })
         self._note_env_versions(rec, out.members)
-        rec["finetune"] = {"config": out.config, "notes": out.notes, "models": out.models, "metrics": metrics, "stability": stability,
+        rec["finetune"] = {"config": out.config, "notes": out.notes, "models": out.models, "metrics": metrics, "stability": stability, "symmetry": symmetry,
                            "n_train": files["n_train"], "n_valid": files["n_valid"]}
         rec["stage"] = "finetuned"
         rec["done"] = bool(after and after["force_rmse"] <= target_force_rmse)

@@ -266,7 +266,15 @@ m = ft["metrics"]
 check("validation statistics are part of the metrics", "stats_warnings" in m and "force_after_ci" in m and m["force_after_ci"]["lo"] <= m["force_after_ci"]["hi"], sorted(m))
 check("paired before/after change is reported and consistent", "paired" in m and abs(m["paired"]["after"] - m["force_rmse_after"]) < 1e-9 and abs(m["paired"]["before"] - m["force_rmse_before"]) < 1e-9, m.get("paired"))
 check("the metrics stay JSON-serialisable", bool(json.dumps(m, default=str)))
-from active_learning.report import statistics_lines
+from active_learning.report import statistics_lines, symmetry_lines
+_sym = ft.get("symmetry")
+check("symmetry check ran for every tuned model", _sym and _sym["n_structures"] >= 1 and len(_sym["members"]) == len(S.committee_members()), _sym)
+check("the demo models respect the symmetries", all(r["ok"] for mm in _sym["members"] for r in mm["rows"]) and all(len(mm["rows"]) == 3 for mm in _sym["members"]), _sym)
+check("symmetry lines say OK", all("OK" in x for x in symmetry_lines(_sym, True)) and len(symmetry_lines(_sym, True)) == len(_sym["members"]))
+_broken = {"n_structures": 3, "members": [{"label": "X", "rows": [{"kind": "rotation", "n": 3, "max_dE_per_atom": 0.2, "max_dF": 0.5, "ok": False}]}]}
+check("a broken symmetry is named and the model is not trusted", "BOZUK" in symmetry_lines(_broken, True)[0] and "güvenmeyin" in symmetry_lines(_broken, True)[0])
+check("symmetry result is in the manifest", S.read_manifest() is not None and (S.read_manifest()["finetune"] or {}).get("symmetry") is not None)
+check("no symmetry lines when nothing was run", symmetry_lines(None, True) == [])
 _sl = statistics_lines(m, True)
 check("statistics lines are written from the metrics", any(f"{m['paired']['diff']:.3f}" in x for x in _sl) and any("aralık" in x for x in _sl), _sl)
 check("statistics lines exist in English too", any("interval" in x for x in statistics_lines(m, False)))
