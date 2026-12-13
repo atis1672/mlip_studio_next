@@ -150,7 +150,7 @@ tmp = Path(tempfile.mkdtemp()) / "f.txt"
 if HAVE_BASH and (reqdir / "mace.txt").exists():
     out = subprocess.run(
         ["bash", "-c", "grep -viE '^(colorama|win32-setctime|pywin32|pywinpty)==' installer/requirements/mace.txt"],
-        capture_output=True, text=True, cwd=PROJ).stdout
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=PROJ).stdout
     check("Windows-only pins are filtered for Linux/macOS", "colorama==" not in out and "ase==" in out)
 for rel_path in ("packaging/mlip_studio.spec", "packaging/windows/MLIPStudioNext.iss", "packaging/build_windows.bat", "packaging/github_workflow_release.yml"):
     check(f"{rel_path} exists", (PROJ / rel_path).exists())

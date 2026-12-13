@@ -494,6 +494,8 @@ class ALSession:
 
         core, mean_f = summarize(ok)
         res = {"n": len(frames), **core,
+               "per_structure": {"sumsq": [float(np.sum((mean_f[s] - F_ref[s]) ** 2)) for s in range(len(frames))],
+                                 "count": [int(F_ref[s].size) for s in range(len(frames))]},
                "members": [{"index": int(m), "label": pred.labels[m], **summarize([m])[0]} for m in ok]}
         if len(ok) >= 2 and len(frames) >= 5:
             from scipy.stats import spearmanr
@@ -501,7 +503,33 @@ class ALSession:
             e = [float(np.sqrt(np.mean((mean_f[s] - F_ref[s]) ** 2))) for s in range(len(frames))]
             rho = spearmanr(u, e).correlation
             res["calibration_rho"] = None if rho is None or not np.isfinite(rho) else float(rho)
+            res["per_structure"]["uncertainty"] = [float(x) for x in u]
+            res["per_structure"]["rmse"] = [float(x) for x in e]
         return res
+
+    @staticmethod
+    def _validation_statistics(before: dict, after: dict) -> dict:
+        """Bootstrap intervals, the paired before/after change and the conformal factor (plan items M1 and M2).
+        Anything that cannot be computed is left out and the reason goes to ``stats_warnings``."""
+        from .stats import bootstrap_rmse_ci, conformal_scale, paired_rmse_change, small_sample_warning
+        out: dict = {"stats_warnings": []}
+        pb, pa = (before or {}).get("per_structure"), (after or {}).get("per_structure")
+        n = (after or {}).get("n", 0)
+        warn = small_sample_warning(n)
+        if warn:
+            out["stats_warnings"].append(warn)
+        try:
+            if pa and len(pa["sumsq"]) >= 2:
+                out["force_after_ci"] = bootstrap_rmse_ci(pa["sumsq"], pa["count"])
+            if pb and len(pb["sumsq"]) >= 2:
+                out["force_before_ci"] = bootstrap_rmse_ci(pb["sumsq"], pb["count"])
+            if pb and pa and len(pb["sumsq"]) == len(pa["sumsq"]) >= 2:
+                out["paired"] = paired_rmse_change(pb["sumsq"], pa["sumsq"], pa["count"])
+            if pb and "uncertainty" in pb and len(pb["uncertainty"]) >= 2:
+                out["conformal"] = conformal_scale(pb["uncertainty"], pb["rmse"])
+        except ValueError as exc:
+            out["stats_warnings"].append(f"statistics could not be computed: {exc}")
+        return out
 
     def fine_tune(self, cfg, log=None, cancel=None, run_stability: bool = True, target_force_rmse: float = 0.05) -> dict:
         if self.project.current() is None or self.project.current()["stage"] == "closed":
@@ -548,6 +576,7 @@ class ALSession:
             metrics = {"force_rmse_before": before.get("force_rmse"), "force_rmse_after": after["force_rmse"],
                        "energy_centered_before": before.get("energy_rmse_per_atom_centered"), "energy_centered_after": after["energy_rmse_per_atom_centered"],
                        "calibration_rho": before.get("calibration_rho"), "n_valid": after["n"]}
+            metrics.update(self._validation_statistics(before, after))
             # like-for-like: the foundation model alone before, each fine-tuned model on its own after
             base = next((x for x in before["members"] if x["index"] == base_idx), None) if base_idx is not None else base_alone
             tuned = after["members"]

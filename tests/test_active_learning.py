@@ -263,6 +263,9 @@ check("importing again does not duplicate", len(load_labeled(pj.labeled_file)) =
 check("rejected one stays selected (can be re-run)", pj.status_of(prep["ids"][-1]) == "selected")
 ft = S.fine_tune(FineTuneConfig(), log=logs.append)
 m = ft["metrics"]
+check("validation statistics are part of the metrics", "stats_warnings" in m and "force_after_ci" in m and m["force_after_ci"]["lo"] <= m["force_after_ci"]["hi"], sorted(m))
+check("paired before/after change is reported and consistent", "paired" in m and abs(m["paired"]["after"] - m["force_rmse_after"]) < 1e-9 and abs(m["paired"]["before"] - m["force_rmse_before"]) < 1e-9, m.get("paired"))
+check("the metrics stay JSON-serialisable", bool(json.dumps(m, default=str)))
 check("fine-tune: before/after metrics on validation set", m is not None and m["force_rmse_after"] < m["force_rmse_before"], m)
 check("fine-tune: per-model and stress numbers are reported", m.get("n_tuned") == 3 and m.get("tuned_force_mean") is not None
       and m.get("tuned_force_min") <= m["tuned_force_mean"] <= m.get("tuned_force_max"), m)

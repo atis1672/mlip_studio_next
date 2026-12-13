@@ -474,6 +474,8 @@ class MlStudioMainWindow:
                 [exe_path if Path(exe_path).exists() else "python", "-c", "print(\"MLIP_RUNNER_OK\")"],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=int(timeout_s),
             )
             self.set_sim_control_state("idle")
