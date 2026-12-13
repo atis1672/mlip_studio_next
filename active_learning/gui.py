@@ -131,6 +131,7 @@ class App:
         self.preset_vars = []
         for name, _m in PRESETS:
             v = tk.BooleanVar(value=name != "MACE-MP small"); self.preset_vars.append(v)
+            v.trace_add("write", lambda *_a: self._save_committee_choice())
             ttk.Checkbutton(f, text=name, variable=v).pack(anchor="w")
         self.b_runcom = ttk.Button(f, command=self.run_committee); self.b_runcom.pack(anchor="w", pady=8)
 
@@ -449,9 +450,10 @@ class App:
     def add_files(self):
         if not self._need():
             return
-        paths = filedialog.askopenfilenames(title=self.T("add_files"))
+        paths = filedialog.askopenfilenames(title=self.T("add_files"), initialdir=getattr(self, "_last_dir", None) or None)
         if not paths:
             return
+        self._last_dir = str(Path(paths[0]).parent)
 
         def work():
             frames = []
@@ -471,6 +473,20 @@ class App:
                 out += rattle_variants(a, 3, seed=1) + strain_variants(a, 2, seed=2)
             return self.session.add_structures(out)
         self.run_bg(work, lambda r: self.logf(self.T("added").format(a=len(r["added"]), d=r["duplicates"], r=len(r["rejected"]))))
+
+    def _save_committee_choice(self):
+        """Keep the ticked models as the committee as soon as they are ticked (only before the committee has run)."""
+        try:
+            if not self.session or self.demo_mode:
+                return
+            if self.session.next_action()["key"] not in ("set_committee", "run_committee"):
+                return
+            members = [m for (n, m), v in zip(PRESETS, self.preset_vars) if v.get()]
+            if len(members) >= 2:
+                self.session.set_committee(members)
+                self._refresh()
+        except Exception as exc:
+            self.logf(f"committee choice not saved: {exc}")
 
     def run_committee(self):
         if not self._need():
@@ -625,6 +641,8 @@ class App:
         if not self._need():
             return
         k = self.session.next_action()["key"]
+        if k == "set_committee" and not self.demo_mode and sum(1 for v in self.preset_vars if v.get()) >= 2:
+            k = "run_committee"
         {"add_pool": self.add_files, "set_committee": lambda: self.nb.select(self.tabs[1]), "run_committee": self.run_committee,
          "select": self.do_select, "prepare": self.prepare, "run_castep": self.load_castep, "finetune": self.fine_tune,
          "finish_round": self.finish_round, "done": self.write_report}.get(k, lambda: None)()
