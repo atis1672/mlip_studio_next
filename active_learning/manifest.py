@@ -75,6 +75,34 @@ def _entries(root: Path, paths) -> list:
     return [e for e in (_entry(root, p) for p in paths) if e]
 
 
+def member_license(member: dict) -> dict | None:
+    """Licence of one committee member as the model registry knows it (None for the Demo model or an unknown family).
+    A model loaded from a file is the user's own or a fine-tuned one: its licence follows the base model and the
+    training data, so only a reminder is returned, never a verdict."""
+    if member.get("family") == "Demo":
+        return None
+    if member.get("model_path"):
+        return {"key": "custom", "commercial_allowed": None,
+                "note": "fine-tuned or custom model: the licence depends on the base model and the training data; check before commercial use"}
+    try:
+        from core.models.model_catalog import variant_license
+        lic = variant_license(str(member.get("family", "")), member.get("variant"))
+    except Exception:
+        return None
+    return {"key": lic.key, "commercial_allowed": bool(lic.commercial_allowed), "url": lic.url}
+
+
+def license_warnings(committee: list) -> list:
+    out = []
+    for m in committee:
+        lic = m.get("license") or {}
+        if lic.get("commercial_allowed") is False:
+            out.append(f"{m.get('label', m.get('family'))}: licence {lic.get('key')} allows academic non-commercial use only")
+        elif lic.get("key") == "custom":
+            out.append(f"{m.get('label', m.get('family'))}: {lic.get('note')}")
+    return out
+
+
 def build(project, n: int, env_versions: dict | None = None, warnings: list | None = None) -> dict:
     """The manifest of round ``n`` as it stands now. Never raises for a missing file: what is absent is simply not listed."""
     root = project.root
@@ -102,6 +130,9 @@ def build(project, n: int, env_versions: dict | None = None, warnings: list | No
     committee = []
     for m in rec.get("committee_spec", []):
         item = {k: v for k, v in m.items() if k in ("label", "family", "variant", "options", "model_path", "model_sha256")}
+        lic = member_license(m)
+        if lic:
+            item["license"] = lic
         committee.append(item)
     models = []
     for item in ft.get("models", []):
@@ -132,7 +163,7 @@ def build(project, n: int, env_versions: dict | None = None, warnings: list | No
             "training_files": _entries(root, sorted((rd / "training").glob("*.extxyz"))) if (rd / "training").exists() else [],
             "models": models, "metrics": ft.get("metrics"), "symmetry": ft.get("symmetry"), "notes": ft.get("notes", []),
         } if ft else None,
-        "warnings": list(warnings or []),
+        "warnings": list(warnings or []) + license_warnings(committee),
     }
     return manifest
 

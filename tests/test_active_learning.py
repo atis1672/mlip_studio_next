@@ -280,6 +280,15 @@ check("statistics lines are written from the metrics", any(f"{m['paired']['diff'
 check("statistics lines exist in English too", any("interval" in x for x in statistics_lines(m, False)))
 check("methods text carries the paired change (both languages)",
       f"{m['paired']['diff']:.3f}".replace(".", ",") in methods_text(S.report_facts(), "tr") and f"{m['paired']['diff']:.3f}" in methods_text(S.report_facts(), "en"))
+from active_learning.manifest import license_warnings, member_license
+check("licence: MIT model allows commercial use", member_license({"family": "MACE_MP", "variant": "medium"}) == {"key": "MIT", "commercial_allowed": True, "url": "https://opensource.org/license/mit"}, member_license({"family": "MACE_MP", "variant": "medium"}))
+_asl = member_license({"family": "MACE_OFF23", "variant": "small"})
+check("licence: ASL model is academic only", _asl and _asl["key"] == "ASL" and _asl["commercial_allowed"] is False, _asl)
+check("licence: demo model has none", member_license({"family": "Demo", "variant": "x"}) is None)
+_cu = member_license({"family": "MACE_MP", "variant": "medium", "model_path": "x.model"})
+check("licence: a model file only gets a reminder, no verdict", _cu["commercial_allowed"] is None and "base model" in _cu["note"], _cu)
+_lw = license_warnings([{"label": "A", "family": "MACE_OFF23", "license": _asl}, {"label": "B", "license": _cu}, {"label": "C", "license": {"key": "MIT", "commercial_allowed": True}}])
+check("licence warnings: one for ASL, one for the model file, none for MIT", len(_lw) == 2 and "academic" in _lw[0] and "base model" in _lw[1], _lw)
 check("no statistics lines when the round has none", statistics_lines({"force_rmse_before": 0.1}, True) == [])
 _cf = statistics_lines({"conformal": {"alpha": 0.1, "n": 5, "q": float("inf"), "finite": False, "n_min": 9, "loo_coverage": 1.0}}, True)
 check("too few structures: the line says no bound is given", len(_cf) == 1 and "verilmedi" in _cf[0] and "9" in _cf[0], _cf)
