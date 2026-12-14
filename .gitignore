@@ -21,3 +21,4 @@ dist_installer/
 .pytest_cache/
 _yedek_*/
 .buildenv/
+Claude outputs/
