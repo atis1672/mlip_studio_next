@@ -7,6 +7,7 @@ Tasks:
   predict    energies, forces and (where offered) stress of every member on every structure
   stability  short Langevin MD with the first member; reports whether the run stayed sane
   conservation  short NVE MD with the first member; reports the drift of the total energy
+  mc        Metropolis sampling of atom positions with the first member (one chain per start structure)
 """
 import importlib.util
 import json
@@ -163,6 +164,93 @@ def task_conservation(spec, out_path):
     log("[DONE] conservation")
 
 
+def task_mc(spec, out_path):
+    """Metropolis Monte Carlo on atom positions, one chain per start structure, with the first member.
+
+    A step moves one atom by a Gaussian displacement (width ``step`` A) or, with probability ``p_all``, all atoms by a
+    smaller one (0.3 * step). A step is accepted with min(1, exp(-dE/kT)). During equilibration the step width is tuned
+    towards an acceptance of 30-50 percent (if ``adapt``); it is then frozen for the production phase, so the production
+    chain is a proper Markov chain. The energy after every production step is returned (the program computes the
+    autocorrelation time from it); snapshots are written every ``thin`` production steps to ``<out>.samples.extxyz``."""
+    from ase import units
+    from ase.io import write
+
+    frames = read(spec["structures"], index=":", format="extxyz")
+    member = spec["members"][0]
+    calc = build_member_calculator(member, spec)
+    kT = float(spec.get("temperature_k", 300.0)) * units.kB
+    n_eq, n_prod = int(spec.get("n_equil", 500)), int(spec.get("n_prod", 2000))
+    thin = max(1, int(spec.get("thin", 20)))
+    step = float(spec.get("step", 0.05))
+    p_all = float(spec.get("p_all", 0.1))
+    adapt = bool(spec.get("adapt", True))
+    seed = int(spec.get("seed", 0))
+    chains, snaps = [], []
+    for k, atoms in enumerate(frames):
+        rng = np.random.default_rng(seed + k)
+        a = atoms.copy()
+        a.calc = calc
+        res = {"index": k, "n_atoms": len(a)}
+        try:
+            e_cur = float(a.get_potential_energy())
+            if not np.isfinite(e_cur):
+                raise ValueError("the starting energy is not finite")
+            st = step
+            res["start_energy"] = e_cur
+            energies, n_acc_prod, n_acc_blk, n_blk, n_acc_eq = [], 0, 0, 0, 0
+            for it in range(n_eq + n_prod):
+                old = a.positions.copy()
+                if rng.random() < p_all:
+                    a.positions = old + rng.normal(scale=0.3 * st, size=old.shape)
+                else:
+                    j = int(rng.integers(len(a)))
+                    pos = old.copy()
+                    pos[j] += rng.normal(scale=st, size=3)
+                    a.positions = pos
+                try:
+                    e_new = float(a.get_potential_energy())
+                except Exception:
+                    e_new = float("inf")
+                d = e_new - e_cur
+                accept = np.isfinite(e_new) and (d <= 0 or rng.random() < np.exp(-d / kT))
+                if accept:
+                    e_cur = e_new
+                else:
+                    a.positions = old       # the energy of the kept state (e_cur) is already known
+                if it < n_eq:
+                    n_acc_eq += int(accept)
+                    n_acc_blk += int(accept)
+                    n_blk += 1
+                    if adapt and n_blk == 50:
+                        r = n_acc_blk / n_blk
+                        if r > 0.5:
+                            st = min(st * 1.2, 0.5)
+                        elif r < 0.3:
+                            st = max(st * 0.8, 0.005)
+                        n_acc_blk, n_blk = 0, 0
+                else:
+                    n_acc_prod += int(accept)
+                    energies.append(e_cur)
+                    if (it - n_eq + 1) % thin == 0:
+                        s = a.copy()
+                        s.calc = None
+                        s.info["mc_chain"] = k
+                        s.info["mc_step"] = it - n_eq + 1
+                        s.info["mc_energy"] = e_cur
+                        snaps.append(s)
+                if (it + 1) % 100 == 0:
+                    log(f"[PROGRESS] mc chain {k + 1}/{len(frames)} step {it + 1}/{n_eq + n_prod}")
+            res.update({"step_final": st, "acceptance_equil": n_acc_eq / max(n_eq, 1), "acceptance_prod": n_acc_prod / max(n_prod, 1),
+                        "energies": energies})
+        except Exception as exc:
+            res["error"] = f"Monte Carlo failed: {exc}"
+        chains.append(res)
+    if snaps:
+        write(str(out_path) + ".samples.extxyz", snaps, format="extxyz")
+    Path(out_path).write_text(json.dumps({"chains": chains}), encoding="utf-8")
+    log("[DONE] mc")
+
+
 if __name__ == "__main__":
     try:
         spec = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
@@ -173,6 +261,8 @@ if __name__ == "__main__":
             task_stability(spec, sys.argv[2])
         elif task == "conservation":
             task_conservation(spec, sys.argv[2])
+        elif task == "mc":
+            task_mc(spec, sys.argv[2])
         else:
             raise ValueError(f"unknown task {task}")
     except SystemExit:

@@ -535,6 +535,23 @@ class ALSession:
         return {"n_structures": len(use), "label": label, "steps": steps, "dt_fs": dt_fs, "temperature_k": temperature_k,
                 "limit_ev_atom_ps": TOL_DRIFT, "rows": judge_conservation(res)}
 
+    def monte_carlo(self, member: dict, ids=None, params=None, log=None, cancel=None, max_atoms: int = 300) -> dict:
+        """Metropolis chains from the chosen pool structures (default: all of them); the snapshots join the pool as new candidates.
+        Returns the result of ``mc.run_mc`` plus ``added``, ``rejected`` and ``duplicates`` from adding them to the pool.
+        The run is also recorded in ``project.json`` under ``mc_runs`` (settings and summary, no snapshots)."""
+        from .mc import run_mc
+        pool = self.pool()
+        use = [a for a in pool if ids is None or a.info["al_id"] in set(ids)]
+        if not use:
+            raise SessionError("no start structures: the pool is empty or the chosen ids are not in it")
+        res = run_mc(self.backend, member, use, params, log=log, cancel=cancel)
+        add = self.add_structures(res["samples"], max_atoms=max_atoms) if res["samples"] else {"added": [], "rejected": [], "duplicates": 0}
+        res.update(add)
+        self.project.data.setdefault("mc_runs", []).append({"params": res["params"], "member": res["member"], "starts": [a.info["al_id"] for a in use],
+                                                            "summary": res["summary"], "warnings": res["warnings"], "added": len(add["added"])})
+        self.project.save()
+        return res
+
     @staticmethod
     def _validation_statistics(before: dict, after: dict) -> dict:
         """Bootstrap intervals, the paired before/after change and the conformal factor (plan items M1 and M2).

@@ -103,6 +103,8 @@ def run_worker_inprocess(spec_path, out, log=None) -> int:
             mod.task_stability(spec, str(out))
         elif task == "conservation":
             mod.task_conservation(spec, str(out))
+        elif task == "mc":
+            mod.task_mc(spec, str(out))
         else:
             raise ValueError(f"unknown task {task}")
         return 0
@@ -232,5 +234,22 @@ class ModelBackend:
                               extra={"steps": steps, "dt_fs": dt_fs, "temperature_k": temperature_k})
         try:
             return json.loads(Path(out).read_text(encoding="utf-8"))["results"]
+        finally:
+            self._discard(out)
+
+    def monte_carlo(self, member: dict, frames: list, temperature_k: float = 300.0, n_equil: int = 500, n_prod: int = 2000,
+                    thin: int = 20, step: float = 0.05, p_all: float = 0.1, adapt: bool = True, seed: int = 0,
+                    log=None, cancel=None) -> tuple:
+        """Metropolis chains with one model, one per start structure (see ``task_mc`` in al_worker.py).
+        Returns ``(chain results, snapshots)``; the snapshots are ASE Atoms with ``mc_chain``, ``mc_step``, ``mc_energy`` in info."""
+        from ase.io import read as ase_read
+        out = self._run_group(_env_key_for(member), [member], frames, "mc", log, cancel,
+                              extra={"temperature_k": temperature_k, "n_equil": n_equil, "n_prod": n_prod, "thin": thin,
+                                     "step": step, "p_all": p_all, "adapt": adapt, "seed": seed})
+        try:
+            chains = json.loads(Path(out).read_text(encoding="utf-8"))["chains"]
+            sf = Path(str(out) + ".samples.extxyz")
+            snaps = list(ase_read(str(sf), index=":", format="extxyz")) if sf.exists() else []
+            return chains, snaps
         finally:
             self._discard(out)
