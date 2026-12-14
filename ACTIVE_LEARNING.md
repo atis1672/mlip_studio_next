@@ -46,12 +46,14 @@ Program **CASTEP'i çalıştırmaz.** Girdi dosyalarını hazırlar, hesabı siz
 1. **Havuz:** aday yapıları ekleyin. İyi bir havuz çeşitlidir: denge yapısı, farklı sıcaklıklardaki MD kareleri, kusurlu ya da yüzeyli yapılar. İsterseniz rastgele kaydırma/gerinim ile türetilmiş kopyalar ekleyebilirsiniz.
    - Atomları çok yakın yapılar, kopyalar ve 300 atomdan büyük yapılar elenir; nedenleri Log'da yazar.
    - *Dikkat:* havuza yalnız aşırı bozulmuş yapılar koymayın; model denge yakınında nasıl davrandığını öğrenemez.
+   - **Monte Carlo** sekmesi: seçtiğiniz modelle Metropolis örneklemesi yapıp havuza aday kareler ekler. Yalnız tur başlamadan önce çalışır. Model bir bölgede yanlışsa zincir orada toplanabilir; bu yüzden üretilen kareler sonraki adımda yine belirsizlikle süzülür. Yalnız Demo modelle sınanmıştır; gerçek modelle ilk denemede küçük sayılarla başlayın.
 2. **Modeller:** komite için en az iki model seçin (varsayılan MACE-MP medium). İlk turda hazır temel modeller kullanılır, eğitim gerekmez. Modeller ilk kullanımda indirilebilir, bağlantı gerekebilir.
 3. **Belirsizlik:** komite her yapının kuvvetlerini hesaplar. Yapının puanı, komite üyelerinin kuvvet vektörleri arasındaki en büyük atom başına standart sapmadır (eV/Å). Büyük havuzda CPU'da zaman alır; **İptal** düğmesi vardır.
 4. **Seçim:** belirsiz ve birbirinden farklı yapılar seçilir.
    - Alt eşiğin altındakiler "model zaten biliyor" diye elenir.
    - Üst eşiğin üstündekiler **fiziksel olmayabilir** diye işaretlenir ve DFT'den önce sizin kontrolünüzü ister.
    - Her satırın "Neden" sütunu seçimin sayılarını gösterir. Satıra sağ tıklayıp kopyalayabilirsiniz.
+   - Yöntem kutusunda varsayılan **committee**'dir; **D-optimallik (deneysel)** yapı parmak izleri üzerinde en çok yeni bilgi getiren yapıları seçer. Hangisinin doğrulama hatasını daha çok düşürdüğü gerçek DFT ile henüz karşılaştırılmadı.
 5. **DFT:** **CASTEP girdilerini hazırla**'ya basın. Program her yapı için bir klasör yazar (`.cell`, `.param`, `.cif`, toplu çalıştırma betiği ve `MATERIALS_STUDIO_ADIMLAR.txt`). Hesabı yapın, `.castep` dosyalarını klasörlere koyun, **CASTEP çıktılarını yükle**'ye basın ve dosyaları seçin.
    - Yükleme sonunda Log "kaç dosya yüklendi, kaç tanesi reddedildi" ve "Etiketli yapı sayısı şimdi" satırlarını yazar. Hiç dosya yüklenmediyse DFT adımında kalırsınız; nedenler Log'daki REJECTED satırlarındadır.
 6. **İnce ayar:** etiketli yapılarla MACE ince ayarlanır (üç tohum yeni komiteyi oluşturur). Doğrulama yapılarında hata önce/sonra gösterilir, kısa bir MD kararlılık testi yapılır.
@@ -74,6 +76,8 @@ Program **CASTEP'i çalıştırmaz.** Girdi dosyalarını hazırlar, hesabı siz
 - **Kalibrasyon (Spearman):** komite sapmasının gerçek hatayla uyumu. 1'e yakın iyidir; küçük doğrulama kümelerinde yanıltıcı olabilir. Zayıfsa belirsizlik eşiklerine fazla güvenmeyin.
 - **"Bitti":** doğrulama hatası hedefin (varsayılan 0,05 eV/Å) altına inince çıkan bir **öneridir**; karar sizindir.
 - **Kararlılık testi:** yeni modelle kısa MD; atom çakışması ve enerji sürüklenmesi denetlenir. Geçmesi uzun MD'nin kararlı olacağını garanti etmez.
+- **Güven aralığı (bootstrap):** doğrulama yapıları yeniden örneklenerek kuvvet hatası ve önce/sonra farkı için %95 aralık verilir. Aralık sıfırı içeriyorsa fark anlamlı değildir; yapı sayısı küçükse aralığın kendisi de güvenilir değildir.
+- **Simetri ve enerji korunumu sınamaları:** model, yapı ötelendiğinde veya döndürüldüğünde aynı enerjiyi vermelidir; kısa NVE koşusunda toplam enerji kaymamalıdır. Eşikler tahmindir. Geçmek doğruluk kanıtı değil, tutarlılık işaretidir.
 
 ### Kesinti ve kurtarma
 
@@ -109,13 +113,18 @@ Program **CASTEP'i çalıştırmaz.** Girdi dosyalarını hazırlar, hesabı siz
 - Komite aynı temel modelden türediği için üyeler birlikte yanılabilir; belirsizlik gerçek hatayı küçümseyebilir. Kalibrasyon satırı buna işarettir.
 - Çeşitlilik ölçüsü element çiftlerine ayrılmış mesafe histogramıdır; kimyasal çevre farklarının tamamını yakalamaz.
 - Program CASTEP'i çalıştırmaz ve hesap kümesine bağlanmaz.
-- **Replay** yöntemi MACE'in temel veri kümesinden örnek karıştırır ve CPU'da çok yavaştır; program varsayılan olarak 300 yapı karıştırır. Önce **naive** yöntemini deneyin.
-- Küçük (5 yapılık) bir doğrulama kümesi ve çok bozulmuş yapılar denge yakınındaki doğruluk hakkında bilgi vermez; MD karelerinden doğrulama yapıları ekleyin.
+- **Replay** yöntemi MACE'in temel veri kümesinden örnek karıştırır ve CPU'da çok yavaştır; program varsayılan olarak 300 yapı karıştırır. Replay henüz hiçbir sistemde ölçülmedi; deneyseldir.
+- Küçük bir doğrulama kümesi ve çok bozulmuş yapılar denge yakınındaki doğruluk hakkında bilgi vermez; MD karelerinden doğrulama yapıları ekleyin.
 - ASL lisanslı MACE modelleri yalnız akademik, ticari olmayan kullanım içindir.
+- **Doğrulama yapıları bağımsız olmayabilir:** tek bir CIF'in titreştirilmiş kopyalarından seçilmişlerse birbirine çok benzerler. Program bunu uyarır; sonuç yön gösterir, kesin değildir.
+- **LoRA** mutlak enerji ofsetini öğrenmez; ofseti çıkarılmış enerji hatası da iyileşmeyebilir. İlk gerçek denemede (tek sistem: TiO₂ anataz, tek oksijen boşluğu) kuvvet hatası LoRA ile belirgin düştü, naive yöntemde düşmedi. Bu tek bir sistemdir; yöntemleri kendi sisteminizde aynı doğrulama yapılarıyla karşılaştırın.
+- **Monte Carlo** ve **D-optimallik** deneyseldir. Monte Carlo yalnız atom yer değiştirme ve küçük sarsıntı hareketlerini yapar; tür değiştirme, boşluk ve katkı hareketleri yoktur.
+- Simetri ve enerji korunumu eşikleri tahmindir; gerçek modellerde ölçülerek ayarlanacaktır.
+- DFT ayarlarını (fonksiyonel, kesme enerjisi, spin) siz seçersiniz, program önermez. Spin-polarize bir hesapta toplam spin yaklaşık sıfır çıkarsa, daha düşük enerjili manyetik bir çözümün denenmediği anlamına gelebilir.
 
 ### Dosyalar
 
-Proje klasöründe `pool/`, `rounds/round_001/` (komite sonucu, seçim tablosu, açıklamalar, `castep/` iş klasörleri, `models/`), `labeled/` (etiketli veri, `.extxyz`), `profile/dft_profile.json`, `report/` bulunur. Her turun klasöründe `manifest.json` vardır: kullanılan program ve paket sürümleri, komite üyeleri, seçim ayarları, doğrulama tohumu, DFT profili ve havuz, girdi, çıktı, etiketli veri, eğitim ve model dosyalarının SHA-256 değerleri. Her adımdan sonra kendiliğinden güncellenir; "Rapor yaz" hepsini `report/manifest_rounds.json` içinde toplar ve yöntem metnine yazılım sürümlerini ekler. Dosyaları elle düzenlemeyin; tüm değişiklikleri program yapar.
+Proje klasöründe `pool/`, `rounds/round_001/` (komite sonucu, seçim tablosu, açıklamalar, `castep/` iş klasörleri, `models/`), `labeled/` (etiketli veri, `.extxyz`), `profile/dft_profile.json`, `report/` bulunur. Her turun klasöründe `manifest.json` vardır: kullanılan program ve paket sürümleri, komite üyeleri, seçim ayarları, doğrulama tohumu, DFT profili ve havuz, girdi, çıktı, etiketli veri, eğitim ve model dosyalarının SHA-256 değerleri. Her adımdan sonra kendiliğinden güncellenir; "Rapor yaz" hepsini `report/manifest_rounds.json` içinde toplar ve yöntem metnine yazılım sürümlerini ekler. Dosyaları elle düzenlemeyin; tüm değişiklikleri program yapar. İnce ayardan önce aynı koşu adıyla kalmış eski çıktılar silinmez, `rounds/round_NNN/models/_old/` altına taşınır; böylece MACE eski bir koşunun dosyasını yanlışlıkla yüklemez.
 
 ### Sorun giderme
 
@@ -176,12 +185,14 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 
 1. **Pool:** add candidate structures. A good pool is varied: the equilibrium structure, MD frames at different temperatures, defective or surface structures. You can also add copies made by random displacement or strain.
    - Structures with atoms too close, duplicates and structures above 300 atoms are removed; the reasons are in the Log.
+   - The **Monte Carlo** tab: Metropolis sampling with the model you choose adds candidate frames to the pool. It runs only before a round has started. If the model is wrong in some region the chain can pile up there, so the frames are filtered by uncertainty in the next step. It has been tested with the Demo model only; start with small numbers the first time with a real model.
    - *Attention:* do not fill the pool with strongly distorted structures only; the model then never learns how it behaves near equilibrium.
 2. **Models:** choose at least two models for the committee (default MACE-MP medium). The first round uses ready-made foundation models, no training is needed. Models may be downloaded on first use, which may need a connection.
 3. **Uncertainty:** the committee computes the forces of every structure. A structure's score is the largest per-atom standard deviation of the force vector across committee members (eV/Å). On CPU a large pool takes time; there is a **Cancel** button.
 4. **Selection:** uncertain and mutually different structures are picked.
    - Those below the lower threshold are dropped as "already known".
    - Those above the upper threshold are flagged because they **may be unphysical** and need your check before DFT.
+   - The method box defaults to **committee**; **D-optimality (experimental)** picks the structures that add the most new information over the structure fingerprints. Which one lowers the validation error more has not yet been compared with real DFT.
    - The "Why" column of every row shows the numbers behind the pick. Right-click a row to copy it.
 5. **DFT:** press **Prepare CASTEP inputs**. The program writes one folder per structure (`.cell`, `.param`, `.cif`, a batch script and `MATERIALS_STUDIO_STEPS.txt`). Run the calculations, put the `.castep` files in the folders, press **Load CASTEP outputs** and select the files.
    - After loading, the Log states how many files were loaded and rejected and "Labelled structures now". If no file was loaded, you stay at the DFT step; the reasons are in the REJECTED lines of the Log.
@@ -205,6 +216,8 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 - **Calibration (Spearman):** how well the committee spread follows the real error. Close to 1 is good; it can mislead on small validation sets. If it is weak, do not trust the uncertainty thresholds too much.
 - **"Done":** a **suggestion** shown when the validation error falls below the target (default 0.05 eV/Å); the decision is yours.
 - **Stability test:** a short MD with the new model; atom overlaps and energy drift are checked. Passing does not guarantee that long MD will be stable.
+- **Confidence interval (bootstrap):** the validation structures are resampled to give a 95% interval for the force error and for the before/after difference. If the interval contains zero the difference is not significant; with few structures the interval itself is unreliable.
+- **Symmetry and energy-conservation checks:** the model must give the same energy when the structure is translated or rotated, and total energy must not drift in a short NVE run. The thresholds are estimates. Passing is a sign of consistency, not proof of accuracy.
 
 ### Interruptions and recovery
 
@@ -237,16 +250,21 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 ### Limits (v2.0)
 
 - Fine-tuning is **MACE only**; SevenNet, ORB and MatterSim come in later versions.
-- The **replay** method mixes in samples from MACE's foundation data and is very slow on CPU; the program mixes 300 structures by default. Try **naive** first.
-- A small validation set (5 structures) of strongly distorted structures says little about accuracy near equilibrium; add validation structures taken from MD frames.
+- The **replay** method mixes in samples from MACE's foundation data and is very slow on CPU; the program mixes 300 structures by default. Replay has not yet been measured on any system; it is experimental.
+- A small validation set of strongly distorted structures says little about accuracy near equilibrium; add validation structures taken from MD frames.
 - The committee derives from one foundation model, so its members can be wrong together and the uncertainty can understate the real error. The calibration line is the warning sign.
 - Diversity uses element-resolved distance histograms and does not capture every difference in chemical environment.
 - The program does not run CASTEP or connect to a compute cluster.
 - ASL-licensed MACE models are for academic, non-commercial use only.
+- **The validation structures may not be independent:** if they were picked from displaced copies of a single CIF they are very similar to each other. The program warns about it; the result indicates a direction and is not conclusive.
+- **LoRA** does not learn the absolute energy offset, and the offset-removed energy error may not improve. In the first real trial (one system: TiO₂ anatase, a single oxygen vacancy) LoRA lowered the force error clearly and the naive method did not. That is one system; compare the methods on your own system with the same validation structures.
+- **Monte Carlo** and **D-optimality** are experimental. Monte Carlo makes only atom displacement and small shake moves; there are no species-swap, vacancy or dopant moves.
+- The symmetry and energy-conservation thresholds are estimates and will be tuned by measuring real models.
+- You choose the DFT settings (functional, cut-off, spin); the program does not suggest them. If a spin-polarised calculation ends with a total spin near zero, a lower-energy magnetic solution may not have been tried.
 
 ### Files
 
-The project folder holds `pool/`, `rounds/round_001/` (committee result, selection table, explanations, `castep/` job folders, `models/`), `labeled/` (labelled data, `.extxyz`), `profile/dft_profile.json` and `report/`. Every round folder also holds `manifest.json`: program and package versions, committee members, selection settings, validation seed, DFT profile and SHA-256 checksums of the pool, inputs, outputs, labelled data, training and model files. It is updated after every step; "Write report" collects all rounds in `report/manifest_rounds.json` and adds the software versions to the methods text. Do not edit the files by hand; the program makes all the changes.
+The project folder holds `pool/`, `rounds/round_001/` (committee result, selection table, explanations, `castep/` job folders, `models/`), `labeled/` (labelled data, `.extxyz`), `profile/dft_profile.json` and `report/`. Every round folder also holds `manifest.json`: program and package versions, committee members, selection settings, validation seed, DFT profile and SHA-256 checksums of the pool, inputs, outputs, labelled data, training and model files. It is updated after every step; "Write report" collects all rounds in `report/manifest_rounds.json` and adds the software versions to the methods text. Do not edit the files by hand; the program makes all the changes. Before fine-tuning, old outputs left under the same run name are not deleted but moved to `rounds/round_NNN/models/_old/`, so MACE cannot load a file from an earlier run by mistake.
 
 ### Troubleshooting
 

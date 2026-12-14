@@ -687,6 +687,9 @@ class ALSession:
             return {"key": "set_committee", "text": T("Committee için en az iki model seçin.", "Choose at least two models for the committee.")}
         stage = "new" if rec is None or rec["stage"] == "closed" else rec["stage"]
         if stage == "new":
+            if c.get(ST_POOL, 0) == 0:   # every structure is labelled or rejected: a new round has no candidates yet
+                return {"key": "add_pool", "text": T("Havuzda aday yapı kalmadı. Yeni yapı ekleyin (CIF, xyz, MD kareleri) veya Monte Carlo sekmesinden üretin.",
+                                                       "No candidate structures are left in the pool. Add new structures (CIF, xyz, MD frames) or generate them in the Monte Carlo tab.")}
             return {"key": "run_committee", "text": T("Committee'yi havuz üzerinde çalıştırın.", "Run the committee on the pool.")}
         if stage == "committee":
             return {"key": "select", "text": T("Seçimi yapın: eşikleri ve yapı sayısını onaylayın.", "Make the selection: confirm thresholds and number of structures.")}

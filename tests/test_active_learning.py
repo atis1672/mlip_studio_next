@@ -249,6 +249,20 @@ check("number check passes for reformatting", check_numbers("RMSE 0,12 ve 3 tur"
 chk = check_numbers("RMSE 0,12 ve 3 tur", "RMSE 0,21 ve 3 tur")
 check("number check catches a changed number", (not chk["ok"]) and chk["missing"] == ["0.12"] and chk["added"] == ["0.21"])
 
+# a new round with no candidates left (everything labelled) asks for new structures, not for a committee run
+from active_learning.constants import ST_LABELED as _STL
+_r2 = Path(tempfile.mkdtemp()) / "nocand"
+_p2 = ALProject.create(_r2, "nocand")
+_S2 = ALSession(_p2, ModelBackend(python_override=sys.executable), DemoFineTuner(), lang="en")
+_S2.add_structures(demo.make_pool(4))
+_S2.set_committee(demo.members_for_round(1))
+check("with candidates the next step is the committee", _S2.next_action()["key"] == "run_committee")
+for _a in _S2.pool():
+    _p2.set_status(_a.info["al_id"], _STL)
+check("no candidates left: next step is to add structures", _S2.next_action()["key"] == "add_pool" and "No candidate" in _S2.next_action()["text"])
+_S2.lang = "tr"
+check("no candidates left: Turkish text", "aday" in _S2.next_action()["text"])
+
 # ---- the whole loop with the demo world -------------------------------------------------------
 backend = ModelBackend(python_override=sys.executable)
 tuner = DemoFineTuner()

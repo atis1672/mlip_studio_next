@@ -46,7 +46,7 @@ TXT = {
         "welcome": "Hoş geldiniz.\n\n1. İlk kez mi kullanıyorsunuz? Üstteki \"Örnekle dene\" düğmesine basın. CASTEP gerekmez; tüm döngüyü birkaç dakikada gösterir.\n2. Kendi çalışmanız için \"Yeni proje\": bir klasör seçin, sonra Havuz sekmesinden yapı dosyalarınızı (CIF, xyz, MD kareleri) ekleyin.\n3. Önceki çalışmanıza devam etmek için \"Proje aç\" ve proje klasörünü seçin.\n\nHer adımda \"Şu an ne yapmalıyım?\" kutusu bir sonraki işi söyler; \"Yap\" düğmesi onu çalıştırır.",
         "mc_tab": "Monte Carlo", "mc_info": "Seçilen modelle yapıların atomlarını rastgele oynatır (Metropolis kuralı) ve ortaya çıkan yapıları havuza aday olarak ekler. Hangilerinin DFT'ye gideceğine Seçim adımı karar verir. Committee'den ÖNCE çalıştırın. Zincir modele güvenir: model yanlışsa yanlış bölgeleri tarar.",
         "mc_nstart": "Başlangıç yapısı sayısı (havuzun ilk N yapısı)", "mc_model": "Model", "mc_temp": "Sıcaklık (K)", "mc_eq": "Denge adımı (atılır)", "mc_prod": "Üretim adımı",
-        "mc_thin": "Her kaç adımda bir kare alınsın", "mc_step": "Başlangıç adım genişliği (Å)", "mc_run": "Monte Carlo'yu çalıştır",
+        "mc_thin": "Her kaç adımda bir kare alınsın", "mc_step": "Başlangıç adım genişliği (Å)", "mc_run": "Monte Carlo'yu çalıştır", "ft_method": "yöntem", "ft_epochs": "epoch sayısı", "ft_stress": "stres ağırlığı",
         "mc_cost": "Enerji hesabı sayısı: başlangıç yapısı × (denge + üretim). Gerçek modelde dakikalar sürebilir; önce küçük sayılarla deneyin.",
         "mc_stage": "Monte Carlo yalnızca bir tur başlamadan önce (Committee çalışmadan) kullanılabilir. Turu bitirip yeni tura geçince tekrar açılır.",
         "mc_bad": "Ayarlardan biri geçersiz: sayıları ve sınırları (sıcaklık > 0, üretim adımı ≥ seyreltme) kontrol edin.", "mc_added": "Monte Carlo: {a} aday havuza eklendi, {d} kopya, {r} reddedildi.",
@@ -70,7 +70,7 @@ TXT = {
         "welcome": "Welcome.\n\n1. First time? Press \"Try the example\" above. No CASTEP needed; it shows the whole loop in a few minutes.\n2. For your own work press \"New project\": choose a folder, then add your structure files (CIF, xyz, MD frames) on the Pool tab.\n3. To continue earlier work press \"Open project\" and choose the project folder.\n\nAt every step the \"What should I do now?\" box names the next job and \"Do it\" runs it.",
         "mc_tab": "Monte Carlo", "mc_info": "Moves the atoms of the chosen structures at random with the selected model (Metropolis rule) and adds the resulting structures to the pool as candidates. The Selection step decides which go to DFT. Run it BEFORE the committee. The chain trusts the model: where it is wrong, the chain visits wrong regions.",
         "mc_nstart": "Start structures (first N of the pool)", "mc_model": "Model", "mc_temp": "Temperature (K)", "mc_eq": "Equilibration steps (discarded)", "mc_prod": "Production steps",
-        "mc_thin": "Keep one snapshot every N steps", "mc_step": "Starting step width (A)", "mc_run": "Run Monte Carlo",
+        "mc_thin": "Keep one snapshot every N steps", "mc_step": "Starting step width (A)", "mc_run": "Run Monte Carlo", "ft_method": "method", "ft_epochs": "epochs", "ft_stress": "stress weight",
         "mc_cost": "Energy evaluations: start structures × (equilibration + production). With a real model this can take minutes; try small numbers first.",
         "mc_stage": "Monte Carlo can only be used before a round starts (before the committee has run). It opens again when you close the round and start the next one.",
         "mc_bad": "One of the settings is not valid: check the numbers and limits (temperature > 0, production steps ≥ thinning).", "mc_added": "Monte Carlo: {a} candidates added to the pool, {d} duplicates, {r} rejected.",
@@ -215,11 +215,11 @@ class App:
 
     def _tab_tune(self, f):
         row = ttk.Frame(f); row.pack(fill="x")
-        ttk.Label(row, text="method").pack(side="left")
+        self.l_ft_method = ttk.Label(row, text=self.T("ft_method")); self.l_ft_method.pack(side="left")
         self.method = tk.StringVar(value="naive"); ttk.Combobox(row, textvariable=self.method, values=["naive", "replay", "lora"], width=8, state="readonly").pack(side="left", padx=6)
-        ttk.Label(row, text="epochs").pack(side="left")
+        self.l_ft_epochs = ttk.Label(row, text=self.T("ft_epochs")); self.l_ft_epochs.pack(side="left")
         self.epochs = tk.IntVar(value=40); ttk.Spinbox(row, from_=1, to=500, textvariable=self.epochs, width=5).pack(side="left", padx=6)
-        ttk.Label(row, text="stress weight" if self.lang != "tr" else "stres ağırlığı").pack(side="left")
+        self.l_ft_stress = ttk.Label(row, text=self.T("ft_stress")); self.l_ft_stress.pack(side="left")
         self.stress_w = tk.StringVar(value="30"); ttk.Combobox(row, textvariable=self.stress_w, values=["1", "10", "30", "100"], width=5, state="readonly").pack(side="left", padx=6)
         self.b_tune = ttk.Button(f, command=self.fine_tune); self.b_tune.pack(anchor="w", pady=6)
         self.b_fin = ttk.Button(f, command=self.finish_round); self.b_fin.pack(anchor="w")
@@ -354,6 +354,7 @@ class App:
                      (self.b_load, "load"), (self.b_logcopy, "m_copyall"), (self.b_logclear, "m_clear"), (self.b_folder, "folder"), (self.b_tune, "tune"), (self.b_fin, "finish"), (self.b_rep, "report")):
             b.config(text=T(k))
         self.now_box.config(text=T("now"))
+        self.l_ft_method.config(text=T("ft_method")); self.l_ft_epochs.config(text=T("ft_epochs")); self.l_ft_stress.config(text=T("ft_stress"))
         i = max(0, self.meth.current())
         self.meth.config(values=(T("m_committee"), T("m_dopt"))); self.meth.current(i); self.l_meth.config(text=T("method"))
         self.l_com.config(text=T("committee")); self.l_nsel.config(text=T("n_select")); self.l_nval.config(text=T("n_valid"))

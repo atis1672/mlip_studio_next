@@ -1,5 +1,16 @@
 # Değişiklikler / Changelog
 
+## Yayınlanmamış / Unreleased (2.1 adayı; sürüm numarası hâlâ 2.0.0)
+
+- **İstatistik ve güven (M1, M2):** doğrulama hatası için bootstrap güven aralığı, önce/sonra farkı ve conformal hata sınırı ince ayar sonucunda ve yöntem metninde görünür. / *Statistics and trust: bootstrap confidence interval for the validation error, the before/after difference and a conformal error bound appear in the fine-tune result and the methods text.*
+- **Fizik sınamaları (M3):** ince ayardan sonra simetri (öteleme, dönme, atom sırası) ve kısa NVE ile enerji korunumu sınanır; eşikler tahmindir. / *Physics checks: after fine-tuning, symmetry (translation, rotation, atom order) and energy conservation in a short NVE run are checked; the thresholds are estimates.*
+- **D-optimal seçim (M4, deneysel):** Seçim sekmesinde yeni yöntem; varsayılan hâlâ committee. / *D-optimal selection (experimental): a new method in the Selection tab; committee remains the default.*
+- **Monte Carlo:** Metropolis zincirleri (atom yer değiştirme, küçük sarsıntı), özilişki ve etkin örnek sayısı raporu; AL penceresinde sekme; tur başladıktan sonra reddedilir. Yalnız Demo modelle sınandı. / *Monte Carlo: Metropolis chains (atom displacement, small shake), autocorrelation and effective-sample-size report; a tab in the AL window; refused once a round has started. Tested with the Demo model only.*
+- **Düzeltme (önemli):** aynı koşu adıyla kalmış eski bir koşunun checkpoint'i MACE tarafından yüklenebiliyor ve LoRA modelini bozabiliyordu; eski çıktılar artık ince ayardan önce `models/_old/` altına taşınır (silinmez). / *Fix (important): MACE could load the checkpoint of an earlier run with the same name and corrupt the LoRA model; old outputs are now moved to `models/_old/` before fine-tuning (never deleted).*
+- **Düzeltme:** model ortamlarının alt süreçleri Windows'ta konsol penceresi açıyordu; artık açmıyor. AL penceresi Workbench'in kayıtlı dilini okuyor ve seçimi geri yazıyor. / *Fix: child processes of the model environments opened console windows on Windows; they no longer do. The AL window reads the Workbench's saved language and writes the choice back.*
+- **Tur 1 yönlendirmesi:** bir tur kapandığında havuzda aday kalmadıysa "Havuza yeni yapı ekleyin" der; İnce ayar sekmesindeki "method / epochs / stress weight" etiketleri Türkçe ve İngilizce. / *Round 1 guidance: when a round closes and no candidates are left, the window asks for new structures; the "method / epochs / stress weight" labels of the Fine-tune tab are translated.*
+- **Testler:** `test_stats`, `test_physics`, `test_selection_dopt` ve `test_mc` artık CI'de de çalışır. / *Tests: `test_stats`, `test_physics`, `test_selection_dopt` and `test_mc` now also run in CI.*
+
 ## 2.0.0 (2026-12-12)
 
 Majör sürüm: Active Learning Studio için tekrarlanabilirlik ve bilimsel güvenlik. / *Major release: reproducibility and scientific safeguards for Active Learning Studio.*

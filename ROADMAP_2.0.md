@@ -3,6 +3,8 @@
 Durum: taslak, tarihsiz. Sürüm 2.0.0'da madde 2, 3 ve 4'ün çekirdeği tamamlandı; kalanlar 2.x sürümlerinde; 1.5.0'ın sağlam çalışma temeli korunur.
 *Status: draft, no dates. Builds on 1.5.2 and keeps the stable base of 1.5.0.*
 
+Yayınlanmamış 2.1 adayında (14 Aralık 2026) yapılanlar: madde 5'e katkı olarak conformal hata sınırı ve bootstrap güven aralığı; madde 8'den Monte Carlo çekirdeği ve AL sekmesi (yalnız Demo modelle sınandı); madde 9'dan D-optimal seçim (deneysel); ayrıca simetri ve enerji korunumu sınamaları. Madde 1'in küçük arayüz maddelerinden "Tur N tamamlandı" başlığı ve iş kuyruğu kalıcılığı hâlâ açık. / *In the unreleased 2.1 candidate: conformal error bound and bootstrap interval (item 5), Monte Carlo core and AL tab (item 8, Demo model only), D-optimal selection (item 9, experimental), symmetry and energy-conservation checks. Still open from item 1: the "Round N finished" title and job-queue persistence.*
+
 ## İlke
 Aktif öğrenme döngüsünü **tekrarlanabilir, izlenebilir ve ölçeklenebilir** bir hatta taşımak: tek bir belirsizlik ölçütüne güvenmek yerine aday üretimi, çeşitlilik, referans hesap doğrulaması ve model güncellemesi birlikte ele alınır. Kümeye doğrudan otomasyon yoktur; akış dosya tabanlıdır.
 
@@ -25,7 +27,7 @@ Aktif öğrenme döngüsünü **tekrarlanabilir, izlenebilir ve ölçeklenebilir
 
 ## Kabul koşulları
 - Gerçek `.castep` çıktılarıyla regresyon testleri ve uçtan uca CI testi.
-- Replay ve LoRA en az bir sistemde ölçülmeden "desteklenen" sayılmaz (şu an deneysel).
+- Replay ve LoRA en az bir sistemde ölçülmeden "desteklenen" sayılmaz (şu an deneysel). *Durum (14 Aralık 2026): LoRA bir sistemde ölçüldü (TiO₂ anataz, tek oksijen boşluğu; kuvvet hatası 0,164 → 0,063 eV/Å, 3 doğrulama yapısı); naive aynı sistemde kuvvet hatasını düşürmedi; replay ölçülmedi.*
 - En az ikinci bir sistemde (örn. perovskit) deneme.
 
 ## Kapsam dışı
