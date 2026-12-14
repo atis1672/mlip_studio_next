@@ -33,7 +33,7 @@ TXT = {
         "now": "Şu an ne yapmalıyım?", "go": "Yap", "cancel": "İptal", "ready": "Hazır.",
         "add_files": "Dosya ekle…", "add_var": "Titreştirilmiş/gerilmiş kopyalar ekle", "pool_info": "Havuz",
         "committee": "Committee modelleri (en az 2)", "run_com": "Committee'yi çalıştır",
-        "n_select": "Seçilecek yapı sayısı", "n_valid": "Doğrulama yapısı sayısı", "select": "Seçimi yap",
+        "n_select": "Seçilecek yapı sayısı", "n_valid": "Doğrulama yapısı sayısı", "select": "Seçimi yap", "method": "Seçim yöntemi", "m_committee": "Committee sapması (varsayılan)", "m_dopt": "D-optimallik (deneysel)",
         "dft": "DFT profili", "prep": "CASTEP girdilerini hazırla", "load": "CASTEP çıktılarını yükle…",
         "folder": "Klasörü aç", "tune": "İnce ayarı çalıştır", "finish": "Turu bitir", "report": "Rapor yaz",
         "col": ("Yapı", "Durum", "Belirsizlik", "Neden"), "nofiles": "Önce bir proje açın veya oluşturun.",
@@ -51,7 +51,7 @@ TXT = {
         "now": "What should I do now?", "go": "Do it", "cancel": "Cancel", "ready": "Ready.",
         "add_files": "Add files…", "add_var": "Add rattled/strained copies", "pool_info": "Pool",
         "committee": "Committee models (at least 2)", "run_com": "Run committee",
-        "n_select": "Structures to select", "n_valid": "Validation structures", "select": "Make the selection",
+        "n_select": "Structures to select", "n_valid": "Validation structures", "select": "Make the selection", "method": "Selection method", "m_committee": "Committee spread (default)", "m_dopt": "D-optimality (experimental)",
         "dft": "DFT profile", "prep": "Prepare CASTEP inputs", "load": "Load CASTEP outputs…",
         "folder": "Open folder", "tune": "Run fine-tuning", "finish": "Close round", "report": "Write report",
         "col": ("Structure", "Status", "Uncertainty", "Why"), "nofiles": "Open or create a project first.",
@@ -140,6 +140,10 @@ class App:
         self.l_nsel = ttk.Label(row); self.l_nsel.pack(side="left")
         self.nsel = tk.IntVar(value=10); ttk.Spinbox(row, from_=1, to=200, textvariable=self.nsel, width=5).pack(side="left", padx=6)
         self.b_sel = ttk.Button(row, command=self.do_select); self.b_sel.pack(side="left", padx=6)
+        row2 = ttk.Frame(f); row2.pack(fill="x", pady=(4, 0))
+        self.l_meth = ttk.Label(row2); self.l_meth.pack(side="left")
+        self.meth = ttk.Combobox(row2, state="readonly", width=30, values=("", "")); self.meth.pack(side="left", padx=6)
+        self.meth.current(0)
         wrap = ttk.Frame(f); wrap.pack(fill="both", expand=True, pady=6)
         self.tree = ttk.Treeview(wrap, show="headings", height=14, columns=("id", "st", "u", "why"))
         for c, w, st, mw in (("id", 95, False, 90), ("st", 105, False, 100), ("u", 110, False, 105), ("why", 420, True, 200)):
@@ -310,6 +314,8 @@ class App:
                      (self.b_load, "load"), (self.b_logcopy, "m_copyall"), (self.b_logclear, "m_clear"), (self.b_folder, "folder"), (self.b_tune, "tune"), (self.b_fin, "finish"), (self.b_rep, "report")):
             b.config(text=T(k))
         self.now_box.config(text=T("now"))
+        i = max(0, self.meth.current())
+        self.meth.config(values=(T("m_committee"), T("m_dopt"))); self.meth.current(i); self.l_meth.config(text=T("method"))
         self.l_com.config(text=T("committee")); self.l_nsel.config(text=T("n_select")); self.l_nval.config(text=T("n_valid"))
         for i, name in enumerate(("Pool", "Models", "Selection", "DFT", "Fine-tune", "Log")):
             self.nb.tab(i, text=[T("steps")[0], T("steps")[1], T("steps")[3], "DFT", T("steps")[5], "Log"][i])
@@ -507,7 +513,7 @@ class App:
             lo, hi = suggest_thresholds(com["uncertainty"])
         except Exception:
             messagebox.showinfo(self.T("title"), self.session.next_action()["text"]); return
-        params = SelectionParams(n_select=int(self.nsel.get()), lo=lo, hi=hi)
+        params = SelectionParams(n_select=int(self.nsel.get()), lo=lo, hi=hi, method="d_optimal" if self.meth.current() == 1 else "committee")
         self.run_bg(lambda: self.session.select(params), self._show_selection)
 
     def _show_detail(self, _event=None):

@@ -232,6 +232,10 @@ check("6 selected", len(sel["selected_ids"]) == 6 and sel["cold_start"])
 check("explanations written", (pj.round_dir(1) / "explanations_tr.txt").read_text(encoding="utf-8").count("\n") == 6)
 sel_b = S.select(SelectionParams(n_select=4))
 check("re-running selection replaces the previous one", len(sel_b["selected_ids"]) == 4 and S.counts()["selected"] == 4)
+sel_d = S.select(SelectionParams(n_select=4, method="d_optimal"))
+check("D-optimal selection through the session: 4 picks, method and gains recorded", len(sel_d["selected_ids"]) == 4 and S.counts()["selected"] == 4
+      and sel_d["params"]["method"] == "d_optimal" and all(r["gain"] is not None for r in sel_d["rows"] if r["status"] == "selected"), sel_d["params"])
+check("D-optimal explanations are written", (pj.round_dir(1) / "explanations_tr.txt").read_text(encoding="utf-8").count("D-optimallik") == 4)
 sel = S.select(SelectionParams(n_select=6))
 try:
     S.prepare_castep(DFTProfile(cut_off_energy_ev=10)); check("bad profile blocks CASTEP preparation", False)

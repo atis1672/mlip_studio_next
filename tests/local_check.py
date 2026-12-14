@@ -29,7 +29,7 @@ def run(label, cmd, timeout=900):
     return ok
 
 
-for name in ("test_workflow.py", "test_release.py", "test_active_learning.py", "test_stats.py", "test_physics.py", "test_worker_e2e.py"):
+for name in ("test_workflow.py", "test_release.py", "test_active_learning.py", "test_stats.py", "test_physics.py", "test_selection_dopt.py", "test_worker_e2e.py"):
     run(f"unit tests: {name}", [sys.executable, str(ROOT / "tests" / name)])
 run("whole demo round without a window (--selftest)", [sys.executable, str(ROOT / "launch_active_learning.py"), "--selftest"])
 run("whole demo round through the window (--guitest)", [sys.executable, str(ROOT / "launch_active_learning.py"), "--guitest"])

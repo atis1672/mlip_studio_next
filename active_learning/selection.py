@@ -33,6 +33,8 @@ class SelectionParams:
     hi: float | None = None          # eV/A; None -> suggested from the pool
     uncertainty_weight: float = 0.25  # share of the uncertainty in the score (0..1)
     include_flagged: bool = False
+    method: str = "committee"        # "committee" (default) or "d_optimal" (plan item M4, experimental)
+    d_reg: float = 1e-2              # ridge of the D-optimal design, relative to the fingerprint size (default guess)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -60,6 +62,7 @@ class Record:
     uncertainty: float
     diversity: float | None = None      # distance to the closest known structure when it was picked (None: no reference)
     rank: int | None = None             # 1-based pick order
+    gain: float | None = None           # D-optimal pick only: log-determinant gain when it was picked
     reference: str | None = None        # "labeled" | "selected" | None
     note: str = ""
 
@@ -83,8 +86,51 @@ class SelectionResult:
         return out
 
 
+METHODS = ("committee", "d_optimal")
+
+
+def d_optimal_order(fps, labeled, candidates, n_pick: int, reg: float = 1e-2) -> list:
+    """Greedy D-optimal design on structure fingerprints (plan item M4).
+
+    The known set (labelled structures, then every pick) defines M = reg*d*I + sum z z^T over standardised fingerprints z.
+    The next pick is the candidate that raises log det M most, i.e. maximises z^T M^-1 z (gain = log(1 + z^T M^-1 z));
+    M^-1 is updated after every pick (Sherman-Morrison). The result does not use the models at all, only what the
+    structures look like. Not MaxVol proper, and not computed on a model's own features. Ties go to the lower index.
+    Returns ``[(index, gain), ...]`` in pick order."""
+    fps = np.asarray(fps, dtype=float)
+    lab = np.asarray(labeled, dtype=float)
+    cand = [int(k) for k in candidates]
+    n_pick = min(int(n_pick), len(cand))
+    if n_pick <= 0 or not len(cand):
+        return []
+    lab = lab.reshape(len(lab), -1) if len(lab) else np.zeros((0, fps.shape[1]))
+    x_all = np.vstack([fps, lab]) if len(lab) else fps
+    mu, sd = x_all.mean(axis=0), x_all.std(axis=0)
+    keep = sd > 1e-12
+    if not keep.any():                       # every structure looks the same: nothing to rank
+        return [(k, 0.0) for k in cand[:n_pick]]
+    z_all = (x_all[:, keep] - mu[keep]) / sd[keep]
+    zc, zl = z_all[:len(fps)][cand], z_all[len(fps):]
+    d = zc.shape[1]
+    m = reg * d * np.eye(d) + zl.T @ zl
+    minv = np.linalg.inv(m)
+    left = list(range(len(cand)))
+    out = []
+    for _ in range(n_pick):
+        s = np.einsum("ij,jk,ik->i", zc[left], minv, zc[left])
+        j = int(np.argmax(s))              # argmax returns the first of equal values = the lower index
+        row = left[j]
+        out.append((cand[row], float(np.log1p(max(s[j], 0.0)))))
+        v = minv @ zc[row]
+        minv = minv - np.outer(v, v) / (1.0 + float(zc[row] @ v))
+        left.pop(j)
+    return out
+
+
 def select(uncertainty, fingerprints, labeled_fingerprints, params: SelectionParams,
            excluded=None) -> SelectionResult:
+    if params.method not in METHODS:
+        raise ValueError(f"unknown selection method '{params.method}'")
     u = np.asarray(uncertainty, dtype=float)
     n = len(u)
     fps = np.asarray(fingerprints, dtype=float).reshape(n, -1) if n else np.zeros((0, 0))
@@ -114,6 +160,12 @@ def select(uncertainty, fingerprints, labeled_fingerprints, params: SelectionPar
     records = [Record(index=k, status=status[k], uncertainty=float(u[k]) if np.isfinite(u[k]) else float("nan")) for k in range(n)]
 
     cand = [k for k in range(n) if status[k] == CANDIDATE]
+    if params.method == "d_optimal":
+        # the committee thresholds do not rule here, except that structures flagged as unphysical stay out
+        for rank, (k, gain) in enumerate(d_optimal_order(fps, lab, [k for k in range(n) if status[k] in (CANDIDATE, WELL_KNOWN)],
+                                                         params.n_select, params.d_reg), start=1):
+            records[k].status, records[k].rank, records[k].gain = SELECTED, rank, gain
+        cand = []
     if len(lab):
         nn_lab = pairwise_distances(fps, lab).min(axis=1)
         res.median_reference_distance = float(np.median(nn_lab))

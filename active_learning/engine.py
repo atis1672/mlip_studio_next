@@ -281,7 +281,7 @@ class ALSession:
         rows = []
         for r in res.records:
             al_id = com["ids"][r.index]
-            row = {"id": al_id, "status": r.status, "uncertainty": r.uncertainty, "diversity": r.diversity, "rank": r.rank,
+            row = {"id": al_id, "status": r.status, "uncertainty": r.uncertainty, "diversity": r.diversity, "rank": r.rank, "gain": r.gain,
                    "reference": r.reference, "worst_atom": com["worst_label"][r.index],
                    "explain_tr": explain_mod.explain(r, res, "tr", com["worst_label"][r.index], al_id),
                    "explain_en": explain_mod.explain(r, res, "en", com["worst_label"][r.index], al_id),

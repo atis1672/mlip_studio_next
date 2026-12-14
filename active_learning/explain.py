@@ -17,6 +17,13 @@ def explain(record, result, lang: str = "tr", worst_atom: str | None = None, str
     """One sentence per record. ``worst_atom`` is a label such as "O12" (symbol + 1-based index)."""
     u = record.uncertainty
     name = f"{structure_id} " if structure_id else ""
+    if record.status == SELECTED and getattr(record, "gain", None) is not None:
+        g = _num(record.gain, lang, 2)
+        if lang == "tr":
+            t = f"{name}{record.rank}. sırada seçildi (D-optimallik): bilgi kazancı {g}; committee kuvvet farkı {_num(u, lang)} eV/Å"
+            return t + (f"; en çok ayrışan atom {worst_atom}." if worst_atom else ".")
+        t = f"{name}picked as number {record.rank} (D-optimality): information gain {g}; committee force spread {_num(u, lang)} eV/Å"
+        return t + (f"; most disputed atom {worst_atom}." if worst_atom else ".")
     if record.status == SELECTED:
         if lang == "tr":
             t = f"{name}{record.rank}. sırada seçildi: committee kuvvet farkı {_num(u, lang)} eV/Å (alt eşik {_num(result.lo, lang)})"
