@@ -67,10 +67,21 @@ def utf8_env(base: dict | None = None) -> dict:
     return env
 
 
+def no_window() -> dict:
+    """Keyword arguments that keep child console programs from opening a console window on Windows.
+
+    The application starts with pythonw (no console), so every child ``python.exe`` of a model environment would
+    otherwise open and close a console window of its own while it runs. Empty on other systems.
+    """
+    if os.name == "nt":
+        return {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
+    return {}
+
+
 def run_process(cmd, log=None, cancel: threading.Event | None = None, cwd=None, env=None) -> int:
     """Run a command, stream its output to ``log`` and honour ``cancel``."""
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                            errors="replace", cwd=cwd, env=utf8_env(env))
+                            errors="replace", cwd=cwd, env=utf8_env(env), **no_window())
     try:
         for line in proc.stdout:
             if log:
@@ -145,7 +156,7 @@ class ModelBackend:
                 if getattr(sys, "frozen", False) and Path(py).resolve() == Path(sys.executable).resolve():
                     continue
                 r = subprocess.run([py, "-c", code], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                   timeout=60, env=utf8_env())
+                                   timeout=60, env=utf8_env(), **no_window())
                 for line in (r.stdout or "").splitlines():
                     if line.startswith("PKGVERSIONS "):
                         out[key] = json.loads(line[len("PKGVERSIONS "):])

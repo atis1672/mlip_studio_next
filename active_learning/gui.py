@@ -19,6 +19,7 @@ from active_learning import demo
 from active_learning.backends import Cancelled, ModelBackend
 from active_learning.engine import ALSession, SessionError
 from active_learning.mc import MCParams, mc_lines
+from active_learning.lang import save_language, shared_language
 from active_learning.finetune import DemoFineTuner, FineTuneConfig, MaceFineTuner
 from active_learning.pool import load_structures, rattle_variants, strain_variants
 from active_learning.profile import DFTProfile
@@ -85,13 +86,13 @@ SETTINGS = Path.home() / ".mlip_active_learning.json"
 
 class App:
     def __init__(self, root: tk.Tk):
-        self.root, self.lang = root, "tr"
+        self.root, self.lang = root, shared_language()
         self.session: ALSession | None = None
         self.q: queue.Queue = queue.Queue()
         self.cancel = threading.Event()
         self.busy = False
         self.demo_mode = False
-        root.title(TXT["tr"]["title"])
+        root.title(TXT[self.lang]["title"])
         root.geometry("940x760"); root.minsize(640, 520)
         self._build()
         root.report_callback_exception = self._on_callback_error
@@ -109,7 +110,7 @@ class App:
         self.btn_open = ttk.Button(top, command=self.open_project); self.btn_open.pack(side="left", padx=4)
         self.btn_demo = ttk.Button(top, command=self.demo_project); self.btn_demo.pack(side="left")
         self.btn_help = ttk.Button(top, command=self.open_help); self.btn_help.pack(side="left", padx=4)
-        self.lang_var = tk.StringVar(value="TR")
+        self.lang_var = tk.StringVar(value=self.lang.upper())
         ttk.Combobox(top, textvariable=self.lang_var, values=["TR", "EN"], width=4, state="readonly").pack(side="right")
         self.lang_var.trace_add("write", lambda *_: self._set_lang())
         self.state_lbl = ttk.Label(r, padding=(8, 0), justify="left"); self.state_lbl.pack(fill="x")
@@ -339,6 +340,7 @@ class App:
 
     def _set_lang(self):
         self.lang = self.lang_var.get().lower()
+        save_language(self.lang)
         if self.session:
             self.session.lang = self.lang
         self._refresh()

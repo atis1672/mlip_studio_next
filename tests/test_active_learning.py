@@ -217,6 +217,33 @@ check("moved files are kept, not deleted", len(list((_wd / "_old").rglob("*.pt")
 check("archived models are not found as the model", find_model_file(_wd, "r001_s1") is None)
 check("nothing to move the second time", archive_stale_outputs(_wd, "r001_s1") == [])
 
+# child programs must not open console windows (the app starts with pythonw; every model-environment python.exe showed its own window)
+from active_learning.backends import no_window as _nw
+_kw = _nw()
+check("child processes get no console window on Windows only", (_kw == {}) if os.name != "nt" else (_kw.get("creationflags", 0) & 0x08000000 == 0x08000000))
+
+# the window starts in the language the Workbench uses and writes a change back to the same setting
+import tempfile as _tf
+from active_learning.lang import save_language as _save_lang, shared_language as _shared_lang
+_old_dir, _old_env = os.environ.get("MLIP_STUDIO_SETTINGS_DIR"), os.environ.pop("MLIP_STUDIO_LANG", None)
+with _tf.TemporaryDirectory() as _sd:
+    os.environ["MLIP_STUDIO_SETTINGS_DIR"] = _sd
+    from services.i18n import i18n as _i18n
+    _i18n.set_language("en", persist=False)
+    check("window follows the shared language (en)", _shared_lang() == "en")
+    _i18n.set_language("tr", persist=False)
+    check("window follows the shared language (tr)", _shared_lang() == "tr")
+    _save_lang("en")
+    check("a change in the window is saved to the shared setting", json.loads((Path(_sd) / "settings.json").read_text(encoding="utf-8")).get("language") == "en" and _shared_lang() == "en")
+    _save_lang("EN"); _save_lang("TR")
+    check("language choice is case-insensitive and ends as tr", _shared_lang() == "tr")
+if _old_dir is None:
+    os.environ.pop("MLIP_STUDIO_SETTINGS_DIR", None)
+else:
+    os.environ["MLIP_STUDIO_SETTINGS_DIR"] = _old_dir
+if _old_env is not None:
+    os.environ["MLIP_STUDIO_LANG"] = _old_env
+
 # ---- number check and report text -------------------------------------------------------------
 check("number check passes for reformatting", check_numbers("RMSE 0,12 ve 3 tur", "RMSE 0.12 ve 3 tur")["ok"])
 chk = check_numbers("RMSE 0,12 ve 3 tur", "RMSE 0,21 ve 3 tur")
