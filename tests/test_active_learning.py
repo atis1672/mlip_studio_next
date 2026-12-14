@@ -11,7 +11,7 @@ from active_learning import demo
 from active_learning.backends import ModelBackend
 from active_learning.castep_io import _cell_mismatch_message, parse_castep, write_job, write_cell, write_param, scan_text
 from active_learning.engine import ALSession, SessionError, base_member_index, foundation_member
-from active_learning.finetune import FineTuneConfig, DemoFineTuner, MaceFineTuner, build_command, parse_help_flags
+from active_learning.finetune import FineTuneConfig, DemoFineTuner, MaceFineTuner, build_command, parse_help_flags, archive_stale_outputs, find_model_file
 from active_learning.fingerprint import fingerprint, fingerprints, species_universe
 from active_learning.labeled import load_labeled, split_roles
 from active_learning.pool import check_structure, rattle_variants, strain_variants, load_structures
@@ -202,6 +202,20 @@ check("unsupported flags are left out and reported", "--E0s=average" not in cmd2
 check("help parser", {"--lr", "--E0s"} <= parse_help_flags("  --lr LR   x\n  --E0s E0S"))
 bad_pre = MaceFineTuner(python="/nonexistent/python").preflight()
 check("preflight reports a missing MACE environment", bad_pre["ok"] is False and bad_pre["problems"])
+
+# stale checkpoints of an earlier run with the same name must not be picked up (found in the anatase trial: a naive epoch-39 file beat the LoRA run's epoch-23 file)
+_wd = Path(tempfile.mkdtemp(prefix="al_stale_"))
+(_wd / "checkpoints").mkdir()
+(_wd / "logs").mkdir()
+for _f in ("r001_s1.model", "r001_s1_compiled.model", "checkpoints/r001_s1_run-1_epoch-39.pt", "checkpoints/r001_s1_run-1.model", "logs/r001_s1_run-1.log",
+           "r001_s10.model", "checkpoints/r001_s2_run-2_epoch-38.pt", "unrelated.txt"):
+    (_wd / _f).write_text("x")
+_moved = archive_stale_outputs(_wd, "r001_s1")
+check("stale outputs of the same run name are moved", len(_moved) == 5 and not (_wd / "r001_s1.model").exists() and not (_wd / "checkpoints" / "r001_s1_run-1_epoch-39.pt").exists())
+check("other seeds, longer names and unrelated files stay", (_wd / "r001_s10.model").exists() and (_wd / "checkpoints" / "r001_s2_run-2_epoch-38.pt").exists() and (_wd / "unrelated.txt").exists())
+check("moved files are kept, not deleted", len(list((_wd / "_old").rglob("*.pt"))) == 1 and len(list((_wd / "_old").rglob("*"))) >= 6)
+check("archived models are not found as the model", find_model_file(_wd, "r001_s1") is None)
+check("nothing to move the second time", archive_stale_outputs(_wd, "r001_s1") == [])
 
 # ---- number check and report text -------------------------------------------------------------
 check("number check passes for reformatting", check_numbers("RMSE 0,12 ve 3 tur", "RMSE 0.12 ve 3 tur")["ok"])

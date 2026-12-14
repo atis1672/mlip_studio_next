@@ -8,7 +8,9 @@ form the next committee.
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
+import time
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
@@ -99,12 +101,44 @@ def build_command(cfg: FineTuneConfig, python: str, name: str, train_file, valid
     return cmd, notes
 
 
+ARCHIVE_DIR = "_old"
+
+
+def archive_stale_outputs(workdir, name: str) -> list:
+    """Move files left by an earlier run with the same name out of the way (nothing is deleted).
+
+    MACE loads the checkpoint with the highest epoch number that matches the run name, so a stale
+    checkpoint from an earlier method (for example a naive run) can win over the new run's own
+    best checkpoint and silently replace its model. Returns the moved files, relative to ``workdir``.
+    """
+    w = Path(workdir)
+    pat = re.compile("^" + re.escape(name) + r"[._].*$")
+    moved, dest = [], None
+    for sub in ("", "checkpoints", "logs", "results"):
+        d = w / sub if sub else w
+        if not d.is_dir():
+            continue
+        for f in sorted(d.iterdir()):
+            if f.is_file() and pat.match(f.name):
+                if dest is None:
+                    dest = w / ARCHIVE_DIR / time.strftime("%Y%m%d_%H%M%S")
+                    n = 1
+                    while dest.exists():
+                        n += 1
+                        dest = w / ARCHIVE_DIR / f"{time.strftime('%Y%m%d_%H%M%S')}_{n}"
+                target = dest / sub / f.name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(f), str(target))
+                moved.append(str(Path(sub) / f.name) if sub else f.name)
+    return moved
+
+
 def find_model_file(workdir, name: str) -> Path | None:
     w = Path(workdir)
     for cand in (w / f"{name}.model", w / "checkpoints" / f"{name}.model"):
         if cand.exists():
             return cand
-    found = sorted(w.glob(f"**/{name}*.model"), key=lambda p: p.stat().st_mtime, reverse=True)
+    found = sorted((p for p in w.glob(f"**/{name}*.model") if ARCHIVE_DIR not in p.relative_to(w).parts and re.match("^" + re.escape(name) + "[._]", p.name)), key=lambda p: p.stat().st_mtime, reverse=True)
     found = [p for p in found if "compiled" not in p.name and "stagetwo" not in p.name] or found
     return found[0] if found else None
 
@@ -165,6 +199,11 @@ class MaceFineTuner:
             name = f"r{round_no:03d}_s{seed}"
             cmd, n = build_command(cfg, py, name, train_file, valid_file, seed, atomic_numbers, pre["flags"], has_stress)
             notes += n
+            moved = archive_stale_outputs(workdir, name)
+            if moved:
+                notes.append(f"{len(moved)} file(s) from an earlier run of {name} were moved to {ARCHIVE_DIR}/ so MACE cannot pick up a stale checkpoint")
+                if log:
+                    log(f"[INFO] {len(moved)} old file(s) of {name} moved to {ARCHIVE_DIR}/")
             if log:
                 log(f"[INFO] fine-tuning seed {seed}")
             rc = run_process(cmd, log=log, cancel=cancel, cwd=str(workdir))
