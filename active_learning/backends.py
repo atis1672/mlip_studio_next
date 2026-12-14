@@ -101,6 +101,8 @@ def run_worker_inprocess(spec_path, out, log=None) -> int:
             mod.task_predict(spec, str(out))
         elif task == "stability":
             mod.task_stability(spec, str(out))
+        elif task == "conservation":
+            mod.task_conservation(spec, str(out))
         else:
             raise ValueError(f"unknown task {task}")
         return 0
@@ -218,6 +220,16 @@ class ModelBackend:
     def stability(self, member: dict, frames: list, steps: int = 200, temperature_k: float = 300.0, log=None, cancel=None) -> list:
         out = self._run_group(_env_key_for(member), [member], frames, "stability", log, cancel,
                               extra={"steps": steps, "temperature_k": temperature_k})
+        try:
+            return json.loads(Path(out).read_text(encoding="utf-8"))["results"]
+        finally:
+            self._discard(out)
+
+    def conservation(self, member: dict, frames: list, steps: int = 200, dt_fs: float = 0.5, temperature_k: float = 300.0,
+                     log=None, cancel=None) -> list:
+        """Short NVE runs with one model; one result per structure (see ``task_conservation`` in al_worker.py)."""
+        out = self._run_group(_env_key_for(member), [member], frames, "conservation", log, cancel,
+                              extra={"steps": steps, "dt_fs": dt_fs, "temperature_k": temperature_k})
         try:
             return json.loads(Path(out).read_text(encoding="utf-8"))["results"]
         finally:

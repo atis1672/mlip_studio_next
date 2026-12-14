@@ -275,6 +275,17 @@ _broken = {"n_structures": 3, "members": [{"label": "X", "rows": [{"kind": "rota
 check("a broken symmetry is named and the model is not trusted", "BOZUK" in symmetry_lines(_broken, True)[0] and "güvenmeyin" in symmetry_lines(_broken, True)[0])
 check("symmetry result is in the manifest", S.read_manifest() is not None and (S.read_manifest()["finetune"] or {}).get("symmetry") is not None)
 check("no symmetry lines when nothing was run", symmetry_lines(None, True) == [])
+from active_learning.report import conservation_lines
+_cons = ft.get("conservation")
+check("energy conservation ran on the first tuned model", _cons and _cons["n_structures"] >= 1 and len(_cons["rows"]) == _cons["n_structures"], _cons)
+check("the demo model conserves energy", all(r["ok"] and abs(r["drift_ev_atom_ps"]) <= _cons["limit_ev_atom_ps"] for r in _cons["rows"]), _cons)
+check("conservation lines say OK", len(conservation_lines(_cons, True)) == 1 and "OK" in conservation_lines(_cons, True)[0] and "OK" in conservation_lines(_cons, False)[0])
+_cbad = {"n_structures": 3, "label": "X", "steps": 200, "dt_fs": 0.5, "limit_ev_atom_ps": 1e-3,
+         "rows": [{"index": 1, "ok": False, "drift_ev_atom_ps": 0.2, "fluct_ev_atom": 0.1, "steps": 200, "dt_fs": 0.5}]}
+check("a drifting model is named and not trusted", "KAYIYOR" in conservation_lines(_cbad, True)[0] and "güvenmeyin" in conservation_lines(_cbad, True)[0] and "DRIFTS" in conservation_lines(_cbad, False)[0])
+check("conservation result is in the manifest", (S.read_manifest()["finetune"] or {}).get("conservation") is not None)
+check("no conservation lines when nothing was run", conservation_lines(None, True) == [])
+check("an error is reported, not hidden", "çalışmadı" in conservation_lines({"error": "boom", "rows": []}, True)[0])
 _sl = statistics_lines(m, True)
 check("statistics lines are written from the metrics", any(f"{m['paired']['diff']:.3f}" in x for x in _sl) and any("aralık" in x for x in _sl), _sl)
 check("statistics lines exist in English too", any("interval" in x for x in statistics_lines(m, False)))

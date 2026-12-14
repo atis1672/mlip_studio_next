@@ -198,6 +198,33 @@ def symmetry_lines(sym: dict | None, tr: bool) -> list:
     return out
 
 
+def conservation_lines(cons: dict | None, tr: bool) -> list:
+    """Result of the short NVE run (energy conservation), copied from ``cons`` (see physics.judge_conservation)."""
+    if not cons:
+        return []
+    if cons.get("error"):
+        return [("Enerji korunumu sınaması çalışmadı: " if tr else "Energy conservation check did not run: ") + str(cons["error"])]
+    rows = cons.get("rows", [])
+    if not rows:
+        return []
+    lab = cons.get("label", "-")
+    out = []
+    bad = [r for r in rows if not r["ok"]]
+    if not bad:
+        worst = max(abs(r["drift_ev_atom_ps"]) for r in rows)
+        out.append((f"Enerji korunumu (kısa NVE, {cons['steps']} adım, {cons['dt_fs']} fs), {lab}: OK ({cons['n_structures']} yapı; en büyük kayma {worst:.1e} eV/atom/ps)" if tr else
+                    f"Energy conservation (short NVE, {cons['steps']} steps, {cons['dt_fs']} fs), {lab}: OK ({cons['n_structures']} structures; largest drift {worst:.1e} eV/atom/ps)"))
+    else:
+        for r in bad:
+            k = r.get("index", -1) + 1
+            if r.get("error"):
+                out.append((f"Enerji korunumu, {lab}, yapı {k}: yapılamadı - {r['error']}" if tr else f"Energy conservation, {lab}, structure {k}: not done - {r['error']}"))
+            else:
+                out.append((f"Enerji korunumu, {lab}, yapı {k}: toplam enerji KAYIYOR ({r['drift_ev_atom_ps']:.1e} eV/atom/ps, sınır {cons.get('limit_ev_atom_ps', 0):.0e}); MD sonuçlarına güvenmeyin" if tr else
+                            f"Energy conservation, {lab}, structure {k}: total energy DRIFTS ({r['drift_ev_atom_ps']:.1e} eV/atom/ps, limit {cons.get('limit_ev_atom_ps', 0):.0e}); do not trust MD results"))
+    return out
+
+
 def tune_summary_lines(m: dict, tr: bool) -> list:
     """Before/after lines for the fine-tune result. The first block compares the SAME model (the foundation model alone, then its
     fine-tuned versions); the committee mean is shown separately because the committee also holds other model families."""

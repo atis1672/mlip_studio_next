@@ -161,7 +161,7 @@ def build(project, n: int, env_versions: dict | None = None, warnings: list | No
         "finetune": {
             "config": ft.get("config"), "n_train": ft.get("n_train"), "n_valid": ft.get("n_valid"),
             "training_files": _entries(root, sorted((rd / "training").glob("*.extxyz"))) if (rd / "training").exists() else [],
-            "models": models, "metrics": ft.get("metrics"), "symmetry": ft.get("symmetry"), "notes": ft.get("notes", []),
+            "models": models, "metrics": ft.get("metrics"), "symmetry": ft.get("symmetry"), "conservation": ft.get("conservation"), "notes": ft.get("notes", []),
         } if ft else None,
         "warnings": list(warnings or []) + license_warnings(committee),
     }

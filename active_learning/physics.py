@@ -18,6 +18,7 @@ from ase import Atoms
 KINDS = ("translation", "rotation", "permutation")
 TOL_ENERGY_PER_ATOM = 1e-3     # eV/atom (default guess)
 TOL_FORCE = 1e-2               # eV/A (default guess)
+TOL_DRIFT = 1e-3               # eV/atom/ps drift of the total energy in a short NVE run (default guess)
 
 
 def _plain(a: Atoms) -> Atoms:
@@ -79,3 +80,18 @@ def evaluate(energies, forces, layout, tol_energy: float = TOL_ENERGY_PER_ATOM, 
         w["n"] += 1
     return [{"kind": k, "n": w["n"], "max_dE_per_atom": w["dE"], "max_dF": w["dF"],
              "ok": bool(w["dE"] <= tol_energy and w["dF"] <= tol_force)} for k, w in worst.items() if w["n"]]
+
+
+def judge_conservation(results, tol_drift: float = TOL_DRIFT) -> list:
+    """Energy conservation (plan item M3): the worker ran a short NVE run per structure and returns, for each, the slope of
+    the total energy per atom (eV/atom/ps) and its scatter. A force field that is not the gradient of its energy drifts.
+    The limit is a default guess to be tuned on real models; the scatter is reported but not judged."""
+    rows = []
+    for r in results:
+        if r.get("error"):
+            rows.append({"index": r.get("index", -1), "ok": False, "error": str(r["error"])})
+            continue
+        d, s = float(r["drift_ev_atom_ps"]), float(r["fluct_ev_atom"])
+        rows.append({"index": r["index"], "drift_ev_atom_ps": d, "fluct_ev_atom": s, "steps": int(r["steps"]),
+                     "dt_fs": float(r["dt_fs"]), "ok": bool(np.isfinite(d) and abs(d) <= tol_drift)})
+    return rows

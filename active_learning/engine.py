@@ -523,6 +523,18 @@ class ALSession:
                 out.append({"label": pred.labels[m], "rows": [], "error": str(exc)})
         return {"n_structures": len(use), "seed": seed, "members": out}
 
+    def energy_conservation(self, member: dict, frames, n: int = 3, steps: int = 200, dt_fs: float = 0.5,
+                            temperature_k: float = 300.0, log=None, cancel=None) -> dict:
+        """Drift of the total energy in a short NVE run (plan item M3), with one model on the first ``n`` structures."""
+        from .physics import TOL_DRIFT, judge_conservation
+        use = list(frames[:n])
+        label = member.get("label", "member")
+        if not use:
+            return {"n_structures": 0, "label": label, "rows": []}
+        res = self.backend.conservation(member, use, steps=steps, dt_fs=dt_fs, temperature_k=temperature_k, log=log, cancel=cancel)
+        return {"n_structures": len(use), "label": label, "steps": steps, "dt_fs": dt_fs, "temperature_k": temperature_k,
+                "limit_ev_atom_ps": TOL_DRIFT, "rows": judge_conservation(res)}
+
     @staticmethod
     def _validation_statistics(before: dict, after: dict) -> dict:
         """Bootstrap intervals, the paired before/after change and the conformal factor (plan items M1 and M2).
@@ -590,6 +602,12 @@ class ALSession:
                 symmetry = self.symmetry_check(out.members, valid, log=log, cancel=cancel)
             except Exception as exc:  # the check must never block the round
                 symmetry = {"n_structures": 0, "members": [], "error": f"symmetry check could not run: {exc}"}
+        conservation = None
+        if run_stability and valid:
+            try:
+                conservation = self.energy_conservation(out.members[0], valid, log=log, cancel=cancel)
+            except Exception as exc:  # the check must never block the round
+                conservation = {"n_structures": 0, "rows": [], "error": f"energy conservation check could not run: {exc}"}
         self.set_committee(out.members, origin="finetuned")
         metrics = None
         if after and (before or base_alone):
@@ -619,7 +637,7 @@ class ALSession:
             })
         self._note_env_versions(rec, out.members)
         rec["finetune"] = {"config": out.config, "notes": out.notes, "models": out.models, "metrics": metrics, "stability": stability, "symmetry": symmetry,
-                           "n_train": files["n_train"], "n_valid": files["n_valid"]}
+                           "conservation": conservation, "n_train": files["n_train"], "n_valid": files["n_valid"]}
         rec["stage"] = "finetuned"
         rec["done"] = bool(after and after["force_rmse"] <= target_force_rmse)
         self.project.save()

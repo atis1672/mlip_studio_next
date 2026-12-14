@@ -6,6 +6,7 @@ It needs only ASE and NumPy plus the model package; it imports nothing from this
 Tasks:
   predict    energies, forces and (where offered) stress of every member on every structure
   stability  short Langevin MD with the first member; reports whether the run stayed sane
+  conservation  short NVE MD with the first member; reports the drift of the total energy
 """
 import importlib.util
 import json
@@ -126,6 +127,42 @@ def task_stability(spec, out_path):
     log("[DONE] stability")
 
 
+def task_conservation(spec, out_path):
+    from ase import units
+    from ase.md.velocitydistribution import MaxwellBoltzmannDistribution
+    from ase.md.verlet import VelocityVerlet
+
+    frames = read(spec["structures"], index=":", format="extxyz")
+    member = spec["members"][0]
+    calc = build_member_calculator(member, spec)
+    steps = int(spec.get("steps", 200))
+    dt_fs = float(spec.get("dt_fs", 0.5))
+    temp = float(spec.get("temperature_k", 300.0))
+    results = []
+    for k, atoms in enumerate(frames):
+        a = atoms.copy()
+        a.calc = calc
+        try:
+            MaxwellBoltzmannDistribution(a, temperature_K=temp, rng=np.random.default_rng(1))
+            dyn = VelocityVerlet(a, dt_fs * units.fs)
+            n = len(a)
+            etot = [(a.get_potential_energy() + a.get_kinetic_energy()) / n]
+            dyn.attach(lambda: etot.append((a.get_potential_energy() + a.get_kinetic_energy()) / n), interval=1)
+            dyn.run(steps)
+            t_ps = np.arange(len(etot)) * dt_fs / 1000.0
+            e = np.asarray(etot, dtype=float)
+            if not np.all(np.isfinite(e)):
+                raise ValueError("the total energy became NaN")
+            slope = float(np.polyfit(t_ps, e, 1)[0])
+            resid = e - np.polyval(np.polyfit(t_ps, e, 1), t_ps)
+            results.append({"index": k, "steps": steps, "dt_fs": dt_fs, "drift_ev_atom_ps": slope, "fluct_ev_atom": float(np.std(resid))})
+        except Exception as exc:
+            results.append({"index": k, "error": f"MD failed: {exc}"})
+        log(f"[PROGRESS] conservation {k + 1}/{len(frames)}")
+    Path(out_path).write_text(json.dumps({"results": results}), encoding="utf-8")
+    log("[DONE] conservation")
+
+
 if __name__ == "__main__":
     try:
         spec = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
@@ -134,6 +171,8 @@ if __name__ == "__main__":
             task_predict(spec, sys.argv[2])
         elif task == "stability":
             task_stability(spec, sys.argv[2])
+        elif task == "conservation":
+            task_conservation(spec, sys.argv[2])
         else:
             raise ValueError(f"unknown task {task}")
     except SystemExit:

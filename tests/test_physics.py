@@ -67,6 +67,15 @@ except ValueError:
     check("a missing answer is an error", True)
 check("tighter limits can fail a model that is only slightly off", not all(r["ok"] for r in evaluate(e2, f2, layout, tol_energy=1e-9)))
 
+from active_learning.physics import judge_conservation, TOL_DRIFT
+_good = [{"index": 0, "steps": 200, "dt_fs": 0.5, "drift_ev_atom_ps": 1e-5, "fluct_ev_atom": 1e-4}]
+_bad = [{"index": 0, "steps": 200, "dt_fs": 0.5, "drift_ev_atom_ps": -0.5, "fluct_ev_atom": 0.3}]
+check("a conserved total energy passes", judge_conservation(_good)[0]["ok"])
+check("a drifting total energy fails, in either direction", not judge_conservation(_bad)[0]["ok"] and not judge_conservation([{**_bad[0], "drift_ev_atom_ps": 0.5}])[0]["ok"])
+check("a NaN drift fails", not judge_conservation([{**_good[0], "drift_ev_atom_ps": float("nan")}])[0]["ok"])
+check("an error in the run is carried as a failure", judge_conservation([{"index": 2, "error": "MD failed"}])[0] == {"index": 2, "ok": False, "error": "MD failed"})
+check("the limit can be tightened", not judge_conservation(_good, tol_drift=1e-9)[0]["ok"] and TOL_DRIFT > 0)
+
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")
 if failed:
