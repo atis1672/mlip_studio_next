@@ -540,6 +540,10 @@ class ALSession:
         Returns the result of ``mc.run_mc`` plus ``added``, ``rejected`` and ``duplicates`` from adding them to the pool.
         The run is also recorded in ``project.json`` under ``mc_runs`` (settings and summary, no snapshots)."""
         from .mc import run_mc
+        rec = self.project.current()
+        if rec is not None and rec["stage"] not in ("new", "closed"):
+            raise SessionError("Monte Carlo can only add candidates before a round starts (the committee has not run yet)"
+                               if self.lang != "tr" else "Monte Carlo yalnızca bir tur başlamadan önce (committee çalışmadan) aday ekleyebilir")
         pool = self.pool()
         use = [a for a in pool if ids is None or a.info["al_id"] in set(ids)]
         if not use:

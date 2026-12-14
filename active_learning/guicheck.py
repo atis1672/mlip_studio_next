@@ -55,6 +55,12 @@ def run_gui_check(log=print, narrow_width: int = 640, step_timeout: float = 180.
         if len(app.session.pool()) != 24:
             raise GuiCheckError(f"the demo project has {len(app.session.pool())} structures, expected 24")
         expect("run_committee", "demo project")
+        n_pool = len(app.session.pool())
+        for key, val in (("n", "1"), ("t", "100"), ("eq", "20"), ("prod", "60"), ("thin", "10"), ("step", "0.05")):
+            app.mc_vars[key].set(val)
+        app.run_mc(); wait("monte carlo"); expect("run_committee", "monte carlo")
+        if len(app.session.pool()) <= n_pool or not app.mc_res.cget("text").strip():
+            raise GuiCheckError("the Monte Carlo tab added no candidates or showed no result")
         app.run_committee(); wait("committee"); expect("select", "committee")
         app.nsel.set(5); app.do_select(); wait("selection"); expect("prepare", "selection")
         if not app.tree.get_children():

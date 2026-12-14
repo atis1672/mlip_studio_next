@@ -18,6 +18,7 @@ from tkinter import filedialog, messagebox, ttk
 from active_learning import demo
 from active_learning.backends import Cancelled, ModelBackend
 from active_learning.engine import ALSession, SessionError
+from active_learning.mc import MCParams, mc_lines
 from active_learning.finetune import DemoFineTuner, FineTuneConfig, MaceFineTuner
 from active_learning.pool import load_structures, rattle_variants, strain_variants
 from active_learning.profile import DFTProfile
@@ -42,6 +43,12 @@ TXT = {
         "imp_none": "Hiçbir dosya yüklenmedi, bu yüzden DFT adımında kalındı. Nedenler yukarıdaki REJECTED satırlarında; yanlış tur klasöründen ya da başka bir yapının .castep dosyasını seçmiş olabilirsiniz.",
         "state": "Tur {n} · havuz {p} · seçili {s} · etiketli {l}",
         "welcome": "Hoş geldiniz.\n\n1. İlk kez mi kullanıyorsunuz? Üstteki \"Örnekle dene\" düğmesine basın. CASTEP gerekmez; tüm döngüyü birkaç dakikada gösterir.\n2. Kendi çalışmanız için \"Yeni proje\": bir klasör seçin, sonra Havuz sekmesinden yapı dosyalarınızı (CIF, xyz, MD kareleri) ekleyin.\n3. Önceki çalışmanıza devam etmek için \"Proje aç\" ve proje klasörünü seçin.\n\nHer adımda \"Şu an ne yapmalıyım?\" kutusu bir sonraki işi söyler; \"Yap\" düğmesi onu çalıştırır.",
+        "mc_tab": "Monte Carlo", "mc_info": "Seçilen modelle yapıların atomlarını rastgele oynatır (Metropolis kuralı) ve ortaya çıkan yapıları havuza aday olarak ekler. Hangilerinin DFT'ye gideceğine Seçim adımı karar verir. Committee'den ÖNCE çalıştırın. Zincir modele güvenir: model yanlışsa yanlış bölgeleri tarar.",
+        "mc_nstart": "Başlangıç yapısı sayısı (havuzun ilk N yapısı)", "mc_model": "Model", "mc_temp": "Sıcaklık (K)", "mc_eq": "Denge adımı (atılır)", "mc_prod": "Üretim adımı",
+        "mc_thin": "Her kaç adımda bir kare alınsın", "mc_step": "Başlangıç adım genişliği (Å)", "mc_run": "Monte Carlo'yu çalıştır",
+        "mc_cost": "Enerji hesabı sayısı: başlangıç yapısı × (denge + üretim). Gerçek modelde dakikalar sürebilir; önce küçük sayılarla deneyin.",
+        "mc_stage": "Monte Carlo yalnızca bir tur başlamadan önce (Committee çalışmadan) kullanılabilir. Turu bitirip yeni tura geçince tekrar açılır.",
+        "mc_bad": "Ayarlardan biri geçersiz: sayıları ve sınırları (sıcaklık > 0, üretim adımı ≥ seyreltme) kontrol edin.", "mc_added": "Monte Carlo: {a} aday havuza eklendi, {d} kopya, {r} reddedildi.",
         "m_copy": "Kopyala", "m_all": "Tümünü seç", "m_copyall": "Tümünü kopyala", "m_clear": "Temizle", "m_save": "Dosyaya kaydet…",
         "copied": "Panoya kopyalandı.", "m_row": "Satırı kopyala", "m_rows": "Tüm tabloyu kopyala", "help": "Yardım", "help_missing": "Kılavuz dosyası (ACTIVE_LEARNING.md) bulunamadı. Çevrimiçi: ",
     },
@@ -60,6 +67,12 @@ TXT = {
         "imp_none": "No file was loaded, so the DFT step stays open. The reasons are in the REJECTED lines above; you may have picked a .castep file from another round or another structure.",
         "state": "Round {n} · pool {p} · selected {s} · labelled {l}",
         "welcome": "Welcome.\n\n1. First time? Press \"Try the example\" above. No CASTEP needed; it shows the whole loop in a few minutes.\n2. For your own work press \"New project\": choose a folder, then add your structure files (CIF, xyz, MD frames) on the Pool tab.\n3. To continue earlier work press \"Open project\" and choose the project folder.\n\nAt every step the \"What should I do now?\" box names the next job and \"Do it\" runs it.",
+        "mc_tab": "Monte Carlo", "mc_info": "Moves the atoms of the chosen structures at random with the selected model (Metropolis rule) and adds the resulting structures to the pool as candidates. The Selection step decides which go to DFT. Run it BEFORE the committee. The chain trusts the model: where it is wrong, the chain visits wrong regions.",
+        "mc_nstart": "Start structures (first N of the pool)", "mc_model": "Model", "mc_temp": "Temperature (K)", "mc_eq": "Equilibration steps (discarded)", "mc_prod": "Production steps",
+        "mc_thin": "Keep one snapshot every N steps", "mc_step": "Starting step width (A)", "mc_run": "Run Monte Carlo",
+        "mc_cost": "Energy evaluations: start structures × (equilibration + production). With a real model this can take minutes; try small numbers first.",
+        "mc_stage": "Monte Carlo can only be used before a round starts (before the committee has run). It opens again when you close the round and start the next one.",
+        "mc_bad": "One of the settings is not valid: check the numbers and limits (temperature > 0, production steps ≥ thinning).", "mc_added": "Monte Carlo: {a} candidates added to the pool, {d} duplicates, {r} rejected.",
         "m_copy": "Copy", "m_all": "Select all", "m_copyall": "Copy all", "m_clear": "Clear", "m_save": "Save to file…",
         "copied": "Copied to clipboard.", "m_row": "Copy row", "m_rows": "Copy whole table", "help": "Help", "help_missing": "The guide file (ACTIVE_LEARNING.md) was not found. Online: ",
     },
@@ -116,6 +129,9 @@ class App:
             self.nb.add(t, text="")
         self._tab_pool(self.tabs[0]); self._tab_models(self.tabs[1]); self._tab_select(self.tabs[2])
         self._tab_dft(self.tabs[3]); self._tab_tune(self.tabs[4]); self._tab_log(self.tabs[5])
+        self.mc_tab = ttk.Frame(self.nb, padding=8)          # shown after "Models"; the other tabs keep their list positions
+        self.nb.insert(2, self.mc_tab, text="")
+        self._tab_mc(self.mc_tab)
         self.prog = ttk.Progressbar(r, mode="indeterminate"); self.prog.pack(fill="x", padx=8, pady=(0, 6))
 
     def _tab_pool(self, f):
@@ -134,6 +150,27 @@ class App:
             v.trace_add("write", lambda *_a: self._save_committee_choice())
             ttk.Checkbutton(f, text=name, variable=v).pack(anchor="w")
         self.b_runcom = ttk.Button(f, command=self.run_committee); self.b_runcom.pack(anchor="w", pady=8)
+
+    def _tab_mc(self, f):
+        self.mc_info = ttk.Label(f, justify="left"); self.mc_info.pack(anchor="w", pady=(0, 6))
+        self._autowrap(self.mc_info, f)
+        grid = ttk.Frame(f); grid.pack(fill="x")
+        grid.columnconfigure(0, weight=1)
+        self.mc_vars, self.mc_lbls = {}, {}
+        for r, (key, lab, dflt) in enumerate((("n", "mc_nstart", "1"), ("t", "mc_temp", "300"), ("eq", "mc_eq", "500"), ("prod", "mc_prod", "2000"),
+                                              ("thin", "mc_thin", "20"), ("step", "mc_step", "0.05"))):
+            self.mc_lbls[key] = ttk.Label(grid, wraplength=420, justify="left"); self.mc_lbls[key].grid(row=r, column=0, sticky="w", pady=2)
+            self.mc_vars[key] = tk.StringVar(value=dflt)
+            ttk.Entry(grid, textvariable=self.mc_vars[key], width=9).grid(row=r, column=1, sticky="e", padx=6, pady=2)
+        row = ttk.Frame(f); row.pack(fill="x", pady=4)
+        self.mc_lbl_model = ttk.Label(row); self.mc_lbl_model.pack(side="left")
+        self.mc_model = ttk.Combobox(row, state="readonly", width=22, values=[n for n, _m in PRESETS]); self.mc_model.pack(side="left", padx=6)
+        self.mc_model.current(0)
+        self.b_mc = ttk.Button(f, command=self.run_mc); self.b_mc.pack(anchor="w", pady=6)
+        self.mc_cost = ttk.Label(f, justify="left"); self.mc_cost.pack(anchor="w")
+        self._autowrap(self.mc_cost, f)
+        self.mc_res = ttk.Label(f, justify="left"); self.mc_res.pack(anchor="w", pady=8)
+        self._autowrap(self.mc_res, f)
 
     def _tab_select(self, f):
         row = ttk.Frame(f); row.pack(fill="x")
@@ -311,14 +348,18 @@ class App:
         self.root.title(T("title"))
         for b, k in ((self.btn_new, "new"), (self.btn_open, "open"), (self.btn_demo, "demo"), (self.btn_help, "help"), (self.go_btn, "go"), (self.cancel_btn, "cancel"),
                      (self.b_add, "add_files"), (self.b_var, "add_var"), (self.b_runcom, "run_com"), (self.b_sel, "select"), (self.b_prep, "prep"),
+                     (self.b_mc, "mc_run"), (self.mc_lbl_model, "mc_model"), (self.mc_info, "mc_info"), (self.mc_cost, "mc_cost"),
                      (self.b_load, "load"), (self.b_logcopy, "m_copyall"), (self.b_logclear, "m_clear"), (self.b_folder, "folder"), (self.b_tune, "tune"), (self.b_fin, "finish"), (self.b_rep, "report")):
             b.config(text=T(k))
         self.now_box.config(text=T("now"))
         i = max(0, self.meth.current())
         self.meth.config(values=(T("m_committee"), T("m_dopt"))); self.meth.current(i); self.l_meth.config(text=T("method"))
         self.l_com.config(text=T("committee")); self.l_nsel.config(text=T("n_select")); self.l_nval.config(text=T("n_valid"))
-        for i, name in enumerate(("Pool", "Models", "Selection", "DFT", "Fine-tune", "Log")):
-            self.nb.tab(i, text=[T("steps")[0], T("steps")[1], T("steps")[3], "DFT", T("steps")[5], "Log"][i])
+        for tab, text in zip(self.tabs, (T("steps")[0], T("steps")[1], T("steps")[3], "DFT", T("steps")[5], "Log")):
+            self.nb.tab(tab, text=text)
+        self.nb.tab(self.mc_tab, text=T("mc_tab"))
+        for key, lab in (("n", "mc_nstart"), ("t", "mc_temp"), ("eq", "mc_eq"), ("prod", "mc_prod"), ("thin", "mc_thin"), ("step", "mc_step")):
+            self.mc_lbls[key].config(text=T(lab))
         for l, s in zip(self.step_lbls, T("steps")):
             l.config(text=s)
         for c, name in zip(("id", "st", "u", "why"), T("col")):
@@ -479,6 +520,37 @@ class App:
                 out += rattle_variants(a, 3, seed=1) + strain_variants(a, 2, seed=2)
             return self.session.add_structures(out)
         self.run_bg(work, lambda r: self.logf(self.T("added").format(a=len(r["added"]), d=r["duplicates"], r=len(r["rejected"]))))
+
+    def run_mc(self):
+        if not self._need():
+            return
+        if self.session.next_action()["key"] not in ("add_pool", "set_committee", "run_committee"):
+            messagebox.showinfo(self.T("title"), self.T("mc_stage")); return
+        try:
+            v = self.mc_vars
+            params = MCParams(temperature_k=float(v["t"].get().replace(",", ".")), n_equil=int(v["eq"].get()), n_prod=int(v["prod"].get()),
+                              thin=int(v["thin"].get()), step=float(v["step"].get().replace(",", ".")))
+            params.validate()
+            n_start = max(1, int(v["n"].get()))
+        except ValueError:
+            messagebox.showinfo(self.T("title"), self.T("mc_bad")); return
+        pool = self.session.pool()
+        if not pool:
+            messagebox.showinfo(self.T("title"), self.session.next_action()["text"]); return
+        if self.demo_mode and self.session.committee_members():
+            member = self.session.committee_members()[0]
+        else:
+            member = PRESETS[max(0, self.mc_model.current())][1]
+        ids = [a.info["al_id"] for a in pool[:n_start]]
+        self.run_bg(lambda: self.session.monte_carlo(member, ids=ids, params=params, log=self.logf, cancel=self.cancel), self._show_mc)
+
+    def _show_mc(self, res):
+        lines = mc_lines(res, self.lang == "tr")
+        self.mc_res.config(text="\n".join(lines))
+        for ln in lines:
+            self.logf(ln)
+        self.logf(self.T("mc_added").format(a=len(res["added"]), d=res["duplicates"], r=len(res["rejected"])))
+        self._refresh()
 
     def _save_committee_choice(self):
         """Keep the ticked models as the committee as soon as they are ticked (only before the committee has run)."""

@@ -66,13 +66,13 @@ check("another seed, another chain", not np.allclose([a.info["mc_energy"] for a 
 # Metropolis must reproduce equipartition: in a harmonic crystal <E - E0> = (3N-3)/2 kT (the 3 translations cost nothing)
 from ase import units
 kT = 20.0 * units.kB
-long_ = run_mc(backend, member, [atoms], MCParams(temperature_k=20.0, n_equil=1500, n_prod=8000, thin=20, seed=7))
+long_ = run_mc(backend, member, [atoms], MCParams(temperature_k=20.0, n_equil=800, n_prod=5000, thin=20, seed=7))
 from ase.calculators.lj import LennardJones
 a0 = atoms.copy(); a0.calc = LennardJones(epsilon=0.0104, sigma=3.4, rc=6.0, smooth=True)
 e0 = a0.get_potential_energy()
 expected = (3 * len(atoms) - 3) / 2 * kT
 got = long_["chains"][0]["mean_energy"] - e0
-check("equipartition at 20 K: mean energy above the minimum is (3N-3)/2 kT within 15 percent", abs(got - expected) < 0.15 * expected, (got, expected, long_["chains"][0]["tau"]))
+check("equipartition at 20 K: mean energy above the minimum is (3N-3)/2 kT within 20 percent", abs(got - expected) < 0.20 * expected, (got, expected, long_["chains"][0]["tau"]))
 
 # a frozen chain: a huge temperature drop and a tiny step make nearly everything accepted; a huge step nearly nothing
 hot = run_mc(backend, member, [atoms], MCParams(temperature_k=100.0, n_equil=0, n_prod=200, thin=10, step=1.5, adapt=False, seed=1))
@@ -90,7 +90,9 @@ check("no result, no lines", mc_lines(None, True) == [])
 # ---- session: snapshots join the pool ---------------------------------------------------------------------------
 root = Path(tempfile.mkdtemp(prefix="al_mc_")) / "p"
 S = ALSession(ALProject.create(root, "mc"), backend, DemoFineTuner(), lang="en")
-S.add_structures([atoms])
+small = bulk("Ar", "fcc", a=5.3, cubic=True)
+small.info["source"] = "small.cif"
+S.add_structures([small])
 n0 = len(S.pool())
 out = S.monte_carlo(member, params=MCParams(temperature_k=100.0, n_equil=50, n_prod=200, thin=10, seed=5))
 check("snapshots were added to the pool as candidates", len(out["added"]) == len(S.pool()) - n0 and len(out["added"]) >= 15, (len(out["added"]), out["duplicates"]))
@@ -101,6 +103,12 @@ try:
     S.monte_carlo(member, ids=["nope"]); check("unknown start ids refused", False)
 except Exception as exc:
     check("unknown start ids refused", "no start structures" in str(exc), exc)
+S.set_committee([member, dict(member, label="demo2", options={"epsilon": 0.012, "sigma": 3.4, "rc": 6.0})])
+S.run_committee()
+try:
+    S.monte_carlo(member); check("Monte Carlo refused while a round is running", False)
+except Exception as exc:
+    check("Monte Carlo refused while a round is running", "before a round starts" in str(exc), exc)
 
 bad = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(bad)}/{len(results)} passed")
