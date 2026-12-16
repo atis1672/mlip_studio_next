@@ -2,8 +2,8 @@
 message: "If you use MLIP Active Learning Studio in academic or computational materials research, please cite it using the metadata below."
 type: software
 title: "MLIP Active Learning Studio — Materials AI Workbench"
-version: "2.0.0"
-date-released: "2026-12-12"
+version: "2.1.0"
+date-released: "2026-12-16"
 license: MIT
 authors:
   - family-names: "Onen"

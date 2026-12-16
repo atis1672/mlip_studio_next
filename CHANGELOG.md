@@ -1,6 +1,6 @@
 # Değişiklikler / Changelog
 
-## Yayınlanmamış / Unreleased (2.1 adayı; sürüm numarası hâlâ 2.0.0)
+## 2.1.0 (2026-12-16)
 
 - **Yeni ad ve simge:** program ailesinin adı **MLIP Active Learning Studio**; iki pencere **MLIP Workbench** (eski adı MLIP Studio Next) ve **MLIP Active Learning Studio**. Yeni simge (`assets/`, `packaging/icon.ico`) tüm pencerelerde ve kurulumda kullanılır. Exe adı `MLIP Workbench.exe`; kurulum klasörü `MLIP Active Learning Studio`. Güncellemede eski exe ve kısayollar kurulum sırasında kaldırılır. Proje klasörü (`~/MLIP Studio Next/projects`), `~/.mlip_studio` ve GitHub depo adı değişmedi; eski raporlar eski adı taşır. / *New name and icon: the program family is called **MLIP Active Learning Studio**; the two windows are **MLIP Workbench** (formerly MLIP Studio Next) and **MLIP Active Learning Studio**. A new icon is used in all windows and in the installer. The exe is `MLIP Workbench.exe`; the install folder is `MLIP Active Learning Studio`. On update the installer removes the old exe and shortcuts. The projects folder (`~/MLIP Studio Next/projects`), `~/.mlip_studio` and the GitHub repository name did not change; older reports keep the old name.*
 - **İstatistik ve güven (M1, M2):** doğrulama hatası için bootstrap güven aralığı, önce/sonra farkı ve conformal hata sınırı ince ayar sonucunda ve yöntem metninde görünür. / *Statistics and trust: bootstrap confidence interval for the validation error, the before/after difference and a conformal error bound appear in the fine-tune result and the methods text.*

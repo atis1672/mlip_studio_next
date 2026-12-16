@@ -1,32 +1,38 @@
-## MLIP Studio Next v2.0.0
+## MLIP Active Learning Studio v2.1.0
 
-**EN:** Major release of MLIP Active Learning Studio: every round now records what is needed to repeat and defend it, and the validation set is drawn independently of the training data. Works on top of v1.5.2; v1.5.0 and v1.5.1 should be replaced.
-**TR:** MLIP Active Learning Studio için majör sürüm: her tur, tekrarlanması ve savunulması için gerekenleri kaydeder; doğrulama kümesi eğitim verisinden bağımsız seçilir. v1.5.2 üzerine kurulur; v1.5.0 ve v1.5.1 yerine bunu kurun.
+**EN:** New name and icon (the program family is now MLIP Active Learning Studio; the windows are MLIP Workbench and MLIP Active Learning Studio) plus statistics, physics checks, D-optimal selection and Monte Carlo sampling for the active-learning rounds. Installs over v2.0.0.
+**TR:** Yeni ad ve simge (program ailesi artık MLIP Active Learning Studio; pencereler MLIP Workbench ve MLIP Active Learning Studio) ve aktif öğrenme turları için istatistik, fizik sınamaları, D-optimal seçim ve Monte Carlo örnekleme. v2.0.0 üzerine kurulur.
 
 ---
 
 ## English
 
 ### What's new
-- **Round manifest:** every round folder gets `manifest.json`, updated after each step: program, Python and package versions (including the model environments), committee members, selection settings, validation seed, DFT profile and SHA-256 checksums of CASTEP inputs and outputs, labelled data, training and model files. "Write report" collects all rounds in `report/manifest_rounds.json` and adds the software versions to the methods text.
-- **Independent validation set:** structures from the same file or MD trajectory form one group; validation is drawn group-wise and only from groups without training picks. If too few independent structures exist, the round keeps a warning.
-- **One DFT profile per project:** preparing CASTEP inputs warns when the settings differ from an earlier round, so labels from different DFT setups are not mixed.
-- Includes everything in v1.5.2 (installer fix, demo fix, automatic tests, rewritten guide).
+- **New name and icon:** installer, shortcuts and all windows use the new icon. The installer removes the old `MLIP Studio Next` exe and shortcuts when it updates.
+- **Statistics and trust:** bootstrap confidence interval for the validation error, before/after difference and a conformal error bound appear in the fine-tune result and the methods text.
+- **Physics checks:** after fine-tuning, symmetry (translation, rotation, atom order) and energy conservation in a short NVE run are checked. The thresholds are estimates.
+- **D-optimal selection (experimental):** a new method in the Selection tab; committee remains the default.
+- **Monte Carlo (experimental):** Metropolis chains with autocorrelation and effective-sample-size report. Tested with the Demo model only.
+- **Important fix:** MACE could load the checkpoint of an earlier run with the same name and corrupt the LoRA model. Old outputs are now moved to `models/_old/` before fine-tuning (never deleted).
+- Fixes: no console windows from model environments on Windows; the AL window shares the saved language with the Workbench.
 
 ### Note
 - Fine-tuning: **naive** is the recommended method; replay and LoRA are experimental. The program does not run CASTEP.
-- The job queue of MLIP Studio Next is still kept in memory only. Monte Carlo sampling and a cluster (Slurm) file package are planned for the next releases.
+- The installer file is still named `MLIP_Studio_Next_Setup_<version>.exe`; the projects folder (`~/MLIP Studio Next/projects`) did not change.
 - The installer is not code-signed: Windows SmartScreen shows "More info" then "Run anyway".
 
 ## Türkçe
 
 ### Yenilikler
-- **Tur manifesti:** her tur klasöründe `manifest.json` bulunur ve her adımdan sonra güncellenir: program, Python ve paket sürümleri (model ortamları dahil), komite üyeleri, seçim ayarları, doğrulama tohumu, DFT profili ve CASTEP girdi/çıktılarının, etiketli verinin, eğitim ve model dosyalarının SHA-256 değerleri. "Rapor yaz" tüm turları `report/manifest_rounds.json` içinde toplar ve yazılım sürümlerini yöntem metnine ekler.
-- **Bağımsız doğrulama kümesi:** aynı dosyadan veya aynı MD yörüngesinden gelen yapılar tek grup sayılır; doğrulama, eğitim için seçilmiş gruplar dışından çekilir. Bağımsız yapı yetmezse turda uyarı tutulur.
-- **Projede tek DFT profili:** CASTEP girdileri hazırlanırken ayarlar önceki turdan farklıysa uyarılır; farklı DFT ayarlarıyla hesaplanmış etiketler karışmaz.
-- v1.5.2'deki her şeyi içerir (kurulum paketi düzeltmesi, demo düzeltmesi, otomatik testler, yeniden yazılan kılavuz).
+- **Yeni ad ve simge:** kurulum paketi, kısayollar ve tüm pencereler yeni simgeyi kullanır. Güncellemede eski `MLIP Studio Next` exe'si ve kısayolları kaldırılır.
+- **İstatistik ve güven:** doğrulama hatası için bootstrap güven aralığı, önce/sonra farkı ve conformal hata sınırı ince ayar sonucunda ve yöntem metninde görünür.
+- **Fizik sınamaları:** ince ayardan sonra simetri (öteleme, dönme, atom sırası) ve kısa NVE ile enerji korunumu sınanır. Eşikler tahmindir.
+- **D-optimal seçim (deneysel):** Seçim sekmesinde yeni yöntem; varsayılan hâlâ committee.
+- **Monte Carlo (deneysel):** özilişki ve etkin örnek sayısı raporlu Metropolis zincirleri. Yalnız Demo modelle sınandı.
+- **Önemli düzeltme:** aynı adlı eski bir koşunun checkpoint'i MACE tarafından yüklenebiliyor ve LoRA modelini bozabiliyordu. Eski çıktılar artık ince ayardan önce `models/_old/` altına taşınır (silinmez).
+- Düzeltmeler: Windows'ta model ortamları konsol penceresi açmaz; AL penceresi Workbench'in kayıtlı dilini kullanır.
 
 ### Not
 - İnce ayar: **naive** önerilen yöntemdir; replay ve LoRA deneyseldir. Program CASTEP'i çalıştırmaz.
-- MLIP Studio Next iş kuyruğu hâlâ yalnızca bellekte tutulur. Monte Carlo örnekleme ve küme (Slurm) dosya paketi sonraki sürümler için planlıdır.
+- Kurulum dosyasının adı hâlâ `MLIP_Studio_Next_Setup_<sürüm>.exe`; proje klasörü (`~/MLIP Studio Next/projects`) değişmedi.
 - Kurulum paketi kod imzalı değildir: Windows SmartScreen'de "Ek bilgi" sonra "Yine de çalıştır".
