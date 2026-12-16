@@ -1,4 +1,4 @@
-# MLIP Studio Next - sevenn environment. Windows x64, Python 3.12. Generated with uv pip compile on 2026-12-05.
+# MLIP Active Learning Studio - sevenn environment. Windows x64, Python 3.12. Generated with uv pip compile on 2026-12-05.
 # torch is installed first from https://download.pytorch.org/whl/cpu (CPU build); the other pins come from PyPI.
 aiohappyeyeballs==2.7.1
     # via aiohttp

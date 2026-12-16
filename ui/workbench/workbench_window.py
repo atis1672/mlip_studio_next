@@ -77,11 +77,12 @@ except Exception:
 
 
 class MaterialsWorkbenchApp:
-    """Project-centered Materials AI Workbench for MLIP Studio Next."""
+    """Project-centered Materials AI Workbench window of MLIP Active Learning Studio."""
 
     def __init__(self, tk_root: tk.Tk) -> None:
         self.root = tk_root
-        self.root.title("MLIP Studio Next — Materials AI Workbench")
+        self.root.title("MLIP Workbench — Materials AI Workbench")
+        from core.app_icon import apply_app_icon; apply_app_icon(self.root)
         sw = self.root.winfo_screenwidth()
         sh = self.root.winfo_screenheight()
         self.root.geometry(f"{min(1480, max(1160, sw - 60))}x{min(920, max(760, sh - 70))}")
@@ -349,7 +350,7 @@ class MaterialsWorkbenchApp:
         m_help.add_command(label="Licences...", command=lambda: self.open_help_window("licenses"))
         m_help.add_separator()
         m_help.add_command(label="Check for Updates...", command=lambda: self.open_help_window("about", check_updates=True))
-        m_help.add_command(label="About MLIP Studio Next", command=self._open_about_dialog)
+        m_help.add_command(label="About MLIP Workbench", command=self._open_about_dialog)
 
         menubar.add_cascade(label="File", menu=m_file)
         menubar.add_cascade(label="Tools", menu=m_tools)
@@ -1612,7 +1613,7 @@ class MaterialsWorkbenchApp:
             ("Knowledge Entries", "\n".join(self._knowledge_entries)),
             ("Scientific Notebook", self.right_panel.notebook_text.get("1.0", "end").strip()),
         ]
-        title = f"MLIP Studio Next Report - {self.project.name}"
+        title = f"MLIP Workbench Report - {self.project.name}"
 
         if chosen_fmt == "LaTeX":
             out_path = reports_dir / f"{base_name}.tex"
@@ -2029,7 +2030,7 @@ class MaterialsWorkbenchApp:
 
     def open_help_window(self, tab: str | None = None, check_updates: bool = False) -> None:
         """Help window: guide, physics & maths, installation, FAQ, licences, about / updates."""
-        win, created = self._focus_or_create_popup("help", "MLIP Studio Next — Help", "1000x740")
+        win, created = self._focus_or_create_popup("help", "MLIP Workbench — Help", "1000x740")
         if created:
             from gui.help_window import populate_help
 

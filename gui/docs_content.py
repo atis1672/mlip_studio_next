@@ -407,8 +407,8 @@ FAQ = {
 =================================================================================
 PROGRAM AÇILMIYOR
 ---------------------------------------------------------------------------------
-* Windows (kurulum sihirbazı): Başlat menüsü > MLIP Studio Next. Açılmazsa
-  "MLIP Studio Next (konsol)" kısayoluyla açıp hata iletisini okuyun.
+* Windows (kurulum sihirbazı): Başlat menüsü > MLIP Workbench. Açılmazsa
+  "MLIP Workbench (konsol)" kısayoluyla açıp hata iletisini okuyun.
 * Windows (kaynak kod): MLIP_Studio_Next.bat console. "Henüz kurulmamış" derse
   önce Install.bat çalıştırın.
 * Linux / macOS: ./MLIP_Studio_Next.sh (macOS'ta MLIP_Studio_Next.command). Hata
@@ -485,8 +485,8 @@ adresindeki iletiye ekleyin.
 =================================================================================
 THE PROGRAM DOES NOT START
 ---------------------------------------------------------------------------------
-* Windows (setup wizard): Start menu > MLIP Studio Next. If it does not open, start
-  "MLIP Studio Next (console)" and read the error message.
+* Windows (setup wizard): Start menu > MLIP Workbench. If it does not open, start
+  "MLIP Workbench (console)" and read the error message.
 * Windows (source): MLIP_Studio_Next.bat console. If it says "not installed yet",
   run Install.bat first.
 * Linux / macOS: ./MLIP_Studio_Next.sh (macOS: MLIP_Studio_Next.command). If the

@@ -378,8 +378,8 @@ STRINGS.update(SCREEN_STRINGS)
 
 UI_PAIRS: list[tuple[str, str]] = [
     # window titles
-    ("MLIP Studio Next — Materials AI Workbench", "MLIP Studio Next — Malzeme Yapay Zekâ Çalışma Alanı"),
-    ("MLIP Studio Next — User Manual & Technical Reference", "MLIP Studio Next — Kullanım Kılavuzu ve Teknik Başvuru"),
+    ("MLIP Workbench — Materials AI Workbench", "MLIP Workbench — Malzeme Yapay Zekâ Çalışma Alanı"),
+    ("MLIP Workbench — User Manual & Technical Reference", "MLIP Workbench — Kullanım Kılavuzu ve Teknik Başvuru"),
     # menus
     ("File", "Dosya"), ("Tools", "Araçlar"), ("Help", "Yardım"),
     ("New Project", "Yeni proje"), ("Load Structure (CIF/XYZ/POSCAR)...", "Yapı yükle (CIF/XYZ/POSCAR)..."),
@@ -387,7 +387,7 @@ UI_PAIRS: list[tuple[str, str]] = [
     ("Copy Context to Clipboard", "Bağlamı panoya kopyala"), ("Sync to Obsidian / Markdown", "Obsidian / Markdown ile eşitle"),
     ("Simulation & Workspace Settings...", "Simülasyon ve çalışma alanı ayarları..."),
     ("MD / EOS / RDF / MSD Plots...", "MD / EOS / RDF / MSD grafikleri..."),
-    ("Workbench Help...", "Çalışma alanı yardımı..."), ("About MLIP Studio Next", "MLIP Studio Next hakkında"),
+    ("Workbench Help...", "Çalışma alanı yardımı..."), ("About MLIP Workbench", "MLIP Workbench hakkında"),
     ("Workflow Results...", "İş akışı sonuçları..."),
     ("Compute Setup...", "Hesap kurulumu..."), ("Model Catalogue...", "Model kataloğu..."), ("MLIP Active Learning Studio...", "MLIP Active Learning Studio..."),
     ("Compatibility Table...", "Uyumluluk tablosu..."), ("⚙ Compute Setup", "⚙ Hesap kurulumu"),
@@ -437,7 +437,7 @@ UI_PAIRS: list[tuple[str, str]] = [
     ("Active CUDA:", "Etkin CUDA:"), ("Available", "Mevcut"), ("Theme:", "Tema:"),
     ("Not available", "Mevcut değil"),
     # Vertical Studio window
-    ("MLIP Studio Next - Vertical Studio", "MLIP Studio Next - Dikey Stüdyo"),
+    ("MLIP Vertical Studio", "MLIP Dikey Stüdyo"),
     ("AI Assistant (Ollama / Gemini)", "Yapay zekâ yardımcısı (Ollama / Gemini)"),
     ("Simulation & Studio Controls", "Simülasyon ve stüdyo denetimleri"), ("Env:", "Ortam:"), ("Device:", "Cihaz:"),
     ("Task:", "Görev:"), ("Relax Cell", "Hücreyi gevşet"), ("Dry Run Exec", "Deneme çalıştırması"),

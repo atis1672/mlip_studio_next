@@ -1,5 +1,5 @@
 ﻿#requires -version 5.1
-# MLIP Studio Next - kaldırma betiği. Uninstall.bat tarafından çalıştırılır.
+# MLIP Active Learning Studio - kaldırma betiği. Uninstall.bat tarafından çalıştırılır.
 # Kaldırılanlar: %LOCALAPPDATA%\MLIPStudioNext (ortamlar, indirilen kurulum
 # dosyaları) ve masaüstü / Başlat menüsü kısayolları.
 # Kaldırılmayanlar: program klasörü, Python, Visual C++ Redistributable,
@@ -10,9 +10,10 @@
 param([switch]$EnginesOnly)   # installed (.exe) build: remove only the Python environments
 
 $ErrorActionPreference = 'Continue'
-$AppName   = 'MLIP Studio Next'
+$AppName   = 'MLIP Active Learning Studio'
+$WbName    = 'MLIP Workbench'
 $LocalRoot = Join-Path $env:LOCALAPPDATA 'MLIPStudioNext'
-$desktopLink = Join-Path ([Environment]::GetFolderPath('Desktop')) "$AppName.lnk"
+$desktopLink = Join-Path ([Environment]::GetFolderPath('Desktop')) "$WbName.lnk"
 $startDir    = Join-Path ([Environment]::GetFolderPath('Programs')) $AppName
 
 Write-Host ''

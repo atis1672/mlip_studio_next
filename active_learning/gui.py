@@ -93,6 +93,7 @@ class App:
         self.busy = False
         self.demo_mode = False
         root.title(TXT[self.lang]["title"])
+        from core.app_icon import apply_app_icon; apply_app_icon(root)
         root.geometry("940x760"); root.minsize(640, 520)
         self._build()
         root.report_callback_exception = self._on_callback_error

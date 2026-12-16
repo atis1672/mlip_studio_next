@@ -12,7 +12,7 @@ from ui.main_window import MlStudioMainWindow
 
 def main() -> None:
     root = tk.Tk()
-    root.title("MLIP Studio Next")
+    root.title("MLIP Vertical Studio")
     app = MlStudioMainWindow(root)
     sample = Path(os.environ.get("MLIP_SAMPLE_CIF", "")).expanduser() if os.environ.get("MLIP_SAMPLE_CIF") else (Path.home() / "mlip_projects" / "TiO2_Anatase_12atom.cif")
     if sample.exists() and hasattr(app, "load_structure_file"):

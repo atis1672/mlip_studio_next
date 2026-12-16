@@ -1,4 +1,4 @@
-"""MLIP Studio Next calculation worker.
+"""MLIP Workbench calculation worker.
 
 Runs inside a model environment (mace, sevenn, orb, mattersim or chgnet) and
 needs only ASE, NumPy, SciPy and the model package. It is copied to a

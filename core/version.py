@@ -8,7 +8,7 @@ from __future__ import annotations
 __version__ = "2.0.0"
 RELEASE_DATE = "2026-12-12"
 
-APP_NAME = "MLIP Studio Next"
+APP_NAME = "MLIP Active Learning Studio"
 APP_SUBTITLE = "Materials AI Workbench"
 AUTHORS = "Serdar Önen, Emre Genç"
 LICENSE_NAME = "MIT License"

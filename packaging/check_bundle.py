@@ -17,7 +17,7 @@ REQUIRED_MODULES = [
 ]
 # al_worker.py is a data file, not a module: it is checked under REQUIRED_FILES
 REQUIRED_FILES = ["active_learning/al_worker.py", "services/calculators/mlip_worker.py", "ACTIVE_LEARNING.md", "LICENSE"]
-REQUIRED_EXES = ["MLIP Studio Next.exe", "MLIP Studio Next (console).exe",
+REQUIRED_EXES = ["MLIP Workbench.exe", "MLIP Workbench (console).exe",
                  "MLIP Active Learning Studio.exe", "MLIP Active Learning Studio (console).exe"]
 
 

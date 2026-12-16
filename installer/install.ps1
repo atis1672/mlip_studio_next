@@ -1,6 +1,6 @@
 ﻿#requires -version 5.1
 # =============================================================================
-#  MLIP Studio Next - Windows kurulum betiği (CPU)
+#  MLIP Active Learning Studio - Windows kurulum betiği (CPU)
 #  Install.bat tarafından çalıştırılır. Yeniden çalıştırmak güvenlidir:
 #  kurulu ve güncel parçalar atlanır, eksik ya da güncellenmiş olanlar kurulur.
 #
@@ -32,7 +32,8 @@ try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 } catch { }
 
-$AppName      = 'MLIP Studio Next'
+$AppName      = 'MLIP Active Learning Studio'
+$WbName       = 'MLIP Workbench'
 $InstallerDir = $PSScriptRoot
 $ProjectDir   = Split-Path -Parent $InstallerDir
 $ReqDir       = Join-Path $InstallerDir 'requirements'
@@ -364,11 +365,11 @@ if ($NoShortcuts) {
     New-Item -ItemType Directory -Force -Path $startDir | Out-Null
     $wb = '"' + (Join-Path $ProjectDir 'launch_workbench.py') + '"'
     $st = '"' + (Join-Path $ProjectDir 'launch_studio_next.py') + '"'
-    if (New-AppShortcut (Join-Path $desktop "$AppName.lnk") $guiPyw $wb $ProjectDir "$AppName - Materials AI Workbench") {
-        Write-Log ('Masaüstü kısayolu: ' + (Join-Path $desktop "$AppName.lnk")) 'Green'
+    if (New-AppShortcut (Join-Path $desktop "$WbName.lnk") $guiPyw $wb $ProjectDir "$WbName - Materials AI Workbench") {
+        Write-Log ('Masaüstü kısayolu: ' + (Join-Path $desktop "$WbName.lnk")) 'Green'
     }
-    $null = New-AppShortcut (Join-Path $startDir "$AppName.lnk") $guiPyw $wb $ProjectDir "$AppName - Materials AI Workbench"
-    $null = New-AppShortcut (Join-Path $startDir "$AppName (Studio).lnk") $guiPyw $st $ProjectDir "$AppName - Vertical Studio"
+    $null = New-AppShortcut (Join-Path $startDir "$WbName.lnk") $guiPyw $wb $ProjectDir "$WbName - Materials AI Workbench"
+    $null = New-AppShortcut (Join-Path $startDir "MLIP Vertical Studio.lnk") $guiPyw $st $ProjectDir "MLIP Vertical Studio"
     Write-Log ('Başlat menüsü: ' + $startDir) 'Green'
 } else {
     Write-Log 'Arayüz ortamı kurulmadığı için kısayol oluşturulmadı.' 'Yellow'
@@ -404,6 +405,6 @@ if ($VcProblem) {
 }
 if (-not $WantMatterSim) { Write-Log 'MatterSim kurulmadı (isteğe bağlı). İsterseniz Install.bat ile daha sonra ekleyebilirsiniz.' }
 Write-Log ''
-Write-Log ("Programı açmak için masaüstündeki '$AppName' kısayolunu ya da program klasöründeki MLIP_Studio_Next.bat dosyasını kullanın.") 'Green'
+Write-Log ("Programı açmak için masaüstündeki '$WbName' kısayolunu ya da program klasöründeki MLIP_Studio_Next.bat dosyasını kullanın.") 'Green'
 Write-Log 'Model ağırlıkları ilk hesapta internetten indirilir.'
 Write-Log ('Kurulum kaydı: ' + $LogFile)

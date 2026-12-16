@@ -4,7 +4,7 @@ rem Hata ayiklamak icin / for debugging: MLIP_Studio_Next.bat console
 cd /d "%~dp0"
 set "MLIP_GUI=%LOCALAPPDATA%\MLIPStudioNext\envs\gui\Scripts"
 if not exist "%MLIP_GUI%\python.exe" (
-    echo MLIP Studio Next henuz kurulmamis. Once Install.bat dosyasina cift tiklayin.
+    echo MLIP Active Learning Studio henuz kurulmamis. Once Install.bat dosyasina cift tiklayin.
     pause
     exit /b 1
 )

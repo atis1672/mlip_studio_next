@@ -20,7 +20,7 @@ except Exception:  # pragma: no cover
 
 
 class MlStudioMainWindow:
-    """Vertical MLIP Studio Next main window with full feature set and AI panel."""
+    """MLIP Vertical Studio main window with full feature set and AI panel."""
 
     ENVIRONMENTS = ["mace", "orb", "sevenn", "mattersim"]
     DEVICES = ["cpu", "cuda"]
@@ -43,7 +43,8 @@ class MlStudioMainWindow:
 
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
-        self.root.title("MLIP Studio Next - Vertical Studio")
+        self.root.title("MLIP Vertical Studio")
+        from core.app_icon import apply_app_icon; apply_app_icon(self.root)
         self.root.geometry("1280x820")
         self.root.minsize(1020, 680)
 
@@ -584,7 +585,7 @@ class MlStudioMainWindow:
         guides = {
             "models_devices": "Envs: mace, orb, sevenn, mattersim | Devices: cpu, cuda | AI: Ollama qwen2.5:14b / llama3.2 (local)",
             "tasks": "Tasks: relax, md, eos, rdf, msd | Use Relax Cell or BAŞLAT/DURDUR controls.",
-            "credits": "MLIP Studio Next | Serdar Onen | Vertical Studio Architecture",
+            "credits": "MLIP Active Learning Studio | Serdar Onen | Vertical Studio Architecture",
         }
         return guides.get(key, guides["models_devices"])
 

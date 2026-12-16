@@ -1,4 +1,8 @@
-# MLIP Studio Next — Materials AI Workbench
+# MLIP Active Learning Studio — Materials AI Workbench
+
+<p align="center"><img src="assets/logo_512.png" alt="MLIP Active Learning Studio logo" width="180"></p>
+
+*Türkçe:* Eski adı MLIP Studio Next. İki pencere: **MLIP Workbench** ve **MLIP Active Learning Studio**. / *English:* Formerly MLIP Studio Next. Two windows: **MLIP Workbench** and **MLIP Active Learning Studio**.
 
 `mlip_studio_next` is a desktop simulation and visualization workbench for computational materials science with Machine Learning Interatomic Potentials (MLIPs): MACE, SevenNet, ORB, MatterSim and CHGNet.
 
@@ -18,7 +22,7 @@ Tam rehber / full guide: [`INSTALL.md`](INSTALL.md) (also in the program: Help �
 
 1. Program klasörünü bilgisayarınızda kalıcı bir yere koyun (ör. `Belgeler\MLIP_Studio_Next`). Klasörü sonradan taşırsanız `Install.bat`'ı yeniden çalıştırın.
 2. **`Install.bat`** dosyasına çift tıklayın ve ekrandaki adımları izleyin.
-3. Kurulum bitince masaüstündeki **MLIP Studio Next** kısayoluyla programı açın.
+3. Kurulum bitince masaüstündeki **MLIP Workbench** veya **MLIP Active Learning Studio** kısayoluyla programı açın.
 
 Kurulum betiği gereken her şeyi kendisi indirir:
 
@@ -66,9 +70,9 @@ Linux/macOS: run `bash installer/install.sh` (creates the same Python 3.12 envir
 
 ## MLIP Active Learning Studio (v2.0)
 
-*Türkçe:* Aynı kurulumla gelen ikinci program. Potansiyelinizi **az sayıda DFT hesabıyla** geliştirir: aday yapılar arasında modelin en çok yanıldığı ve birbirine en az benzeyenleri seçer, CASTEP girdilerini hazırlar, **Materials Studio'da yaptığınız** hesabın `.castep` çıktısını okur, MACE'i ince ayarlar ve yeni turu açar. Her seçimin gerekçesi ve makale için yöntem metni taslağı (TR/EN) otomatik yazılır. Başlatmak için `MLIP_Active_Learning.bat` (Linux/macOS: `MLIP_Active_Learning.sh`) ya da MLIP Studio Next'te *Araçlar > MLIP Active Learning Studio*. CASTEP gerekmeden denemek için "Örnekle dene" düğmesi vardır. Kılavuz: [`ACTIVE_LEARNING.md`](ACTIVE_LEARNING.md) (programda **Yardım**).
+*Türkçe:* Aynı kurulumla gelen ikinci program. Potansiyelinizi **az sayıda DFT hesabıyla** geliştirir: aday yapılar arasında modelin en çok yanıldığı ve birbirine en az benzeyenleri seçer, CASTEP girdilerini hazırlar, **Materials Studio'da yaptığınız** hesabın `.castep` çıktısını okur, MACE'i ince ayarlar ve yeni turu açar. Her seçimin gerekçesi ve makale için yöntem metni taslağı (TR/EN) otomatik yazılır. Başlatmak için `MLIP_Active_Learning.bat` (Linux/macOS: `MLIP_Active_Learning.sh`) ya da MLIP Workbench'te *Araçlar > MLIP Active Learning Studio*. CASTEP gerekmeden denemek için "Örnekle dene" düğmesi vardır. Kılavuz: [`ACTIVE_LEARNING.md`](ACTIVE_LEARNING.md) (programda **Yardım**).
 
-*English:* A second program in the same installation. It improves your potential with **as few DFT calculations as possible**: it picks the structures where the model is least certain and which differ most from each other, prepares the CASTEP inputs, reads the `.castep` output of the calculation **you run in Materials Studio**, fine-tunes MACE and opens the next round. Each pick comes with its reason, and a draft methods text (TR/EN) is written for your paper. Start it with `MLIP_Active_Learning.bat` (Linux/macOS: `MLIP_Active_Learning.sh`) or from MLIP Studio Next via *Tools > MLIP Active Learning Studio*. "Try the example" runs the whole loop without CASTEP. Guide: [`ACTIVE_LEARNING.md`](ACTIVE_LEARNING.md) (in the program: **Help**).
+*English:* A second program in the same installation. It improves your potential with **as few DFT calculations as possible**: it picks the structures where the model is least certain and which differ most from each other, prepares the CASTEP inputs, reads the `.castep` output of the calculation **you run in Materials Studio**, fine-tunes MACE and opens the next round. Each pick comes with its reason, and a draft methods text (TR/EN) is written for your paper. Start it with `MLIP_Active_Learning.bat` (Linux/macOS: `MLIP_Active_Learning.sh`) or from MLIP Workbench via *Tools > MLIP Active Learning Studio*. "Try the example" runs the whole loop without CASTEP. Guide: [`ACTIVE_LEARNING.md`](ACTIVE_LEARNING.md) (in the program: **Help**).
 
 - It **does not run CASTEP** and does not connect to a cluster; fine-tuning is MACE only in this version.
 - Honest limits (committee from one foundation model, small validation sets, ASL licences) are listed in the guide.
@@ -89,7 +93,7 @@ Licences differ **per checkpoint**. The app shows the licence of the selected ch
 | CHGNet (`0.3.0`, `r2scan`, `0.2.0`) | BSD-3-Clause (LBNL Modified BSD) | Yes |
 | Your own model file | depends on the base model and training data | — |
 
-**Commercial users:** MLIP Studio Next is free for academic use and does not redistribute any model checkpoint. Anyone who needs commercial use must download the models directly from their owners' pages (MACE: github.com/ACEsuit/mace, SevenNet, ORB, MatterSim, CHGNet repositories) under the licence that applies to them, and should prefer MIT / Apache / BSD checkpoints. The ASL checkpoints stay academic-only.
+**Commercial users:** MLIP Active Learning Studio is free for academic use and does not redistribute any model checkpoint. Anyone who needs commercial use must download the models directly from their owners' pages (MACE: github.com/ACEsuit/mace, SevenNet, ORB, MatterSim, CHGNet repositories) under the licence that applies to them, and should prefer MIT / Apache / BSD checkpoints. The ASL checkpoints stay academic-only.
 
 See `THIRD_PARTY_LICENSES.md` for sources and the software licences of the dependencies.
 
@@ -101,5 +105,5 @@ See `THIRD_PARTY_LICENSES.md` for sources and the software licences of the depen
 - `OBSIDIAN_VAULT_DIR`: Target folder for the Markdown/Obsidian export.
 
 ## License & Citation
-- MLIP Studio Next is licensed under the **MIT License** (`LICENSE`). Model checkpoints keep their own licences (see above).
+- MLIP Active Learning Studio is licensed under the **MIT License** (`LICENSE`). Model checkpoints keep their own licences (see above).
 - Academic citation metadata is available in `CITATION.cff`.

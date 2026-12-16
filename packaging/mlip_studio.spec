@@ -1,10 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
-# PyInstaller spec for the MLIP Studio Next *interface* (Windows; also builds on Linux/macOS).
+# PyInstaller spec for the MLIP Active Learning Studio *interface* (Windows; also builds on Linux/macOS).
 # The model engines (PyTorch, MACE, ORB, ...) are NOT bundled: they live in separate Python
 # environments created by installer/install.ps1 (or install.sh) and are started as subprocesses.
 #
 # Build:   pyinstaller --noconfirm --clean packaging/mlip_studio.spec
-# Result:  dist/MLIPStudioNext/  (folder with "MLIP Studio Next.exe" and "MLIP Studio Next (console).exe")
+# Result:  dist/MLIPStudioNext/  (folder with "MLIP Workbench.exe" and "MLIP Workbench (console).exe")
 import os
 import sys
 
@@ -27,6 +27,7 @@ for name in ("LICENSE", "THIRD_PARTY_LICENSES.md", "README.md", "INSTALL.md", "C
     if os.path.exists(p):
         datas.append((p, "."))
 datas.append((os.path.join(ROOT, "installer"), "installer"))
+datas.append((os.path.join(ROOT, "assets"), "assets"))  # program icon (window icon) and logo
 datas.append((os.path.join(ROOT, "services", "calculators", "mlip_worker.py"), os.path.join("services", "calculators")))
 # MLIP Active Learning Studio starts its own worker script in the model environment, like mlip_worker.py.
 datas.append((os.path.join(ROOT, "active_learning", "al_worker.py"), "active_learning"))
@@ -58,12 +59,12 @@ b = Analysis(
     noarchive=False,
 )
 # Both programs share one folder and one copy of Python, Tk, numpy, scipy and ase.
-MERGE((a, "launch_workbench", "MLIP Studio Next"), (b, "launch_active_learning", "MLIP Active Learning Studio"))
+MERGE((a, "launch_workbench", "MLIP Workbench"), (b, "launch_active_learning", "MLIP Active Learning Studio"))
 pyz_a = PYZ(a.pure)
 pyz_b = PYZ(b.pure)
 
-exe = EXE(pyz_a, a.scripts, [], exclude_binaries=True, name="MLIP Studio Next", console=False, icon=icon)
-exe_console = EXE(pyz_a, a.scripts, [], exclude_binaries=True, name="MLIP Studio Next (console)", console=True, icon=icon)
+exe = EXE(pyz_a, a.scripts, [], exclude_binaries=True, name="MLIP Workbench", console=False, icon=icon)
+exe_console = EXE(pyz_a, a.scripts, [], exclude_binaries=True, name="MLIP Workbench (console)", console=True, icon=icon)
 exe_al = EXE(pyz_b, b.scripts, [], exclude_binaries=True, name="MLIP Active Learning Studio", console=False, icon=icon)
 exe_al_console = EXE(pyz_b, b.scripts, [], exclude_binaries=True, name="MLIP Active Learning Studio (console)", console=True, icon=icon)
 
@@ -73,7 +74,7 @@ coll = COLLECT(exe, exe_console, exe_al, exe_al_console, a.binaries, a.datas, b.
 if sys.platform == "darwin":
     app = BUNDLE(
         coll,
-        name="MLIP Studio Next.app",
+        name="MLIP Workbench.app",
         bundle_identifier="io.github.atis1672.mlipstudionext",
         info_plist={"CFBundleShortVersionString": __version__, "NSHighResolutionCapable": True},
     )

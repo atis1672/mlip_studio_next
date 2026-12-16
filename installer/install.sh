@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  MLIP Studio Next - Linux / macOS installer (CPU)
+#  MLIP Active Learning Studio - Linux / macOS installer (CPU)
 #  Usage:  bash installer/install.sh
 #  Safe to re-run: up-to-date environments are skipped, missing ones are completed.
 #
@@ -19,7 +19,7 @@
 # =============================================================================
 set -u
 
-APP="MLIP Studio Next"
+APP="MLIP Active Learning Studio"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT="$(dirname "$HERE")"
 REQ="$HERE/requirements"
@@ -176,7 +176,7 @@ if [ "$OS" = Linux ] && [ -x "$ENV_ROOT/gui/bin/python" ]; then
   cat > "$apps/mlip-studio-next.desktop" <<DESK
 [Desktop Entry]
 Type=Application
-Name=$APP
+Name=MLIP Workbench
 Comment=Materials AI Workbench
 Exec="$PROJECT/MLIP_Studio_Next.sh"
 Path=$PROJECT

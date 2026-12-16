@@ -39,7 +39,7 @@ _LICENSE_SUMMARY = {
     "tr": """=================================================================================
  LİSANSLAR — ÖZET
 =================================================================================
-* MLIP Studio Next: MIT Lisansı (aşağıda tam metin). Model ağırlıklarını ve
+* MLIP Active Learning Studio: MIT Lisansı (aşağıda tam metin). Model ağırlıklarını ve
   üçüncü taraf paketleri içermez; kurulum bunları resmî kaynaklarından indirir.
 * Model ağırlıklarının lisansı kontrol noktası (checkpoint) başınadır:
     MIT            : MACE-MP-0 / 0b / 0b2 / 0b3 / MPA-0, SevenNet, MatterSim, MACE-ANICC
@@ -62,7 +62,7 @@ _LICENSE_SUMMARY = {
     "en": """=================================================================================
  LICENCES — SUMMARY
 =================================================================================
-* MLIP Studio Next: MIT License (full text below). It does not bundle model weights
+* MLIP Active Learning Studio: MIT License (full text below). It does not bundle model weights
   or third-party packages; the installer downloads them from their official sources.
 * The licence of model weights is per checkpoint:
     MIT            : MACE-MP-0 / 0b / 0b2 / 0b3 / MPA-0, SevenNet, MatterSim, MACE-ANICC
@@ -134,7 +134,7 @@ class HelpWindow:
             bar = "=" * 81
             return (
                 _LICENSE_SUMMARY[lg]
-                + f"{bar}\n LICENSE (MLIP Studio Next)\n{bar}\n{lic.strip()}\n\n"
+                + f"{bar}\n LICENSE (MLIP Active Learning Studio)\n{bar}\n{lic.strip()}\n\n"
                 + (f"{bar}\n THIRD_PARTY_LICENSES.md\n{bar}\n{third.strip()}\n" if third else "")
             )
         return ""
@@ -232,7 +232,7 @@ class HelpWindow:
     # ── language / labels ──────────────────────────────────────────────────
     def _apply_labels(self) -> None:
         L = self._L
-        self.win.title(L("MLIP Studio Next — Yardım", "MLIP Studio Next — Help"))
+        self.win.title(L("MLIP Workbench — Yardım", "MLIP Workbench — Help"))
         self.lbl_search.configure(text=L("Ara:", "Search:"))
         self.btn_next.configure(text=L("Sonraki", "Next"))
         self.btn_clear.configure(text=L("Temizle", "Clear"))

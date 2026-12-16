@@ -1,6 +1,6 @@
 # Third-party licences
 
-MLIP Studio Next itself is MIT-licensed. It does **not** bundle any of the packages or model weights below; the installer downloads them from their official sources, and model weights are downloaded by each library on first use. Their own licences apply. Checked December 2026.
+MLIP Active Learning Studio itself is MIT-licensed. It does **not** bundle any of the packages or model weights below; the installer downloads them from their official sources, and model weights are downloaded by each library on first use. Their own licences apply. Checked December 2026.
 
 ## Model checkpoints
 
@@ -15,7 +15,7 @@ MLIP Studio Next itself is MIT-licensed. It does **not** bundle any of the packa
 | MatterSim-v1.0.0-1M / 5M | MIT | https://github.com/microsoft/mattersim |
 | CHGNet 0.3.0, r2scan, 0.2.0 | BSD-3-Clause, LBNL Modified BSD (distributed with the `chgnet` package) | https://github.com/CederGroupHub/chgnet |
 
-**ASL** (https://github.com/gabor1/ASL) permits *academic non-commercial use only*: research or other not-for-profit scholarly purposes undertaken at an educational, non-profit, charitable or governmental institution, not intended to lead to products for sale, the enhancement of a commercial product or service, or the performance of services for a fee. MLIP Studio Next asks for explicit acceptance before the first use of an ASL checkpoint and stores the acceptance in `~/.mlip_studio/accepted_licenses.json`.
+**ASL** (https://github.com/gabor1/ASL) permits *academic non-commercial use only*: research or other not-for-profit scholarly purposes undertaken at an educational, non-profit, charitable or governmental institution, not intended to lead to products for sale, the enhancement of a commercial product or service, or the performance of services for a fee. MLIP Active Learning Studio asks for explicit acceptance before the first use of an ASL checkpoint and stores the acceptance in `~/.mlip_studio/accepted_licenses.json`.
 
 ## Python packages (installed by `Install.bat`)
 
@@ -49,4 +49,4 @@ Full pinned dependency lists: `installer/requirements/*.txt`.
 
 The AI assistant can send your messages and a sanitized research context to Ollama (local, or Ollama's servers for `:cloud` models), Google Gemini, OpenAI-compatible endpoints or Anthropic, using your own API key. Each provider's terms and privacy policy apply.
 
-MLIP Studio Next does not bundle or redistribute model checkpoints. Models are fetched from their original owners' pages; anyone needing commercial use must obtain them there under the applicable licence (ASL checkpoints are academic non-commercial only).
+MLIP Active Learning Studio does not bundle or redistribute model checkpoints. Models are fetched from their original owners' pages; anyone needing commercial use must obtain them there under the applicable licence (ASL checkpoints are academic non-commercial only).

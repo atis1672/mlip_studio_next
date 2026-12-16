@@ -8,7 +8,7 @@ MANUAL = {
 
 1. AMAÇ
 ---------------------------------------------------------------------------------
-MLIP Studio Next, makine öğrenmeli atomlar arası potansiyellerle (MLIP) malzeme
+MLIP Workbench, makine öğrenmeli atomlar arası potansiyellerle (MLIP) malzeme
 hesapları yapan bir masaüstü çalışma alanıdır: MACE, SevenNet, ORB, MatterSim,
 CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 
@@ -176,7 +176,7 @@ Yazılım "olduğu gibi" sunulur; ayrıntılar Lisanslar sekmesindedir.
 
 1. PURPOSE
 ---------------------------------------------------------------------------------
-MLIP Studio Next is a desktop workbench for materials calculations with machine-
+MLIP Workbench is a desktop workbench for materials calculations with machine-
 learning interatomic potentials (MLIPs): MACE, SevenNet, ORB, MatterSim, CHGNet
 and your own model file. Calculations run with ASE.
 

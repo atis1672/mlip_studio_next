@@ -77,7 +77,7 @@ def system_info() -> str:
     from core.version import __version__
 
     lines = [
-        f"MLIP Studio Next {__version__}" + (" (installed build)" if is_frozen() else " (source)"),
+        f"MLIP Active Learning Studio {__version__}" + (" (installed build)" if is_frozen() else " (source)"),
         f"Python {platform.python_version()} ({platform.architecture()[0]})",
         f"OS: {platform.platform()}",
     ]

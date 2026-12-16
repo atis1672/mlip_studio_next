@@ -1,4 +1,4 @@
-# MLIP Studio Next - chgnet environment. Windows x64, Python 3.12. Generated with uv pip compile on 2026-12-05.
+# MLIP Active Learning Studio - chgnet environment. Windows x64, Python 3.12. Generated with uv pip compile on 2026-12-05.
 # torch is installed first from https://download.pytorch.org/whl/cpu (CPU build); the other pins come from PyPI.
 ase==3.30.0
     # via chgnet
