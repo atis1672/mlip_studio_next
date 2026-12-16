@@ -21,21 +21,29 @@ from ui.workbench.workbench_window import MaterialsWorkbenchApp
 
 
 def main() -> None:
-    root = tk.Tk()
-    app = MaterialsWorkbenchApp(root)
-    sample = Path(os.environ.get("MLIP_SAMPLE_CIF", "")).expanduser() if os.environ.get("MLIP_SAMPLE_CIF") else (Path.home() / "mlip_projects" / "TiO2_Anatase_12atom.cif")
-    if sample.exists():
+    # Switching project closes the window and opens it again with the chosen project.
+    project_dir = None
+    while True:
+        root = tk.Tk()
+        app = MaterialsWorkbenchApp(root, project_dir=project_dir)
+        sample_env = os.environ.get("MLIP_SAMPLE_CIF", "")
+        if sample_env and project_dir is None:
+            sample = Path(sample_env).expanduser()
+            if sample.exists():
+                try:
+                    app.load_structure(str(sample))
+                except Exception:
+                    pass
         try:
-            app.load_structure(str(sample))
+            if hasattr(app, "refresh_v1_ready_widgets"):
+                root.after(150, app.refresh_v1_ready_widgets)
+                root.after(600, app.refresh_v1_ready_widgets)
         except Exception:
             pass
-    try:
-        if hasattr(app, "refresh_v1_ready_widgets"):
-            root.after(150, app.refresh_v1_ready_widgets)
-            root.after(600, app.refresh_v1_ready_widgets)
-    except Exception:
-        pass
-    root.mainloop()
+        root.mainloop()
+        project_dir = getattr(root, "_next_project", None)
+        if not project_dir:
+            break
 
 
 if __name__ == "__main__":

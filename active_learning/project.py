@@ -116,3 +116,64 @@ class ALProject:
         self.round_dir(n).mkdir(parents=True, exist_ok=True)
         self.save()
         return rec
+
+
+# -- simple naming and listing (used by the "New project" / "Open project" windows) ------
+_BAD_CHARS = '<>:"/\\|?*'
+_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+
+def default_projects_root() -> Path:
+    """Where new projects are made unless the user picks another place."""
+    return Path.home() / "MLIP Studio Next" / "projects" / "AL"
+
+
+def folder_name_for(name: str) -> str:
+    """A safe folder name from the name the user typed ('' means it cannot be used)."""
+    clean = "".join("_" if (c in _BAD_CHARS or ord(c) < 32) else c for c in str(name)).strip().strip(".").strip()
+    if clean.split(".")[0].upper() in _RESERVED:
+        clean = "_" + clean
+    return clean[:80]
+
+
+def create_named(parent, name: str, app_version: str = "") -> "ALProject":
+    """Make a project called ``name`` in its own folder under ``parent``; never touches an existing folder."""
+    name = str(name).strip()
+    folder = folder_name_for(name)
+    if not folder:
+        raise ProjectError("the project name is empty")
+    root = Path(parent) / folder
+    if root.exists():
+        raise ProjectError(f"a folder named {folder!r} already exists in {parent}")
+    return ALProject.create(root, name, app_version)
+
+
+def list_projects(parent) -> list:
+    """Projects found directly under ``parent``, most recently used first. Damaged ones are skipped."""
+    out = []
+    try:
+        subs = [q for q in Path(parent).iterdir() if q.is_dir()]
+    except OSError:
+        return out
+    for q in subs:
+        f = q / "project.json"
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+            mtime = f.stat().st_mtime
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        out.append({"name": str(data.get("name") or q.name), "path": q, "created": str(data.get("created", "")),
+                    "round": int(data.get("current_round", 0) or 0), "mtime": mtime})
+    out.sort(key=lambda d: d["mtime"], reverse=True)
+    return out
+
+
+def resolve_project_folder(folder):
+    """The folder itself if it holds a project, else its ``MLIP_AL_project`` subfolder (older projects), else None."""
+    folder = Path(folder)
+    for cand in (folder, folder / "MLIP_AL_project"):
+        if (cand / "project.json").is_file():
+            return cand
+    return None

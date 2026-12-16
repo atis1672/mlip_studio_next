@@ -168,7 +168,7 @@ class StepScreen(tk.Toplevel):
         self.configure(bg=C["bg"])
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
         self.geometry(f"{min(1200, sw - 60)}x{min(800, sh - 90)}+60+40")
-        self.minsize(900, 560)
+        self.minsize(800, 520)
         self.transient(master.winfo_toplevel())
         self.title(t("ss_title", calc=t(f"calc_{cid}")))
         self._build_shell()

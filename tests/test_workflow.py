@@ -132,5 +132,25 @@ check("language persisted", '"tr"' in i18n.settings_path().read_text(encoding="u
 check("literal UI translation both ways", i18n.translate_text("File") == "Dosya" and i18n.translate_text("Dosya", "en") == "File")
 check("format args", i18n.t("ui_start", n=3) == "İş akışını başlat (3 adım)")
 
+# project folders: New / Open project in the Workbench
+import time as _t
+from core.project.project_model import Project, current_user_name, list_projects, load_project, safe_folder_name
+_loc = Path(tempfile.mkdtemp())
+_a = Project(name="Anatas: deneme", location=_loc); _a.initialize(); _t.sleep(0.05)
+_b = Project(name="Perovskit", location=_loc); _b.initialize()
+check("project: folder name is safe", safe_folder_name("Anatas: deneme") == "Anatas_ deneme" and _a.project_dir == _loc / "Anatas_ deneme")
+check("project: the owner is the operating-system user, not a fixed name", _a.owner == current_user_name() and _a.owner != "")
+_l = list_projects(_loc)
+check("project: list shows both, newest first", [d["name"] for d in _l] == ["Perovskit", "Anatas: deneme"])
+_o = load_project(_loc / "Anatas_ deneme")
+check("project: opening keeps the name and the real folder", _o is not None and _o.name == "Anatas: deneme" and _o.project_dir == _loc / "Anatas_ deneme")
+check("project: a folder without a project is not opened", load_project(_loc / "yok") is None and list_projects(_loc / "yok") == [])
+(_loc / "damaged").mkdir(); (_loc / "damaged" / "project.json").write_text("{oops", encoding="utf-8")
+check("project: a damaged project.json is skipped", len(list_projects(_loc)) == 2)
+_keys = ("ui_np_name", "ui_np_where", "ui_np_change", "ui_np_create", "ui_np_cancel", "ui_np_empty", "ui_np_exists", "ui_op_title", "ui_op_where",
+         "ui_op_hint", "ui_op_open", "ui_op_other", "ui_op_none", "ui_op_notproj", "ui_switch_busy", "ui_switch_confirm", "ui_err_title", "ui_err_body")
+check("project windows: every text exists in Turkish and English", all(k in STRINGS and STRINGS[k].get("tr") and STRINGS[k].get("en") for k in _keys))
+check("project windows: placeholders match in both languages", all(("{p}" in STRINGS[k]["tr"]) == ("{p}" in STRINGS[k]["en"]) and ("{n}" in STRINGS[k]["tr"]) == ("{n}" in STRINGS[k]["en"]) and ("{msg}" in STRINGS[k]["tr"]) == ("{msg}" in STRINGS[k]["en"]) for k in _keys))
+
 print(f"\n{sum(ok for _, ok in results)}/{len(results)} passed")
 sys.exit(0 if all(ok for _, ok in results) else 1)

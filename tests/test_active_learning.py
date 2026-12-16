@@ -17,7 +17,8 @@ from active_learning.labeled import load_labeled, split_roles
 from active_learning.pool import check_structure, rattle_variants, strain_variants, load_structures
 from active_learning.profile import DFTProfile
 from active_learning.constants import ST_REJECTED
-from active_learning.project import ALProject, ProjectError
+from active_learning.project import (ALProject, ProjectError, create_named, default_projects_root, folder_name_for,
+                                     list_projects, resolve_project_folder)
 from active_learning.report import check_numbers, methods_text, tune_summary_lines
 from active_learning.selection import SelectionParams, select, suggest_thresholds
 from active_learning.explain import explain
@@ -630,6 +631,39 @@ check("profile: a different cut-off in a later round is reported with both value
 check("profile: the same profile gives no conflict", _S8.profile_conflicts(_p1, upto=2) == [])
 check("profile: round 1 never conflicts with itself", _S8.profile_conflicts(_p1, upto=1) == [])
 failed = [n for n, ok in results if not ok]
+# ---- simple project naming, listing and opening (the New / Open windows)
+import time as _time
+_PR = Path(tempfile.mkdtemp())
+check("naming: default projects folder is under MLIP Studio Next/projects/AL", default_projects_root().parts[-3:] == ("MLIP Studio Next", "projects", "AL"), default_projects_root())
+check("naming: forbidden characters become underscores", folder_name_for('TiO2: "anatas" / test?') == 'TiO2_ _anatas_ _ test_', folder_name_for('TiO2: "anatas" / test?'))
+check("naming: an empty or dots-only name is not usable", folder_name_for("   ") == "" and folder_name_for("...") == "")
+check("naming: Windows reserved names are changed", folder_name_for("CON") == "_CON" and folder_name_for("nul.txt") == "_nul.txt")
+_pa = create_named(_PR, "  Anatas denemesi  ")
+check("naming: a project is made in its own folder with the typed name", _pa.root == _PR / "Anatas denemesi" and _pa.data["name"] == "Anatas denemesi" and (_pa.root / "project.json").is_file())
+try:
+    create_named(_PR, "Anatas denemesi")
+    _dup = False
+except ProjectError:
+    _dup = True
+check("naming: an existing folder is never reused", _dup)
+try:
+    create_named(_PR, "  ")
+    _emp = False
+except ProjectError:
+    _emp = True
+check("naming: an empty name is refused", _emp)
+_time.sleep(0.05)
+_pb = create_named(_PR, "Perovskit")
+(_PR / "not_a_project").mkdir()
+(_PR / "damaged").mkdir(); (_PR / "damaged" / "project.json").write_text("{oops", encoding="utf-8")
+_lst = list_projects(_PR)
+check("listing: only real projects, newest first, damaged ones skipped", [d["name"] for d in _lst] == ["Perovskit", "Anatas denemesi"], [d["name"] for d in _lst])
+check("listing: a missing folder gives an empty list", list_projects(_PR / "yok") == [])
+_old = Path(tempfile.mkdtemp()); ALProject.create(_old / "MLIP_AL_project", "eski")
+check("open: a project folder is found directly", resolve_project_folder(_pa.root) == _pa.root)
+check("open: the parent of an older MLIP_AL_project folder is found too", resolve_project_folder(_old) == _old / "MLIP_AL_project")
+check("open: a folder without a project gives None", resolve_project_folder(_PR / "not_a_project") is None)
+
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")
 if failed:
     print("FAILED:", failed)

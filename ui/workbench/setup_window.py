@@ -47,7 +47,7 @@ class SetupWindow(tk.Toplevel):
         apply_style(self)
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
         self.geometry(f"{min(1600, sw - 40)}x{min(940, sh - 80)}+20+20")
-        self.minsize(1100, 680)
+        self.minsize(860, 560)
         self.configure(bg=C["bg"])
         self._last_group = None
         self._last_model = None

@@ -701,7 +701,7 @@ class WorkflowResultsWindow(tk.Toplevel):
         self.configure(bg=C["bg"])
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
         self.geometry(f"{min(1400, sw - 40)}x{min(880, sh - 80)}+30+30")
-        self.minsize(1000, 600)
+        self.minsize(800, 520)
         self._index: dict[str, tuple[int, int | None]] = {}
         i18n.add_listener(self._on_language)
         self.protocol("WM_DELETE_WINDOW", self.close)

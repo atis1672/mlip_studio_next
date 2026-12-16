@@ -5,13 +5,21 @@ from datetime import datetime
 from typing import Any
 
 
+def _user_name() -> str:
+    try:
+        import getpass
+        return getpass.getuser() or "user"
+    except Exception:
+        return "user"
+
+
 @dataclass
 class WorkspaceContext:
     """Supports both local single-user and collaborative multi-user research modes."""
 
     mode: str = "single_user"  # "single_user" | "multi_user"
-    active_user: str = "Serdar"
-    team_members: list[str] = field(default_factory=lambda: ["Serdar"])
+    active_user: str = field(default_factory=lambda: _user_name())
+    team_members: list[str] = field(default_factory=lambda: [_user_name()])
     activity_log: list[dict[str, Any]] = field(default_factory=list)
 
     def set_mode(self, mode: str, active_user: str | None = None) -> str:

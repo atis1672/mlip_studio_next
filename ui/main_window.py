@@ -46,7 +46,7 @@ class MlStudioMainWindow:
         self.root.title("MLIP Vertical Studio")
         from core.app_icon import apply_app_icon; apply_app_icon(self.root)
         self.root.geometry("1280x820")
-        self.root.minsize(1020, 680)
+        self.root.minsize(860, 600)
 
         self.studio_root = Path(os.environ.get("MLIP_STUDIO_ROOT", "")).expanduser() if os.environ.get("MLIP_STUDIO_ROOT") else Path(__file__).resolve().parents[1]  # project root
         self.export_dir = self.studio_root / "exports"
@@ -172,7 +172,7 @@ class MlStudioMainWindow:
 
         self.start_btn = tk.Button(
             exec_row,
-            text="BAŞLAT",
+            text="START",
             bg="#1e7e34",
             fg="#ffffff",
             activebackground="#155724",
@@ -186,7 +186,7 @@ class MlStudioMainWindow:
 
         self.stop_btn = tk.Button(
             exec_row,
-            text="DURDUR",
+            text="STOP",
             bg="#b02a37",
             fg="#ffffff",
             activebackground="#842029",

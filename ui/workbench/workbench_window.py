@@ -6,6 +6,7 @@ import queue
 import re
 import time
 import tkinter as tk
+import traceback
 from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, scrolledtext, ttk
@@ -20,7 +21,8 @@ from core.memory.project_memory import (
     demo_data_enabled,
 )
 from core.models.model_catalog import ModelLicenseHub, variant_dataset, variant_license
-from core.project.project_model import Project
+from core.project.project_model import Project, current_user_name, list_projects, load_project, safe_folder_name
+from core.project_dialogs import ask_new_project, ask_open_project
 from core.project.recent_manager import RecentManager
 from core.results.result_models import EOSResult, GenericResult, MDResult, MSDResult, RDFResult
 from core.workspace.workspace_manager import WorkspaceContext
@@ -79,37 +81,32 @@ except Exception:
 class MaterialsWorkbenchApp:
     """Project-centered Materials AI Workbench window of MLIP Active Learning Studio."""
 
-    def __init__(self, tk_root: tk.Tk) -> None:
+    def __init__(self, tk_root: tk.Tk, project_dir=None) -> None:
         self.root = tk_root
+        self.root.report_callback_exception = self._on_callback_error
         self.root.title("MLIP Workbench — Materials AI Workbench")
         from core.app_icon import apply_app_icon; apply_app_icon(self.root)
         sw = self.root.winfo_screenwidth()
         sh = self.root.winfo_screenheight()
-        self.root.geometry(f"{min(1480, max(1160, sw - 60))}x{min(920, max(760, sh - 70))}")
-        self.root.minsize(1100, 720)
+        self.root.geometry(f"{min(1480, sw - 40)}x{min(920, sh - 80)}")
+        self.root.minsize(820, 600)
 
         self.studio_root = Path(os.environ.get("MLIP_STUDIO_ROOT", "")).expanduser() if os.environ.get("MLIP_STUDIO_ROOT") else Path(__file__).resolve().parents[2]  # project root
         self.state_dir = self.studio_root / ".workbench_state"
         self.state_dir.mkdir(parents=True, exist_ok=True)
 
         self.recent = RecentManager(self.state_dir)
-        self.workspace = WorkspaceContext(mode="single_user", active_user="Serdar")
+        self.workspace = WorkspaceContext(mode="single_user", active_user=current_user_name())
         self.license_hub = ModelLicenseHub()
         self.comparison = ComparisonEngine()
         self.connectors = ConnectorHub()
         self.translator = Translator(locale=i18n.get_language())
         self.job_runner = SimulationJobRunner()
 
-        default_proj = Project(
-            name="TiO2 Anatase Study",
-            location=self.studio_root / "projects",
-            description="Project-centered MLIP investigation on TiO2 anatase.",
-            owner="Serdar",
-        )
-        default_proj.initialize()
-        self.project: Project = default_proj
+        self.project: Project = self._startup_project(project_dir)
         self.project_memory = ProjectMemoryStore(self.project.project_dir)
         self.recent.add_item("projects", {"name": self.project.name, "path": str(self.project.project_dir)})
+        self._remember_project(self.project.project_dir)
 
         # Sample (non-computed) data is shown only with MLIP_DEMO_DATA=1.
         self._demo: bool = demo_data_enabled()
@@ -316,6 +313,7 @@ class MaterialsWorkbenchApp:
 
         m_file = tk.Menu(menubar, tearoff=0)
         m_file.add_command(label="New Project", command=self.create_new_project)
+        m_file.add_command(label="Open Project...", command=self.open_project)
         m_file.add_command(label="Load Structure (CIF/XYZ/POSCAR)...", command=self.browse_structure)
         m_file.add_separator()
         m_file.add_command(label="Save Notebook Note", command=self.save_notebook_note)
@@ -367,8 +365,9 @@ class MaterialsWorkbenchApp:
         top_bar.grid(row=0, column=0, sticky="ew")
 
         ttk.Label(top_bar, text="Project:", font=("Segoe UI", 9, "bold")).pack(side="left", padx=(0, 4))
-        ttk.Entry(top_bar, textvariable=self.proj_name_var, width=22).pack(side="left", padx=(0, 4))
+        ttk.Entry(top_bar, textvariable=self.proj_name_var, width=22, state="readonly").pack(side="left", padx=(0, 4))
         ttk.Button(top_bar, text="+ New", width=6, command=self.create_new_project).pack(side="left", padx=(0, 4))
+        ttk.Button(top_bar, text="Open Project", command=self.open_project).pack(side="left", padx=(0, 4))
         ttk.Button(top_bar, text="📂 Load Structure", command=self.browse_structure).pack(side="left", padx=(0, 8))
 
         ttk.Separator(top_bar, orient="vertical").pack(side="left", fill="y", padx=4, pady=2)
@@ -1401,23 +1400,108 @@ class MaterialsWorkbenchApp:
 
     # ── Project, File, Knowledge, Export Actions ─────────────────────────────
 
-    def create_new_project(self) -> Path:
-        name = self.proj_name_var.get().strip() or "New_Materials_Project"
-        proj = Project(name=name, location=self.studio_root / "projects", owner=self.workspace.active_user)
-        if (proj.project_dir / "project.json").exists():
-            # Do not silently rewrite an existing project (its created date would be reset).
-            messagebox.showinfo(i18n.t("ui_newproj_title"), i18n.t("ui_newproj_exists", name=name))
-            return proj.project_dir
-        path = proj.initialize()
-        self.project = proj
-        self.project_memory = ProjectMemoryStore(path)
-        self.recent.add_item("projects", {"name": name, "path": str(path)})
-        self._refresh_explorer()
-        self._refresh_overview_tab()
-        self._refresh_inspector_panel()
-        self.status_var.set(f"Project: {name} | Ready")
-        messagebox.showinfo(i18n.t("ui_newproj_title"), i18n.t("ui_newproj_done", path=path))
-        return path
+    def _startup_project(self, project_dir) -> Project:
+        """The project to open: the one asked for, else the last used one, else the default project."""
+        candidates = []
+        if project_dir:
+            candidates.append(Path(project_dir))
+        try:
+            last = json.loads((self.state_dir / "last_project.json").read_text(encoding="utf-8")).get("path")
+            if last:
+                candidates.append(Path(last))
+        except (OSError, ValueError, AttributeError):
+            pass
+        for c in candidates:
+            pj = load_project(c)
+            if pj is not None:
+                return pj
+        default_proj = Project(
+            name="TiO2 Anatase Study",
+            location=self.studio_root / "projects",
+            description="Project-centered MLIP investigation on TiO2 anatase.",
+            owner=current_user_name(),
+        )
+        default_proj.initialize()
+        return default_proj
+
+    def _remember_project(self, folder) -> None:
+        try:
+            (self.state_dir / "last_project.json").write_text(json.dumps({"path": str(folder)}), encoding="utf-8")
+        except OSError:
+            pass
+
+    def _on_callback_error(self, exc_type, exc, tb) -> None:
+        """An error in a button handler used to vanish silently; log it and show one box at a time."""
+        text = "".join(traceback.format_exception(exc_type, exc, tb))
+        try:
+            with open(Path.home() / ".mlip_workbench_error.log", "a", encoding="utf-8") as fh:
+                fh.write(datetime.now().isoformat(timespec="seconds") + "\n" + text + "\n")
+        except Exception:
+            pass
+        now = time.time()
+        if now - getattr(self, "_last_error_box", 0.0) < 3.0:
+            return
+        self._last_error_box = now
+        try:
+            messagebox.showerror(i18n.t("ui_err_title"), i18n.t("ui_err_body", msg=str(exc)))
+        except Exception:
+            pass
+
+    def _dialog_texts(self, kind: str) -> dict[str, str]:
+        keys = {
+            "new": {"title": "ui_newproj_title", "name": "ui_np_name", "where": "ui_np_where", "change": "ui_np_change",
+                    "create": "ui_np_create", "cancel": "ui_np_cancel", "empty": "ui_np_empty", "exists": "ui_np_exists"},
+            "open": {"title": "ui_op_title", "where": "ui_op_where", "hint": "ui_op_hint", "open": "ui_op_open",
+                     "other": "ui_op_other", "cancel": "ui_np_cancel", "none": "ui_op_none", "notproj": "ui_op_notproj"},
+        }[kind]
+        return {k: i18n.t(v) for k, v in keys.items()}
+
+    def _can_leave_project(self) -> bool:
+        """Switching project closes this window and opens it again, so a running job blocks it and loaded content is confirmed."""
+        title = i18n.t("ui_newproj_title")
+        if self._active_job_id:
+            messagebox.showinfo(title, i18n.t("ui_switch_busy"))
+            return False
+        if self.structures or self.jobs or self.results:
+            return messagebox.askyesno(title, i18n.t("ui_switch_confirm"))
+        return True
+
+    def _switch_project(self, folder) -> None:
+        folder = Path(folder)
+        if load_project(folder) is None:
+            messagebox.showerror(i18n.t("ui_newproj_title"), i18n.t("ui_op_notproj"))
+            return
+        self._save_persisted_memory()
+        self._remember_project(folder)
+        self.root._next_project = str(folder)
+        self.root.destroy()
+
+    def create_new_project(self) -> None:
+        if not self._can_leave_project():
+            return
+        location = self.studio_root / "projects"
+        res = ask_new_project(self.root, self._dialog_texts("new"), location, safe_folder_name)
+        if not res:
+            return
+        name, parent = res
+        proj = Project(name=name, location=parent, owner=self.workspace.active_user)
+        try:
+            proj.initialize()
+        except OSError as exc:
+            messagebox.showerror(i18n.t("ui_err_title"), str(exc))
+            return
+        self._switch_project(proj.project_dir)
+
+    def open_project(self) -> None:
+        if not self._can_leave_project():
+            return
+        location = self.studio_root / "projects"
+        here = Path(self.project.project_dir)
+        items = [d for d in list_projects(location) if Path(d["path"]) != here]
+        path = ask_open_project(self.root, self._dialog_texts("open"), location, items,
+                                lambda f: Path(f) if load_project(f) is not None else None)
+        if path:
+            self._switch_project(path)
 
     def browse_structure(self) -> str:
         path_str = filedialog.askopenfilename(

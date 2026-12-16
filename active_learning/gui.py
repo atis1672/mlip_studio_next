@@ -23,7 +23,9 @@ from active_learning.lang import save_language, shared_language
 from active_learning.finetune import DemoFineTuner, FineTuneConfig, MaceFineTuner
 from active_learning.pool import load_structures, rattle_variants, strain_variants
 from active_learning.profile import DFTProfile
-from active_learning.project import ALProject, ProjectError
+from core.project_dialogs import ask_new_project, ask_open_project
+from active_learning.project import (ALProject, ProjectError, create_named, default_projects_root, folder_name_for,
+                                     list_projects, resolve_project_folder)
 from active_learning.report import conservation_lines, statistics_lines, symmetry_lines, tune_summary_lines
 from active_learning.selection import SelectionParams, suggest_thresholds
 import json
@@ -43,13 +45,18 @@ TXT = {
         "added": "{a} yapı eklendi, {d} kopya, {r} reddedildi.", "imp": "{ok} dosya yüklendi, {bad} reddedildi.", "imp_total": "Etiketli yapı sayısı şimdi: {l}.",
         "imp_none": "Hiçbir dosya yüklenmedi, bu yüzden DFT adımında kalındı. Nedenler yukarıdaki REJECTED satırlarında; yanlış tur klasöründen ya da başka bir yapının .castep dosyasını seçmiş olabilirsiniz.",
         "state": "Tur {n} · havuz {p} · seçili {s} · etiketli {l}",
-        "welcome": "Hoş geldiniz.\n\n1. İlk kez mi kullanıyorsunuz? Üstteki \"Örnekle dene\" düğmesine basın. CASTEP gerekmez; tüm döngüyü birkaç dakikada gösterir.\n2. Kendi çalışmanız için \"Yeni proje\": bir klasör seçin, sonra Havuz sekmesinden yapı dosyalarınızı (CIF, xyz, MD kareleri) ekleyin.\n3. Önceki çalışmanıza devam etmek için \"Proje aç\" ve proje klasörünü seçin.\n\nHer adımda \"Şu an ne yapmalıyım?\" kutusu bir sonraki işi söyler; \"Yap\" düğmesi onu çalıştırır.",
+        "welcome": "Hoş geldiniz.\n\n1. İlk kez mi kullanıyorsunuz? Üstteki \"Örnekle dene\" düğmesine basın. CASTEP gerekmez; tüm döngüyü birkaç dakikada gösterir.\n2. Kendi çalışmanız için \"Yeni proje\": bir ad yazın, sonra Havuz sekmesinden yapı dosyalarınızı (CIF, xyz, MD kareleri) ekleyin.\n3. Önceki çalışmanıza devam etmek için \"Proje aç\" ve listeden projeyi seçin.\n\nHer adımda \"Şu an ne yapmalıyım?\" kutusu bir sonraki işi söyler; \"Yap\" düğmesi onu çalıştırır.",
         "mc_tab": "Monte Carlo", "mc_info": "Seçilen modelle yapıların atomlarını rastgele oynatır (Metropolis kuralı) ve ortaya çıkan yapıları havuza aday olarak ekler. Hangilerinin DFT'ye gideceğine Seçim adımı karar verir. Committee'den ÖNCE çalıştırın. Zincir modele güvenir: model yanlışsa yanlış bölgeleri tarar.",
         "mc_nstart": "Başlangıç yapısı sayısı (havuzun ilk N yapısı)", "mc_model": "Model", "mc_temp": "Sıcaklık (K)", "mc_eq": "Denge adımı (atılır)", "mc_prod": "Üretim adımı",
         "mc_thin": "Her kaç adımda bir kare alınsın", "mc_step": "Başlangıç adım genişliği (Å)", "mc_run": "Monte Carlo'yu çalıştır", "ft_method": "yöntem", "ft_epochs": "epoch sayısı", "ft_stress": "stres ağırlığı",
         "mc_cost": "Enerji hesabı sayısı: başlangıç yapısı × (denge + üretim). Gerçek modelde dakikalar sürebilir; önce küçük sayılarla deneyin.",
         "mc_stage": "Monte Carlo yalnızca bir tur başlamadan önce (Committee çalışmadan) kullanılabilir. Turu bitirip yeni tura geçince tekrar açılır.",
         "mc_bad": "Ayarlardan biri geçersiz: sayıları ve sınırları (sıcaklık > 0, üretim adımı ≥ seyreltme) kontrol edin.", "mc_added": "Monte Carlo: {a} aday havuza eklendi, {d} kopya, {r} reddedildi.",
+        "np_name": "Proje adı", "np_where": "Konum: {p}", "np_change": "Konum değiştir…", "np_create": "Oluştur", "np_cancel": "Vazgeç",
+        "np_empty": "Proje adı boş olamaz.", "np_exists": "Bu konumda \"{n}\" adlı bir klasör zaten var. Başka bir ad yazın.",
+        "op_where": "Projeler: {p}", "op_hint": "Açmak için bir projeye çift tıklayın.", "op_open": "Aç", "op_other": "Başka klasör…",
+        "op_none": "Bu klasörde henüz proje yok. Önce \"Yeni proje\" ile bir proje oluşturun; daha önce başka yerde açtığınız bir projeyi \"Başka klasör…\" ile açabilirsiniz.",
+        "op_notproj": "Seçtiğiniz klasörde proje bulunamadı (proje klasöründe project.json dosyası olur).",
         "m_copy": "Kopyala", "m_all": "Tümünü seç", "m_copyall": "Tümünü kopyala", "m_clear": "Temizle", "m_save": "Dosyaya kaydet…",
         "copied": "Panoya kopyalandı.", "m_row": "Satırı kopyala", "m_rows": "Tüm tabloyu kopyala", "help": "Yardım", "help_missing": "Kılavuz dosyası (ACTIVE_LEARNING.md) bulunamadı. Çevrimiçi: ",
     },
@@ -67,13 +74,18 @@ TXT = {
         "added": "{a} added, {d} duplicates, {r} rejected.", "imp": "{ok} files loaded, {bad} rejected.", "imp_total": "Labelled structures now: {l}.",
         "imp_none": "No file was loaded, so the DFT step stays open. The reasons are in the REJECTED lines above; you may have picked a .castep file from another round or another structure.",
         "state": "Round {n} · pool {p} · selected {s} · labelled {l}",
-        "welcome": "Welcome.\n\n1. First time? Press \"Try the example\" above. No CASTEP needed; it shows the whole loop in a few minutes.\n2. For your own work press \"New project\": choose a folder, then add your structure files (CIF, xyz, MD frames) on the Pool tab.\n3. To continue earlier work press \"Open project\" and choose the project folder.\n\nAt every step the \"What should I do now?\" box names the next job and \"Do it\" runs it.",
+        "welcome": "Welcome.\n\n1. First time? Press \"Try the example\" above. No CASTEP needed; it shows the whole loop in a few minutes.\n2. For your own work press \"New project\": type a name, then add your structure files (CIF, xyz, MD frames) on the Pool tab.\n3. To continue earlier work press \"Open project\" and pick the project from the list.\n\nAt every step the \"What should I do now?\" box names the next job and \"Do it\" runs it.",
         "mc_tab": "Monte Carlo", "mc_info": "Moves the atoms of the chosen structures at random with the selected model (Metropolis rule) and adds the resulting structures to the pool as candidates. The Selection step decides which go to DFT. Run it BEFORE the committee. The chain trusts the model: where it is wrong, the chain visits wrong regions.",
         "mc_nstart": "Start structures (first N of the pool)", "mc_model": "Model", "mc_temp": "Temperature (K)", "mc_eq": "Equilibration steps (discarded)", "mc_prod": "Production steps",
         "mc_thin": "Keep one snapshot every N steps", "mc_step": "Starting step width (A)", "mc_run": "Run Monte Carlo", "ft_method": "method", "ft_epochs": "epochs", "ft_stress": "stress weight",
         "mc_cost": "Energy evaluations: start structures × (equilibration + production). With a real model this can take minutes; try small numbers first.",
         "mc_stage": "Monte Carlo can only be used before a round starts (before the committee has run). It opens again when you close the round and start the next one.",
         "mc_bad": "One of the settings is not valid: check the numbers and limits (temperature > 0, production steps ≥ thinning).", "mc_added": "Monte Carlo: {a} candidates added to the pool, {d} duplicates, {r} rejected.",
+        "np_name": "Project name", "np_where": "Location: {p}", "np_change": "Change location…", "np_create": "Create", "np_cancel": "Cancel",
+        "np_empty": "The project name cannot be empty.", "np_exists": "A folder named \"{n}\" already exists here. Type another name.",
+        "op_where": "Projects in: {p}", "op_hint": "Double-click a project to open it.", "op_open": "Open", "op_other": "Other folder…",
+        "op_none": "There are no projects in this folder yet. Create one with \"New project\"; a project you made elsewhere can be opened with \"Other folder…\".",
+        "op_notproj": "No project was found in the folder you chose (a project folder holds a project.json file).",
         "m_copy": "Copy", "m_all": "Select all", "m_copyall": "Copy all", "m_clear": "Clear", "m_save": "Save to file…",
         "copied": "Copied to clipboard.", "m_row": "Copy row", "m_rows": "Copy whole table", "help": "Help", "help_missing": "The guide file (ACTIVE_LEARNING.md) was not found. Online: ",
     },
@@ -462,24 +474,34 @@ class App:
         self._refresh()
 
     def new_project(self):
-        folder = filedialog.askdirectory(title=self.T("new"))
-        if not folder:
+        T = self.T
+        texts = {"title": T("new"), "name": T("np_name"), "where": T("np_where"), "change": T("np_change"), "create": T("np_create"),
+                 "cancel": T("np_cancel"), "empty": T("np_empty"), "exists": T("np_exists")}
+        res = ask_new_project(self.root, texts, default_projects_root(), folder_name_for)
+        if not res:
             return
-        name = Path(folder).name
+        name, parent = res
         try:
-            self._attach(ALProject.create(Path(folder) / "MLIP_AL_project", name))
-        except ProjectError as exc:
-            messagebox.showerror(self.T("err"), str(exc))
+            Path(parent).mkdir(parents=True, exist_ok=True)
+            self._attach(create_named(parent, name))
+        except (ProjectError, OSError) as exc:
+            messagebox.showerror(T("err"), str(exc))
 
-    def open_project(self):
-        folder = filedialog.askdirectory(title=self.T("open"))
-        if not folder:
-            return
+    def _open_path(self, folder):
         try:
             pj = ALProject.open(folder)
             self._attach(pj, demo_mode=bool(pj.data.get("demo")))
         except ProjectError as exc:
             messagebox.showerror(self.T("err"), str(exc))
+
+    def open_project(self):
+        T = self.T
+        parent = default_projects_root()
+        texts = {"title": T("open"), "where": T("op_where"), "hint": T("op_hint"), "open": T("op_open"), "other": T("op_other"),
+                 "cancel": T("np_cancel"), "none": T("op_none"), "notproj": T("op_notproj")}
+        path = ask_open_project(self.root, texts, parent, list_projects(parent), resolve_project_folder)
+        if path:
+            self._open_path(path)
 
     def demo_project(self):
         root = Path(tempfile.mkdtemp(prefix="mlip_al_demo_")) / "demo"
