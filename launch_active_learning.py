@@ -54,4 +54,5 @@ if __name__ == "__main__":
     if "--guitest" in sys.argv[1:]:
         sys.exit(guitest())
     from active_learning.gui import main
-    main()
+    argv = sys.argv[1:]
+    main(project=argv[argv.index("--project") + 1] if "--project" in argv and argv.index("--project") + 1 < len(argv) else None)

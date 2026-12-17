@@ -123,12 +123,16 @@ def active_learning_command() -> list[str]:
     return [str(py), str(script)]
 
 
-def open_active_learning() -> subprocess.Popen:
-    """Start MLIP Active Learning Studio as a separate program (it keeps running when this one closes)."""
+def open_active_learning(project=None) -> subprocess.Popen:
+    """Start MLIP Active Learning Studio as a separate program (it keeps running when this one closes).
+    With ``project`` (a folder) the window opens that Active Learning project."""
     cmd = active_learning_command()
+    run_dir = Path(cmd[-1]).resolve().parent
+    if project:
+        cmd = cmd + ["--project", str(project)]
     flags = 0
     if sys.platform.startswith("win"):
         flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-    return subprocess.Popen(cmd, cwd=str(Path(cmd[-1]).resolve().parent), creationflags=flags,
+    return subprocess.Popen(cmd, cwd=str(run_dir), creationflags=flags,
                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                             close_fds=True)

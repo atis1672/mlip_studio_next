@@ -17,6 +17,9 @@ def explain(record, result, lang: str = "tr", worst_atom: str | None = None, str
     """One sentence per record. ``worst_atom`` is a label such as "O12" (symbol + 1-based index)."""
     u = record.uncertainty
     name = f"{structure_id} " if structure_id else ""
+    if record.status == SELECTED and getattr(record, "note", "") == "random":
+        return (f"{name}{record.rank}. sırada rastgele seçildi (kıyas yöntemi); committee kuvvet farkı {_num(u, lang)} eV/Å, seçimde kullanılmadı." if lang == "tr"
+                else f"{name}picked as number {record.rank} at random (comparison method); committee force spread {_num(u, lang)} eV/Å, not used for the pick.")
     if record.status == SELECTED and getattr(record, "gain", None) is not None:
         g = _num(record.gain, lang, 2)
         if lang == "tr":
@@ -51,8 +54,8 @@ def explain(record, result, lang: str = "tr", worst_atom: str | None = None, str
                 t += f" ({_num(record.diversity / med, lang, 1)} times the median of the set)"
         return t + "."
     if record.status == WELL_KNOWN:
-        return (f"{name}seçilmedi: committee kuvvet farkı {_num(u, lang)} eV/Å, alt eşiğin ({_num(result.lo, lang)}) altında; model bu yapıyı yeterince biliyor." if lang == "tr"
-                else f"{name}not picked: committee force spread {_num(u, lang)} eV/Å is below the lower threshold ({_num(result.lo, lang)}); the models already agree.")
+        return (f"{name}seçilmedi: committee kuvvet farkı {_num(u, lang)} eV/Å, alt eşiğin ({_num(result.lo, lang)}) altında olduğu için bu turda seçilmedi (havuzun düşük belirsizlikli tarafı)." if lang == "tr"
+                else f"{name}not picked: committee force spread {_num(u, lang)} eV/Å is below the lower threshold ({_num(result.lo, lang)}), so it was left out this round (low-uncertainty side of the pool).")
     if record.status == FLAGGED:
         return (f"{name}işaretlendi: kuvvet farkı {_num(u, lang)} eV/Å, üst eşiğin ({_num(result.hi, lang)}) üstünde; yapı fiziksel olmayabilir (atomlar çok yakın veya bozuk). DFT'ye göndermeden önce kontrol edin." if lang == "tr"
                 else f"{name}flagged: force spread {_num(u, lang)} eV/Å is above the upper threshold ({_num(result.hi, lang)}); the structure may be unphysical. Check it before sending it to DFT.")

@@ -42,6 +42,8 @@ jobs:
           python tests/test_physics.py
           python tests/test_selection_dopt.py
           python tests/test_mc.py
+          python tests/test_dft_runner.py
+          python tests/test_comfort_pack.py
       - name: Worker end-to-end and window tests (Linux)
         if: runner.os == 'Linux'
         run: |

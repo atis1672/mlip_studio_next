@@ -6,18 +6,21 @@ freezes. All logic lives in engine.ALSession; this file only draws and calls it.
 """
 from __future__ import annotations
 
+import os
 import queue
 import sys
 import tempfile
 import threading
+import time
 import traceback
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from active_learning import demo
+from active_learning import demo, dft_runner
 from active_learning.backends import Cancelled, ModelBackend
 from active_learning.engine import ALSession, SessionError
+from active_learning.labeled import load_labeled
 from active_learning.mc import MCParams, mc_lines
 from active_learning.lang import save_language, shared_language
 from active_learning.finetune import DemoFineTuner, FineTuneConfig, MaceFineTuner
@@ -29,6 +32,7 @@ from active_learning.project import (ALProject, ProjectError, create_named, defa
 from active_learning.report import conservation_lines, statistics_lines, symmetry_lines, tune_summary_lines
 from active_learning.selection import SelectionParams, suggest_thresholds
 import json
+import time
 
 TXT = {
     "tr": {
@@ -44,7 +48,20 @@ TXT = {
         "err": "Hata", "err_hint": "Ayrıntı Log sekmesinde. Hata bildirirken Log'u ve ~/.mlip_active_learning_error.log dosyasını ekleyin.", "done": "Bitti.", "need_project": "Önce proje açın.", "project_name": "Proje adı",
         "added": "{a} yapı eklendi, {d} kopya, {r} reddedildi.", "imp": "{ok} dosya yüklendi, {bad} reddedildi.", "imp_total": "Etiketli yapı sayısı şimdi: {l}.",
         "imp_none": "Hiçbir dosya yüklenmedi, bu yüzden DFT adımında kalındı. Nedenler yukarıdaki REJECTED satırlarında; yanlış tur klasöründen ya da başka bir yapının .castep dosyasını seçmiş olabilirsiniz.",
-        "state": "Tur {n} · havuz {p} · seçili {s} · etiketli {l}",
+        "state": "Tur {n} · havuzda toplam {t} yapı · aday {p} · seçili {s} · etiketli {l}",
+        "st_names": {"selected": "seçildi", "well_known": "düşük belirsizlik", "flagged": "işaretli", "candidate": "aday", "excluded": "dışarıda", "pool": "havuz", "labeled": "etiketli"},
+        "sel_summary": "{sel} yapı seçildi · {wk} düşük belirsizlik (havuz ortancasının altı: alt eşik {lo}) · {fl} işaretli · {ca} aday kaldı. Sıradaki adım: DFT sekmesi.",
+        "mc_presets": ("Hızlı deneme", "Normal", "Ayrıntılı"), "mc_preset": "Hazır ayar", "mc_total": "Toplam: {n} × ({eq} + {prod}) = {tot} enerji hesabı",
+        "dft_run_box": "DFT'yi bu programdan çalıştır (CASTEP sizde kurulu olmalı)", "dft_script": "CASTEP başlatma dosyası", "dft_browse": "Seç…", "dft_auto": "Otomatik bul",
+        "dft_cores": "İşlemci çekirdeği", "dft_run": "CASTEP'i çalıştır", "dft_test": "CASTEP'i sına (2 atomlu Si, birkaç saniye)",
+        "dft_found": "Bulundu: {p}", "dft_notfound": "CASTEP başlatma dosyası bulunamadı. \"Seç…\" ile gösterin (Materials Studio: ...\\etc\\CASTEP\\bin\\RunCASTEP.bat).",
+        "dft_noscript": "Önce CASTEP başlatma dosyasını seçin.", "dft_noinputs": "Önce \"CASTEP girdilerini hazırla\" düğmesine basın.",
+        "dft_warn": "{n} yapı için CASTEP çalışacak (en büyük yapı {atoms} atom, {cores} çekirdek). Süre sistemin boyutuna çok bağlıdır; ilk yapı bitince ölçülen süre gösterilir. Başlatılsın mı?",
+        "dft_eta": "İlk yapı {s:.0f} s sürdü; kalan {n} yapı için yaklaşık {m:.0f} dakika (ölçüme dayalı tahmin).",
+        "dft_test_ok": "CASTEP çalıştı ({s:.1f} s). Lisans ve başlatma dosyası tamam.", "dft_test_bad": "CASTEP sınaması başarısız: {r}",
+        "dft_summary": "CASTEP: {ok} bitti, {sk} atlandı (zaten vardı), {bad} başarısız, {ca} iptal. Başarılı çıktılar içe aktarılıyor.",
+        "m_random": "Rastgele (kıyas için)",
+        "paper": "Makale paketi hazırla", "paper_done": "Makale paketi hazır:\n{f}\n\nZip: {z}\n\nİçindeki yöntem metnini göndermeden önce kendiniz okuyun.",
         "welcome": "Hoş geldiniz.\n\n1. İlk kez mi kullanıyorsunuz? Üstteki \"Örnekle dene\" düğmesine basın. CASTEP gerekmez; tüm döngüyü birkaç dakikada gösterir.\n2. Kendi çalışmanız için \"Yeni proje\": bir ad yazın, sonra Havuz sekmesinden yapı dosyalarınızı (CIF, xyz, MD kareleri) ekleyin.\n3. Önceki çalışmanıza devam etmek için \"Proje aç\" ve listeden projeyi seçin.\n\nHer adımda \"Şu an ne yapmalıyım?\" kutusu bir sonraki işi söyler; \"Yap\" düğmesi onu çalıştırır.",
         "mc_tab": "Monte Carlo", "mc_info": "Seçilen modelle yapıların atomlarını rastgele oynatır (Metropolis kuralı) ve ortaya çıkan yapıları havuza aday olarak ekler. Hangilerinin DFT'ye gideceğine Seçim adımı karar verir. Committee'den ÖNCE çalıştırın. Zincir modele güvenir: model yanlışsa yanlış bölgeleri tarar.",
         "mc_nstart": "Başlangıç yapısı sayısı (havuzun ilk N yapısı)", "mc_model": "Model", "mc_temp": "Sıcaklık (K)", "mc_eq": "Denge adımı (atılır)", "mc_prod": "Üretim adımı",
@@ -73,7 +90,20 @@ TXT = {
         "err": "Error", "err_hint": "Details are in the Log tab. When you report it, attach the Log and the file ~/.mlip_active_learning_error.log.", "done": "Done.", "need_project": "Open a project first.", "project_name": "Project name",
         "added": "{a} added, {d} duplicates, {r} rejected.", "imp": "{ok} files loaded, {bad} rejected.", "imp_total": "Labelled structures now: {l}.",
         "imp_none": "No file was loaded, so the DFT step stays open. The reasons are in the REJECTED lines above; you may have picked a .castep file from another round or another structure.",
-        "state": "Round {n} · pool {p} · selected {s} · labelled {l}",
+        "state": "Round {n} · {t} structures in the pool · candidates {p} · selected {s} · labelled {l}",
+        "st_names": {"selected": "selected", "well_known": "low uncertainty", "flagged": "flagged", "candidate": "candidate", "excluded": "excluded", "pool": "pool", "labeled": "labelled"},
+        "sel_summary": "{sel} structures selected · {wk} low uncertainty (below the pool median: lower threshold {lo}) · {fl} flagged · {ca} candidates left. Next: the DFT tab.",
+        "mc_presets": ("Quick try", "Normal", "Detailed"), "mc_preset": "Preset", "mc_total": "Total: {n} × ({eq} + {prod}) = {tot} energy evaluations",
+        "dft_run_box": "Run DFT from this program (CASTEP must be installed on your computer)", "dft_script": "CASTEP start file", "dft_browse": "Browse…", "dft_auto": "Find automatically",
+        "dft_cores": "CPU cores", "dft_run": "Run CASTEP", "dft_test": "Test CASTEP (2-atom Si, a few seconds)",
+        "dft_found": "Found: {p}", "dft_notfound": "No CASTEP start file was found. Point to it with \"Browse…\" (Materials Studio: ...\\etc\\CASTEP\\bin\\RunCASTEP.bat).",
+        "dft_noscript": "Choose the CASTEP start file first.", "dft_noinputs": "Press \"Prepare CASTEP inputs\" first.",
+        "dft_warn": "CASTEP will run for {n} structures (largest {atoms} atoms, {cores} cores). The time depends strongly on system size; the measured time is shown after the first structure. Start?",
+        "dft_eta": "The first structure took {s:.0f} s; about {m:.0f} minutes for the remaining {n} (estimate from that measurement).",
+        "dft_test_ok": "CASTEP ran ({s:.1f} s). Licence and start file work.", "dft_test_bad": "CASTEP test failed: {r}",
+        "dft_summary": "CASTEP: {ok} finished, {sk} skipped (already there), {bad} failed, {ca} cancelled. Successful outputs are being imported.",
+        "m_random": "Random (for comparison)",
+        "paper": "Prepare paper package", "paper_done": "Paper package ready:\n{f}\n\nZip: {z}\n\nRead the method text inside yourself before submitting.",
         "welcome": "Welcome.\n\n1. First time? Press \"Try the example\" above. No CASTEP needed; it shows the whole loop in a few minutes.\n2. For your own work press \"New project\": type a name, then add your structure files (CIF, xyz, MD frames) on the Pool tab.\n3. To continue earlier work press \"Open project\" and pick the project from the list.\n\nAt every step the \"What should I do now?\" box names the next job and \"Do it\" runs it.",
         "mc_tab": "Monte Carlo", "mc_info": "Moves the atoms of the chosen structures at random with the selected model (Metropolis rule) and adds the resulting structures to the pool as candidates. The Selection step decides which go to DFT. Run it BEFORE the committee. The chain trusts the model: where it is wrong, the chain visits wrong regions.",
         "mc_nstart": "Start structures (first N of the pool)", "mc_model": "Model", "mc_temp": "Temperature (K)", "mc_eq": "Equilibration steps (discarded)", "mc_prod": "Production steps",
@@ -131,7 +161,8 @@ class App:
         self.stepper = ttk.Frame(r, padding=6); self.stepper.pack(fill="x")
         self.step_lbls = []
         for _ in range(7):
-            l = tk.Label(self.stepper, padx=10, pady=4, relief="groove"); l.pack(side="left", padx=2); self.step_lbls.append(l)
+            l = tk.Label(self.stepper, padx=10, pady=4, relief="groove", cursor="hand2"); l.pack(side="left", padx=2); self.step_lbls.append(l)
+            l.bind("<Button-1>", lambda e, k=len(self.step_lbls) - 1: self._goto_step(k))
         box = ttk.LabelFrame(r, padding=8); box.pack(fill="x", padx=8, pady=4); self.now_box = box
         self.now_lbl = ttk.Label(box, wraplength=900, font=("TkDefaultFont", 11, "bold")); self.now_lbl.pack(side="left", fill="x", expand=True)
         box.bind("<Configure>", lambda e: self.now_lbl.config(wraplength=max(200, e.width - 260)))
@@ -168,14 +199,19 @@ class App:
     def _tab_mc(self, f):
         self.mc_info = ttk.Label(f, justify="left"); self.mc_info.pack(anchor="w", pady=(0, 6))
         self._autowrap(self.mc_info, f)
+        prow = ttk.Frame(f); prow.pack(fill="x", pady=(0, 4))
+        self.mc_preset_lbl = ttk.Label(prow); self.mc_preset_lbl.pack(side="left")
+        self.mc_preset_btns = []
+        for k in range(3):
+            b = ttk.Button(prow, command=lambda k=k: self._mc_preset(k)); b.pack(side="left", padx=3); self.mc_preset_btns.append(b)
         grid = ttk.Frame(f); grid.pack(fill="x")
-        grid.columnconfigure(0, weight=1)
         self.mc_vars, self.mc_lbls = {}, {}
-        for r, (key, lab, dflt) in enumerate((("n", "mc_nstart", "1"), ("t", "mc_temp", "300"), ("eq", "mc_eq", "500"), ("prod", "mc_prod", "2000"),
-                                              ("thin", "mc_thin", "20"), ("step", "mc_step", "0.05"))):
+        for r, (key, lab, dflt) in enumerate((("n", "mc_nstart", "1"), ("t", "mc_temp", "300"), ("eq", "mc_eq", "20"), ("prod", "mc_prod", "100"),
+                                              ("thin", "mc_thin", "10"), ("step", "mc_step", "0.05"))):
             self.mc_lbls[key] = ttk.Label(grid, wraplength=420, justify="left"); self.mc_lbls[key].grid(row=r, column=0, sticky="w", pady=2)
             self.mc_vars[key] = tk.StringVar(value=dflt)
-            ttk.Entry(grid, textvariable=self.mc_vars[key], width=9).grid(row=r, column=1, sticky="e", padx=6, pady=2)
+            ttk.Entry(grid, textvariable=self.mc_vars[key], width=9).grid(row=r, column=1, sticky="w", padx=6, pady=2)
+            self.mc_vars[key].trace_add("write", lambda *_a: self._mc_total())
         row = ttk.Frame(f); row.pack(fill="x", pady=4)
         self.mc_lbl_model = ttk.Label(row); self.mc_lbl_model.pack(side="left")
         self.mc_model = ttk.Combobox(row, state="readonly", width=22, values=[n for n, _m in PRESETS]); self.mc_model.pack(side="left", padx=6)
@@ -183,8 +219,24 @@ class App:
         self.b_mc = ttk.Button(f, command=self.run_mc); self.b_mc.pack(anchor="w", pady=6)
         self.mc_cost = ttk.Label(f, justify="left"); self.mc_cost.pack(anchor="w")
         self._autowrap(self.mc_cost, f)
+        self.mc_total = ttk.Label(f, justify="left", font=("TkDefaultFont", 10, "bold")); self.mc_total.pack(anchor="w", pady=(2, 0))
         self.mc_res = ttk.Label(f, justify="left"); self.mc_res.pack(anchor="w", pady=8)
         self._autowrap(self.mc_res, f)
+
+    MC_PRESETS = (("20", "100", "10"), ("200", "1000", "20"), ("500", "2000", "20"))
+
+    def _mc_preset(self, k):
+        eq, prod, thin = self.MC_PRESETS[k]
+        for key, val in (("eq", eq), ("prod", prod), ("thin", thin)):
+            self.mc_vars[key].set(val)
+
+    def _mc_total(self):
+        try:
+            v = self.mc_vars
+            n, eq, prod = max(1, int(v["n"].get())), int(v["eq"].get()), int(v["prod"].get())
+            self.mc_total.config(text=self.T("mc_total").format(n=n, eq=eq, prod=prod, tot=n * (eq + prod)))
+        except (ValueError, tk.TclError):
+            self.mc_total.config(text="")
 
     def _tab_select(self, f):
         row = ttk.Frame(f); row.pack(fill="x")
@@ -204,6 +256,8 @@ class App:
         self.tree.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
         ys.pack(side="right", fill="y"); xs.pack(side="bottom", fill="x")
         self.tree.pack(side="left", fill="both", expand=True)
+        self.sel_summary = ttk.Label(f, justify="left"); self.sel_summary.pack(fill="x", pady=(0, 4))
+        self._autowrap(self.sel_summary, f)
         self.detail = tk.Text(f, height=3, wrap="word", relief="flat", background="#f4f4f4", font="TkDefaultFont")
         self.detail.pack(fill="x")
         self.detail.bind("<Key>", lambda e: None if (e.state & 0x4) else "break")
@@ -225,6 +279,114 @@ class App:
         self.b_prep = ttk.Button(f, command=self.prepare); self.b_prep.pack(anchor="w", pady=4)
         self.b_load = ttk.Button(f, command=self.load_castep); self.b_load.pack(anchor="w", pady=4)
         self.b_folder = ttk.Button(f, command=self.open_folder); self.b_folder.pack(anchor="w")
+        self.run_box = ttk.LabelFrame(f, padding=8); self.run_box.pack(fill="x", pady=(10, 0))
+        st = self._read_settings()
+        self.dft_script = tk.StringVar(value=st.get("castep_script") or dft_runner.find_castep_script() or "")
+        self.dft_cores = tk.IntVar(value=int(st.get("castep_cores") or max(1, (os.cpu_count() or 2) // 2)))
+        r1 = ttk.Frame(self.run_box); r1.pack(fill="x")
+        self.l_script = ttk.Label(r1); self.l_script.pack(side="left")
+        ttk.Entry(r1, textvariable=self.dft_script).pack(side="left", fill="x", expand=True, padx=6)
+        self.b_browse = ttk.Button(r1, command=self.browse_castep); self.b_browse.pack(side="left")
+        self.b_auto = ttk.Button(r1, command=self.auto_castep); self.b_auto.pack(side="left", padx=4)
+        r2 = ttk.Frame(self.run_box); r2.pack(fill="x", pady=4)
+        self.l_cores = ttk.Label(r2); self.l_cores.pack(side="left")
+        ttk.Spinbox(r2, from_=1, to=256, textvariable=self.dft_cores, width=5).pack(side="left", padx=6)
+        self.b_runcastep = ttk.Button(r2, command=self.run_castep); self.b_runcastep.pack(side="left", padx=6)
+        self.b_testcastep = ttk.Button(r2, command=self.test_castep); self.b_testcastep.pack(side="left")
+        self.dft_msg = ttk.Label(self.run_box, justify="left"); self.dft_msg.pack(anchor="w")
+        self._autowrap(self.dft_msg, self.run_box)
+
+    @staticmethod
+    def _read_settings() -> dict:
+        try:
+            return json.loads(SETTINGS.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+    def _save_settings(self, **kw):
+        try:
+            d = self._read_settings(); d.update(kw)
+            SETTINGS.write_text(json.dumps(d, indent=1), encoding="utf-8")
+        except Exception:
+            pass
+
+    def browse_castep(self):
+        p = filedialog.askopenfilename(title=self.T("dft_script"))
+        if p:
+            self.dft_script.set(p); self._save_settings(castep_script=p)
+
+    def auto_castep(self):
+        p = dft_runner.find_castep_script()
+        if p:
+            self.dft_script.set(p); self._save_settings(castep_script=p)
+            self.dft_msg.config(text=self.T("dft_found").format(p=p))
+        else:
+            self.dft_msg.config(text=self.T("dft_notfound"))
+
+    def _castep_settings(self):
+        script = self.dft_script.get().strip().strip('"')
+        try:
+            cores = max(1, int(self.dft_cores.get()))
+        except (ValueError, tk.TclError):
+            cores = 1
+        if script:
+            self._save_settings(castep_script=script, castep_cores=cores)
+        return script, cores
+
+    def test_castep(self):
+        script, cores = self._castep_settings()
+        if not script:
+            messagebox.showinfo(self.T("title"), self.T("dft_noscript")); return
+        tmpl = self._read_settings().get("castep_template") or dft_runner.DEFAULT_TEMPLATE
+
+        def done(r):
+            msg = self.T("dft_test_ok").format(s=r.seconds) if r.ok else self.T("dft_test_bad").format(r="; ".join(r.reasons) or r.status)
+            self.dft_msg.config(text=msg); self.logf(msg)
+        self.run_bg(lambda: dft_runner.selftest(script, cores, tmpl, cancel=self.cancel.is_set), done)
+
+    def run_castep(self):
+        if not self._need():
+            return
+        script, cores = self._castep_settings()
+        if not script:
+            messagebox.showinfo(self.T("title"), self.T("dft_noscript")); return
+        rec = self.session.project.current()
+        ids = list(rec.get("castep_ids", [])) if rec else []
+        root = self.session.project.round_dir(rec["n"]) / "castep" if rec else None
+        if not ids or root is None or not (root / ids[0] / f"{ids[0]}.cell").exists():
+            messagebox.showinfo(self.T("title"), self.T("dft_noinputs")); return
+        by_id = self.session.pool_by_id()
+        atoms = max((len(by_id[i]) for i in ids if i in by_id), default=0)
+        if not messagebox.askyesno(self.T("title"), self.T("dft_warn").format(n=len(ids), atoms=atoms, cores=cores)):
+            return
+        tmpl = self._read_settings().get("castep_template") or dft_runner.DEFAULT_TEMPLATE
+        times: list = []
+
+        def on_result(r):
+            if r.status == "done":
+                times.append(r.seconds)
+                if len(times) == 1:
+                    est = dft_runner.remaining_estimate(times, max(0, len(ids) - 1))
+                    if est:
+                        self.logf(self.T("dft_eta").format(s=r.seconds, n=len(ids) - 1, m=est / 60))
+
+        def work():
+            res = dft_runner.run_batch(root, ids, script, cores, tmpl, cancel=self.cancel.is_set, log=self.logf, on_result=on_result)
+            have = {a.info.get("al_id") for a in load_labeled(self.session.project.labeled_file)}
+            good = [root / r.seed / f"{r.seed}.castep" for r in res if r.status in ("done", "skipped") and r.seed not in have]
+            imported = self.session.import_castep(good) if good else []
+            return res, imported
+
+        def done(out):
+            res, imported = out
+            cnt = lambda st: sum(1 for r in res if r.status == st)
+            msg = self.T("dft_summary").format(ok=cnt("done"), sk=cnt("skipped"), bad=cnt("failed"), ca=cnt("cancelled"))
+            self.dft_msg.config(text=msg); self.logf(msg)
+            for r in res:
+                if r.status == "failed":
+                    self.logf(f"FAILED {r.seed}: " + "; ".join(r.reasons))
+            self._after_import(imported)
+        self.run_bg(work, done)
 
     def _tab_tune(self, f):
         row = ttk.Frame(f); row.pack(fill="x")
@@ -237,6 +399,7 @@ class App:
         self.b_tune = ttk.Button(f, command=self.fine_tune); self.b_tune.pack(anchor="w", pady=6)
         self.b_fin = ttk.Button(f, command=self.finish_round); self.b_fin.pack(anchor="w")
         self.b_rep = ttk.Button(f, command=self.write_report); self.b_rep.pack(anchor="w", pady=6)
+        self.b_paper = ttk.Button(f, command=self.make_paper_package); self.b_paper.pack(anchor="w")
         self.tune_lbl = ttk.Label(f, wraplength=600, justify="left"); self.tune_lbl.pack(anchor="w", pady=6)
         self._autowrap(self.tune_lbl, f)
 
@@ -360,16 +523,24 @@ class App:
 
     def _refresh(self):
         T = self.T
-        self.root.title(T("title"))
+        pname = ""
+        if self.session:
+            try:
+                pname = str(self.session.project.data.get("name", "")).strip()
+            except Exception:
+                pname = ""
+        self.root.title(f"{pname} — {T('title')}" if pname else T("title"))
         for b, k in ((self.btn_new, "new"), (self.btn_open, "open"), (self.btn_demo, "demo"), (self.btn_help, "help"), (self.go_btn, "go"), (self.cancel_btn, "cancel"),
                      (self.b_add, "add_files"), (self.b_var, "add_var"), (self.b_runcom, "run_com"), (self.b_sel, "select"), (self.b_prep, "prep"),
                      (self.b_mc, "mc_run"), (self.mc_lbl_model, "mc_model"), (self.mc_info, "mc_info"), (self.mc_cost, "mc_cost"),
-                     (self.b_load, "load"), (self.b_logcopy, "m_copyall"), (self.b_logclear, "m_clear"), (self.b_folder, "folder"), (self.b_tune, "tune"), (self.b_fin, "finish"), (self.b_rep, "report")):
+                     (self.b_load, "load"), (self.b_logcopy, "m_copyall"), (self.b_logclear, "m_clear"), (self.b_folder, "folder"), (self.b_tune, "tune"), (self.b_fin, "finish"), (self.b_rep, "report"), (self.b_paper, "paper")):
             b.config(text=T(k))
         self.now_box.config(text=T("now"))
+        self.run_box.config(text=T("dft_run_box")); self.l_script.config(text=T("dft_script") + ":"); self.l_cores.config(text=T("dft_cores") + ":")
+        self.b_browse.config(text=T("dft_browse")); self.b_auto.config(text=T("dft_auto")); self.b_runcastep.config(text=T("dft_run")); self.b_testcastep.config(text=T("dft_test"))
         self.l_ft_method.config(text=T("ft_method")); self.l_ft_epochs.config(text=T("ft_epochs")); self.l_ft_stress.config(text=T("ft_stress"))
         i = max(0, self.meth.current())
-        self.meth.config(values=(T("m_committee"), T("m_dopt"))); self.meth.current(i); self.l_meth.config(text=T("method"))
+        self.meth.config(values=(T("m_committee"), T("m_dopt"), T("m_random"))); self.meth.current(i); self.l_meth.config(text=T("method"))
         self.l_com.config(text=T("committee")); self.l_nsel.config(text=T("n_select")); self.l_nval.config(text=T("n_valid"))
         for tab, text in zip(self.tabs, (T("steps")[0], T("steps")[1], T("steps")[3], "DFT", T("steps")[5], "Log")):
             self.nb.tab(tab, text=text)
@@ -378,6 +549,10 @@ class App:
             self.mc_lbls[key].config(text=T(lab))
         for l, s in zip(self.step_lbls, T("steps")):
             l.config(text=s)
+        self.mc_preset_lbl.config(text=T("mc_preset") + ":")
+        for b, name in zip(self.mc_preset_btns, T("mc_presets")):
+            b.config(text=name)
+        self._mc_total()
         for c, name in zip(("id", "st", "u", "why"), T("col")):
             self.tree.heading(c, text=name)
         s = self.session
@@ -385,13 +560,21 @@ class App:
         if not s:
             self.state_lbl.config(text=T("nofiles")); self.now_lbl.config(text=T("nofiles")); self._mark(-1); return
         c = s.counts(); rec = s.project.current()
-        self.state_lbl.config(text=T("state").format(n=s.project.data["current_round"], p=c.get("pool", 0), s=c.get("selected", 0), l=c.get("labeled", 0)))
+        self.state_lbl.config(text=T("state").format(n=s.project.data["current_round"], t=len(s.pool()), p=c.get("pool", 0), s=c.get("selected", 0), l=c.get("labeled", 0)))
         na = s.next_action()
         self.now_lbl.config(text=na["text"])
         self._mark({"add_pool": 0, "set_committee": 1, "run_committee": 2, "select": 3, "prepare": 4, "run_castep": 4, "finetune": 5, "finish_round": 5, "done": 6}.get(na["key"], 0))
         self.pool_lbl.config(text=f"{T('pool_info')}: {len(s.pool())}")
         busy = "disabled" if self.busy else "normal"
         self.go_btn.config(state=busy)
+
+    STEP_TAB = (0, 1, 2, 2, 3, 4, 4)     # step -> index in self.tabs (uncertainty shows in the selection table)
+
+    def _goto_step(self, k):
+        try:
+            self.nb.select(self.tabs[self.STEP_TAB[k]])
+        except Exception:
+            pass
 
     def _mark(self, idx):
         for k, l in enumerate(self.step_lbls):
@@ -611,7 +794,7 @@ class App:
             lo, hi = suggest_thresholds(com["uncertainty"])
         except Exception:
             messagebox.showinfo(self.T("title"), self.session.next_action()["text"]); return
-        params = SelectionParams(n_select=int(self.nsel.get()), lo=lo, hi=hi, method="d_optimal" if self.meth.current() == 1 else "committee")
+        params = SelectionParams(n_select=int(self.nsel.get()), lo=lo, hi=hi, method=("committee", "d_optimal", "random")[max(0, self.meth.current())], seed=int(time.time()) % 100000 if self.meth.current() == 2 else 0)
         self.run_bg(lambda: self.session.select(params), self._show_selection)
 
     def _show_detail(self, _event=None):
@@ -623,7 +806,10 @@ class App:
         self.tree.delete(*self.tree.get_children())
         key = "explain_tr" if self.lang == "tr" else "explain_en"
         for r in sorted(out["rows"], key=lambda r: (0, r["rank"]) if r["status"] == "selected" else (1, -r["uncertainty"])):
-            self.tree.insert("", "end", values=(r["id"], r["status"], f"{r['uncertainty']:.3f}", r[key]))
+            self.tree.insert("", "end", values=(r["id"], self.T("st_names").get(r["status"], r["status"]), f"{r['uncertainty']:.3f}", r[key]))
+        cnt = out.get("counts", {})
+        self.sel_summary.config(text=self.T("sel_summary").format(sel=cnt.get("selected", 0), wk=cnt.get("well_known", 0), fl=cnt.get("flagged", 0),
+                                                                    ca=cnt.get("candidate", 0), lo=f"{out.get('lo', 0):.3f}"))
         self.nb.select(self.tabs[2])
 
     def _profile(self) -> DFTProfile:
@@ -691,14 +877,15 @@ class App:
                 for w in r.warnings:
                     self.logf(f"warning {r.seed}: {w}")
             return res
-        def done(res):
-            ok, bad = sum(r.ok for r in res), sum(not r.ok for r in res)
-            self.logf(self.T("imp").format(ok=ok, bad=bad))
-            c = self.session.counts()
-            self.logf(self.T("imp_total").format(l=c.get("labeled", 0)))
-            if ok == 0:
-                self.logf(self.T("imp_none"))
-        self.run_bg(work, done)
+        self.run_bg(work, self._after_import)
+
+    def _after_import(self, res):
+        ok, bad = sum(r.ok for r in res), sum(not r.ok for r in res)
+        self.logf(self.T("imp").format(ok=ok, bad=bad))
+        c = self.session.counts()
+        self.logf(self.T("imp_total").format(l=c.get("labeled", 0)))
+        if ok == 0:
+            self.logf(self.T("imp_none"))
 
     def fine_tune(self):
         if not self._need():
@@ -742,6 +929,15 @@ class App:
         files = self.session.write_report()
         messagebox.showinfo(self.T("title"), "\n".join(str(f) for f in files))
 
+    def make_paper_package(self):
+        if not self._need():
+            return
+        from active_learning import paper
+        def done(res):
+            msg = self.T("paper_done").format(f=res["folder"], z=res["zip"] or "")
+            self.logf(msg); messagebox.showinfo(self.T("title"), msg)
+        self.run_bg(lambda: paper.build(self.session), done)
+
     def do_next(self):
         if not self._need():
             return
@@ -753,9 +949,11 @@ class App:
          "finish_round": self.finish_round, "done": self.write_report}.get(k, lambda: None)()
 
 
-def main() -> None:
+def main(project=None) -> None:
     root = tk.Tk()
-    App(root)
+    app = App(root)
+    if project:
+        app._open_path(project)
     root.mainloop()
 
 

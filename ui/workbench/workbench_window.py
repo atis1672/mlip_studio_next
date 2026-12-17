@@ -334,6 +334,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Compatibility Table...", command=lambda: self.compute_panel.open_matrix())
         m_tools.add_separator()
         m_tools.add_command(label="MLIP Active Learning Studio...", command=self.open_active_learning_program)
+        m_tools.add_command(label="Send Structures to Active Learning...", command=self.send_to_active_learning)
 
         # Language: the variable's trace applies the change (no command, to avoid doing it twice).
         m_lang = tk.Menu(menubar, tearoff=0)
@@ -2111,6 +2112,40 @@ class MaterialsWorkbenchApp:
             open_active_learning()
         except Exception as exc:
             messagebox.showerror("MLIP Active Learning Studio", f"{exc}", parent=self.root)
+
+    def send_to_active_learning(self) -> None:
+        """Puts the structures loaded in this window into an Active Learning pool (new or existing project) and offers to open it."""
+        title = i18n.t("ui_al_title")
+        if not self.loaded_atoms:
+            messagebox.showinfo(title, i18n.t("ui_al_none"), parent=self.root)
+            return
+        try:
+            from active_learning.bridge import send_structures
+            from active_learning.project import default_projects_root, list_projects
+            name = str(getattr(self.project, "name", "") or "Workbench")
+            ans = messagebox.askyesnocancel(title, i18n.t("ui_al_ask", n=len(self.loaded_atoms), name=name), parent=self.root)
+            if ans is None:
+                return
+            if ans:
+                res = send_structures(dict(self.loaded_atoms), new_name=name)
+            else:
+                root = default_projects_root()
+                items = list_projects(root)
+                from active_learning.project import resolve_project_folder
+                path = ask_open_project(self.root, self._dialog_texts("open"), root, items,
+                                        lambda f: resolve_project_folder(f))
+                if not path:
+                    return
+                res = send_structures(dict(self.loaded_atoms), project=path)
+        except Exception as exc:
+            messagebox.showerror(title, f"{exc}", parent=self.root)
+            return
+        if messagebox.askyesno(title, i18n.t("ui_al_done", a=len(res["added"]), d=res["duplicates"], r=len(res["rejected"]), p=res["folder"]), parent=self.root):
+            try:
+                from core.platform_utils import open_active_learning
+                open_active_learning(project=res["folder"])
+            except Exception as exc:
+                messagebox.showerror(title, f"{exc}", parent=self.root)
 
     def open_help_window(self, tab: str | None = None, check_updates: bool = False) -> None:
         """Help window: guide, physics & maths, installation, FAQ, licences, about / updates."""

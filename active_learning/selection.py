@@ -33,8 +33,9 @@ class SelectionParams:
     hi: float | None = None          # eV/A; None -> suggested from the pool
     uncertainty_weight: float = 0.25  # share of the uncertainty in the score (0..1)
     include_flagged: bool = False
-    method: str = "committee"        # "committee" (default) or "d_optimal" (plan item M4, experimental)
+    method: str = "committee"        # "committee" (default), "d_optimal" (experimental) or "random" (control arm for comparison studies)
     d_reg: float = 1e-2              # ridge of the D-optimal design, relative to the fingerprint size (default guess)
+    seed: int = 0                    # only used by method "random" (same seed = same pick)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -86,7 +87,7 @@ class SelectionResult:
         return out
 
 
-METHODS = ("committee", "d_optimal")
+METHODS = ("committee", "d_optimal", "random")
 
 
 def d_optimal_order(fps, labeled, candidates, n_pick: int, reg: float = 1e-2) -> list:
@@ -165,6 +166,16 @@ def select(uncertainty, fingerprints, labeled_fingerprints, params: SelectionPar
         for rank, (k, gain) in enumerate(d_optimal_order(fps, lab, [k for k in range(n) if status[k] in (CANDIDATE, WELL_KNOWN)],
                                                          params.n_select, params.d_reg), start=1):
             records[k].status, records[k].rank, records[k].gain = SELECTED, rank, gain
+        cand = []
+    if params.method == "random":
+        # control arm: n structures drawn at random from everything that is not excluded or flagged unphysical;
+        # the uncertainty plays no role, so the result shows what AL selection is compared against
+        pick = [k for k in range(n) if status[k] in (CANDIDATE, WELL_KNOWN)]
+        rng = np.random.default_rng(int(params.seed))
+        chosen = rng.permutation(len(pick))[:min(int(params.n_select), len(pick))]
+        for rank, j in enumerate(chosen, start=1):
+            records[pick[int(j)]].status, records[pick[int(j)]].rank = SELECTED, rank
+            records[pick[int(j)]].note = "random"
         cand = []
     if len(lab):
         nn_lab = pairwise_distances(fps, lab).min(axis=1)

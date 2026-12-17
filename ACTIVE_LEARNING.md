@@ -126,6 +126,14 @@ Program **CASTEP'i çalıştırmaz.** Girdi dosyalarını hazırlar, hesabı siz
 
 Proje klasöründe `pool/`, `rounds/round_001/` (komite sonucu, seçim tablosu, açıklamalar, `castep/` iş klasörleri, `models/`), `labeled/` (etiketli veri, `.extxyz`), `profile/dft_profile.json`, `report/` bulunur. Her turun klasöründe `manifest.json` vardır: kullanılan program ve paket sürümleri, komite üyeleri, seçim ayarları, doğrulama tohumu, DFT profili ve havuz, girdi, çıktı, etiketli veri, eğitim ve model dosyalarının SHA-256 değerleri. Her adımdan sonra kendiliğinden güncellenir; "Rapor yaz" hepsini `report/manifest_rounds.json` içinde toplar ve yöntem metnine yazılım sürümlerini ekler. Dosyaları elle düzenlemeyin; tüm değişiklikleri program yapar. İnce ayardan önce aynı koşu adıyla kalmış eski çıktılar silinmez, `rounds/round_NNN/models/_old/` altına taşınır; böylece MACE eski bir koşunun dosyasını yanlışlıkla yüklemez.
 
+### DFT'yi bu programdan çalıştırmak (CASTEP)
+
+Program bir DFT motoru taşımaz; sizin kurulu CASTEP'inizi çağırır. **DFT** sekmesinde: (1) "CASTEP girdilerini hazırla"; (2) "CASTEP başlatma dosyası" kutusuna Materials Studio'daki `RunCASTEP.bat` yolunu yazın veya "Otomatik bul"a basın; (3) "CASTEP'i sına" ile 2 atomlu Si'nin birkaç saniyede bittiğini görün; (4) çekirdek sayısını seçip "CASTEP'i çalıştır". Yapılar sırayla çalışır; durdurursanız tekrar basınca biten yapılar atlanır. Süre sistemin boyutuna çok bağlıdır; ilk yapı bitince ölçülen süreye göre kalan süre yazılır. Bitenler normal bitiş, SCF ve kuvvet denetiminden geçerse etiket olur; geçmeyenler nedenleriyle Log'a yazılır. Materials Studio 17.1 / Windows'ta elle sınandı. Elle çalıştırmak (run_all dosyası veya Materials Studio) ve "CASTEP çıktılarını yükle…" yolu aynen duruyor.
+
+### Makale paketi ve kıyas
+
+İnce ayar sekmesindeki "Makale paketi hazırla" yöntem metnini (TR/EN), manifesti, model kaynaklarını ve CSV tabloları `report/paper_package` klasörüne ve zip'e yazar; şekil çizmez, metni göndermeden önce kendiniz okuyun. Seçim yöntemi listesindeki "Rastgele (kıyas için)" aynı sayıda yapıyı rastgele seçer; aynı sayıda DFT ile iki yöntemin doğrulama hatasını karşılaştırmak, Aktif Öğrenme'nin kazancını göstermenin yoludur. Workbench'te Araçlar > "Yapıları Aktif Öğrenme'ye gönder…" yüklü yapıları havuza ekler.
+
 ### Sorun giderme
 
 - *"CASTEP dosyasındaki hücre farklı":* mesaj a, b, c, α, β, γ için dosyadaki ve beklenen değerleri ve farkı verir. Fark büyükse büyük olasılıkla başka bir yapının ya da başka bir turun `.castep` dosyasını seçtiniz, ya da Materials Studio hücreyi değiştirdi; küçükse yuvarlama farkıdır. Programın yazdığı CIF'i hiç düzenlemeden içe aktarın.
@@ -265,6 +273,14 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 ### Files
 
 The project folder holds `pool/`, `rounds/round_001/` (committee result, selection table, explanations, `castep/` job folders, `models/`), `labeled/` (labelled data, `.extxyz`), `profile/dft_profile.json` and `report/`. Every round folder also holds `manifest.json`: program and package versions, committee members, selection settings, validation seed, DFT profile and SHA-256 checksums of the pool, inputs, outputs, labelled data, training and model files. It is updated after every step; "Write report" collects all rounds in `report/manifest_rounds.json` and adds the software versions to the methods text. Do not edit the files by hand; the program makes all the changes. Before fine-tuning, old outputs left under the same run name are not deleted but moved to `rounds/round_NNN/models/_old/`, so MACE cannot load a file from an earlier run by mistake.
+
+### Running DFT from this program (CASTEP)
+
+The program ships no DFT engine; it calls the CASTEP you have installed. On the **DFT** tab: (1) "Prepare CASTEP inputs"; (2) put the path of Materials Studio's `RunCASTEP.bat` in the "CASTEP start file" box or press "Find automatically"; (3) "Test CASTEP" should finish a 2-atom Si in a few seconds; (4) choose the number of cores and press "Run CASTEP". Structures run one after the other; if you stop, pressing it again skips the finished ones. The time depends strongly on system size; after the first structure the remaining time is estimated from the measured one. Finished runs become labels if they pass the normal-end, SCF and force checks; the others are listed with their reasons in the Log. Tried by hand with Materials Studio 17.1 / Windows. Running by hand (the run_all file or Materials Studio) and the "Load CASTEP outputs…" route stay as they were.
+
+### Paper package and comparison
+
+"Prepare paper package" on the Fine-tune tab writes the method text (TR/EN), manifest, model references and CSV tables into `report/paper_package` and a zip; it draws no figures, and you should read the text yourself before submitting. "Random (for comparison)" in the selection method list picks the same number of structures at random; comparing the validation error of the two methods with the same number of DFT calculations is how to show what Active Learning gains. In the Workbench, Tools > "Send Structures to Active Learning…" adds the loaded structures to a pool.
 
 ### Troubleshooting
 
