@@ -1281,7 +1281,8 @@ class MaterialsWorkbenchApp:
         if not data:
             return
         try:
-            WorkflowResultsWindow(self.root, data, on_load_structure=self.load_structure)
+            WorkflowResultsWindow(self.root, data, on_load_structure=self.load_structure,
+                                  on_send_md=self.send_trajectory_to_active_learning)
         except Exception as exc:
             messagebox.showerror(i18n.t("r_title"), str(exc))
 
@@ -2115,28 +2116,77 @@ class MaterialsWorkbenchApp:
 
     def send_to_active_learning(self) -> None:
         """Puts the structures loaded in this window into an Active Learning pool (new or existing project) and offers to open it."""
-        title = i18n.t("ui_al_title")
         if not self.loaded_atoms:
-            messagebox.showinfo(title, i18n.t("ui_al_none"), parent=self.root)
+            messagebox.showinfo(i18n.t("ui_al_title"), i18n.t("ui_al_none"), parent=self.root)
             return
+        self._send_to_al(dict(self.loaded_atoms), str(getattr(self.project, "name", "") or "Workbench"))
+
+    def send_trajectory_to_active_learning(self, path: str) -> None:
+        """Takes evenly spaced frames from an MD trajectory and puts them into an Active Learning pool."""
+        title = i18n.t("ui_al_title")
         try:
-            from active_learning.bridge import send_structures
-            from active_learning.project import default_projects_root, list_projects
-            name = str(getattr(self.project, "name", "") or "Workbench")
-            ans = messagebox.askyesnocancel(title, i18n.t("ui_al_ask", n=len(self.loaded_atoms), name=name), parent=self.root)
-            if ans is None:
+            from tkinter import simpledialog
+            from active_learning.bridge import trajectory_frames
+            n = simpledialog.askinteger(title, i18n.t("r_send_md_n"), initialvalue=20, minvalue=1, maxvalue=200, parent=self.root)
+            if not n:
                 return
-            if ans:
-                res = send_structures(dict(self.loaded_atoms), new_name=name)
+            frames = trajectory_frames(path, max_frames=n)
+        except Exception as exc:
+            messagebox.showerror(title, f"{exc}", parent=self.root)
+            return
+        self._send_to_al(frames, str(getattr(self.project, "name", "") or "Workbench") + " MD")
+
+    def _ask_al_target(self, n: int, title: str) -> str | None:
+        """Small window with two clear buttons. Returns "new", "existing" or None."""
+        win = tk.Toplevel(self.root)
+        win.title(title)
+        win.transient(self.root)
+        win.resizable(False, False)
+        ttk.Label(win, text=i18n.t("ui_al_choose", n=n), wraplength=380, justify="left").pack(padx=16, pady=(14, 10))
+        result: list[str | None] = [None]
+
+        def pick(v: str | None) -> None:
+            result[0] = v
+            win.destroy()
+
+        row = ttk.Frame(win)
+        row.pack(padx=16, pady=(0, 14))
+        ttk.Button(row, text=i18n.t("ui_al_btn_new"), command=lambda: pick("new")).pack(side="left", padx=4)
+        ttk.Button(row, text=i18n.t("ui_al_btn_existing"), command=lambda: pick("existing")).pack(side="left", padx=4)
+        ttk.Button(row, text=i18n.t("ui_al_btn_cancel"), command=lambda: pick(None)).pack(side="left", padx=4)
+        win.protocol("WM_DELETE_WINDOW", lambda: pick(None))
+        win.update_idletasks()
+        try:
+            win.grab_set()
+        except tk.TclError:
+            pass
+        self.root.wait_window(win)
+        return result[0]
+
+    def _send_to_al(self, structures: dict, name: str) -> None:
+        title = i18n.t("ui_al_title")
+        try:
+            from active_learning.bridge import existing_project_for, send_structures
+            from active_learning.project import default_projects_root, list_projects as al_list, resolve_project_folder
+            choice = self._ask_al_target(len(structures), title)
+            if choice is None:
+                return
+            if choice == "new":
+                same = existing_project_for(name)
+                if same is not None:
+                    # a project with this name exists: never an error, ask whether to add to it
+                    if not messagebox.askyesno(title, i18n.t("ui_al_exists", name=name, p=str(same)), parent=self.root):
+                        return
+                    res = send_structures(structures, project=same)
+                else:
+                    res = send_structures(structures, new_name=name)
             else:
                 root = default_projects_root()
-                items = list_projects(root)
-                from active_learning.project import resolve_project_folder
-                path = ask_open_project(self.root, self._dialog_texts("open"), root, items,
+                path = ask_open_project(self.root, self._dialog_texts("open"), root, al_list(root),
                                         lambda f: resolve_project_folder(f))
                 if not path:
                     return
-                res = send_structures(dict(self.loaded_atoms), project=path)
+                res = send_structures(structures, project=path)
         except Exception as exc:
             messagebox.showerror(title, f"{exc}", parent=self.root)
             return

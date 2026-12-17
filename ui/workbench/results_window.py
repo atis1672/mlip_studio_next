@@ -14,7 +14,7 @@ import subprocess
 import sys
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 from typing import Any, Callable
 
 from services.i18n import i18n
@@ -691,10 +691,12 @@ def render_extras(p: StepPage, parent: tk.Frame, ex: dict) -> None:
 
 
 class WorkflowResultsWindow(tk.Toplevel):
-    def __init__(self, master: tk.Misc, data: dict, on_load_structure: Callable[[str], Any] | None = None) -> None:
+    def __init__(self, master: tk.Misc, data: dict, on_load_structure: Callable[[str], Any] | None = None,
+                 on_send_md: Callable[[str], Any] | None = None) -> None:
         super().__init__(master)
         self.data = data
         self.on_load_structure = on_load_structure
+        self.on_send_md = on_send_md
         self.canvas = None
         self.page: StepPage | None = None
         apply_style(self)
@@ -782,6 +784,9 @@ class WorkflowResultsWindow(tk.Toplevel):
         self.btn_fig.pack(side="left", padx=(8, 0), pady=8)
         self.btn_folder = button(foot, t("r_open_step_folder"), self._open_step_folder, small=True)
         self.btn_folder.pack(side="left", padx=(8, 0), pady=8)
+        if self.on_send_md:
+            self.btn_md = button(foot, t("r_send_md"), self._send_md, small=True)
+            self.btn_md.pack(side="left", padx=(8, 0), pady=8)
         target = select if select and self.tree.exists(select) else (first or ("s0" if self.tree.exists("s0") else None))
         if target:
             self.tree.selection_set(target)
@@ -823,6 +828,20 @@ class WorkflowResultsWindow(tk.Toplevel):
         if path and self.on_load_structure:
             self.on_load_structure(path)
             self.flash(t("r_loaded"))
+
+    def _trajectory_file(self) -> str | None:
+        _s, r = self._current()
+        files = (r or {}).get("files") or []
+        return next((f for f in files if f.endswith(".extxyz") and "trajectory" in Path(f).name and "neb_images" not in f
+                     and Path(f).exists()), None)
+
+    def _send_md(self) -> None:
+        path = self._trajectory_file()
+        if not path:
+            messagebox.showinfo(t("r_send_md"), t("r_send_md_none"), parent=self)
+            return
+        if self.on_send_md:
+            self.on_send_md(path)
 
     def _open_step_folder(self) -> None:
         s, r = self._current()

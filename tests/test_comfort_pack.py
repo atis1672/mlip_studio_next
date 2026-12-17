@@ -8,7 +8,7 @@ from ase.build import bulk
 
 from active_learning import demo, paper
 from active_learning.backends import ModelBackend
-from active_learning.bridge import send_structures
+from active_learning.bridge import existing_project_for, send_structures, trajectory_frames
 from active_learning.engine import ALSession
 from active_learning.explain import explain
 from active_learning.finetune import DemoFineTuner, FineTuneConfig
@@ -65,6 +65,62 @@ for bad in (dict(structures={}, new_name="a", parent=d), dict(structures={"x": x
         send_structures(**bad); check("bridge: bad call rejected " + str(list(bad)), False)
     except ValueError:
         check("bridge: bad call rejected " + str(list(bad)), True)
+
+# ---- second send with the same name is not an error any more: the caller can find the existing project
+same = existing_project_for("Köprü testi", d)
+check("bridge: existing project of the same name is found", same is not None and Path(same) == Path(r1["folder"]), same)
+check("bridge: unknown name -> None", existing_project_for("yok boyle bir proje", d) is None)
+check("bridge: empty name -> None", existing_project_for("   ", d) is None)
+try:
+    send_structures({"x": x}, new_name="Köprü testi", parent=d); check("bridge: same name still refuses to overwrite", False)
+except Exception:
+    check("bridge: same name still refuses to overwrite", True)
+
+# ---- MD frames -> Active Learning
+from ase.io import write as ase_write
+traj = d / "nvt_trajectory.extxyz"
+frames = []
+for i in range(31):
+    f = x.copy(); f.rattle(0.02, seed=100 + i); frames.append(f)
+ase_write(str(traj), frames)
+fr = trajectory_frames(traj, max_frames=10)
+check("trajectory: at most 10 frames, evenly spread, start structure skipped", len(fr) == 10 and "nvt_trajectory#0" not in fr and "nvt_trajectory#30" in fr, list(fr))
+check("trajectory: fewer frames than the limit -> all of them", len(trajectory_frames(traj, max_frames=100)) == 30)
+check("trajectory: stride", len(trajectory_frames(traj, max_frames=100, stride=5)) == 6)
+check("trajectory: a single frame file works", len(trajectory_frames(d / "nvt_trajectory.extxyz", max_frames=1)) == 1)
+r3 = send_structures(fr, new_name="MD kareleri", parent=d)
+check("trajectory: frames go into a new pool", len(r3["added"]) == 10 and r3["duplicates"] == 0, r3)
+
+# ---- fine-tuned model -> Workbench launcher
+from core.platform_utils import workbench_command
+cmd = workbench_command()
+check("workbench command points at launch_workbench.py", Path(cmd[-1]).name == "launch_workbench.py" and Path(cmd[-1]).exists(), cmd)
+import importlib.util
+spec = importlib.util.spec_from_file_location("lw", str(Path(__file__).resolve().parents[1] / "launch_workbench.py"))
+src = Path(spec.origin).read_text(encoding="utf-8")
+check("launch_workbench understands --model", "--model" in src and "_use_model" in src)
+class _Panel:
+    def __init__(self): self.model_opts = {}; self.selected = None
+    def select_model(self, k): self.selected = k
+class _App:
+    compute_panel = _Panel()
+ns = {}
+# run only the two small helpers without importing tkinter-based modules
+import ast
+tree = ast.parse(src)
+for node in tree.body:
+    if isinstance(node, ast.FunctionDef) and node.name in ("_model_arg", "_use_model"):
+        exec(compile(ast.Module([node], []), "lw", "exec"), {"sys": sys, "Path": Path}, ns)
+mf = d / "r001_s1.model"; mf.write_bytes(b"x")
+ns["_use_model"](_App, str(mf))
+check("workbench: model file becomes the user's own model", _App.compute_panel.model_opts.get("custom_path") == str(mf)
+      and _App.compute_panel.model_opts.get("custom_type") == "mace" and _App.compute_panel.selected == "Custom:file")
+_App.compute_panel = _Panel(); ns["_use_model"](_App, str(d / "nicht.model"))
+check("workbench: a missing model file changes nothing", _App.compute_panel.selected is None)
+sys.argv = ["x", "--model", str(mf)]
+check("workbench: --model argument is read", ns["_model_arg"]() == str(mf))
+sys.argv = ["x"]
+check("workbench: no argument -> None", ns["_model_arg"]() is None)
 
 # ---- whole demo round, then paper package
 root = d / "round"

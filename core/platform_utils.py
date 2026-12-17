@@ -136,3 +136,36 @@ def open_active_learning(project=None) -> subprocess.Popen:
     return subprocess.Popen(cmd, cwd=str(run_dir), creationflags=flags,
                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                             close_fds=True)
+
+
+def workbench_command() -> list[str]:
+    """Command that starts MLIP Workbench next to this program (same rules as ``active_learning_command``)."""
+    if is_frozen():
+        folder = Path(sys.executable).resolve().parent
+        name = "MLIP Workbench" + (".exe" if sys.platform.startswith("win") else "")
+        exe = folder / name
+        if not exe.exists():
+            raise FileNotFoundError(f"MLIP Workbench was not found next to this program: {exe}")
+        return [str(exe)]
+    script = Path(__file__).resolve().parents[1] / "launch_workbench.py"
+    if not script.exists():
+        raise FileNotFoundError(f"launch_workbench.py was not found: {script}")
+    py = Path(sys.executable)
+    if sys.platform.startswith("win") and py.name.lower() == "python.exe" and (py.parent / "pythonw.exe").exists():
+        py = py.parent / "pythonw.exe"
+    return [str(py), str(script)]
+
+
+def open_workbench(model=None) -> subprocess.Popen:
+    """Start MLIP Workbench as a separate program. With ``model`` (a MACE .model file) it opens with that file selected
+    as the user's own model."""
+    cmd = workbench_command()
+    run_dir = Path(cmd[-1]).resolve().parent
+    if model:
+        cmd = cmd + ["--model", str(model)]
+    flags = 0
+    if sys.platform.startswith("win"):
+        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    return subprocess.Popen(cmd, cwd=str(run_dir), creationflags=flags,
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            close_fds=True)
