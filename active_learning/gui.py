@@ -20,7 +20,7 @@ from tkinter import filedialog, messagebox, ttk
 from active_learning import demo, dft_runner
 from active_learning.backends import Cancelled, ModelBackend
 from active_learning.engine import ALSession, SessionError
-from active_learning.labeled import load_labeled
+from active_learning.labeled import load_labeled, split_roles
 from active_learning.mc import MCParams, mc_lines
 from active_learning.lang import save_language, shared_language
 from active_learning.finetune import DemoFineTuner, FineTuneConfig, MaceFineTuner
@@ -61,6 +61,10 @@ TXT = {
         "dft_test_ok": "CASTEP çalıştı ({s:.1f} s). Lisans ve başlatma dosyası tamam.", "dft_test_bad": "CASTEP sınaması başarısız: {r}",
         "dft_summary": "CASTEP: {ok} bitti, {sk} atlandı (zaten vardı), {bad} başarısız, {ca} iptal. Başarılı çıktılar içe aktarılıyor.",
         "m_random": "Rastgele (kıyas için)",
+        "nval_prev": "Önceki turlardan {v} doğrulama yapısı zaten var ve kullanılacak; bu yüzden yeni doğrulama yapısı sayısı 0. Artırırsanız her biri ek bir DFT hesabıdır.",
+        "nval_first": "Doğrulama yapıları ince ayarın gerçekten iyileşip iyileşmediğini ölçer. Her biri ek bir DFT hesabıdır (yaklaşık 5 ile başlayın).",
+        "prep_done": "CASTEP girdileri hazır: {n} yapı için (seçilen {s} + doğrulama {v}). Her biri bir DFT hesabıdır.",
+        "na_run_castep": "CASTEP'i çalıştırmak için \"Yap\"a basın (DFT sekmesindeki ayarlarla).",
         "paper": "Makale paketi hazırla", "paper_done": "Makale paketi hazır:\n{f}\n\nZip: {z}\n\nİçindeki yöntem metnini göndermeden önce kendiniz okuyun.",
         "welcome": "Hoş geldiniz.\n\n1. İlk kez mi kullanıyorsunuz? Üstteki \"Örnekle dene\" düğmesine basın. CASTEP gerekmez; tüm döngüyü birkaç dakikada gösterir.\n2. Kendi çalışmanız için \"Yeni proje\": bir ad yazın, sonra Havuz sekmesinden yapı dosyalarınızı (CIF, xyz, MD kareleri) ekleyin.\n3. Önceki çalışmanıza devam etmek için \"Proje aç\" ve listeden projeyi seçin.\n\nHer adımda \"Şu an ne yapmalıyım?\" kutusu bir sonraki işi söyler; \"Yap\" düğmesi onu çalıştırır.",
         "mc_tab": "Monte Carlo", "mc_info": "Seçilen modelle yapıların atomlarını rastgele oynatır (Metropolis kuralı) ve ortaya çıkan yapıları havuza aday olarak ekler. Hangilerinin DFT'ye gideceğine Seçim adımı karar verir. Committee'den ÖNCE çalıştırın. Zincir modele güvenir: model yanlışsa yanlış bölgeleri tarar.",
@@ -103,6 +107,10 @@ TXT = {
         "dft_test_ok": "CASTEP ran ({s:.1f} s). Licence and start file work.", "dft_test_bad": "CASTEP test failed: {r}",
         "dft_summary": "CASTEP: {ok} finished, {sk} skipped (already there), {bad} failed, {ca} cancelled. Successful outputs are being imported.",
         "m_random": "Random (for comparison)",
+        "nval_prev": "{v} validation structure(s) from earlier rounds already exist and will be used, so the number of new validation structures is 0. Raising it adds one DFT calculation each.",
+        "nval_first": "Validation structures measure whether fine-tuning really improves. Each is an extra DFT calculation (start with about 5).",
+        "prep_done": "CASTEP inputs ready: {n} structures (selected {s} + validation {v}). Each is one DFT calculation.",
+        "na_run_castep": "Press \"Do it\" to run CASTEP (with the settings on the DFT tab).",
         "paper": "Prepare paper package", "paper_done": "Paper package ready:\n{f}\n\nZip: {z}\n\nRead the method text inside yourself before submitting.",
         "welcome": "Welcome.\n\n1. First time? Press \"Try the example\" above. No CASTEP needed; it shows the whole loop in a few minutes.\n2. For your own work press \"New project\": type a name, then add your structure files (CIF, xyz, MD frames) on the Pool tab.\n3. To continue earlier work press \"Open project\" and pick the project from the list.\n\nAt every step the \"What should I do now?\" box names the next job and \"Do it\" runs it.",
         "mc_tab": "Monte Carlo", "mc_info": "Moves the atoms of the chosen structures at random with the selected model (Metropolis rule) and adds the resulting structures to the pool as candidates. The Selection step decides which go to DFT. Run it BEFORE the committee. The chain trusts the model: where it is wrong, the chain visits wrong regions.",
@@ -241,7 +249,7 @@ class App:
     def _tab_select(self, f):
         row = ttk.Frame(f); row.pack(fill="x")
         self.l_nsel = ttk.Label(row); self.l_nsel.pack(side="left")
-        self.nsel = tk.IntVar(value=10); ttk.Spinbox(row, from_=1, to=200, textvariable=self.nsel, width=5).pack(side="left", padx=6)
+        self.nsel = tk.IntVar(value=5); ttk.Spinbox(row, from_=1, to=200, textvariable=self.nsel, width=5).pack(side="left", padx=6)
         self.b_sel = ttk.Button(row, command=self.do_select); self.b_sel.pack(side="left", padx=6)
         row2 = ttk.Frame(f); row2.pack(fill="x", pady=(4, 0))
         self.l_meth = ttk.Label(row2); self.l_meth.pack(side="left")
@@ -275,7 +283,10 @@ class App:
         self.spin_var = tk.BooleanVar(value=False); ttk.Checkbutton(f, text="spin_polarised", variable=self.spin_var).pack(anchor="w")
         row = ttk.Frame(f); row.pack(fill="x", pady=4)
         self.l_nval = ttk.Label(row); self.l_nval.pack(side="left")
-        self.nval = tk.IntVar(value=10); ttk.Spinbox(row, from_=0, to=50, textvariable=self.nval, width=5).pack(side="left", padx=6)
+        self.nval = tk.IntVar(value=5); ttk.Spinbox(row, from_=0, to=50, textvariable=self.nval, width=5).pack(side="left", padx=6)
+        self.nval_note = ttk.Label(f, justify="left"); self.nval_note.pack(anchor="w")
+        self._autowrap(self.nval_note, f)
+        self._nval_key = None
         self.b_prep = ttk.Button(f, command=self.prepare); self.b_prep.pack(anchor="w", pady=4)
         self.b_load = ttk.Button(f, command=self.load_castep); self.b_load.pack(anchor="w", pady=4)
         self.b_folder = ttk.Button(f, command=self.open_folder); self.b_folder.pack(anchor="w")
@@ -562,7 +573,10 @@ class App:
         c = s.counts(); rec = s.project.current()
         self.state_lbl.config(text=T("state").format(n=s.project.data["current_round"], t=len(s.pool()), p=c.get("pool", 0), s=c.get("selected", 0), l=c.get("labeled", 0)))
         na = s.next_action()
+        if na["key"] == "run_castep" and self._can_run_castep():
+            na = dict(na, text=T("na_run_castep"))
         self.now_lbl.config(text=na["text"])
+        self._sync_nval(s)
         self._mark({"add_pool": 0, "set_committee": 1, "run_committee": 2, "select": 3, "prepare": 4, "run_castep": 4, "finetune": 5, "finish_round": 5, "done": 6}.get(na["key"], 0))
         self.pool_lbl.config(text=f"{T('pool_info')}: {len(s.pool())}")
         busy = "disabled" if self.busy else "normal"
@@ -573,6 +587,25 @@ class App:
     def _goto_step(self, k):
         try:
             self.nb.select(self.tabs[self.STEP_TAB[k]])
+        except Exception:
+            pass
+
+    def _can_run_castep(self) -> bool:
+        try:
+            return (not self.demo_mode) and bool(self.dft_script.get().strip())
+        except Exception:
+            return False
+
+    def _sync_nval(self, s):
+        """First round: 5 validation structures. Later rounds (validation labels already exist): 0, with a note. Set once per round."""
+        try:
+            rec = s.project.current()
+            key = (str(s.project.root), rec["n"] if rec else 0)
+            prev = len(split_roles(load_labeled(s.project.labeled_file))[1])
+            if key != self._nval_key:
+                self._nval_key = key
+                self.nval.set(0 if prev else 5)
+            self.nval_note.config(text=self.T("nval_prev").format(v=prev) if prev else self.T("nval_first"))
         except Exception:
             pass
 
@@ -831,8 +864,12 @@ class App:
         self.run_bg(lambda: self.session.prepare_castep(prof, n_valid=n_valid), self._after_prepare)
 
     def _after_prepare(self, r):
+        rec = self.session.project.current() or {}
+        n_sel = len(rec.get("selected_ids", []))
         self.logf(f"CASTEP: {r['folder']}")
-        self.open_folder()
+        self.logf(self.T("prep_done").format(n=len(r["ids"]), s=n_sel, v=len(r["ids"]) - n_sel))
+        if not self._can_run_castep():
+            self.open_folder()
 
     def open_folder(self):
         if not self._need():
@@ -945,7 +982,7 @@ class App:
         if k == "set_committee" and not self.demo_mode and sum(1 for v in self.preset_vars if v.get()) >= 2:
             k = "run_committee"
         {"add_pool": self.add_files, "set_committee": lambda: self.nb.select(self.tabs[1]), "run_committee": self.run_committee,
-         "select": self.do_select, "prepare": self.prepare, "run_castep": self.load_castep, "finetune": self.fine_tune,
+         "select": self.do_select, "prepare": self.prepare, "run_castep": self.run_castep if self._can_run_castep() else self.load_castep, "finetune": self.fine_tune,
          "finish_round": self.finish_round, "done": self.write_report}.get(k, lambda: None)()
 
 
