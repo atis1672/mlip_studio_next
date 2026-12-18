@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import queue
+import re
 import sys
 import tempfile
 import threading
@@ -40,8 +41,8 @@ TXT = {
         "steps": ["Havuz", "Modeller", "Belirsizlik", "Seçim", "DFT", "İnce ayar", "Rapor"],
         "now": "Şu an ne yapmalıyım?", "go": "Yap", "cancel": "İptal", "ready": "Hazır.",
         "add_files": "Dosya ekle…", "add_var": "Titreştirilmiş/gerilmiş kopyalar ekle", "pool_info": "Havuz",
-        "committee": "Committee modelleri (en az 2)", "run_com": "Committee'yi çalıştır",
-        "n_select": "Seçilecek yapı sayısı", "n_valid": "Doğrulama yapısı sayısı", "select": "Seçimi yap", "method": "Seçim yöntemi", "m_committee": "Committee sapması (varsayılan)", "m_dopt": "D-optimallik (deneysel)",
+        "committee": "Komite modelleri (en az 2)", "run_com": "Komiteyi çalıştır",
+        "n_select": "Seçilecek yapı sayısı", "n_valid": "Doğrulama yapısı sayısı", "select": "Seçimi yap", "method": "Seçim yöntemi", "m_committee": "Komite sapması (varsayılan)", "m_dopt": "D-optimallik (deneysel)",
         "dft": "DFT profili", "prep": "CASTEP girdilerini hazırla", "load": "CASTEP çıktılarını yükle…",
         "folder": "Klasörü aç", "tune": "İnce ayarı çalıştır", "finish": "Turu bitir", "report": "Rapor yaz",
         "col": ("Yapı", "Durum", "Belirsizlik", "Neden"), "nofiles": "Önce bir proje açın veya oluşturun.",
@@ -69,11 +70,11 @@ TXT = {
         "use_wb_missing": "Model dosyası bulunamadı:\n{f}", "use_wb_ok": "Workbench açılıyor. Model, \"Kendi model dosyan\" olarak seçili gelecek.\n\nKullanılan model: {m}",
         "paper": "Makale paketi hazırla", "paper_done": "Makale paketi hazır:\n{f}\n\nZip: {z}\n\nİçindeki yöntem metnini göndermeden önce kendiniz okuyun.",
         "welcome": "Hoş geldiniz.\n\n1. İlk kez mi kullanıyorsunuz? Üstteki \"Örnekle dene\" düğmesine basın. CASTEP gerekmez; tüm döngüyü birkaç dakikada gösterir.\n2. Kendi çalışmanız için \"Yeni proje\": bir ad yazın, sonra Havuz sekmesinden yapı dosyalarınızı (CIF, xyz, MD kareleri) ekleyin.\n3. Önceki çalışmanıza devam etmek için \"Proje aç\" ve listeden projeyi seçin.\n\nHer adımda \"Şu an ne yapmalıyım?\" kutusu bir sonraki işi söyler; \"Yap\" düğmesi onu çalıştırır.",
-        "mc_tab": "Monte Carlo", "mc_info": "Seçilen modelle yapıların atomlarını rastgele oynatır (Metropolis kuralı) ve ortaya çıkan yapıları havuza aday olarak ekler. Hangilerinin DFT'ye gideceğine Seçim adımı karar verir. Committee'den ÖNCE çalıştırın. Zincir modele güvenir: model yanlışsa yanlış bölgeleri tarar.",
+        "mc_tab": "Monte Carlo", "mc_info": "Seçilen modelle yapıların atomlarını rastgele oynatır (Metropolis kuralı) ve ortaya çıkan yapıları havuza aday olarak ekler. Hangilerinin DFT'ye gideceğine Seçim adımı karar verir. Komiteden ÖNCE çalıştırın. Zincir modele güvenir: model yanlışsa yanlış bölgeleri tarar.",
         "mc_nstart": "Başlangıç yapısı sayısı (havuzun ilk N yapısı)", "mc_model": "Model", "mc_temp": "Sıcaklık (K)", "mc_eq": "Denge adımı (atılır)", "mc_prod": "Üretim adımı",
-        "mc_thin": "Her kaç adımda bir kare alınsın", "mc_step": "Başlangıç adım genişliği (Å)", "mc_run": "Monte Carlo'yu çalıştır", "ft_method": "yöntem", "ft_epochs": "epoch sayısı", "ft_stress": "stres ağırlığı",
+        "mc_thin": "Her kaç adımda bir kare alınsın", "mc_step": "Başlangıç adım genişliği (Å)", "mc_run": "Monte Carlo'yu çalıştır", "ft_method": "yöntem", "ft_epochs": "epoch sayısı", "ft_stress": "stres ağırlığı", "ft_lr": "öğrenme oranı",
         "mc_cost": "Enerji hesabı sayısı: başlangıç yapısı × (denge + üretim). Gerçek modelde dakikalar sürebilir; önce küçük sayılarla deneyin.",
-        "mc_stage": "Monte Carlo yalnızca bir tur başlamadan önce (Committee çalışmadan) kullanılabilir. Turu bitirip yeni tura geçince tekrar açılır.",
+        "mc_stage": "Monte Carlo yalnızca bir tur başlamadan önce (komite çalışmadan) kullanılabilir. Turu bitirip yeni tura geçince tekrar açılır.",
         "mc_bad": "Ayarlardan biri geçersiz: sayıları ve sınırları (sıcaklık > 0, üretim adımı ≥ seyreltme) kontrol edin.", "mc_added": "Monte Carlo: {a} aday havuza eklendi, {d} kopya, {r} reddedildi.",
         "np_name": "Proje adı", "np_where": "Konum: {p}", "np_change": "Konum değiştir…", "np_create": "Oluştur", "np_cancel": "Vazgeç",
         "np_empty": "Proje adı boş olamaz.", "np_exists": "Bu konumda \"{n}\" adlı bir klasör zaten var. Başka bir ad yazın.",
@@ -119,7 +120,7 @@ TXT = {
         "welcome": "Welcome.\n\n1. First time? Press \"Try the example\" above. No CASTEP needed; it shows the whole loop in a few minutes.\n2. For your own work press \"New project\": type a name, then add your structure files (CIF, xyz, MD frames) on the Pool tab.\n3. To continue earlier work press \"Open project\" and pick the project from the list.\n\nAt every step the \"What should I do now?\" box names the next job and \"Do it\" runs it.",
         "mc_tab": "Monte Carlo", "mc_info": "Moves the atoms of the chosen structures at random with the selected model (Metropolis rule) and adds the resulting structures to the pool as candidates. The Selection step decides which go to DFT. Run it BEFORE the committee. The chain trusts the model: where it is wrong, the chain visits wrong regions.",
         "mc_nstart": "Start structures (first N of the pool)", "mc_model": "Model", "mc_temp": "Temperature (K)", "mc_eq": "Equilibration steps (discarded)", "mc_prod": "Production steps",
-        "mc_thin": "Keep one snapshot every N steps", "mc_step": "Starting step width (A)", "mc_run": "Run Monte Carlo", "ft_method": "method", "ft_epochs": "epochs", "ft_stress": "stress weight",
+        "mc_thin": "Keep one snapshot every N steps", "mc_step": "Starting step width (A)", "mc_run": "Run Monte Carlo", "ft_method": "method", "ft_epochs": "epochs", "ft_stress": "stress weight", "ft_lr": "learning rate",
         "mc_cost": "Energy evaluations: start structures × (equilibration + production). With a real model this can take minutes; try small numbers first.",
         "mc_stage": "Monte Carlo can only be used before a round starts (before the committee has run). It opens again when you close the round and start the next one.",
         "mc_bad": "One of the settings is not valid: check the numbers and limits (temperature > 0, production steps ≥ thinning).", "mc_added": "Monte Carlo: {a} candidates added to the pool, {d} duplicates, {r} rejected.",
@@ -134,7 +135,10 @@ TXT = {
 }
 PRESETS = [("MACE-MP medium", {"label": "MACE-MP-medium", "family": "MACE_MP", "variant": "medium"}),
            ("MACE-MP small", {"label": "MACE-MP-small", "family": "MACE_MP", "variant": "small"}),
-           ("SevenNet 7net-0", {"label": "SevenNet-7net-0", "family": "SevenNet", "variant": "7net-0"})]
+           ("SevenNet 7net-0", {"label": "SevenNet-7net-0", "family": "SevenNet", "variant": "7net-0"}),
+           ("ORB v3 conservative (MPA)", {"label": "ORB-v3-conservative-inf-mpa", "family": "ORB", "variant": "orb-v3-conservative-inf-mpa"}),
+           ("MatterSim 5M", {"label": "MatterSim-5M", "family": "MatterSim", "variant": "MatterSim-v1.0.0-5M"}),
+           ("CHGNet 0.3.0", {"label": "CHGNet-0.3.0", "family": "CHGNet", "variant": "0.3.0"})]
 SETTINGS = Path.home() / ".mlip_active_learning.json"
 
 
@@ -203,7 +207,7 @@ class App:
         self.l_com = ttk.Label(f); self.l_com.pack(anchor="w")
         self.preset_vars = []
         for name, _m in PRESETS:
-            v = tk.BooleanVar(value=name != "MACE-MP small"); self.preset_vars.append(v)
+            v = tk.BooleanVar(value=name in ("MACE-MP medium", "SevenNet 7net-0")); self.preset_vars.append(v)
             v.trace_add("write", lambda *_a: self._save_committee_choice())
             ttk.Checkbutton(f, text=name, variable=v).pack(anchor="w")
         self.b_runcom = ttk.Button(f, command=self.run_committee); self.b_runcom.pack(anchor="w", pady=8)
@@ -411,6 +415,9 @@ class App:
         self.epochs = tk.IntVar(value=40); ttk.Spinbox(row, from_=1, to=500, textvariable=self.epochs, width=5).pack(side="left", padx=6)
         self.l_ft_stress = ttk.Label(row, text=self.T("ft_stress")); self.l_ft_stress.pack(side="left")
         self.stress_w = tk.StringVar(value="30"); ttk.Combobox(row, textvariable=self.stress_w, values=["1", "10", "30", "100"], width=5, state="readonly").pack(side="left", padx=6)
+        row2 = ttk.Frame(f); row2.pack(fill="x", pady=(4, 0))
+        self.l_ft_lr = ttk.Label(row2, text=self.T("ft_lr")); self.l_ft_lr.pack(side="left")
+        self.lr_v = tk.StringVar(value="0.01"); ttk.Combobox(row2, textvariable=self.lr_v, values=["0.01", "0.003", "0.001", "0.0003"], width=7, state="readonly").pack(side="left", padx=6)
         self.b_tune = ttk.Button(f, command=self.fine_tune); self.b_tune.pack(anchor="w", pady=6)
         self.b_fin = ttk.Button(f, command=self.finish_round); self.b_fin.pack(anchor="w")
         self.b_rep = ttk.Button(f, command=self.write_report); self.b_rep.pack(anchor="w", pady=6)
@@ -554,7 +561,7 @@ class App:
         self.now_box.config(text=T("now"))
         self.run_box.config(text=T("dft_run_box")); self.l_script.config(text=T("dft_script") + ":"); self.l_cores.config(text=T("dft_cores") + ":")
         self.b_browse.config(text=T("dft_browse")); self.b_auto.config(text=T("dft_auto")); self.b_runcastep.config(text=T("dft_run")); self.b_testcastep.config(text=T("dft_test"))
-        self.l_ft_method.config(text=T("ft_method")); self.l_ft_epochs.config(text=T("ft_epochs")); self.l_ft_stress.config(text=T("ft_stress"))
+        self.l_ft_method.config(text=T("ft_method")); self.l_ft_epochs.config(text=T("ft_epochs")); self.l_ft_stress.config(text=T("ft_stress")); self.l_ft_lr.config(text=T("ft_lr"))
         i = max(0, self.meth.current())
         self.meth.config(values=(T("m_committee"), T("m_dopt"), T("m_random"))); self.meth.current(i); self.l_meth.config(text=T("method"))
         self.l_com.config(text=T("committee")); self.l_nsel.config(text=T("n_select")); self.l_nval.config(text=T("n_valid"))
@@ -932,7 +939,7 @@ class App:
     def fine_tune(self):
         if not self._need():
             return
-        cfg = FineTuneConfig(method=self.method.get(), max_epochs=int(self.epochs.get()), stress_weight=float(self.stress_w.get() or 1))
+        cfg = FineTuneConfig(method=self.method.get(), max_epochs=int(self.epochs.get()), stress_weight=float(self.stress_w.get() or 1), lr=float(self.lr_v.get() or 0.01))
         self.run_bg(lambda: self.session.fine_tune(cfg, log=self.logf, cancel=self.cancel), self._show_tune)
 
     def _show_tune(self, ft):
@@ -957,7 +964,8 @@ class App:
         lines.extend(symmetry_lines(ft.get("symmetry"), tr))
         lines.extend(conservation_lines(ft.get("conservation"), tr))
         for n in ft.get("notes", []):
-            lines.append(n)
+            m_old = re.match(r"(\d+) file\(s\) from an earlier run of (\S+) were moved to (\S+)/ so MACE cannot pick up a stale checkpoint", n) if tr else None
+            lines.append(f"{m_old.group(2)}: önceki çalıştırmadan {m_old.group(1)} dosya eski kontrol noktası karışmasın diye {m_old.group(3)}/ klasörüne taşındı" if m_old else n)
         self.tune_lbl.config(text="\n".join(lines))
         self.nb.select(self.tabs[4])
 

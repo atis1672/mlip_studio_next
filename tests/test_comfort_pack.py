@@ -156,6 +156,26 @@ try:
 except ImportError:
     print("SKIP window text parity (no tkinter)")
 
+# ---- fine-tune learning rate (selectable in the window) ------------------------------------------
+from active_learning.finetune import FineTuneConfig, build_command
+_c = FineTuneConfig(lr=0.001)
+_cmd, _ = build_command(_c, "py", "n", "t.xyz", "v.xyz", 1, flags=None)
+check("finetune: chosen learning rate reaches the training command", "--lr" in _cmd and _cmd[_cmd.index("--lr") + 1] == "0.001" or "--lr=0.001" in _cmd, _cmd)
+_d, _ = build_command(FineTuneConfig(), "py", "n", "t.xyz", "v.xyz", 1, flags=None)
+check("finetune: default learning rate stays 0.01", "--lr=0.01" in _d or ("--lr" in _d and _d[_d.index("--lr") + 1] == "0.01"))
+_g = open(str(__import__("pathlib").Path(__file__).resolve().parents[1] / "active_learning" / "gui.py"), encoding="utf-8").read()
+check("gui: learning-rate box exists and is passed to FineTuneConfig", "lr_v" in _g and "lr=float(self.lr_v.get()" in _g and '"ft_lr"' in _g)
+
+# ---- committee model list: every entry must exist in the model registry ------------------------------
+import re as _re
+from core.models.model_registry import find_model as _find_model
+_gtxt = open(str(__import__("pathlib").Path(__file__).resolve().parents[1] / "active_learning" / "gui.py"), encoding="utf-8").read()
+_fams = _re.findall(r'\{"label": "([^"]+)", "family": "([^"]+)", "variant": "([^"]+)"\}', _gtxt.split("PRESETS = [", 1)[1].split("SETTINGS =", 1)[0])
+check("committee list: 6 models (MACE x2, SevenNet, ORB, MatterSim, CHGNet)", [f for _l, f, _v in _fams] == ["MACE_MP", "MACE_MP", "SevenNet", "ORB", "MatterSim", "CHGNet"], _fams)
+check("committee list: every family/variant exists in the registry", all(_find_model(f, v) is not None for _l, f, v in _fams), [(f, v) for _l, f, v in _fams if _find_model(f, v) is None])
+check("committee list: only the first two are ticked by default", 'name in ("MACE-MP medium", "SevenNet 7net-0")' in _gtxt)
+check("Turkish wording: no English 'Committee' left in the Turkish strings", "Committee için" not in open(str(__import__("pathlib").Path(__file__).resolve().parents[1] / "active_learning" / "engine.py"), encoding="utf-8").read())
+
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} checks passed")
 sys.exit(1 if failed else 0)
