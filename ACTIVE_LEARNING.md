@@ -17,7 +17,7 @@ Program girdi dosyalarını hazırlar. CASTEP bilgisayarınızda kuruluysa (Mate
 
 > **3. Materials Studio'da hücreyi ve atomları değiştirmeyin.** Programın yazdığı CIF'i düzenlemeden hesaplayın; simetri azaltma, ilkel hücreye geçme ve geometri optimizasyonu hücreyi değiştirir. "Stress" kutusunu işaretleyin; işaretlemezseniz etiketlerde gerilme olmaz ve gerilme hatası ölçülemez.
 
-> **4. En az 10 doğrulama yapısı ayırın.** "Doğrulama yapısı sayısı" kutusu varsayılan olarak 10'dur; daha azıyla (örn. 5) sonuç yalnız kaba bir fikir verir. Doğrulama yapıları da DFT hesabı gerektirir, bunu bütçenize katın.
+> **4. Mümkünse en az 10 doğrulama yapısı ayırın.** "Doğrulama yapısı sayısı" kutusu DFT maliyetini düşük tutmak için varsayılan olarak 5'tir; 10'dan azıyla sonuç yalnız kaba bir fikir verir ve sonuç ekranı bunu uyarır. Doğrulama yapıları da DFT hesabı gerektirir, bunu bütçenize katın.
 
 > **5. "Fiziksel olmayabilir" işaretli yapılara DFT'den önce bakın.** Atomları çok yakın ya da aşırı bozulmuş yapıda SCF yakınsamaz ve hesap boşa gider. Şüpheli yapıyı seçimden çıkarın.
 
@@ -203,7 +203,7 @@ The program prepares the input files. If CASTEP is installed on your computer (M
 
 > **3. Do not change the cell or atoms in Materials Studio.** Calculate the CIF written by the program unedited; symmetry reduction, switching to the primitive cell and geometry optimisation change the cell. Tick "Stress"; if you do not, the labels have no stress and the stress error cannot be measured.
 
-> **4. Keep at least 10 validation structures.** The "Validation structures" box defaults to 10; with fewer (e.g. 5) the result is only a rough idea. Validation structures need DFT too, so include them in your budget.
+> **4. Keep at least 10 validation structures if you can.** The "Validation structures" box defaults to 5 to keep the DFT cost low; with fewer than 10 the result is only a rough idea, and the results screen says so. Validation structures need DFT too, so include them in your budget.
 
 > **5. Check structures flagged "may be unphysical" before DFT.** With atoms very close or a heavily distorted structure the SCF does not converge and the calculation is wasted. Remove doubtful structures from the selection.
 

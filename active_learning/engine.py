@@ -509,7 +509,7 @@ class ALSession:
             self.project.data["dft_code"] = code
 
     def prepare_dft(self, profile: DFTProfile, n_valid: int = 0, seed: int = 0) -> dict:
-        """Write the DFT inputs of the round for the profile's code (CASTEP or VASP)."""
+        """Write the DFT inputs of the round for the profile's code (CASTEP, VASP or DMol3)."""
         code = getattr(profile, "code", "castep") or "castep"
         if code == "dmol3":
             return self.prepare_dmol3(profile, n_valid, seed)

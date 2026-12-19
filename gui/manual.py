@@ -3,7 +3,7 @@
 
 MANUAL = {
     "tr": """=================================================================================
- MLIP STUDIO NEXT — KULLANIM KILAVUZU (v1.4)
+ MLIP WORKBENCH — KULLANIM KILAVUZU (v2.1)
 =================================================================================
 
 1. AMAÇ
@@ -23,6 +23,8 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 5) "İş akışını başlat"a basın; kontrol listesini okuyup onaylayın.
 6) Bitince sonuç penceresi açılır: her hesap türünün kendi sayfası vardır.
 "Hesap kurulumu" sekmesinde seçimin özeti, çalışma günlüğü ve ilerleme görünür.
+"MLIP Start" kısayolu başlangıç ekranını açar: oradan iki pencereye, örnek
+çalışmaya ve "Makaleye giden yol" rehberine geçilir.
 
 3. MODELLER
 ---------------------------------------------------------------------------------
@@ -90,6 +92,8 @@ Adsorpsiyon      : adsorbat, yükseklik, site türleri,| site başına E_ads, en
 Yüzey enerjisi   : kristalde hkl/katman/vakum,       | γ (J/m²)
                    yüzeyde kristal referans dosyası  |
 Boşluk oluşumu   : atom no, süper hücre, μ           | E_f, kullanılan μ
+Monte Carlo      : T, adım sayısı, su hamlesi, yer   | kabul oranı, etkin örnek sayısı, enerji izi,
+ (deneysel)        değiştiren çiftler, ikinci model  | mc_trajectory.extxyz, eşik üstü kareler
 
 7. GİRİŞ EKRANLARI
 ---------------------------------------------------------------------------------
@@ -114,6 +118,13 @@ Boşluk oluşumu   : atom no, süper hücre, μ           | E_f, kullanılan μ
 * "Modele özgü çıktılar" sekmesi: manyetik momentler, dipol / yükler, belirsizlik.
 * Düğmeler: yapıyı 3B görünüme yükle, tabloyu CSV kaydet, grafiği PNG / SVG / PDF
   kaydet, adım klasörünü aç. Araçlar > İş akışı sonuçları ile yeniden açılır.
+* "Makale paketine ekle": sonucun grafiklerini (PNG 300 dpi, SVG), tablolarını
+  (CSV) ve ayarlarını seçtiğiniz Aktif Öğrenme projesinin makale paketine yazar.
+* "MD karelerini Aktif Öğrenme'ye gönder": MD ya da Monte Carlo karelerini Aktif
+  Öğrenme havuzuna aday olarak ekler (orada 300 atom sınırı geçerlidir).
+* Araçlar > Geometri kıyas raporu: bir referans yapıyı (ör. VASP'ın CONTCAR,
+  OUTCAR ya da vasprun.xml dosyası) MLIP sonucuyla karşılaştırır: hücre, RMSD ve
+  aynı bağların uzunlukları. Rapor Markdown ve CSV olarak kaydedilir.
 
 9. DİL
 ---------------------------------------------------------------------------------
@@ -154,14 +165,18 @@ MLIP_DEMO_DATA=1 ile gösterilir.
 
 13. MLIP ACTIVE LEARNING STUDIO (AKTİF ÖĞRENME PROGRAMI)
 ---------------------------------------------------------------------------------Aynı kurulumla gelen ikinci programdır: potansiyeli en az DFT hesabıyla geliştirmek
-için hangi yapıların CASTEP ile hesaplanacağını seçer. Açmak için Araçlar >
+için hangi yapıların DFT ile hesaplanacağını seçer. Açmak için Araçlar >
 MLIP Active Learning Studio... ya da Başlat menüsündeki kısayol.
-* Akış: havuz -> komite belirsizliği -> seçim (her satırda gerekçe) -> CASTEP girdileri
-  -> hesabı siz Materials Studio'da yaparsınız -> .castep çıktısını yükleme ->
-  MACE ince ayarı -> yeni tur.
+* Akış: havuz -> komite belirsizliği -> seçim (her satırda gerekçe) -> DFT girdileri
+  -> DFT hesabı -> çıktıları yükleme -> ince ayar -> yeni tur.
+* DFT kodu projede tektir: CASTEP ("Yap" düğmesi kurulu CASTEP'i çalıştırır ya da
+  Materials Studio'daki .castep çıktısı okunur), VASP (girdi yazar, vasprun.xml /
+  OUTCAR okur) ya da DMol³ (deneysel; girdi yazar, .outmol okur). Süper bilgisayar
+  için "HPC paketi" hazırlanır.
+* Havuza varsayılan olarak en çok 300 atomlu yapılar alınır; Workbench'te sınır yok.
 * İlk kez mi? Programda "Örnekle dene (CASTEP gerekmez)" düğmesi tüm döngüyü
   birkaç dakikada gösterir. Ayrıntılar için o programdaki "Yardım" düğmesine basın.
-* İnce ayar yalnızca MACE içindir ve yalnızca Active Learning programındadır.
+* İnce ayar MACE ve SevenNet-0 içindir ve yalnızca Active Learning programındadır.
 
 14. UYARI
 ---------------------------------------------------------------------------------
@@ -171,7 +186,7 @@ ile doğrulanmalıdır. Isıl iletkenlik (BTE) bu sürümde yoktur; ince ayar bu
 Yazılım "olduğu gibi" sunulur; ayrıntılar Lisanslar sekmesindedir.
 """,
     "en": """=================================================================================
- MLIP STUDIO NEXT — USER MANUAL (v1.4)
+ MLIP WORKBENCH — USER MANUAL (v2.1)
 =================================================================================
 
 1. PURPOSE
@@ -191,6 +206,8 @@ and your own model file. Calculations run with ASE.
 5) Press "Start workflow"; read and confirm the pre-run check.
 6) A results window opens when done: every calculation type has its own page.
 The "Compute setup" tab shows the selection summary, the run log and progress.
+The "MLIP Start" shortcut opens the start screen: from there you reach both
+windows, the example and the "Path to a paper" guide.
 
 3. MODELS
 ---------------------------------------------------------------------------------
@@ -259,6 +276,8 @@ Adsorption       : adsorbate, height, site types,    | E_ads per site, most stab
 Surface energy   : bulk: hkl/layers/vacuum;          | γ (J/m²)
                    slab: bulk reference file         |
 Vacancy          : atom number, supercell, μ         | E_f, μ used
+Monte Carlo      : T, number of steps, water moves,  | acceptance, effective samples, energy trace,
+ (experimental)    swap pairs, second model          | mc_trajectory.extxyz, frames over the threshold
 
 7. INPUT SCREENS
 ---------------------------------------------------------------------------------
@@ -285,6 +304,13 @@ Vacancy          : atom number, supercell, μ         | E_f, μ used
 * "Model-specific outputs" tab: magnetic moments, dipole / charges, uncertainty.
 * Buttons: load the structure into the 3D view, save tables as CSV, save the plot
   as PNG / SVG / PDF, open the step folder. Reopen from Tools > Workflow Results.
+* "Add to paper package": writes the result's plots (PNG 300 dpi, SVG), tables (CSV)
+  and settings into the paper package of an Active Learning project you choose.
+* "Send MD frames to Active Learning": adds MD or Monte Carlo frames to the Active
+  Learning pool as candidates (the 300-atom limit applies there).
+* Tools > Geometry Comparison Report: compares a reference structure (e.g. a VASP
+  CONTCAR, OUTCAR or vasprun.xml) with the MLIP result: cell, RMSD and the lengths
+  of the same bonds. The report is saved as Markdown and CSV.
 
 9. LANGUAGE
 ---------------------------------------------------------------------------------
@@ -325,14 +351,18 @@ with MLIP_DEMO_DATA=1.
 
 13. MLIP ACTIVE LEARNING STUDIO
 ---------------------------------------------------------------------------------The second program installed alongside this one: it chooses which structures to
-compute with CASTEP so the potential improves with as few DFT calculations as
+compute with DFT so the potential improves with as few DFT calculations as
 possible. Open it from Tools > MLIP Active Learning Studio... or the Start menu.
-* Flow: pool -> committee uncertainty -> selection (with a reason per row) -> CASTEP
-  inputs -> you run the calculation in Materials Studio -> load the .castep output
-  -> MACE fine-tuning -> next round.
+* Flow: pool -> committee uncertainty -> selection (with a reason per row) -> DFT
+  inputs -> DFT calculation -> load the outputs -> fine-tuning -> next round.
+* One DFT code per project: CASTEP ("Do it" runs the installed CASTEP, or the
+  .castep output from Materials Studio is read), VASP (writes inputs, reads
+  vasprun.xml / OUTCAR) or DMol³ (experimental; writes inputs, reads .outmol).
+  For a supercomputer an "HPC package" is prepared.
+* The pool takes structures of at most 300 atoms by default; the Workbench has no limit.
 * First time? "Try the example (no CASTEP)" runs the whole loop in a few minutes.
   See the "Help" button in that program for details.
-* Fine-tuning is MACE only and lives only in the Active Learning program.
+* Fine-tuning is for MACE and SevenNet-0 and lives only in the Active Learning program.
 
 14. NOTE
 ---------------------------------------------------------------------------------

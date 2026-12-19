@@ -25,7 +25,41 @@ from ase.neighborlist import neighbor_list
 
 
 class GeometryCompareError(ValueError):
-    pass
+    """Why two structures cannot be compared. ``code`` and ``values`` let ``error_text`` say it in Turkish or English."""
+
+    def __init__(self, message: str, code: str = "", **values):
+        super().__init__(message)
+        self.code, self.values = code, values
+
+
+# Errors and report notes in both languages; the English text is also the exception message (``str(exc)``).
+_TEXTS = {
+    "atoms_differ": ("İki yapıda aynı atomlar yok.", "The two structures do not contain the same atoms."),
+    "count": ("Atom sayıları farklı: referans {ref}, test {test}.", "Different atom counts: reference {ref}, test {test}."),
+    "cell": ("İki yapının da tam periyodik hücresi olmalı.", "Both structures need a full periodic cell."),
+    "order": ("Atom sırası iki yapıda farklı. Atomları konumdan eşlemek için pencerede \"Atom sırası farklıysa sırayı "
+              "konumdan eşle\" kutusunu işaretleyin (komut satırında --match-order).",
+              "The atom order differs between the two structures. To pair atoms by position, tick \"If the atom order "
+              "differs, pair atoms by position\" in the window (command line: --match-order)."),
+    "paired": ("Atom sırası farklıydı; atomlar konumdan eşlendi. Eşlemeyi kontrol edin.",
+               "Atoms were paired by position (the order differed); check the pairing."),
+    "no_bonds": ("Bu eşikle referans yapıda bağ bulunamadı.", "No bonds were found in the reference structure with this cutoff."),
+}
+
+
+def _text(code: str, lang: str = "en", **values) -> str:
+    tr, en = _TEXTS[code]
+    return (tr if lang == "tr" else en).format(**values)
+
+
+def _error(code: str, **values) -> GeometryCompareError:
+    return GeometryCompareError(_text(code, "en", **values), code, **values)
+
+
+def error_text(exc: Exception, lang: str = "en") -> str:
+    """The message of a comparison error in Turkish (``tr``) or English; other errors keep their own text."""
+    code = getattr(exc, "code", "")
+    return _text(code, lang, **getattr(exc, "values", {})) if code in _TEXTS else str(exc)
 
 
 def _cell_params(atoms: Atoms) -> dict:
@@ -41,7 +75,7 @@ def match_atom_order(ref: Atoms, test: Atoms) -> np.ndarray:
     """Return ``perm`` such that ``test[perm]`` lines up with ``ref`` (same element, nearest by minimum image)."""
     from scipy.optimize import linear_sum_assignment
     if sorted(ref.get_chemical_symbols()) != sorted(test.get_chemical_symbols()):
-        raise GeometryCompareError("The two structures do not contain the same atoms.")
+        raise _error("atoms_differ")
     fr, ft = ref.get_scaled_positions(wrap=True), test.get_scaled_positions(wrap=True)
     sr, st = np.array(ref.get_chemical_symbols()), np.array(test.get_chemical_symbols())
     perm = np.empty(len(ref), dtype=int)
@@ -57,17 +91,16 @@ def match_atom_order(ref: Atoms, test: Atoms) -> np.ndarray:
 def compare_structures(ref: Atoms, test: Atoms, cutoff_scale: float = 1.25, match_order: bool = False) -> dict:
     """Compare ``test`` with ``ref``. Differences are always test minus reference."""
     if len(ref) != len(test):
-        raise GeometryCompareError(f"Different atom counts: reference {len(ref)}, test {len(test)}.")
+        raise _error("count", ref=len(ref), test=len(test))
     if not (ref.pbc.all() and test.pbc.all()) or ref.cell.rank < 3 or test.cell.rank < 3:
-        raise GeometryCompareError("Both structures need a full periodic cell.")
+        raise _error("cell")
     notes = []
     if ref.get_chemical_symbols() != test.get_chemical_symbols():
         if not match_order:
-            raise GeometryCompareError("The atom order differs between the two structures. "
-                                       "Use match_order=True to pair atoms by position.")
+            raise _error("order")
         perm = match_atom_order(ref, test)
         test = test[perm]
-        notes.append("Atoms were paired by position (the order differed); check the pairing.")
+        notes.append(_text("paired"))
 
     cr, ct = _cell_params(ref), _cell_params(test)
     cell = {k: {"ref": cr[k], "test": ct[k], "diff": ct[k] - cr[k],
@@ -104,7 +137,7 @@ def compare_structures(ref: Atoms, test: Atoms, cutoff_scale: float = 1.25, matc
                        "mean_diff": float(diff.mean()), "rms_diff": float(np.sqrt(np.mean(diff ** 2))),
                        "max_abs_diff": float(np.abs(diff).max())}
     if not bonds:
-        notes.append("No bonds were found in the reference structure with this cutoff.")
+        notes.append(_text("no_bonds"))
     return {"n_atoms": len(ref), "formula": ref.get_chemical_formula(), "cell": cell, "displacement": disp_out,
             "bonds": bonds, "cutoff_scale": cutoff_scale, "notes": notes}
 
@@ -138,7 +171,8 @@ def format_report(res: dict, ref_name: str = "reference", test_name: str = "test
         out.append(f"| {name} | {b['n']} | {b['ref_mean']:.4f} | {b['test_mean']:.4f} | {b['mean_diff']:+.4f} | "
                    f"{b['rms_diff']:.4f} | {b['max_abs_diff']:.4f} |")
     out += ["", f"{'Bağ eşiği' if tr else 'Bond cutoff'}: {res['cutoff_scale']} × {'kovalent yarıçap toplamı' if tr else 'sum of covalent radii'}."]
-    out += [f"\n> {n}" for n in res["notes"]]
+    en_to_code = {_TEXTS[c][1]: c for c in _TEXTS}            # notes are stored in English; show them in the report's language
+    out += [f"\n> {_text(en_to_code[n], lang) if n in en_to_code else n}" for n in res["notes"]]
     return "\n".join(out) + "\n"
 
 
@@ -154,7 +188,7 @@ def main(argv=None) -> int:
     try:
         res = compare_structures(read(a.reference), read(a.test), a.cutoff_scale, a.match_order)
     except GeometryCompareError as e:
-        print("HATA/ERROR:", e); return 2
+        print(("HATA: " if a.lang == "tr" else "ERROR: ") + error_text(e, a.lang)); return 2
     text = format_report(res, Path(a.reference).name, Path(a.test).name, a.lang)
     if a.out:
         Path(a.out).write_text(text, encoding="utf-8")

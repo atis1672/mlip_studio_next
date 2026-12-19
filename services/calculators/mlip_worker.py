@@ -1948,7 +1948,7 @@ def step_mc(ctx, atoms, p, kind, vac, d):
     if unc_label:
         res["uncertainty"] = unc
         if unc["n_flagged"]:
-            warnings.append(L(f"{unc['n_flagged']} karede iki model arasındaki kuvvet farkı {thr} eV/Å eşiğini aştı: model bu bölgede güvenilmez olabilir. "
+            warnings.append(L(f"{unc['n_flagged']} karede iki model arasındaki kuvvet farkı {str(thr).replace('.', ',')} eV/Å eşiğini aştı: model bu bölgede güvenilmez olabilir. "
                               "Bu kareler mc_flagged_frames.extxyz dosyasında; Aktif Öğrenme'ye aday olarak gönderilebilir.",
                               f"On {unc['n_flagged']} frames the force difference between the two models exceeded {thr} eV/Å: the model may be "
                               "unreliable there. These frames are in mc_flagged_frames.extxyz and can be sent to Active Learning as candidates."))

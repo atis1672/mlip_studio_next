@@ -85,7 +85,9 @@ class GeometryCompareDialog(tk.Toplevel):
             res = run_compare(ref, test, match_order=bool(self.match_var.get()), cutoff_scale=cut)
         except (GeometryCompareError, OSError, ValueError, KeyError, IndexError) as exc:
             self.configure(cursor="")
-            messagebox.showerror(t("gc_title"), t("gc_err", e=exc), parent=self)
+            from core.reports.geometry_compare import error_text
+            lang = i18n.get_language() if i18n.get_language() in ("tr", "en") else "en"
+            messagebox.showerror(t("gc_title"), t("gc_err", e=error_text(exc, lang)), parent=self)
             return None
         self.configure(cursor="")
         self.result = res

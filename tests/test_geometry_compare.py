@@ -64,6 +64,24 @@ except GeometryCompareError:
 txt_tr, txt_en = format_report(r, "ref", "mlip", "tr"), format_report(r, "ref", "mlip", "en")
 check("report text TR/EN", "Geometri karşılaştırması" in txt_tr and "Geometry comparison" in txt_en and "O-Ti" in txt_en)
 
+# errors and notes in the user's language (final check, 19 Dec): the window used to show "Use match_order=True"
+from core.reports.geometry_compare import error_text
+try:
+    compare_structures(sc, p)
+except GeometryCompareError as exc:
+    e_tr, e_en = error_text(exc, "tr"), error_text(exc, "en")
+check("order error in Turkish names the window's box and the CLI flag", "sırayı konumdan eşle" in e_tr and "--match-order" in e_tr
+      and "match_order=True" not in e_tr, e_tr)
+check("order error in English names the box and the flag", "pair atoms by position" in e_en and "--match-order" in e_en, e_en)
+try:
+    compare_structures(sc, sc.repeat((2, 1, 1)))
+except GeometryCompareError as exc:
+    check("atom-count error in Turkish keeps the numbers", "Atom sayıları farklı" in error_text(exc, "tr") and str(len(sc)) in error_text(exc, "tr"), error_text(exc, "tr"))
+check("other errors keep their own text", error_text(OSError("x y"), "tr") == "x y")
+rep_tr = format_report(rp, "ref", "mlip", "tr")
+check("pairing note in the Turkish report is Turkish", "konumdan eşlendi" in rep_tr and "paired by position" not in rep_tr)
+check("pairing note in the English report is English", "paired by position" in format_report(rp, "ref", "mlip", "en"))
+
 # ---- files, report saving and the Workbench window (plan item 1) ---------------------------------------
 import csv, os, tempfile, time
 from ase.io import write
