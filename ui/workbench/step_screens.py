@@ -47,6 +47,16 @@ SECTIONS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
     "surf": [("ss_sec_surface", ("hkl", "layers", "vacuum_a", "bulk_file")), ("ss_sec_relax", ("relax_slab", "fmax"))],
     "vac": [("ss_sec_vacancy", ("index", "supercell")), ("ss_sec_mu", ("mu", "mu_value")), ("ss_sec_relax", ("relax", "fmax"))],
 }
+_MC_CHECK = ("uncertainty_model", "uncertainty_custom", "uncertainty_every", "uncertainty_threshold")
+SECTIONS["mc"] = [("ss_sec_mc_sampling", ("temperature_k", "n_equil", "n_prod", "thin", "seed")),
+                  ("ss_sec_mc_moves", ("step", "p_all", "adapt", "water_moves", "water_move_prob", "rotation_deg", "swap_pairs", "swap_prob")),
+                  ("ss_sec_mc_check", _MC_CHECK)]
+SECTIONS["gcmc"] = [("ss_sec_gcmc_guest", ("molecule", "molecule_file", "relax_template", "existing")),
+                    ("ss_sec_gcmc_reservoir", ("temperature_k", "pressure_kind", "pressures_kpa")),
+                    ("ss_sec_mc_sampling", ("n_equil", "n_prod", "thin", "seed", "max_molecules")),
+                    ("ss_sec_mc_moves", ("exchange_prob", "step", "rotation_deg", "framework", "framework_move_prob")),
+                    ("ss_sec_gcmc_region", ("min_distance_a", "region_z_min", "region_z_max")),
+                    ("ss_sec_mc_check", _MC_CHECK)]
 for _md in ("nve", "nvt", "npt"):
     SECTIONS[_md] = [("ss_sec_system", ("supercell", "velocities")), ("ss_sec_temp_press", _MD_TP),
                      ("ss_sec_duration", ("steps", "timestep_fs")), ("ss_sec_recording", ("traj_interval", "equil_fraction")),
@@ -61,6 +71,25 @@ def _f(v: Any, default: float = 0.0) -> float:
         return float(str(v).replace(",", "."))
     except (TypeError, ValueError):
         return default
+
+
+def mc_cost(cid: str, v: dict) -> tuple[int, int, int]:
+    """Upper bound of energy evaluations for Monte Carlo / GCMC, the check-model force evaluations and the number of
+    pressure points. GCMC adds the host energy, the start energy and up to 300 steps relaxing the single molecule."""
+    from core.workflow.step_params import parse_numlist
+
+    n_eq, n_prod = int(_f(v.get("n_equil"), 0)), int(_f(v.get("n_prod"), 0))
+    thin = max(1, int(_f(v.get("thin"), 1)))
+    every = max(1, int(_f(v.get("uncertainty_every"), 1)))
+    pts = 1
+    if cid == "gcmc":
+        pts = len(parse_numlist(str(v.get("pressures_kpa", ""))) or [1])
+    saved = (n_prod // thin) * pts
+    check = 0 if str(v.get("uncertainty_model")) == "none" else -(-saved // every) * 2
+    calls = pts * (n_eq + n_prod)
+    if cid == "gcmc":
+        calls += 2 + (300 if v.get("relax_template", True) in (True, "True") and str(v.get("molecule")) != "ar" else 1)
+    return calls, check, pts
 
 
 def load_atoms(path: str):
@@ -411,6 +440,15 @@ class StepScreen(tk.Toplevel):
                 hkl = parse_hkl(str(v.get("hkl")))
                 rows.append((t("ss_surface"), f"({''.join(str(x) for x in hkl)}) · {v.get('layers')} {t('ss_layers')}" if hkl else "—"))
             rows.append((t("ss_formula"), "γ = (E_slab − n·E_bulk) / 2A"))
+        if self.cid in ("mc", "gcmc"):
+            n_calls, n_check, n_pts = mc_cost(self.cid, v)
+            if self.cid == "gcmc":
+                rows.append((t("ss_gcmc_points"), str(n_pts)))
+                p = self.pdefs["pressure_kind"]
+                rows.append((t("ss_gcmc_mu"), choice_label(p, v.get("pressure_kind", "ideal"))))
+            rows.append((t("ss_calls_estimate"), str(n_calls)))
+            if n_check:
+                rows.append((t("ss_check_calls"), str(n_check)))
         if self.cid == "sp":
             extras = self.panel.plan.extras
             rows.append((t("ss_outputs"), ", ".join(["E", "F", "σ"] + [t(f"calc_{c}") for c in extras])))
@@ -424,6 +462,14 @@ class StepScreen(tk.Toplevel):
             out.append(t("ss_note_cell_slab"))
         if self.cid == "surf" and self.kind == "slab" and not str(v.get("bulk_file", "")).strip():
             out.append(t("ss_note_surf_bulk"))
+        if self.cid == "gcmc":
+            out.append(t("ss_note_gcmc_cost"))
+            if getattr(self.panel, "d3", "none") in ("none", "", None):
+                out.append(t("ss_note_gcmc_dispersion"))
+            if self.kind == "slab" and _f(v.get("region_z_min"), 0) <= 0 and _f(v.get("region_z_max"), 1) >= 1:
+                out.append(t("ss_note_gcmc_slab"))
+            if _f(v.get("region_z_min"), 0) >= _f(v.get("region_z_max"), 1):
+                out.append(t("pf_gcmc_region"))
         if self.cid == "ts" and not str(v.get("guess_file", "")).strip() and not (self.step and self.step.input_key == "input_ts_from_neb"):
             out.append(t("ss_note_ts_guess"))
         return out

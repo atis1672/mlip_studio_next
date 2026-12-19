@@ -50,6 +50,7 @@ jobs:
           python tests/test_dmol3.py
           python tests/test_sevenn_finetune.py
           python tests/test_qe.py
+          python tests/test_gcmc.py
       - name: Worker end-to-end and window tests (Linux)
         if: runner.os == 'Linux'
         run: |

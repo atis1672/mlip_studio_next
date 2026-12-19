@@ -659,6 +659,89 @@ def render_mc(p: StepPage, r: dict, step: dict) -> None:
         p.table(bb, "mc_moves", [t("r_mc_move"), t("r_mc_prop"), t("r_mc_accn"), t("r_mc_acc")], rows, [160, 100, 100, 100], 6)
 
 
+def render_gcmc(p: StepPage, r: dict, step: dict) -> None:
+    pts = r.get("points") or []
+    unc = r.get("uncertainty") or {}
+    fug = r.get("pressure_kind") == "fugacity"
+    xl = t("r_gcmc_f") if fug else t("r_gcmc_p")
+    top = pts[-1] if pts else {}
+    surf = r.get("kind") == "slab" and all("per_nm2" in q for q in pts)  # on a surface the loading per area means more
+    yk, yl = ("per_nm2", t("r_gcmc_nm2")) if surf else ("mmol_g", t("r_gcmc_mmol"))
+    acc_i = [q["acceptance"].get("insert") for q in pts if q.get("acceptance", {}).get("insert") is not None]
+    items = [(t("r_gcmc_load"), f"{top.get(yk, 0):.3f} " + ("/nm²" if surf else "mmol/g"), f"{top.get('value_kpa', '—')} kPa · N = {top.get('mean_n', 0):.2f}", BLUE),
+             (t("r_gcmc_points"), str(len(pts)), f"{r.get('temperature_k', '—')} K · {r.get('molecule', '')}", None),
+             (t("r_gcmc_acc_ins"), f"{min(acc_i):.3f}–{max(acc_i):.3f}" if acc_i else "—", "", None),
+             (t("r_gcmc_emol"), f"{r.get('e_mol_ev', 0):.4f} eV", r.get("molecule", ""), None)]
+    if unc:
+        items.append((t("r_mc_flag"), str(unc.get("n_flagged", 0)), f"> {unc.get('threshold_ev_a')} eV/Å · {unc.get('model')}",
+                      RED if unc.get("n_flagged") else None))
+    p.cards(items[:5])
+    rows = [[q["value_kpa"], f"{q['mean_n']:.3f}", f"{q['err_n']:.3f}", f"{q[yk]:.4f}",
+             "—" if q.get("u_int_per_molecule_ev") is None else f"{q['u_int_per_molecule_ev']:.4f}",
+             "—" if q.get("q_st_kj_mol") is None else f"{q['q_st_kj_mol']:.2f}",
+             "—" if q["acceptance"].get("insert") is None else f"{q['acceptance']['insert']:.3f}"] for q in pts]
+    f1 = p.tab(t("r_gcmc_iso"))
+    fig = p.figure(f1, "gcmc_isotherm", 7.6, 3.8)
+    if fig is not None and pts:
+        ax = fig.add_subplot(111)
+        xs = [q["value_kpa"] for q in pts]
+        scale = 100.0 / (r.get("area_ab_a2") or 1.0) if surf else 1000.0 / (r.get("host_mass_g_mol") or 1.0)
+        ax.errorbar(xs, [q[yk] for q in pts], yerr=[scale * q["err_n"] for q in pts], marker="o", capsize=3, color=BLUE)
+        if len(xs) > 1 and max(xs) / max(min(xs), 1e-30) > 50:
+            ax.set_xscale("log")
+        ax.set_xlabel(xl)
+        ax.set_ylabel(yl)
+        p.show(fig, f1)
+    bb = p.box(p.tab(t("r_gcmc_points")), t("r_gcmc_points"))
+    p.table(bb, "gcmc_isotherm", [xl, t("r_gcmc_n"), t("r_gcmc_err"), yl, t("r_gcmc_u"), t("r_gcmc_qst") + " (kJ/mol)",
+                                  t("r_gcmc_acc_ins")], rows, [110, 110, 80, 110, 130, 150, 120], 8)
+    s = r.get("series") or {}
+    if s.get("step"):
+        f2 = p.tab(t("r_gcmc_trace"))
+        fig = p.figure(f2, "gcmc_count", 9.6, 3.6)
+        if fig is not None:
+            ax = fig.add_subplot(111)
+            ax.plot(s["step"], s["n"], lw=1, color=BLUE, drawstyle="steps-post")
+            for x0 in (s.get("point_starts") or [])[1:]:
+                ax.axvline(x0, color=C["muted"], ls=":", lw=1)
+            ax.set_xlabel(t("r_mc_step"))
+            ax.set_ylabel(t("r_gcmc_nmol"))
+            p.show(fig, f2)
+        p.tables.append(("gcmc_count", ["production_step", "n_molecules"], [list(z) for z in zip(s["step"], s["n"])]))
+    dens = [q for q in pts if q.get("density_xy")]
+    if dens:
+        f3 = p.tab(t("r_gcmc_density"))
+        q = dens[-1]
+        fig = p.figure(f3, "gcmc_density_xy", 6.0, 4.6)
+        if fig is not None:
+            import numpy as _np
+
+            ax = fig.add_subplot(111)
+            im = ax.imshow(_np.asarray(q["density_xy"]).T, origin="lower", cmap="viridis", aspect="auto")
+            fig.colorbar(im, ax=ax).set_label(t("r_gcmc_dens_ax", p=q["value_kpa"]))
+            ax.set_xlabel("a")
+            ax.set_ylabel("b")
+            p.show(fig, f3)
+        p.note(f3, t("r_gcmc_cube"))
+    if unc.get("step"):
+        f4 = p.tab(t("r_mc_unc"))
+        fig = p.figure(f4, "gcmc_uncertainty", 9.6, 3.6)
+        if fig is not None:
+            ax = fig.add_subplot(111)
+            ax.plot(unc["step"], unc["max_force_diff_ev_a"], marker="o", ms=3, lw=1, color=ORANGE)
+            ax.axhline(unc.get("threshold_ev_a", 0.3), color=RED, ls="--", lw=1)
+            ax.set_xlabel(t("r_mc_step"))
+            ax.set_ylabel(t("r_mc_df"))
+            p.show(fig, f4)
+        p.tables.append(("gcmc_uncertainty", ["production_step", "max_force_diff_eV_per_A"],
+                         [list(z) for z in zip(unc["step"], unc["max_force_diff_ev_a"])]))
+    mv = r.get("moves") or {}
+    if mv:
+        bb = p.box(p.tab(t("r_mc_moves")), t("r_mc_moves"))
+        mrows = [[k, v["proposed"], v["accepted"], f"{v['accepted'] / v['proposed']:.3f}" if v["proposed"] else "—"] for k, v in mv.items()]
+        p.table(bb, "gcmc_moves", [t("r_mc_move"), t("r_mc_prop"), t("r_mc_accn"), t("r_mc_acc")], mrows, [160, 100, 100, 100], 6)
+
+
 def render_generic(p: StepPage, r: dict, step: dict) -> None:
     bb = p.box(p.area, t("r_b_result"), expand=False)
     p.kv(bb, [(k, _fmt(v)) for k, v in r.items() if not isinstance(v, dict) and k != "extras"])
@@ -667,7 +750,7 @@ def render_generic(p: StepPage, r: dict, step: dict) -> None:
 RENDERERS: dict[str, Callable] = {"opt": render_opt, "cell": render_opt, "sp": render_sp, "eos": render_eos, "elastic": render_elastic,
                                   "phon": render_phon, "freq": render_freq, "ir": render_ir, "neb": render_neb, "ts": render_ts,
                                   "ads": render_ads, "surf": render_surf, "vac": render_vac, "nve": render_md, "nvt": render_md,
-                                  "npt": render_md, "mc": render_mc}
+                                  "npt": render_md, "mc": render_mc, "gcmc": render_gcmc}
 
 
 def render_extras(p: StepPage, parent: tk.Frame, ex: dict) -> None:

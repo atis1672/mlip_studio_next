@@ -14,7 +14,7 @@ from typing import Any, Callable
 @dataclass(frozen=True)
 class ParamDef:
     name: str
-    kind: str  # int | float | choice | bool | file | text | supercell | hkl | grid
+    kind: str  # int | float | choice | bool | file | text | supercell | hkl | grid | numlist
     default: Any
     choices: tuple = ()
     min: float | None = None
@@ -45,6 +45,15 @@ class ParamDef:
             return None if parse_supercell(s, allow_auto=False, dims=2) is not None else "v_grid"
         if self.kind == "hkl":
             return None if parse_hkl(s) is not None else "v_hkl"
+        if self.kind == "numlist":
+            vals = parse_numlist(s)
+            if not vals:
+                return "v_numlist"
+            if self.min is not None and min(vals) < self.min:
+                return "v_min"
+            if self.max is not None and max(vals) > self.max:
+                return "v_max"
+            return None
         if self.kind in ("int", "float"):
             if not s and self.optional:
                 return None
@@ -59,6 +68,21 @@ class ParamDef:
             if self.max is not None and num > self.max:
                 return "v_max"
         return None
+
+
+def parse_numlist(text: str) -> list[float] | None:
+    """'0,1; 1; 3' or '0.1 1 3' -> [0.1, 1.0, 3.0]; None if a value is not a number. ';' and spaces separate values and
+    a comma is a decimal point; a comma right after a value is dropped, so '0.1, 1, 3' works too (same rule as the worker)."""
+    out = []
+    for tok in re.split(r"[;\s]+", str(text or "").strip()):
+        tok = tok.strip().rstrip(",")
+        if not tok:
+            continue
+        try:
+            out.append(float(tok.replace(",", ".")))
+        except ValueError:
+            return None
+    return out or None
 
 
 def parse_supercell(text: str, allow_auto: bool = True, dims: int = 3):
@@ -183,6 +207,33 @@ PARAMS: dict[str, tuple[ParamDef, ...]] = {
         ParamDef("rotation_deg", "float", 30.0, min=0.0, max=180.0, unit="°", show_if=lambda v, k: str(v.get("water_moves")) != "off"),
         ParamDef("swap_pairs", "text", "", optional=True),
         ParamDef("swap_prob", "float", 0.1, min=0.0, max=1.0, show_if=lambda v, k: bool(str(v.get("swap_pairs") or "").strip())),
+        ParamDef("uncertainty_model", "choice", "auto", ("auto", "none", "custom")),
+        ParamDef("uncertainty_custom", "text", "", optional=True, show_if=_eq("uncertainty_model", "custom")),
+        ParamDef("uncertainty_every", "int", 5, min=1, max=100000, show_if=lambda v, k: str(v.get("uncertainty_model")) != "none"),
+        ParamDef("uncertainty_threshold", "float", 0.3, min=0.001, max=100.0, unit="eV/Å",
+                 show_if=lambda v, k: str(v.get("uncertainty_model")) != "none"),
+    ),
+    "gcmc": (
+        ParamDef("temperature_k", "float", 298.15, min=1.0, max=5000.0, unit="K"),
+        ParamDef("molecule", "choice", "water", ("water", "co2", "ch4", "n2", "h2", "ar", "file")),
+        ParamDef("molecule_file", "file", "", show_if=_eq("molecule", "file")),
+        ParamDef("relax_template", "bool", True),
+        ParamDef("pressure_kind", "choice", "ideal", ("ideal", "fugacity")),
+        ParamDef("pressures_kpa", "numlist", "0,1; 1; 3", min=1e-9, max=1e7, unit="kPa"),
+        ParamDef("n_equil", "int", 500, min=0, max=10_000_000),
+        ParamDef("n_prod", "int", 2000, min=1, max=10_000_000),
+        ParamDef("thin", "int", 20, min=1, max=100000),
+        ParamDef("exchange_prob", "float", 0.5, min=0.05, max=1.0),
+        ParamDef("step", "float", 0.3, min=0.01, max=3.0, unit="Å"),
+        ParamDef("rotation_deg", "float", 30.0, min=0.0, max=180.0, unit="°"),
+        ParamDef("min_distance_a", "float", 1.5, min=0.0, max=4.0, unit="Å"),
+        ParamDef("region_z_min", "float", 0.0, min=0.0, max=0.99),
+        ParamDef("region_z_max", "float", 1.0, min=0.01, max=1.0),
+        ParamDef("existing", "choice", "exchangeable", ("exchangeable", "fixed"), show_if=_eq("molecule", "water")),
+        ParamDef("framework", "choice", "fixed", ("fixed", "free")),
+        ParamDef("framework_move_prob", "float", 0.1, min=0.0, max=0.9, show_if=_eq("framework", "free")),
+        ParamDef("max_molecules", "int", 500, min=1, max=100000),
+        ParamDef("seed", "int", 0, min=0, max=2**31 - 1),
         ParamDef("uncertainty_model", "choice", "auto", ("auto", "none", "custom")),
         ParamDef("uncertainty_custom", "text", "", optional=True, show_if=_eq("uncertainty_model", "custom")),
         ParamDef("uncertainty_every", "int", 5, min=1, max=100000, show_if=lambda v, k: str(v.get("uncertainty_model")) != "none"),

@@ -120,13 +120,13 @@ class StepSettingsDialog(tk.Toplevel):
         """A cost note for calculations whose time depends on the settings (Monte Carlo: number of energy evaluations)."""
         if not hasattr(self, "hint_var"):
             return
-        if self.calc_id != "mc":
+        if self.calc_id not in ("mc", "gcmc"):
             self.hint_var.set("")
             return
         try:
-            n = int(float(raw.get("n_equil", 0))) + int(float(raw.get("n_prod", 0)))
-            saved = int(float(raw.get("n_prod", 0))) // max(1, int(float(raw.get("thin", 1))))
-            m = 0 if raw.get("uncertainty_model") == "none" else -(-saved // max(1, int(float(raw.get("uncertainty_every", 1))))) * 2
+            from ui.workbench.step_screens import mc_cost
+
+            n, m, _pts = mc_cost(self.calc_id, raw)
             self.hint_var.set(t("hint_mc", n=n, m=m))
         except (ValueError, ZeroDivisionError):
             self.hint_var.set("")

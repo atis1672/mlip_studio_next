@@ -5,12 +5,15 @@
 It is the part that the cloud cannot do: the real model environments (mace, sevenn, orb, mattersim, chgnet) are too large for CI, so they are
 only checked here. Environments that are not installed are reported, not treated as a failure.
 """
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(errors="replace")  # a summary line with a symbol the console cannot show must not stop the report
 IMPORTS = {"mace": "mace", "sevenn": "sevenn", "orb": "orb_models", "mattersim": "mattersim", "chgnet": "chgnet"}
 rows, failed = [], False
 
@@ -19,7 +22,10 @@ def run(label, cmd, timeout=900):
     global failed
     print(f"... {label}", flush=True)
     try:
-        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        # the tests print Turkish text and symbols (Δ, Å, ⟨N⟩); a Windows console code page (cp1254) cannot hold all of
+        # them, so the child writes UTF-8, which is how its output is read here
+        env = dict(os.environ, PYTHONIOENCODING="utf-8")
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env)
         ok = r.returncode == 0
         tail = (r.stdout.strip().splitlines() or r.stderr.strip().splitlines() or [""])[-1]
     except Exception as exc:
@@ -29,7 +35,8 @@ def run(label, cmd, timeout=900):
     return ok
 
 
-for name in ("test_workflow.py", "test_release.py", "test_active_learning.py", "test_stats.py", "test_physics.py", "test_selection_dopt.py", "test_mc.py", "test_dft_runner.py", "test_comfort_pack.py", "test_geometry_compare.py", "test_worker_e2e.py"):
+for name in ("test_workflow.py", "test_release.py", "test_active_learning.py", "test_stats.py", "test_physics.py", "test_selection_dopt.py", "test_mc.py", "test_dft_runner.py", "test_comfort_pack.py", "test_geometry_compare.py", "test_worker_e2e.py",
+             "test_dft_external.py", "test_dmol3.py", "test_sevenn_finetune.py", "test_qe.py", "test_gcmc.py"):
     run(f"unit tests: {name}", [sys.executable, str(ROOT / "tests" / name)])
 run("whole demo round without a window (--selftest)", [sys.executable, str(ROOT / "launch_active_learning.py"), "--selftest"])
 run("whole demo round through the window (--guitest)", [sys.executable, str(ROOT / "launch_active_learning.py"), "--guitest"])

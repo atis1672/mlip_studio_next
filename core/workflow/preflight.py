@@ -104,6 +104,16 @@ def run_preflight(plan: Plan, step_params: dict, model: ModelEntry, model_option
                     issues.append(Issue(BLOCK, "pf_vac_index", {"n": first.natoms}, step.id))
             except ValueError:
                 pass
+        if step.id == "gcmc":
+            try:
+                z0 = float(str(params.get("region_z_min", 0.0)).replace(",", "."))
+                z1 = float(str(params.get("region_z_max", 1.0)).replace(",", "."))
+                if z0 >= z1:
+                    issues.append(Issue(BLOCK, "pf_gcmc_region", step=step.id))
+            except ValueError:
+                pass
+            if first is not None and first.kind == "slab" and first.vacuum_axis not in (2, None):
+                issues.append(Issue(BLOCK, "pf_vacuum_axis", step=step.id))
         if step.capability is not None and step.capability.status == "warn":
             issues.append(Issue(CONFIRM, step.capability.key, dict(step.capability.kw), step.id))
         if step.auto:

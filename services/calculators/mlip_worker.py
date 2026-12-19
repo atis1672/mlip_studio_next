@@ -76,6 +76,12 @@ def build_calculator(spec):
 
         return EMT()
 
+    if family == "LJ":  # ASE Lennard-Jones, used by the test suite only (GCMC is checked against the virial expansion)
+        from ase.calculators.lj import LennardJones
+
+        sig = float(opts.get("sigma", 3.4))
+        return LennardJones(sigma=sig, epsilon=float(opts.get("epsilon", 0.0104)), rc=float(opts.get("rc", 3.0 * sig)))
+
     if family in ("MACE_MP", "MACE_OFF23", "MACE_POLAR", "MACE_OMOL", "MACE_MDP", "MACE_ANICC"):
         # Import only what this family needs, so an older mace-torch without
         # mace_polar can still run MACE-MP and MACE-OFF jobs.
@@ -1964,6 +1970,530 @@ def step_mc(ctx, atoms, p, kind, vac, d):
     return dict(results=res, files=files, out_atoms=atoms, warnings=warnings)
 
 
+# ---------------------------------------------------------------------------
+# Grand-canonical Monte Carlo (Workbench step "gcmc", plan stage 8)
+# ---------------------------------------------------------------------------
+# Rigid guest molecules (water by default) are inserted, deleted, moved and turned inside a host structure at fixed
+# temperature T, volume V and chemical potential mu. mu is set by the fugacity f of an ideal reservoir of the same rigid
+# molecule: f = P for an ideal gas, or a fugacity the user enters. Acceptance (Frenkel & Smit, Understanding Molecular
+# Simulation, 2nd ed., ch. 5.6 and 11; rigid molecule, orientation drawn uniformly):
+#   insertion  min(1, beta f V / (N + 1) * exp(-beta (U_new - U_old - E_mol)))
+#   deletion   min(1, N / (beta f V) * exp(-beta (U_new + E_mol - U_old)))
+# E_mol is the energy of one isolated molecule from the same model (relaxed with it), so the model's total energies give
+# the guest-host and guest-guest interaction. Configurations in which a guest atom is closer than d_min to any other
+# atom have zero weight (hard core): insertions, moves and deletions that would need one are refused without an energy
+# call, which keeps detailed balance and saves time (deletions need no check: from an allowed state the removed guest
+# is far enough by construction). With an insertion region (a fractional z range), V is the region
+# volume and N counts the guests whose centre of mass is inside it. The step is kept apart from "mc" so that chain
+# stays identical to Active Learning's.
+
+EV_A3_PER_PA = 6.241509074e-12  # 1 Pa = 1 J/m^3 in eV/A^3
+GCMC_MOLECULES = {"water": "H2O", "co2": "CO2", "ch4": "CH4", "n2": "N2", "h2": "H2", "ar": "Ar"}
+
+
+def parse_numlist(text):
+    """'0,1; 1; 3' or '0.1 1 3' -> [0.1, 1.0, 3.0]. ';' and spaces separate values and a comma is a decimal point;
+    a comma right after a value is dropped, so '0.1, 1, 3' works too. Raises ValueError on anything else."""
+    import re as _re
+
+    out = []
+    for tok in _re.split(r"[;\s]+", str(text or "").strip()):
+        tok = tok.strip().rstrip(",")
+        if tok:
+            out.append(float(tok.replace(",", ".")))
+    return out
+
+
+def gcmc_template(p):
+    """The guest molecule (no cell, no pbc) and its label."""
+    name = str(p.get("molecule", "water"))
+    if name == "file":
+        path = str(p.get("molecule_file", "") or "").strip()
+        if not path:
+            raise ValueError(L("Molekül dosyası seçilmedi.", "No molecule file was chosen."))
+        m = read(path)
+        m = m[0] if isinstance(m, list) else m
+        label = Path(path).stem
+    elif name == "ar":
+        m, label = Atoms("Ar"), "Ar"
+    elif name in GCMC_MOLECULES:
+        from ase.build import molecule as _molecule
+
+        m, label = _molecule(GCMC_MOLECULES[name]), GCMC_MOLECULES[name]
+    else:
+        raise ValueError(f"unknown molecule '{name}'")
+    if len(m) > 20:
+        raise ValueError(L("Molekül şablonu 20 atomdan büyük olamaz.", "The molecule template cannot have more than 20 atoms."))
+    return Atoms(m.get_chemical_symbols(), positions=m.positions), label
+
+
+def gcmc_reference(ctx, calc, mol, relax=True):
+    """Energy of one isolated guest with the same model (after a relaxation, unless switched off).
+    Returns (positions relative to the centre of mass, energy, relaxed molecule)."""
+    m = mol.copy()
+    ext = float(np.ptp(m.positions, axis=0).max()) if len(m) > 1 else 0.0
+    box = max(20.0, ext + 16.0)
+    m.set_cell([box, box, box])
+    m.center()
+    if ctx.caps.get("charge_spin"):
+        m.info["charge"], m.info["spin"] = 0, 1
+    e, err, calls = None, None, 0
+    for pbc in (False, True):  # some models want a periodic cell; a 20 A box keeps images out of the cutoff
+        try:
+            m.pbc = pbc
+            m.calc = calc
+            if relax and len(m) > 1:
+                opt = BFGS(m, logfile=None)
+                opt.run(fmax=0.02, steps=300)
+                calls += int(opt.nsteps) + 1
+            e = float(m.get_potential_energy())
+            calls += 1
+            if np.isfinite(e):
+                break
+            e = None
+        except Exception as exc:
+            err, e = exc, None
+    if e is None:
+        raise RuntimeError(L(f"Tek molekülün enerjisi hesaplanamadı: {err}", f"The energy of the single molecule could not be computed: {err}"))
+    w = m.get_masses()
+    com = (w[:, None] * m.positions).sum(0) / w.sum()
+    m.info["energy_calls"] = calls
+    return m.positions - com, e, m
+
+
+def _random_rotation(rng):
+    """Rotation matrix drawn uniformly over all orientations (Shoemake's random unit quaternion)."""
+    u1, u2, u3 = rng.random(3)
+    a, b = np.sqrt(1.0 - u1), np.sqrt(u1)
+    x, y, z, w = a * np.sin(2 * np.pi * u2), a * np.cos(2 * np.pi * u2), b * np.sin(2 * np.pi * u3), b * np.cos(2 * np.pi * u3)
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                     [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+
+def _too_close(pos, others, cell, pbc, d_min):
+    if d_min <= 0 or len(others) == 0 or len(pos) == 0:
+        return False
+    from ase.geometry import get_distances
+
+    _, dist = get_distances(np.asarray(pos), np.asarray(others), cell=cell, pbc=pbc)
+    return bool(dist.min() < d_min)
+
+
+def gcmc_chain(atoms, calc, n_fw, rel, symbols, e_mol, e_host, temperature_k, fugacity_pa, n_equil, n_prod, thin=10,
+               zrange=(0.0, 1.0), d_min=1.5, p_exchange=0.5, p_fw=0.0, step_mol=0.3, rot_deg=30.0, step_fw=0.03,
+               adapt=True, rng=None, max_guests=500, prep=None, on_snapshot=None, progress=None, cancelled=None):
+    """One grand-canonical chain at one fugacity. ``atoms``: host atoms first (``n_fw`` of them), then the guests as
+    consecutive blocks in the order of ``symbols``. Move choice per step: u < p_exchange -> insertion or deletion (half
+    each); u < p_exchange + p_fw -> one host atom displaced; else one guest moved and turned rigidly. Steps are tuned in
+    equilibration only. Returns the guest count and the interaction energy (U - E_host - N E_mol) of every production
+    step, the move counts, the final atoms and the number of energy calls."""
+    rng = rng if rng is not None else np.random.default_rng(0)
+    msize = len(symbols)
+    cell = atoms.cell.array
+    pbc = atoms.pbc
+    inv = np.linalg.inv(cell)
+    kT = float(temperature_k) * units.kB
+    beta = 1.0 / kT
+    z0, z1 = float(zrange[0]), float(zrange[1])
+    full = z0 <= 0.0 and z1 >= 1.0
+    vol = abs(float(np.linalg.det(cell))) * (z1 - z0)
+    bfv = beta * float(fugacity_pa) * EV_A3_PER_PA * vol
+    log_bfv = np.log(bfv) if bfv > 0 else -np.inf
+    w = Atoms(symbols).get_masses()
+    rot = np.radians(float(rot_deg))
+    calls = [0]
+
+    def n_guests(a):
+        return (len(a) - n_fw) // msize
+
+    def block(k):
+        return list(range(n_fw + k * msize, n_fw + (k + 1) * msize))
+
+    def com(a, k):
+        pp = _unwrapped(a, block(k)) if msize > 1 else a.positions[block(k)]
+        return (w[:, None] * pp).sum(0) / w.sum(), pp
+
+    def region(a):
+        n = n_guests(a)
+        if full:
+            return list(range(n))
+        out = []
+        for k in range(n):
+            fz = (com(a, k)[0] @ inv)[2]
+            fz -= np.floor(fz)
+            if z0 <= fz < z1:
+                out.append(k)
+        return out
+
+    def energy(a):
+        calls[0] += 1
+        if prep is not None:
+            prep(a)
+        a.calc = calc
+        try:
+            e = float(a.get_potential_energy())
+        except Exception:
+            return float("inf")
+        return e if np.isfinite(e) else float("inf")
+
+    e_cur = energy(atoms)
+    if not np.isfinite(e_cur):
+        raise ValueError("the starting energy is not finite")
+    moves = {k: [0, 0] for k in ("insert", "delete", "move", "framework")}
+    st, sf = float(step_mol), float(step_fw)
+    blk = {"move": [0, 0], "framework": [0, 0]}
+    n_tr, u_tr = [], []
+    for it in range(n_equil + n_prod):
+        if cancelled is not None and cancelled():
+            raise RuntimeError("stopped")
+        n = n_guests(atoms)
+        u = rng.random()
+        trial, log_acc, kind = None, None, None
+        if u < p_exchange:
+            if rng.random() < 0.5:
+                kind = "insert"
+                if n < max_guests:
+                    R = _random_rotation(rng) if msize > 1 else np.eye(3)
+                    fr = np.array([rng.random(), rng.random(), z0 + (z1 - z0) * rng.random()])
+                    pos = fr @ cell + rel @ R.T
+                    if not _too_close(pos, atoms.positions, cell, pbc, d_min):
+                        nreg = len(region(atoms))
+                        trial = atoms + Atoms(symbols, positions=pos)
+                        e_new = energy(trial)
+                        if np.isfinite(e_new):
+                            log_acc = log_bfv - np.log(nreg + 1) - beta * (e_new - e_cur - e_mol)
+            else:
+                kind = "delete"
+                reg = region(atoms)
+                if reg:
+                    # no distance check: from an allowed state the removed guest is far enough by construction, and a
+                    # start structure with a too-close guest must be able to lose it
+                    k = reg[int(rng.integers(len(reg)))]
+                    trial = atoms.copy()
+                    del trial[block(k)]
+                    e_new = energy(trial)
+                    if np.isfinite(e_new):
+                        log_acc = np.log(len(reg)) - log_bfv - beta * (e_new + e_mol - e_cur)
+        elif p_fw and u < p_exchange + p_fw:
+            kind = "framework"
+            j = int(rng.integers(n_fw))
+            new = atoms.positions[j] + rng.normal(scale=sf, size=3)
+            if not (n and _too_close(new[None, :], atoms.positions[n_fw:], cell, pbc, d_min)):
+                trial = atoms.copy()
+                trial.positions[j] = new
+                e_new = energy(trial)
+                if np.isfinite(e_new):
+                    log_acc = -beta * (e_new - e_cur)
+        elif n:
+            kind = "move"
+            k = int(rng.integers(n))
+            idx = block(k)
+            c, pp = com(atoms, k)
+            R = _rotation(rng.normal(size=3), rng.uniform(-rot, rot)) if msize > 1 else np.eye(3)
+            new = c + (pp - c) @ R.T + rng.normal(scale=st, size=3)
+            rest = np.delete(atoms.positions, idx, axis=0)
+            if not _too_close(new, rest, cell, pbc, d_min):
+                trial = atoms.copy()
+                trial.positions[idx] = new
+                e_new = energy(trial)
+                if np.isfinite(e_new):
+                    log_acc = -beta * (e_new - e_cur)
+        accept = bool(log_acc is not None and (log_acc >= 0 or np.log(rng.random()) < log_acc))
+        if kind is not None:
+            moves[kind][0] += 1
+            moves[kind][1] += int(accept)
+        if accept:
+            atoms, e_cur = trial, e_new
+        if it < n_equil:
+            if adapt and kind in blk:
+                b = blk[kind]
+                b[0] += 1
+                b[1] += int(accept)
+                if b[0] == 50:
+                    r = b[1] / 50.0
+                    if kind == "move":
+                        st = min(st * 1.2, 3.0) if r > 0.5 else (max(st * 0.8, 0.02) if r < 0.3 else st)
+                    else:
+                        sf = min(sf * 1.2, 0.5) if r > 0.5 else (max(sf * 0.8, 0.002) if r < 0.3 else sf)
+                    blk[kind] = [0, 0]
+        else:
+            nn = n_guests(atoms)
+            n_tr.append(nn)
+            u_tr.append(e_cur - e_host - nn * e_mol)
+            if on_snapshot is not None:
+                on_snapshot(it - n_equil + 1, atoms, nn, (it - n_equil + 1) % thin == 0)
+        if progress is not None and (it + 1) % 100 == 0:
+            progress(it + 1, n_equil + n_prod)
+    return {"n": n_tr, "u_int": u_tr, "moves": moves, "atoms": atoms, "energy": e_cur, "calls": calls[0],
+            "step_mol": st, "step_fw": sf, "volume_a3": vol, "beta_f_v": bfv}
+
+
+def _gcmc_density_grid(atoms, n_fw, spacing=0.5):
+    L_ = atoms.cell.lengths()
+    return tuple(int(min(60, max(8, round(x / spacing)))) for x in L_)
+
+
+def step_gcmc(ctx, atoms, p, kind, vac, d):
+    ctx.prep(atoms)
+    d.mkdir(parents=True, exist_ok=True)
+    warnings = []
+    T = float(p.get("temperature_k", 298.15))
+    vals = parse_numlist(p.get("pressures_kpa", "1"))
+    if not vals or any(v <= 0 for v in vals):
+        raise ValueError(L("Basınç listesi boş ya da sıfırdan küçük değer içeriyor.", "The pressure list is empty or has a value that is not positive."))
+    as_fug = str(p.get("pressure_kind", "ideal")) == "fugacity"
+    n_eq, n_prod = int(float(p.get("n_equil", 500))), int(float(p.get("n_prod", 2000)))
+    thin = max(1, int(float(p.get("thin", 20))))
+    d_min = float(p.get("min_distance_a", 1.5))
+    z0, z1 = float(p.get("region_z_min", 0.0)), float(p.get("region_z_max", 1.0))
+    if not 0.0 <= z0 < z1 <= 1.0:
+        raise ValueError(L("Yerleştirme bölgesi 0 ≤ z_min < z_max ≤ 1 olmalı.", "The insertion region must satisfy 0 <= z_min < z_max <= 1."))
+    p_ex = float(p.get("exchange_prob", 0.5))
+    framework_free = str(p.get("framework", "fixed")) == "free"
+    p_fw = float(p.get("framework_move_prob", 0.1)) if framework_free else 0.0
+    if p_ex + p_fw > 1.0:
+        raise ValueError(L("Ekleme/çıkarma ve konak hamlesi olasılıklarının toplamı 1'i aşamaz.", "The exchange and host-move probabilities cannot add up to more than 1."))
+    seed = int(float(p.get("seed", 0)))
+    rng = np.random.default_rng(seed)
+    max_guests = int(float(p.get("max_molecules", 500)))
+
+    tmpl, label = gcmc_template(p)
+    relax = p.get("relax_template", True)
+    relax = relax if isinstance(relax, bool) else str(relax) == "True"
+    calc = ctx.calc
+    rel, e_mol, mol_relaxed = gcmc_reference(ctx, calc, tmpl, relax)
+    symbols = mol_relaxed.get_chemical_symbols()
+    log(f"[GCMC] guest {label}: E_mol = {e_mol:.5f} eV (same model" + (", relaxed)" if relax and len(symbols) > 1 else ")"))
+
+    # host atoms first, then the guests already present (water only) as consecutive blocks
+    host = list(range(len(atoms)))
+    guests0 = []
+    if label == "H2O" and str(p.get("existing", "exchangeable")) == "exchangeable":
+        guests0 = find_water(atoms)
+        if guests0:
+            host = [i for i in range(len(atoms)) if i not in {j for g in guests0 for j in g}]
+            warnings.append(L(f"Yapıdaki {len(guests0)} su molekülü değiştirilebilir sayıldı (çıkarılabilir, rijit taşınır); iç geometrileri "
+                              "şablondan biraz farklı olabilir. Atom sırası: önce konak, sonra sular.",
+                              f"The {len(guests0)} water molecules already in the structure are treated as guests (they can be removed and move "
+                              "rigidly); their internal geometry may differ slightly from the template. Atom order: host first, then the waters."))
+    order = host + [j for g in guests0 for j in g]
+    a = atoms[order]
+    a.calc = None
+    n_fw = len(host)
+    if n_fw == 0:
+        raise ValueError(L("Konak yapı boş: yapıda değiştirilebilir moleküllerden başka atom yok.", "The host is empty: the structure has only guest molecules."))
+    for k in range(len(guests0)):
+        idx = list(range(n_fw + 3 * k, n_fw + 3 * k + 3))
+        if _too_close(a.positions[idx], np.delete(a.positions, idx, axis=0), a.cell.array, a.pbc, d_min):
+            warnings.append(L(f"Başlangıç yapısındaki bir su molekülünün atomu başka bir atoma {d_min} Å'dan yakın: zincir bu durumu "
+                              "ancak o molekülü taşıyarak ya da çıkararak terk eder. En kısa mesafeyi düşürmeyi düşünün.",
+                              f"An atom of a water molecule in the start structure is closer than {d_min} A to another atom: the chain "
+                              "leaves that state only by moving or removing the molecule. Consider a smaller shortest distance."))
+            break
+    host_atoms = a[:n_fw]
+    host_atoms.calc = None
+    m_host = float(host_atoms.get_masses().sum())  # g/mol per cell
+    prep = (lambda x: x.info.update(charge=atoms.info.get("charge", 0), spin=atoms.info.get("spin", 1))) if ctx.caps.get("charge_spin") else None
+    hh = host_atoms.copy()
+    if prep:
+        prep(hh)
+    hh.calc = calc
+    e_host = float(hh.get_potential_energy())
+    if kind == "slab" and z0 <= 0.0 and z1 >= 1.0:
+        warnings.append(L("Yüzey yapısında yerleştirme bölgesi tüm hücre: boşluk bölgesi gaz fazı gibi dolar, sayılan molekül hem yüzeyde "
+                          "hem gazda olanlardır. Yalnızca yüzeye yakın bölge için z_min/z_max girin.",
+                          "Slab with the whole cell as insertion region: the vacuum fills like a gas phase, and the count includes molecules "
+                          "both on the surface and in the gas. Set z_min/z_max for the region near the surface only."))
+
+    unc_calc, unc_label = None, None
+    try:
+        unc_calc, unc_label = _uncertainty_member(ctx, str(p.get("uncertainty_model", "auto")), p.get("uncertainty_custom", ""))
+    except Exception as exc:
+        warnings.append(L(f"Belirsizlik modeli kurulamadı, izleme yapılmadı: {exc}", f"The check model could not be built, no monitoring: {exc}"))
+    every = max(1, int(float(p.get("uncertainty_every", 5))))
+    thr = float(p.get("uncertainty_threshold", 0.3))
+    unc = {"model": unc_label, "step": [], "max_force_diff_ev_a": [], "threshold_ev_a": thr, "n_flagged": 0}
+
+    frames_path, flagged_path = d / "gcmc_frames.extxyz", d / "gcmc_flagged_frames.extxyz"
+    for f in list(d.glob("gcmc_*")):
+        if f.is_file():
+            f.unlink()
+    grid = _gcmc_density_grid(a, n_fw)
+    inv = np.linalg.inv(a.cell.array)
+    wmol = Atoms(symbols).get_masses()
+    kT = T * units.kB
+    area_ab = float(np.linalg.norm(np.cross(a.cell.array[0], a.cell.array[1])))  # A^2, for loadings on a surface
+    points, series_step, series_n, files = [], [], [], []
+    moves_total = {k: [0, 0] for k in ("insert", "delete", "move", "framework")}
+    n_calls = 1 + 1 + int(mol_relaxed.info.get("energy_calls", 1))  # host + start + single molecule
+    st_mol, st_fw = float(p.get("step", 0.3)), 0.03
+    n_saved = [0]
+    gstep = [0]
+    log(f"[GCMC] T={T} K, {len(vals)} point(s), {n_eq}+{n_prod} steps each, host {n_fw} atoms, guests at start {len(guests0)}, "
+        f"region z {z0}-{z1}, d_min {d_min} A" + (f", check model {unc_label}" if unc_label else ""))
+    for ip, val in enumerate(vals):
+        f_pa = val * 1000.0
+        hist = np.zeros(grid)
+        cur_p = {"i": ip}
+
+        def snap(k, at, nn, keep, _hist=hist, _val=val):
+            gstep[0] += 1
+            for kk in range(nn):
+                idx = list(range(n_fw + kk * len(symbols), n_fw + (kk + 1) * len(symbols)))
+                pp = _unwrapped(at, idx) if len(idx) > 1 else at.positions[idx]
+                fr = ((wmol[:, None] * pp).sum(0) / wmol.sum()) @ inv
+                fr -= np.floor(fr)
+                ijk = tuple(min(g - 1, int(x * g)) for x, g in zip(fr, grid))
+                _hist[ijk] += 1
+            if not keep:
+                return
+            s = at.copy()
+            s.calc = None
+            s.info.update({"gcmc_point": ip + 1, "pressure_kpa": _val, "n_guests": int(nn), "gcmc_step": int(k)})
+            n_saved[0] += 1
+            if unc_calc is not None and (n_saved[0] - 1) % every == 0:
+                try:
+                    f_main = at.get_forces()
+                    b = at.copy()
+                    if prep:
+                        prep(b)
+                    b.calc = unc_calc
+                    df = float(np.linalg.norm(b.get_forces() - f_main, axis=1).max())
+                    unc["step"].append(int(gstep[0]))
+                    unc["max_force_diff_ev_a"].append(round(df, 5))
+                    s.info["gcmc_force_diff"] = df
+                    if df > thr:
+                        unc["n_flagged"] += 1
+                        write(str(flagged_path), s, append=True)
+                except Exception as exc:
+                    if not any("izleme" in x or "monitoring" in x for x in warnings):
+                        warnings.append(L(f"Belirsizlik izlemesi bir karede başarısız: {exc}", f"Monitoring failed on a frame: {exc}"))
+            write(str(frames_path), s, append=True)
+
+        log(f"[GCMC point {ip + 1}/{len(vals)}] {'f' if as_fug else 'P'} = {val} kPa")
+        r = gcmc_chain(a, calc, n_fw, rel, symbols, e_mol, e_host, T, f_pa, n_eq, n_prod, thin, (z0, z1), d_min, p_ex, p_fw,
+                       st_mol, float(p.get("rotation_deg", 30.0)), st_fw, True, rng, max_guests, prep, snap,
+                       lambda i, n: log(f"[GCMC {ip + 1}/{len(vals)} {i}/{n}]"))
+        a, st_mol, st_fw = r["atoms"], r["step_mol"], r["step_fw"]
+        n_calls += r["calls"]
+        nn = np.asarray(r["n"], float)
+        uu = np.asarray(r["u_int"], float)
+        mean_n = float(nn.mean())
+        var_n = float(nn.var())
+        tau, reliable = mc_autocorr_time(nn) if var_n > 0 else (1.0, True)
+        err = float(np.sqrt(var_n * tau / max(len(nn), 1)))
+        qst = None
+        if var_n > 1e-12:
+            cov = float(np.mean(uu * nn) - uu.mean() * nn.mean())
+            qst = (kT - cov / var_n) * 96.485332  # kJ/mol
+        u_per = float(uu.mean() / mean_n) if mean_n > 1e-9 else None
+        mv = {k: {"proposed": v[0], "accepted": v[1]} for k, v in r["moves"].items() if v[0]}
+        for k, v in r["moves"].items():
+            moves_total[k][0] += v[0]
+            moves_total[k][1] += v[1]
+        acc = {k: (round(v["accepted"] / v["proposed"], 4) if v["proposed"] else None) for k, v in mv.items()}
+        dens = hist / max(len(nn), 1) / (abs(np.linalg.det(a.cell.array)) / hist.size)  # molecules per A^3
+        cube = d / f"gcmc_density_{ip + 1:02d}.cube"
+        try:
+            write(str(cube), host_atoms, format="cube", data=dens)
+            files.append(str(cube))
+        except Exception as exc:
+            warnings.append(L(f"Yoğunluk haritası yazılamadı: {exc}", f"The density map could not be written: {exc}"))
+        proj = None
+        if grid[0] * grid[1] <= 3600:
+            area = float(np.linalg.norm(np.cross(a.cell.array[0], a.cell.array[1])))
+            proj = np.round(hist.sum(2) / max(len(nn), 1) / (area / (grid[0] * grid[1])), 6).tolist()  # molecules per A^2
+        points.append({"value_kpa": val, "fugacity_kpa": val, "pressure_kind": "fugacity" if as_fug else "ideal",
+                       "mean_n": round(mean_n, 4), "std_n": round(float(np.sqrt(var_n)), 4), "err_n": round(err, 4),
+                       "tau_steps": round(tau, 2), "tau_reliable": bool(reliable),
+                       "mmol_g": round(1000.0 * mean_n / m_host, 5), "per_nm2": round(100.0 * mean_n / area_ab, 5),
+                       "u_int_per_molecule_ev": None if u_per is None else round(u_per, 5),
+                       "q_st_kj_mol": None if qst is None else round(qst, 3),
+                       "acceptance": acc, "moves": mv, "beta_f_v": round(r["beta_f_v"], 6), "n_final": int(nn[-1]) if len(nn) else 0,
+                       "density_xy": proj})
+        off = len(series_n)
+        series_step.extend(range(off + 1, off + len(nn) + 1))
+        series_n.extend(int(x) for x in nn)
+        if acc.get("insert") is not None and acc["insert"] < 0.001 and mean_n < 1:
+            warnings.append(L(f"{val} kPa: hiçbir ekleme kabul edilmedi. Gözenek çok dar, en kısa mesafe çok büyük ya da basınç çok düşük olabilir.",
+                              f"{val} kPa: no insertion was accepted. The pores may be too narrow, the minimum distance too large or the pressure too low."))
+        if mean_n > 0 and err / mean_n > 0.2:
+            warnings.append(L(f"{val} kPa: ortalama molekül sayısının istatistik hatası %{100 * err / mean_n:.0f}; üretim adımını artırın.",
+                              f"{val} kPa: the statistical error of the mean molecule count is {100 * err / mean_n:.0f} %; run more production steps."))
+        if int(nn.max(initial=0)) >= max_guests:
+            warnings.append(L(f"{val} kPa: molekül sayısı üst sınıra ({max_guests}) dayandı.", f"{val} kPa: the molecule count reached the upper limit ({max_guests})."))
+
+    # isotherm table, and the figure when matplotlib is there
+    csv_path = d / "gcmc_isotherm.csv"
+    head = ["pressure_kPa" if not as_fug else "fugacity_kPa", "mean_N", "std_N", "err_N", "tau_steps", "mmol_per_g",
+            "u_int_per_molecule_eV", "q_st_kJ_per_mol", "acc_insert", "acc_delete", "acc_move", "molecules_per_nm2_ab"]
+    lines = [",".join(head)]
+    for q in points:
+        ac = q["acceptance"]
+        row = [q["value_kpa"], q["mean_n"], q["std_n"], q["err_n"], q["tau_steps"], q["mmol_g"], q["u_int_per_molecule_ev"],
+               q["q_st_kj_mol"], ac.get("insert"), ac.get("delete"), ac.get("move"), q["per_nm2"]]
+        lines.append(",".join("" if x is None else str(x) for x in row))
+    csv_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    files.append(str(csv_path))
+    try:
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+
+        fig, ax = plt.subplots(figsize=(5.2, 3.6))
+        xs = [q["value_kpa"] for q in points]
+        ax.errorbar(xs, [q["mmol_g"] for q in points], yerr=[1000.0 * q["err_n"] / m_host for q in points], marker="o", capsize=3)
+        if len(xs) > 1 and max(xs) / min(xs) > 50:
+            ax.set_xscale("log")
+        ax.set_xlabel(("f" if as_fug else "P") + " (kPa)")
+        ax.set_ylabel(f"{label} (mmol/g)")
+        ax.set_title(f"GCMC {T:g} K")
+        fig.tight_layout()
+        for ext in ("png", "svg"):
+            fp = d / f"gcmc_isotherm.{ext}"
+            fig.savefig(fp, dpi=300 if ext == "png" else None)
+            files.append(str(fp))
+        plt.close(fig)
+    except Exception:
+        pass
+    if unc_label:
+        if unc["n_flagged"]:
+            warnings.append(L(f"{unc['n_flagged']} karede iki model arasındaki kuvvet farkı {str(thr).replace('.', ',')} eV/Å eşiğini aştı: model bu "
+                              "bölgede güvenilmez olabilir. Bu kareler gcmc_flagged_frames.extxyz dosyasında; Aktif Öğrenme'ye aday olarak gönderilebilir.",
+                              f"On {unc['n_flagged']} frames the force difference between the two models exceeded {thr} eV/Å: the model may be "
+                              "unreliable there. These frames are in gcmc_flagged_frames.extxyz and can be sent to Active Learning as candidates."))
+    if ctx.spec.get("d3_dispersion", "none") == "none":
+        warnings.append(L("Dispersiyon (D3) kapalı: PBE verisiyle eğitilmiş modeller fiziksel tutunmayı (van der Waals) eksik verir, "
+                          "yükleme düşük çıkabilir. Model D3 destekliyorsa açıp kıyaslayın.",
+                          "Dispersion (D3) is off: models trained on PBE data miss physisorption (van der Waals), so the loading can come out "
+                          "low. If the model supports D3, turn it on and compare."))
+    warnings.append(L("Sonuç mutlak yüklemedir (gözenekteki tüm moleküller), deneysel aşırı (excess) yükleme değildir. Rezervuar ideal gazdır "
+                      "(fugasite girilmediyse f = P); doymaya yakın basınçlarda fugasite girin.",
+                      "The result is the absolute loading (all molecules in the pores), not the experimental excess loading. The reservoir is "
+                      "an ideal gas (f = P unless a fugacity is entered); near saturation, enter fugacities."))
+    files = ([str(frames_path)] if frames_path.exists() else []) + ([str(flagged_path)] if flagged_path.exists() else []) + files
+    last = a.copy()
+    last.calc = None
+    files += save_structure(last, d, "gcmc_last_frame")
+    w_ = tmpl.get_masses()
+    res = {"temperature_k": T, "molecule": label, "e_mol_ev": round(e_mol, 6), "template_relaxed": bool(relax and len(symbols) > 1),
+           "pressure_kind": "fugacity" if as_fug else "ideal", "n_equil": n_eq, "n_prod": n_prod, "thin": thin,
+           "host_atoms": n_fw, "host_mass_g_mol": round(m_host, 4), "host_energy_ev": round(e_host, 6),
+           "cell_volume_a3": round(abs(float(np.linalg.det(a.cell.array))), 4),
+           "region_z": [z0, z1], "region_volume_a3": round(abs(float(np.linalg.det(a.cell.array))) * (z1 - z0), 4),
+           "min_distance_a": d_min, "guests_at_start": len(guests0), "n_saved": n_saved[0], "energy_calls": n_calls,
+           "density_grid": list(grid), "points": points,
+           "moves": {k: {"proposed": v[0], "accepted": v[1]} for k, v in moves_total.items() if v[0]},
+           "series": {"step": decimate(series_step), "n": decimate(series_n),
+                      "point_starts": [1 + i * n_prod for i in range(len(vals))]},
+           "natoms": len(atoms), "molecule_mass_g_mol": round(float(w_.sum()), 4), "area_ab_a2": round(area_ab, 4), "kind": kind}
+    if unc_label:
+        res["uncertainty"] = unc
+    return dict(results=res, files=files, out_atoms=None, warnings=warnings)
+
+
 STEP_FUNCS = {
     "sp": step_sp, "opt": step_opt, "cell": step_cell, "eos": step_eos, "elastic": step_elastic,
     "freq": step_freq, "ir": step_ir, "phon": step_phon, "neb": step_neb, "ts": step_ts,
@@ -1971,11 +2501,11 @@ STEP_FUNCS = {
     "nve": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "nve", an),
     "nvt": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "nvt", an),
     "npt": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "npt", an),
-    "mc": step_mc,
+    "mc": step_mc, "gcmc": step_gcmc,
 }
 STRUCTURE_STEPS = {"cell", "opt", "ads", "neb", "ts", "npt", "nvt", "nve"}
 BRANCH_STEPS = {"ads", "neb", "ts"}  # their structure feeds only freq / IR / TS, not the main line
-PERIODIC_STEPS = {"cell", "eos", "elastic", "phon", "npt", "ads", "surf", "vac"}
+PERIODIC_STEPS = {"cell", "eos", "elastic", "phon", "npt", "ads", "surf", "vac", "gcmc"}
 STEP_NAMES = {
     "sp": ("Tek nokta enerji", "Single point"), "opt": ("Yapı optimizasyonu", "Geometry optimisation"),
     "cell": ("Hücre + iyon gevşetme", "Cell + ion relaxation"), "eos": ("EOS", "EOS"),
@@ -1985,6 +2515,7 @@ STEP_NAMES = {
     "surf": ("Yüzey enerjisi", "Surface energy"), "vac": ("Boşluk oluşumu", "Vacancy formation"),
     "nve": ("MD · NVE", "MD · NVE"), "nvt": ("MD · NVT", "MD · NVT"), "npt": ("MD · NPT", "MD · NPT"),
     "mc": ("Monte Carlo", "Monte Carlo"),
+    "gcmc": ("Büyük kanonik Monte Carlo (GCMC)", "Grand-canonical Monte Carlo (GCMC)"),
 }
 
 
@@ -2038,6 +2569,12 @@ def headline(sid, r):
             s = L("kabul", "acceptance") + f" {r['acceptance_prod']:.2f}, " + L("etkin örnek", "effective samples") + f" {r['ess_saved']:.1f}/{r['n_saved']}"
             if r.get("uncertainty"):
                 s += ", " + L("eşik üstü kare", "frames above threshold") + f" {r['uncertainty']['n_flagged']}"
+            return s
+        if sid == "gcmc":
+            pts = r.get("points") or []
+            s = ", ".join(f"{q['value_kpa']:g} kPa: <N> = {q['mean_n']:.2f}" for q in pts[:4]) + (" …" if len(pts) > 4 else "")
+            if r.get("uncertainty"):
+                s += "; " + L("eşik üstü kare", "frames above threshold") + f" {r['uncertainty']['n_flagged']}"
             return s
         if sid in ("nve", "nvt", "npt"):
             s = f"<T> = {r['avg_temperature_k']:.1f} K"

@@ -80,6 +80,52 @@ win2 = WorkflowResultsWindow(root, data); root.update()
 check("results: no paper button when the Workbench gives no callback (older callers keep working)", win2.btn_paper is None)
 win2.close()
 
+# ---- GCMC (plan stage 8): settings screen with the cost estimate, results page, paper package -------------------------
+from types import SimpleNamespace
+from ui.workbench.step_screens import StepScreen
+from ase.io import read as _read
+_slit = bulk("Cu", "fcc", a=3.62, cubic=True).repeat((2, 2, 1)); _slit.cell[2, 2] = 3.62 + 6.0
+_panel = SimpleNamespace(kind="bulk", atoms=_slit, detected_kind=("bulk", None), step_params={}, d3="none",
+                         plan=SimpleNamespace(position=lambda cid: 0, extras=[], step_ids=["gcmc"]))
+for lang in ("tr", "en"):
+    i18n.set_language(lang, persist=False)
+    scr = StepScreen.create(root, _panel, "gcmc"); root.update()
+    rows = {}
+    for fr_ in scr.summary_box.winfo_children():
+        labs = [c.cget("text") for c in fr_.winfo_children()]
+        if len(labs) == 2:
+            rows[labs[0]] = labs[1]
+    est = rows.get(i18n.t("ss_calls_estimate"))
+    check(f"GCMC screen ({lang}): estimate of energy evaluations shown (3 points x 2500 + 302)", est == "7802", rows)
+    scr.vars["pressures_kpa"].set("1"); root.update(); scr.refresh()
+    rows = {c.winfo_children()[0].cget("text"): c.winfo_children()[1].cget("text") for c in scr.summary_box.winfo_children() if len(c.winfo_children()) == 2}
+    check(f"GCMC screen ({lang}): the estimate follows the pressure list", rows.get(i18n.t("ss_calls_estimate")) == "2802", rows)
+    notes = [c.cget("text") for c in scr.notes_box.winfo_children()]
+    check(f"GCMC screen ({lang}): cost and dispersion notes", i18n.t("ss_note_gcmc_cost") in notes and i18n.t("ss_note_gcmc_dispersion") in notes, notes)
+    check(f"GCMC screen ({lang}): molecule file row hidden until 'from a file' is chosen", not scr.boxes["molecule_file"].winfo_ismapped())
+    scr.destroy()
+i18n.set_language("tr", persist=False)
+write(tmp / "slit.cif", _slit)
+spec_g = {"structure_path": str(tmp / "slit.cif"), "output_dir": str(tmp / "run_g"), "model_family": "EMT", "model_variant": "",
+          "device": "cpu", "lang": "tr", "chain": True, "on_fail": "stop",
+          "steps": [{"id": "gcmc", "params": {"temperature_k": 300, "pressures_kpa": "1; 100", "n_equil": 20, "n_prod": 100, "thin": 10,
+                                            "seed": 5, "uncertainty_model": "custom", "uncertainty_custom": "EMT/b", "uncertainty_every": 2}}]}
+(tmp / "spec_g.json").write_text(json.dumps(spec_g), encoding="utf-8")
+p = subprocess.run([sys.executable, "-u", str(ROOT / "services/calculators/mlip_worker.py"), str(tmp / "spec_g.json"), str(tmp / "out_g.json")],
+                   capture_output=True, text=True, timeout=900)
+data_g = json.loads((tmp / "out_g.json").read_text(encoding="utf-8"))
+check("worker: GCMC job ran", data_g["structures"][0]["steps"][0]["status"] == "ok", p.stdout[-400:])
+win = WorkflowResultsWindow(root, data_g, on_paper_project=lambda parent: str(al.root)); root.update()
+win.tree.selection_set("s0_0"); win._show(); root.update()
+names = [n for n, _f in win.page.figures]
+check("results: GCMC page has the isotherm, the count trace, the density map and the check plot",
+      {"gcmc_isotherm", "gcmc_count", "gcmc_density_xy", "gcmc_uncertainty"} <= set(names), names)
+folder = win.add_to_paper(al.root)
+check("results: GCMC isotherm goes into the paper package (PNG, SVG, CSV)",
+      folder is not None and (folder / "figure_gcmc_isotherm.png").exists() and (folder / "figure_gcmc_isotherm.svg").exists()
+      and (folder / "gcmc_isotherm.csv").exists())
+win.close()
+
 # ---- Active Learning: the "draw the figures" box ------------------------------------------------------------------------
 from active_learning.gui import App
 top = tk.Toplevel(root)

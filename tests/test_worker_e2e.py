@@ -5,7 +5,7 @@ PROJ = Path(__file__).resolve().parents[1]
 WORKER = PROJ / "services/calculators/mlip_worker.py"
 PY = sys.executable
 from ase.build import bulk, fcc111, add_adsorbate, molecule
-from ase.io import write
+from ase.io import read, write
 
 results = []
 def check(name, cond, extra=""):
@@ -160,6 +160,26 @@ check("MC: committee check every 3rd frame with the second model", u.get("model"
 check("MC: frames written as a trajectory (send to Active Learning works on it)",
       any(f.endswith("mc_trajectory.extxyz") for f in mc.get("files", [])) and mc.get("params", {}).get("n_prod") == 120)
 check("MC: headline", "acceptance" in (mc.get("headline") or ""), mc.get("headline"))
+
+# Grand-canonical Monte Carlo step (plan stage 8): water into a slit pore between Cu layers, then a molecule (skipped)
+slit = bulk("Cu", "fcc", a=3.62, cubic=True).repeat((2, 2, 1)); slit.cell[2, 2] = 3.62 + 6.0; slit.pbc = True
+slit_p = tmp / "Cu_slit.cif"; write(slit_p, slit)
+spec = {"structure_path": str(slit_p), "chain": True, "on_fail": "skip",
+        "steps": [S("gcmc", temperature_k=300, pressures_kpa="1; 100", n_equil=20, n_prod=80, thin=10, seed=4, molecule="water",
+                    uncertainty_model="none")]}
+p, data, d = run(spec, "gcmc")
+g = steps_of(data).get("gcmc", {}) if data else {}
+r = g.get("results", {})
+check("GCMC: ran in the worker, two points, isotherm files", g.get("status") == "ok" and len(r.get("points", [])) == 2
+      and any(f.endswith("gcmc_isotherm.csv") for f in g.get("files", [])) and any(f.endswith("gcmc_density_02.cube") for f in g.get("files", [])),
+      (g.get("error"), p.stdout[-600:]))
+check("GCMC: headline and parameters recorded", "kPa: <N> =" in (g.get("headline") or "") and g.get("params", {}).get("pressures_kpa") == "1; 100")
+check("GCMC: the next step does not get the water-filled frame (main line unchanged)",
+      len(read(data["structures"][0]["final_structure"])) == len(slit) if data else False)
+mol_p = tmp / "h2o.xyz"; write(mol_p, molecule("H2O"))
+p, data, d = run({"structure_path": str(mol_p), "steps": [S("gcmc", pressures_kpa="1", n_equil=5, n_prod=5)]}, "gcmc_mol")
+g = steps_of(data).get("gcmc", {}) if data else {}
+check("GCMC: skipped for a molecule (needs a periodic cell)", g.get("status") == "skipped", g.get("error"))
 
 print(f"\n{sum(ok for _, ok in results)}/{len(results)} passed")
 sys.exit(0 if all(ok for _, ok in results) else 1)

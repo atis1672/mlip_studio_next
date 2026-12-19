@@ -94,6 +94,10 @@ Yüzey enerjisi   : kristalde hkl/katman/vakum,       | γ (J/m²)
 Boşluk oluşumu   : atom no, süper hücre, μ           | E_f, kullanılan μ
 Monte Carlo      : T, adım sayısı, su hamlesi, yer   | kabul oranı, etkin örnek sayısı, enerji izi,
  (deneysel)        değiştiren çiftler, ikinci model  | mc_trajectory.extxyz, eşik üstü kareler
+GCMC (deneysel)  : molekül (su, CO₂, CH₄, N₂, H₂, Ar | basınç başına ortalama molekül sayısı,
+                   ya da dosya), T, basınç listesi   | izoterm (mmol/g; CSV, PNG, SVG), kabul
+                   (kPa, ';' ile), en kısa mesafe,   | oranları, izosterik ısı, yoğunluk haritası
+                   yerleştirme bölgesi, ikinci model | (.cube), gcmc_frames.extxyz, eşik üstü kareler
 
 7. GİRİŞ EKRANLARI
 ---------------------------------------------------------------------------------
@@ -279,6 +283,10 @@ Surface energy   : bulk: hkl/layers/vacuum;          | γ (J/m²)
 Vacancy          : atom number, supercell, μ         | E_f, μ used
 Monte Carlo      : T, number of steps, water moves,  | acceptance, effective samples, energy trace,
  (experimental)    swap pairs, second model          | mc_trajectory.extxyz, frames over the threshold
+GCMC             : molecule (water, CO₂, CH₄, N₂, H₂,| mean molecule count per pressure, isotherm
+ (experimental)    Ar or a file), T, pressure list   | (mmol/g; CSV, PNG, SVG), acceptance rates,
+                   (kPa, with ';'), shortest         | isosteric heat, density map (.cube),
+                   distance, insertion region, model | gcmc_frames.extxyz, frames over the threshold
 
 7. INPUT SCREENS
 ---------------------------------------------------------------------------------
