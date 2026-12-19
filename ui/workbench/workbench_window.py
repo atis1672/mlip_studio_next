@@ -354,7 +354,8 @@ class MaterialsWorkbenchApp:
         m_help.add_command(label="FAQ / Troubleshooting...", command=lambda: self.open_help_window("faq"))
         m_help.add_command(label="Licences...", command=lambda: self.open_help_window("licenses"))
         m_help.add_separator()
-        m_help.add_command(label="Check for Updates...", command=lambda: self.open_help_window("about", check_updates=True))
+        m_help.add_command(label="Check for Updates...", command=self.open_update_window)
+        m_help.add_command(label="Report a Problem...", command=self.open_report_window)
         m_help.add_command(label="About MLIP Workbench", command=self._open_about_dialog)
 
         menubar.add_cascade(label="File", menu=m_file)
@@ -1461,9 +1462,14 @@ class MaterialsWorkbenchApp:
             return
         self._last_error_box = now
         try:
-            messagebox.showerror(i18n.t("ui_err_title"), i18n.t("ui_err_body", msg=str(exc)))
+            from gui.update_dialog import ErrorDialog
+
+            ErrorDialog(self.root, i18n.get_language(), i18n.t("ui_err_body", msg=str(exc)), text, "MLIP Workbench")
         except Exception:
-            pass
+            try:
+                messagebox.showerror(i18n.t("ui_err_title"), i18n.t("ui_err_body", msg=str(exc)))
+            except Exception:
+                pass
 
     def _dialog_texts(self, kind: str) -> dict[str, str]:
         keys = {
@@ -2300,20 +2306,30 @@ class MaterialsWorkbenchApp:
         self.open_help_window("about")
 
     def _startup_update_check(self) -> None:
-        """Optional (off by default): look for a newer release shortly after start-up."""
+        """Only in a window the launcher opened (not in tests): ask once whether to look for updates at start-up; when
+        allowed, look in the background and open the update window only if there is something new (plan stage 9)."""
+        if not getattr(self.root, "_mlip_startup_checks", False):
+            return
         try:
-            from services import updater
+            from gui.update_dialog import startup_check
 
-            if not updater.auto_check_enabled():
-                return
-
-            def _done(info) -> None:
-                if info.status == "update_available":
-                    self.status_var.set(f"Update available: {info.latest} (Help > Check for Updates...)")
-
-            updater.check_in_background(self.root, _done)
+            startup_check(self.root, i18n.get_language, "wb", can_quit=lambda: not self._active_job_id, status=self.status_var.set)
         except Exception:
             pass
+
+    def open_update_window(self) -> None:
+        """Help > Check for Updates: the update window looks itself (a release, or GitHub's branch for a git copy)."""
+        from gui.update_dialog import UpdateDialog
+
+        UpdateDialog(self.root, i18n.get_language(), restart="wb", can_quit=lambda: not self._active_job_id)
+
+    def open_report_window(self, error_text: str = "", where: str = "") -> None:
+        """Help > Report a Problem: a report to read, edit, copy or put into a GitHub issue form (nothing is sent)."""
+        from gui.update_dialog import ReportDialog
+        from services.error_report import tail
+
+        ReportDialog(self.root, i18n.get_language(), error_text, where or "MLIP Workbench",
+                     tail(Path.home() / ".mlip_workbench_error.log", 40))
 
     # ── Persisted Memory & Research Intelligence Compatibility API ───────────
 

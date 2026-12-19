@@ -204,11 +204,12 @@ class HelpWindow:
         self.btn_release.pack(side="left", padx=(0, 6))
         self.btn_project = ttk.Button(row, command=lambda: pu.open_url(ver.REPO_URL))
         self.btn_project.pack(side="left", padx=(0, 6))
-        self.btn_issue = ttk.Button(row, command=lambda: pu.open_url(ver.ISSUES_URL))
+        self.btn_issue = ttk.Button(row, command=self._open_report)
         self.btn_issue.pack(side="left", padx=(0, 6))
 
         self.auto_var = tk.BooleanVar(value=updater.auto_check_enabled())
-        self.chk_auto = ttk.Checkbutton(body, variable=self.auto_var, command=lambda: updater.set_auto_check(self.auto_var.get()))
+        self.chk_auto = ttk.Checkbutton(body, variable=self.auto_var,
+                                        command=lambda: (updater.set_auto_check(self.auto_var.get()), updater.set_asked(True)))
         self.chk_auto.pack(anchor="w", pady=(2, 4))
         self.status = tk.StringVar()
         self.lbl_status = ttk.Label(body, textvariable=self.status, font=(self.ui, 10, "bold"))
@@ -252,7 +253,7 @@ class HelpWindow:
         self.btn_release.configure(text=L("Sürüm sayfası", "Releases page"))
         self.btn_project.configure(text=L("Proje sayfası", "Project page"))
         self.btn_issue.configure(text=L("Sorun bildir", "Report a problem"))
-        self.chk_auto.configure(text=L("Açılışta güncelleme denetle (github.com'a bağlanır; varsayılan kapalı)", "Check for updates at start-up (contacts github.com; off by default)"))
+        self.chk_auto.configure(text=L("Açılışta güncelleme denetle (github.com'a yalnız sürüm numarasını sorar)", "Check for updates at start-up (asks github.com only for the version number)"))
         self.lbl_sys.configure(text=L("Sistem bilgisi", "System information"))
         self.btn_copy_sys.configure(text=L("Sistem bilgisini kopyala", "Copy system info"))
         self.btn_copy_cite.configure(text=L("Atıf metnini kopyala", "Copy citation"))
@@ -391,7 +392,7 @@ class HelpWindow:
         if info.status == "update_available":
             when = f" ({info.published})" if info.published else ""
             self.status.set(L(f"Yeni sürüm var: {info.latest}{when} — sizdeki: {info.current}", f"A new version is available: {info.latest}{when} — yours: {info.current}"))
-            self.btn_download.configure(text=L("İndir", "Download") + (f" ({info.asset_name})" if info.asset_name else ""))
+            self.btn_download.configure(text=L("Güncelle…", "Update…"))
             self.btn_download.pack(side="left", padx=(0, 6), before=self.btn_release)
             notes = info.notes[:4000]
             if not pu.is_frozen() and pu.resource_path(".git").exists():
@@ -412,9 +413,17 @@ class HelpWindow:
         self.notes.configure(state="disabled")
 
     def _open_download(self) -> None:
+        """The update window: download + SHA-256 check + install for an installed copy, git pull for a clone."""
         info = self._update_info
         if info:
-            pu.open_url(info.asset_url or info.page_url)
+            from gui.update_dialog import UpdateDialog
+
+            UpdateDialog(self.win, self.lang, info=info if updater.install_kind() != "git" else None)
+
+    def _open_report(self) -> None:
+        from gui.update_dialog import ReportDialog
+
+        ReportDialog(self.win, self.lang, where="Help")
 
     # ── clipboard ──────────────────────────────────────────────────────────
     def _clip(self, text: str, ok_tr: str, ok_en: str) -> None:

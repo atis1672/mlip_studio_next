@@ -722,7 +722,25 @@ class App:
             pass
         try:
             self._finish()
-            messagebox.showerror(self.T("err"), f"{exc}\n\n" + self.T("err_hint"))
+        except Exception:
+            pass
+        try:
+            from gui.update_dialog import ErrorDialog
+
+            ErrorDialog(self.root, self.lang, str(exc), text, "MLIP Active Learning Studio",
+                        str(Path.home() / ".mlip_active_learning_error.log"), hint=self.T("err_hint"))
+        except Exception:
+            try:
+                messagebox.showerror(self.T("err"), f"{exc}\n\n" + self.T("err_hint"))
+            except Exception:
+                pass
+
+    def startup_update_check(self):
+        """Ask once whether to look for updates at start-up; when allowed, show the update window only if there is
+        something new (plan stage 9). Called by main(), not in tests."""
+        try:
+            from gui.update_dialog import startup_check
+            startup_check(self.root, lambda: self.lang, "al", can_quit=lambda: not self.busy)
         except Exception:
             pass
 
@@ -1246,6 +1264,7 @@ class App:
 def main(project=None, demo: bool = False) -> None:
     root = tk.Tk()
     app = App(root)
+    root.after(5000, app.startup_update_check)
     if project:
         app._open_path(project)
     elif demo:  # started from the start screen's "Try the example"

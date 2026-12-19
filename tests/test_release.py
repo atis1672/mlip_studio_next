@@ -208,7 +208,8 @@ for _d, _dirs, _files in os.walk(PROJ):
 _REVIEWED = {"active_learning/backends.py",     # runs the Demo worker in-process when frozen
              "active_learning/gui.py",          # only hands it to ModelBackend(python_override=...)
              "active_learning/selfcheck.py",    # same
-             "core/platform_utils.py"}          # folder lookups, no process start
+             "core/platform_utils.py",          # folder lookups, no process start
+             "services/updater.py"}             # install folder lookup (finds the uninstaller), no process start
 check("sys.executable is used only in reviewed files (it is the application itself when packaged)", _users <= _REVIEWED or print(sorted(_users - _REVIEWED)))
 _bk = (PROJ / "active_learning/backends.py").read_text(encoding="utf-8")
 # Tk variables must be read in the main thread: a .get() inside a background job fails when no main loop runs (and is fragile when one does).

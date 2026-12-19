@@ -153,4 +153,5 @@ PLAN_STRINGS: dict[str, dict[str, str]] = {
 
 PLAN_UI_PAIRS: list[tuple[str, str]] = [
     ("Geometry Comparison Report...", "Geometri kıyas raporu..."),
+    ("Report a Problem...", "Sorun bildir..."),
 ]

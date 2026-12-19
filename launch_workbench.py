@@ -64,6 +64,7 @@ def main() -> None:
     # Switching project closes the window and opens it again with the chosen project.
     while True:
         root = tk.Tk()
+        root._mlip_startup_checks = first          # the update question / check, once per start (stage 9)
         app = MaterialsWorkbenchApp(root, project_dir=project_dir)
         sample_env = os.environ.get("MLIP_SAMPLE_CIF", "")
         if sample_env and first:

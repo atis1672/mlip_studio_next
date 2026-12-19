@@ -98,9 +98,11 @@ Kurulum sonunda her ortam için bir içe aktarma denemesi yapılır ve özet tab
 
 ### 9. Güncelleme
 
-- Programda **Help → Güncellemeleri denetle…** en yeni sürümü GitHub'dan sorar (yalnızca siz tıkladığınızda; başlangıçta denetim isteğe bağlıdır ve varsayılan olarak kapalıdır).
-- **.exe sürümü:** yeni `Setup.exe` dosyasını çalıştırın; üzerine kurulur, projeleriniz korunur.
-- **Kaynak kod:** `git pull`, sonra `Install.bat` / `installer/install.sh` komutunu yeniden çalıştırın (güncel ortamlar atlanır).
+- Program ilk açılışta bir kez, açılışta güncelleme denetlemeye izin verip vermediğinizi sorar (sonra **Help → Hakkında** bölümünden değiştirilir). Denetim GitHub'a yalnız sürüm bilgisini sorar; sizden bilgi gönderilmez. **Help → Güncellemeleri denetle…** her zaman çalışır.
+- **.exe sürümü:** güncelleme penceresinde **Güncelle** kurulum dosyasını indirir, SHA-256 değerini sürümle yayımlananla karşılaştırır, aynıysa sessiz kurar ve programı yeniden açar. Projeleriniz korunur. El ile: yeni `Setup.exe` dosyasını çalıştırın.
+- **Kaynak kod (git):** pencere GitHub'daki yeni commit'leri gösterir, **Güncelle** `git pull --ff-only` yapar (yerel değişikliğiniz varsa durur). Paket listesi değiştiyse program söyler; o zaman `Install.bat` / `installer/install.sh` komutunu yeniden çalıştırın (güncel ortamlar atlanır).
+
+- Sorun bildirmek: **Help → Sorun bildir…** ya da hata kutusundaki **Hata raporu hazırla…**. Rapor kişisel bilgiler çıkarılmış olarak gösterilir; isterseniz GitHub'da sorun olarak açarsınız (GitHub hesabı gerekir). Program hiçbir şeyi kendiliğinden göndermez. Ayrıntı: [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ### 10. Kaldırma
 
@@ -208,9 +210,11 @@ At the end each environment gets an import test and a summary table is printed. 
 
 ### 9. Updating
 
-- In the program **Help → Check for Updates…** asks GitHub for the newest version (only when you click; the start-up check is optional and off by default).
-- **.exe build:** run the new `Setup.exe`; it installs over the old one and keeps your projects.
-- **Source:** `git pull`, then run `Install.bat` / `installer/install.sh` again (up-to-date environments are skipped).
+- At the first start the program asks once whether it may check for updates at start-up (change it later in **Help → About**). The check only reads release information from GitHub and sends nothing about you. **Help → Check for Updates…** always works.
+- **.exe build:** **Update** in the update window downloads the installer, compares its SHA-256 with the published one and, if equal, installs it silently and reopens the program; your projects are kept. By hand: run the new `Setup.exe`.
+- **Source (git):** the window lists new commits on GitHub and **Update** runs `git pull --ff-only` (it stops if you have local changes). If the package lists changed the program says so; then run `Install.bat` / `installer/install.sh` again (up-to-date environments are skipped).
+
+- Reporting a problem: **Help → Report a Problem…** or **Prepare a report…** in the error box. The report is shown with personal details removed; you can open it as a GitHub issue (needs a GitHub account). The program sends nothing by itself. Details: [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ### 10. Uninstalling
 

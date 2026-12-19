@@ -51,6 +51,7 @@ jobs:
           python tests/test_sevenn_finetune.py
           python tests/test_qe.py
           python tests/test_gcmc.py
+          python tests/test_update_report.py
       - name: Worker end-to-end and window tests (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -59,6 +60,7 @@ jobs:
           xvfb-run -a python tests/test_start_guide.py
           xvfb-run -a python tests/test_geometry_compare.py
           xvfb-run -a python tests/test_plan_windows.py
+          xvfb-run -a python tests/test_update_report.py
           xvfb-run -a python tests/test_english_texts.py
 
   windows-installer:
