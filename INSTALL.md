@@ -27,7 +27,7 @@ Program iki parçadır: **arayüz** (hafif) ve **model motorları** (MACE, ORB, 
 2. Çift tıklayın. Dosya imzasız olduğundan Windows SmartScreen uyarı verebilir: **"Daha fazla bilgi" → "Yine de çalıştır"**. İsterseniz sürüm sayfasındaki `.sha256` dosyasıyla bütünlüğü doğrulayın (`certutil -hashfile <dosya> SHA256`).
 3. Sihirbaz yönetici izni istemez; kullanıcı hesabınıza kurar (`%LOCALAPPDATA%\Programs\MLIP Active Learning Studio`).
 4. Son sayfada **"Model motorlarını şimdi kur"** kutusu işaretliyse bir konsol penceresi açılır ve motorları indirir (Visual C++ Redistributable ve isteğe bağlı MatterSim için Microsoft'un kendi pencereleri açılır; lisanslarını orada onaylarsınız). Sonra da Başlat menüsünden **"Model motorlarını kur / onar"** ile yapabilirsiniz.
-5. Başlat menüsü veya masaüstündeki **MLIP Workbench** veya **MLIP Active Learning Studio** kısayoluyla açın. Motorlar kurulana kadar program açılır ama hesap çalıştırılamaz.
+5. Masaüstündeki **MLIP Start** kısayoluyla (başlangıç ekranı) ya da Başlat menüsündeki **MLIP Workbench** veya **MLIP Active Learning Studio** ile açın. Motorlar kurulana kadar program açılır ama hesap çalıştırılamaz.
 6. Kaldırma: *Ayarlar → Uygulamalar* ya da Başlat menüsü → **Kaldır**. Python ortamları için ayrıca Başlat menüsündeki **"Model motorlarını kaldır"**.
 
 Projeleriniz `Belgeler` değil `~\MLIP Studio Next\projects` klasöründe durur; kaldırma bu klasöre dokunmaz.
@@ -143,7 +143,7 @@ The program has two parts: the **interface** (light) and the **model engines** (
 2. Double-click it. The file is unsigned, so Windows SmartScreen may warn: **"More info" → "Run anyway"**. You can verify integrity with the `.sha256` file on the release page (`certutil -hashfile <file> SHA256`).
 3. The wizard needs no administrator rights; it installs for your user (`%LOCALAPPDATA%\Programs\MLIP Active Learning Studio`).
 4. If **"Install model engines now"** is ticked on the last page, a console window opens and downloads the engines (Microsoft's own windows open for the Visual C++ Redistributable and optional MatterSim build tools; you accept their licences there). You can also do it later from the Start menu: **"Install / repair model engines"**.
-5. Start from the Start menu or the desktop shortcut **MLIP Workbench** or **MLIP Active Learning Studio**. Until the engines are installed the program opens but cannot run calculations.
+5. Start with the desktop shortcut **MLIP Start** (start screen), or with **MLIP Workbench** or **MLIP Active Learning Studio** in the Start menu. Until the engines are installed the program opens but cannot run calculations.
 6. Uninstall: *Settings → Apps*, or Start menu → **Uninstall**. For the Python environments use **"Remove model engines"** in the Start menu.
 
 Your projects live in `~\MLIP Studio Next\projects` (not in Documents); uninstalling does not touch that folder.

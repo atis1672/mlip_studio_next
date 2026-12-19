@@ -23,7 +23,7 @@ Tam rehber / full guide: [`INSTALL.md`](INSTALL.md) (also in the program: Help �
 
 1. Program klasörünü bilgisayarınızda kalıcı bir yere koyun (ör. `Belgeler\MLIP_Studio_Next`). Klasörü sonradan taşırsanız `Install.bat`'ı yeniden çalıştırın.
 2. **`Install.bat`** dosyasına çift tıklayın ve ekrandaki adımları izleyin.
-3. Kurulum bitince masaüstündeki **MLIP Workbench** veya **MLIP Active Learning Studio** kısayoluyla programı açın.
+3. Kurulum bitince masaüstündeki **MLIP Start** kısayoluyla (başlangıç ekranı) programı açın; **MLIP Workbench** ve **MLIP Active Learning Studio** Başlat menüsünde ayrıca durur.
 
 Kurulum betiği gereken her şeyi kendisi indirir:
 
@@ -49,7 +49,7 @@ Kurulum betiği gereken her şeyi kendisi indirir:
 
 ## Installation (Windows, one click)
 
-Double-click **`Install.bat`**. It installs Python 3.12 (if missing), the Microsoft Visual C++ Redistributable (if missing; you accept Microsoft's licence in its own window), optionally Microsoft C++ Build Tools for MatterSim, and pinned environments for each model under `%LOCALAPPDATA%\MLIPStudioNext\envs`. It then checks every environment and creates a desktop shortcut. Re-running it repairs or updates the installation; `Uninstall.bat` removes it.
+Double-click **`Install.bat`**. It installs Python 3.12 (if missing), the Microsoft Visual C++ Redistributable (if missing; you accept Microsoft's licence in its own window), optionally Microsoft C++ Build Tools for MatterSim and icet, and pinned environments for each model (plus the optional icet environment for the cluster expansion) under `%LOCALAPPDATA%\MLIPStudioNext\envs`. It then checks every environment and creates the desktop shortcut **MLIP Start** (start screen); MLIP Workbench and MLIP Active Learning Studio are in the Start menu. Re-running it repairs or updates the installation; `Uninstall.bat` removes it.
 
 Linux/macOS: run `bash installer/install.sh` (creates the same Python 3.12 environments under `~/.local/share/mlip_studio_next/envs`); see [`INSTALL.md`](INSTALL.md).
 

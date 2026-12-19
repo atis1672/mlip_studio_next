@@ -427,6 +427,7 @@ if ($VcProblem) {
 if (-not $WantMatterSim) { Write-Log 'MatterSim kurulmadı (isteğe bağlı). İsterseniz Install.bat ile daha sonra ekleyebilirsiniz.' }
 if (-not $WantIcet) { Write-Log 'icet (küme açılımı) kurulmadı (isteğe bağlı). İsterseniz Install.bat ile daha sonra ekleyebilirsiniz.' }
 Write-Log ''
-Write-Log ("Programı açmak için masaüstündeki '$WbName' kısayolunu ya da program klasöründeki MLIP_Studio_Next.bat dosyasını kullanın.") 'Green'
+Write-Log ("Programı açmak için masaüstündeki '$StartName' kısayolunu (başlangıç ekranı) ya da program klasöründeki MLIP_Start.bat dosyasını kullanın.") 'Green'
+Write-Log ("'$WbName' ve '$AppName' Başlat menüsünde ayrıca durur.") 'Green'
 Write-Log 'Model ağırlıkları ilk hesapta internetten indirilir.'
 Write-Log ('Kurulum kaydı: ' + $LogFile)
