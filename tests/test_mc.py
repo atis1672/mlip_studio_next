@@ -110,6 +110,59 @@ try:
 except Exception as exc:
     check("Monte Carlo refused while a round is running", "before a round starts" in str(exc), exc)
 
+# ---- Workbench Monte Carlo step (plan item 4b): same chain as Active Learning, new moves ---------------------------
+import importlib.util as _ilu, json as _json
+_ROOT = Path(__file__).resolve().parents[1]
+def _load(name, path):
+    sp = _ilu.spec_from_file_location(name, str(path)); m = _ilu.module_from_spec(sp); sp.loader.exec_module(m); return m
+mw = _load("mw_test", _ROOT / "services" / "calculators" / "mlip_worker.py")
+alw = _load("alw_test", _ROOT / "active_learning" / "al_worker.py")
+from ase.build import bulk as _bulk
+from ase.io import write as _write
+_lj = {"epsilon": 0.0103, "sigma": 3.40, "rc": 6.0}
+_start = _bulk("Ar", "fcc", a=5.26, cubic=True).repeat((2, 2, 2))
+_d = Path(tempfile.mkdtemp())
+_write(str(_d / "start.extxyz"), [_start], format="extxyz")
+_spec = {"structures": str(_d / "start.extxyz"), "members": [{"family": "Demo", "label": "demo", "options": _lj}],
+         "temperature_k": 80.0, "n_equil": 100, "n_prod": 300, "thin": 10, "step": 0.08, "p_all": 0.1, "adapt": True, "seed": 7}
+alw.task_mc(_spec, str(_d / "al.json"))
+_al = _json.loads((_d / "al.json").read_text())["chains"][0]
+_a = _start.copy()
+_wb = mw.mc_chain(_a, alw.demo_calculator(_lj), 80.0, 100, 300, 10, 0.08, 0.1, True, 7)
+check("Workbench chain = Active Learning chain (same seed and settings, same energy trace)",
+      len(_wb["energies"]) == len(_al["energies"]) and max(abs(x - y) for x, y in zip(_wb["energies"], _al["energies"])) < 1e-9
+      and abs(_wb["acceptance_prod"] - _al["acceptance_prod"]) < 1e-12)
+check("Workbench chain statistics agree with mcstats", abs(mw.mc_autocorr_time(_wb["energies"])[0]
+      - __import__("active_learning.mcstats", fromlist=["x"]).integrated_autocorr_time(_wb["energies"])["tau"]) < 1e-9)
+
+# water molecules move as rigid bodies (bond lengths and angle kept), also across the cell boundary
+from ase import Atoms as _Atoms
+from ase.build import molecule as _molecule
+_box = _Atoms(cell=[9.0, 9.0, 9.0], pbc=True)
+for k, pos in enumerate(([1.0, 1.0, 1.0], [5.0, 5.0, 5.0], [8.6, 4.0, 2.0])):   # the third one sits on the boundary
+    w = _molecule("H2O"); w.translate(pos); _box += w
+_box.wrap()
+_wat = mw.find_water(_box)
+check("water: three molecules found (one split by the boundary)", len(_wat) == 3, _wat)
+def _geom(at, m):
+    p = mw._unwrapped(at, m); return (round(float(np.linalg.norm(p[1] - p[0])), 8), round(float(np.linalg.norm(p[2] - p[0])), 8),
+                                       round(float(np.degrees(np.arccos(np.dot(p[1] - p[0], p[2] - p[0]) / np.linalg.norm(p[1] - p[0]) / np.linalg.norm(p[2] - p[0])))), 6))
+_g0 = [_geom(_box, m) for m in _wat]
+_b = _box.copy()
+_r = mw.mc_chain(_b, alw.demo_calculator({"epsilon": 0.003, "sigma": 2.5, "rc": 4.0}), 300.0, 0, 400, 10, 0.2, 0.0, False, 3,
+                 molecules=_wat, p_mol=1.0, rot_deg=60.0)
+check("water: only molecule moves were made, many accepted", _r["moves"]["molecule"][0] == 400 and _r["moves"]["molecule"][1] > 20, _r["moves"])
+check("water: O-H lengths and H-O-H angle unchanged after the chain", [_geom(_b, m) for m in _wat] == _g0)
+check("water: the molecules did move", float(np.abs(_b.positions - _box.positions).max()) > 0.1)
+
+# swap: two atoms of different elements exchange places; composition kept
+_alloy = _bulk("Cu", "fcc", a=3.6, cubic=True).repeat((2, 2, 2)); _alloy.symbols[[0, 5, 9]] = "Au"
+_c = _alloy.copy()
+_r = mw.mc_chain(_c, alw.demo_calculator(_lj), 2000.0, 0, 200, 10, 0.02, 0.0, False, 1, swap_pairs=[("Cu", "Au")], p_swap=1.0)
+check("swap: proposals made, composition and the set of sites unchanged", _r["moves"]["swap"][0] == 200 and
+      sorted(_c.get_chemical_symbols()) == sorted(_alloy.get_chemical_symbols()) and
+      np.allclose(np.sort(_c.positions, axis=0), np.sort(_alloy.positions, axis=0)))
+
 bad = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(bad)}/{len(results)} passed")
 sys.exit(1 if bad else 0)

@@ -1683,6 +1683,287 @@ def step_vac(ctx, atoms, p, kind, vac, d):
     return dict(results=res, files=save_structure(defect, d, "vacancy"), out_atoms=None, warnings=[])
 
 
+# ---------------------------------------------------------------------------
+# Monte Carlo (Workbench step "mc", plan item 4b)
+# ---------------------------------------------------------------------------
+# The chain below makes the same moves, in the same order of random numbers, as Active Learning's chain
+# (active_learning/al_worker.py task_mc) when only the default moves are on, so the same seed and settings give the same
+# energy trace (tests/test_mc_workbench.py checks it). Two moves are new here: a rigid move of a whole water molecule
+# (translation + rotation about its centre of mass, the O-H bonds and the angle are kept) and the exchange of the
+# positions of two atoms of different elements (dopant / site disorder). The worker is a standalone script, so the
+# small statistics helpers are repeated here (same formulas as active_learning/mcstats.py).
+
+def mc_autocorr_time(x, c=5.0):
+    x = np.asarray(x, dtype=float)
+    n = len(x)
+    if n < 4 or not np.all(np.isfinite(x)):
+        return float(max(n, 1)), False
+    x = x - x.mean()
+    var = float(np.dot(x, x)) / n
+    if var <= 1e-300:
+        return float(n), False
+    f = np.fft.rfft(x, 2 * n)
+    acov = np.fft.irfft(f * np.conjugate(f))[:n] / n
+    rho = acov / acov[0]
+    tau_m = np.concatenate([[1.0], 1.0 + 2.0 * np.cumsum(rho[1:])])
+    ok = np.nonzero(np.arange(n) >= c * tau_m)[0]
+    if len(ok):
+        return float(max(tau_m[int(ok[0])], 1.0)), True
+    return float(max(tau_m[-1], 1.0)), False
+
+
+def find_water(atoms, oh_max=1.25):
+    """[[O, H, H], ...]: oxygens with exactly two hydrogens within ``oh_max`` A (minimum image), each H used once."""
+    sym = atoms.get_chemical_symbols()
+    O = [i for i, s in enumerate(sym) if s == "O"]
+    H = [i for i, s in enumerate(sym) if s == "H"]
+    if not O or len(H) < 2:
+        return []
+    out, used = [], set()
+    for o in O:
+        d = atoms.get_distances(o, H, mic=bool(atoms.pbc.any()))
+        near = [H[k] for k in np.argsort(d) if d[k] <= oh_max]
+        if len(near) == 2 and not (set(near) & used):
+            # an O that is also bonded to a metal is still water here; a hydroxyl (one H) is not
+            out.append([o, near[0], near[1]])
+            used |= set(near)
+    return out
+
+
+def _unwrapped(atoms, idx):
+    """Positions of the atoms ``idx`` made whole across the periodic boundary (relative to the first atom)."""
+    p = atoms.positions[idx].copy()
+    if atoms.pbc.any() and atoms.cell.rank == 3:
+        inv = np.linalg.inv(atoms.cell.array)
+        d = p - p[0]
+        fr = d @ inv
+        fr -= np.round(fr)
+        p = p[0] + fr @ atoms.cell.array
+    return p
+
+
+def _rotation(axis, angle):
+    axis = axis / np.linalg.norm(axis)
+    x, y, z = axis
+    c, s = np.cos(angle), np.sin(angle)
+    C = 1 - c
+    return np.array([[c + x * x * C, x * y * C - z * s, x * z * C + y * s],
+                     [y * x * C + z * s, c + y * y * C, y * z * C - x * s],
+                     [z * x * C - y * s, z * y * C + x * s, c + z * z * C]])
+
+
+def mc_chain(atoms, calc, temperature_k=300.0, n_equil=500, n_prod=2000, thin=20, step=0.05, p_all=0.1, adapt=True, seed=0,
+             molecules=(), p_mol=0.0, rot_deg=30.0, swap_pairs=(), p_swap=0.0, on_snapshot=None, progress=None, cancelled=None):
+    """One Metropolis chain. Returns energies of every production step, acceptance numbers per move and the final state.
+
+    Move choice per step: u = random(); u < p_all -> all atoms shaken by 0.3*step; then, if molecules are given,
+    u < p_all + p_mol -> one molecule moved rigidly; then, if swap pairs are given, u < ... + p_swap -> two atoms of a
+    pair exchange positions; otherwise one atom is displaced by a Gaussian of width ``step``. The step width is tuned
+    in the equilibration phase only (as in Active Learning) and then frozen."""
+    rng = np.random.default_rng(seed)
+    a = atoms
+    a.calc = calc
+    kT = float(temperature_k) * units.kB
+    sym = np.array(a.get_chemical_symbols())
+    molecules = [list(m) for m in molecules]
+    pairs = []
+    for pa in swap_pairs:
+        ia, ib = np.where(sym == pa[0])[0], np.where(sym == pa[1])[0]
+        if len(ia) and len(ib) and pa[0] != pa[1]:
+            pairs.append((ia, ib))
+    pm = float(p_mol) if molecules else 0.0
+    ps = float(p_swap) if pairs else 0.0
+    rot = np.radians(float(rot_deg))
+    e_cur = float(a.get_potential_energy())
+    if not np.isfinite(e_cur):
+        raise ValueError("the starting energy is not finite")
+    st = float(step)
+    moves = {k: [0, 0] for k in ("atom", "all", "molecule", "swap")}
+    energies = []
+    n_acc_prod = n_acc_blk = n_blk = n_acc_eq = 0
+    for it in range(n_equil + n_prod):
+        if cancelled is not None and cancelled():
+            raise RuntimeError("stopped")
+        old = a.positions.copy()
+        u = rng.random()
+        if u < p_all:
+            kind = "all"
+            a.positions = old + rng.normal(scale=0.3 * st, size=old.shape)
+        elif pm and u < p_all + pm:
+            kind = "molecule"
+            m = molecules[int(rng.integers(len(molecules)))]
+            p = _unwrapped(a, m)
+            masses = a.get_masses()[m]
+            com = (masses[:, None] * p).sum(0) / masses.sum()
+            R = _rotation(rng.normal(size=3), rng.uniform(-rot, rot))
+            pos = old.copy()
+            pos[m] = com + (p - com) @ R.T + rng.normal(scale=st, size=3)
+            a.positions = pos
+        elif ps and u < p_all + pm + ps:
+            kind = "swap"
+            ia, ib = pairs[int(rng.integers(len(pairs)))]
+            i, j = int(ia[int(rng.integers(len(ia)))]), int(ib[int(rng.integers(len(ib)))])
+            pos = old.copy()
+            pos[[i, j]] = pos[[j, i]]
+            a.positions = pos
+        else:
+            kind = "atom"
+            j = int(rng.integers(len(a)))
+            pos = old.copy()
+            pos[j] += rng.normal(scale=st, size=3)
+            a.positions = pos
+        try:
+            e_new = float(a.get_potential_energy())
+        except Exception:
+            e_new = float("inf")
+        d = e_new - e_cur
+        accept = bool(np.isfinite(e_new) and (d <= 0 or rng.random() < np.exp(-d / kT)))
+        moves[kind][0] += 1
+        moves[kind][1] += int(accept)
+        if accept:
+            e_cur = e_new
+        else:
+            a.positions = old
+        if it < n_equil:
+            n_acc_eq += int(accept)
+            n_acc_blk += int(accept)
+            n_blk += 1
+            if adapt and n_blk == 50:
+                r = n_acc_blk / n_blk
+                if r > 0.5:
+                    st = min(st * 1.2, 0.5)
+                elif r < 0.3:
+                    st = max(st * 0.8, 0.005)
+                n_acc_blk, n_blk = 0, 0
+        else:
+            n_acc_prod += int(accept)
+            energies.append(e_cur)
+            if on_snapshot is not None and (it - n_equil + 1) % thin == 0:
+                on_snapshot(it - n_equil + 1, e_cur)
+        if progress is not None and (it + 1) % 100 == 0:
+            progress(it + 1, n_equil + n_prod)
+    return {"energies": energies, "step_final": st, "acceptance_equil": n_acc_eq / max(n_equil, 1),
+            "acceptance_prod": n_acc_prod / max(n_prod, 1), "moves": moves, "energy": e_cur}
+
+
+def _uncertainty_member(ctx, choice, custom):
+    """Second model for the force-difference check: 'auto' takes another MACE-MP size than the main model."""
+    if choice == "none":
+        return None, None
+    fam, var = ctx.spec.get("model_family", ""), str(ctx.spec.get("model_variant", ""))
+    if choice == "custom":
+        txt = str(custom or "").strip()
+        if "/" not in txt:
+            raise ValueError("write the check model as family/variant, for example MACE_MP/small")
+        fam2, var2 = [x.strip() for x in txt.split("/", 1)]
+    elif fam == "MACE_MP" and var.startswith("small"):
+        fam2, var2 = "MACE_MP", "medium"
+    else:
+        fam2, var2 = "MACE_MP", "small"
+    if (fam2, var2) == (fam, var):
+        fam2, var2 = "MACE_MP", "medium" if var2 != "medium" else "small"
+    spec2 = dict(ctx.spec)
+    spec2.update({"model_family": fam2, "model_variant": var2, "d3_dispersion": "none", "model_options": {}})
+    return build_calculator(spec2), f"{fam2}/{var2}"
+
+
+def step_mc(ctx, atoms, p, kind, vac, d):
+    ctx.prep(atoms)
+    d.mkdir(parents=True, exist_ok=True)
+    T = float(p.get("temperature_k", 300.0))
+    n_eq, n_prod = int(float(p.get("n_equil", 200))), int(float(p.get("n_prod", 1000)))
+    thin = max(1, int(float(p.get("thin", 10))))
+    warnings = []
+    water = []
+    wm = str(p.get("water_moves", "auto"))
+    if wm != "off":
+        water = find_water(atoms)
+        if wm == "on" and not water:
+            warnings.append(L("Su hamlesi açık ama yapıda su molekülü bulunamadı.", "Water moves are on but no water molecule was found."))
+    pairs = []
+    for tok in str(p.get("swap_pairs", "") or "").replace(";", ",").split(","):
+        tok = tok.strip()
+        if tok:
+            ab = [x.strip() for x in tok.split("-")]
+            if len(ab) == 2 and ab[0] and ab[1]:
+                pairs.append((ab[0], ab[1]))
+    unc_calc, unc_label = None, None
+    try:
+        unc_calc, unc_label = _uncertainty_member(ctx, str(p.get("uncertainty_model", "auto")), p.get("uncertainty_custom", ""))
+    except Exception as exc:
+        warnings.append(L(f"Belirsizlik modeli kurulamadı, izleme yapılmadı: {exc}", f"The check model could not be built, no monitoring: {exc}"))
+    every = max(1, int(float(p.get("uncertainty_every", 5))))
+    thr = float(p.get("uncertainty_threshold", 0.3))
+    samples_path = d / "mc_trajectory.extxyz"
+    flagged_path = d / "mc_flagged_frames.extxyz"
+    for f in (samples_path, flagged_path):
+        if f.exists():
+            f.unlink()
+    unc = {"model": unc_label, "step": [], "max_force_diff_ev_a": [], "threshold_ev_a": thr, "n_flagged": 0}
+    n_saved = [0]
+
+    def snap(k, e):
+        s = atoms.copy()
+        s.calc = None
+        s.info.update({"mc_step": int(k), "mc_energy": float(e)})
+        n_saved[0] += 1
+        if unc_calc is not None and (n_saved[0] - 1) % every == 0:
+            try:
+                f_main = atoms.get_forces()
+                b = atoms.copy()
+                b.calc = unc_calc
+                df = float(np.linalg.norm(b.get_forces() - f_main, axis=1).max())
+                unc["step"].append(int(k))
+                unc["max_force_diff_ev_a"].append(round(df, 5))
+                s.info["mc_force_diff"] = df
+                if df > thr:
+                    unc["n_flagged"] += 1
+                    write(str(flagged_path), s, append=True)
+            except Exception as exc:
+                if not any("izleme" in w or "monitoring" in w for w in warnings):
+                    warnings.append(L(f"Belirsizlik izlemesi bir karede başarısız: {exc}", f"Monitoring failed on a frame: {exc}"))
+        write(str(samples_path), s, append=True)
+
+    log(f"[MC] T={T} K, {n_eq}+{n_prod} steps, {len(atoms)} atoms, water molecules: {len(water)}, swap pairs: {pairs or '-'}"
+        + (f", check model {unc_label}" if unc_label else ""))
+    r = mc_chain(atoms, ctx.calc, T, n_eq, n_prod, thin, float(p.get("step", 0.05)), float(p.get("p_all", 0.1)),
+                 bool(p.get("adapt", True)) if not isinstance(p.get("adapt"), str) else p.get("adapt") == "True",
+                 int(float(p.get("seed", 0))), molecules=water, p_mol=float(p.get("water_move_prob", 0.3)),
+                 rot_deg=float(p.get("rotation_deg", 30.0)), swap_pairs=pairs, p_swap=float(p.get("swap_prob", 0.1)),
+                 on_snapshot=snap, progress=lambda i, n: log(f"[MC {i}/{n}]"))
+    e = np.asarray(r["energies"], float)
+    tau, reliable = mc_autocorr_time(e)
+    n_steps = len(e)
+    ess_chain = float(min(n_steps, max(1.0, n_steps / max(tau, 1.0)))) if n_steps else 0.0
+    nat = len(atoms)
+    res = {"temperature_k": T, "n_equil": n_eq, "n_prod": n_prod, "thin": thin, "natoms": nat,
+           "acceptance_equil": round(r["acceptance_equil"], 4), "acceptance_prod": round(r["acceptance_prod"], 4),
+           "step_final_a": round(r["step_final"], 5), "tau_steps": round(tau, 2), "tau_reliable": bool(reliable),
+           "n_saved": n_saved[0], "ess_saved": round(min(n_saved[0], ess_chain), 2),
+           "mean_energy_ev_atom": round(float(e.mean()) / nat, 7) if n_steps else None,
+           "std_energy_ev_atom": round(float(e.std()) / nat, 7) if n_steps else None,
+           "n_water": len(water), "swap_pairs": ["-".join(x) for x in pairs],
+           "moves": {k: {"proposed": v[0], "accepted": v[1]} for k, v in r["moves"].items() if v[0]},
+           "series": {"step": decimate(list(range(1, n_steps + 1))), "energy_ev_atom": decimate([round(x / nat, 7) for x in e])}}
+    if unc_label:
+        res["uncertainty"] = unc
+        if unc["n_flagged"]:
+            warnings.append(L(f"{unc['n_flagged']} karede iki model arasındaki kuvvet farkı {thr} eV/Å eşiğini aştı: model bu bölgede güvenilmez olabilir. "
+                              "Bu kareler mc_flagged_frames.extxyz dosyasında; Aktif Öğrenme'ye aday olarak gönderilebilir.",
+                              f"On {unc['n_flagged']} frames the force difference between the two models exceeded {thr} eV/Å: the model may be "
+                              "unreliable there. These frames are in mc_flagged_frames.extxyz and can be sent to Active Learning as candidates."))
+    if r["acceptance_prod"] < 0.10:
+        warnings.append(L("Kabul oranı çok düşük: adım çok büyük, zincir takılıyor.", "Acceptance very low: step too large, the chain sticks."))
+    elif r["acceptance_prod"] > 0.70:
+        warnings.append(L("Kabul oranı çok yüksek: adım çok küçük, yapı uzayı yavaş taranıyor.", "Acceptance very high: step too small, slow exploration."))
+    if n_saved[0] and res["ess_saved"] < 0.5 * n_saved[0]:
+        warnings.append(L("Kareler hâlâ ilişkili: daha seyrek kare alın ya da zinciri uzatın.", "Snapshots are still correlated: thin more or run longer."))
+    warnings.append(L("Zincir modele güvenir: model yanlışsa yanlış bölgeleri tarar.", "The chain trusts the model: where it is wrong, the chain visits wrong regions."))
+    files = ([str(samples_path)] if samples_path.exists() else []) + ([str(flagged_path)] if flagged_path.exists() else [])
+    files += save_structure(atoms, d, "mc_last_frame")
+    return dict(results=res, files=files, out_atoms=atoms, warnings=warnings)
+
+
 STEP_FUNCS = {
     "sp": step_sp, "opt": step_opt, "cell": step_cell, "eos": step_eos, "elastic": step_elastic,
     "freq": step_freq, "ir": step_ir, "phon": step_phon, "neb": step_neb, "ts": step_ts,
@@ -1690,6 +1971,7 @@ STEP_FUNCS = {
     "nve": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "nve", an),
     "nvt": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "nvt", an),
     "npt": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "npt", an),
+    "mc": step_mc,
 }
 STRUCTURE_STEPS = {"cell", "opt", "ads", "neb", "ts", "npt", "nvt", "nve"}
 BRANCH_STEPS = {"ads", "neb", "ts"}  # their structure feeds only freq / IR / TS, not the main line
@@ -1702,6 +1984,7 @@ STEP_NAMES = {
     "ts": ("TS arama (dimer)", "TS search (dimer)"), "ads": ("Adsorpsiyon", "Adsorption"),
     "surf": ("Yüzey enerjisi", "Surface energy"), "vac": ("Boşluk oluşumu", "Vacancy formation"),
     "nve": ("MD · NVE", "MD · NVE"), "nvt": ("MD · NVT", "MD · NVT"), "npt": ("MD · NPT", "MD · NPT"),
+    "mc": ("Monte Carlo", "Monte Carlo"),
 }
 
 
@@ -1751,6 +2034,11 @@ def headline(sid, r):
             return f"γ = {r['gamma_j_m2']:.3f} J/m²"
         if sid == "vac":
             return f"E_f({r['removed_element']}) = {r['e_vacancy_ev']:.3f} eV"
+        if sid == "mc":
+            s = L("kabul", "acceptance") + f" {r['acceptance_prod']:.2f}, " + L("etkin örnek", "effective samples") + f" {r['ess_saved']:.1f}/{r['n_saved']}"
+            if r.get("uncertainty"):
+                s += ", " + L("eşik üstü kare", "frames above threshold") + f" {r['uncertainty']['n_flagged']}"
+            return s
         if sid in ("nve", "nvt", "npt"):
             s = f"<T> = {r['avg_temperature_k']:.1f} K"
             if "avg_density_g_cm3" in r and sid == "npt":
@@ -1805,7 +2093,8 @@ def run_workflow(spec, out_path):
             sid = st["id"]
             nm = STEP_NAMES.get(sid, (sid, sid))
             rec = {"id": sid, "name": L(*nm), "auto": bool(st.get("auto")), "status": "ok", "files": [], "kind": "",
-                   "results": {}, "warnings": [], "error": "", "time_s": 0.0}
+                   "results": {}, "warnings": [], "error": "", "time_s": 0.0,
+                   "params": dict(st.get("params") or {}), "analyses": list(st.get("analyses") or ())}
             src = cur
             if chain and sid in ("freq", "ir", "ts") and branch is not None:
                 src = branch

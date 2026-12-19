@@ -68,7 +68,7 @@ TXT = {
         "na_run_castep": "CASTEP'i çalıştırmak için \"Yap\"a basın (DFT sekmesindeki ayarlarla).",
         "use_wb": "İnce ayarlı modeli Workbench'te kullan", "use_wb_none": "Henüz ince ayarlı bir model yok. Önce ince ayarı çalıştırın.",
         "use_wb_missing": "Model dosyası bulunamadı:\n{f}", "use_wb_ok": "Workbench açılıyor. Model, \"Kendi model dosyan\" olarak seçili gelecek.\n\nKullanılan model: {m}",
-        "paper": "Makale paketi hazırla", "paper_done": "Makale paketi hazır:\n{f}\n\nZip: {z}\n\nİçindeki yöntem metnini göndermeden önce kendiniz okuyun.",
+        "paper": "Makale paketi hazırla", "paper_figs": "Şekilleri de çiz (PNG + SVG, verisi CSV)", "paper_done": "Makale paketi hazır:\n{f}\n\nZip: {z}\n\nİçindeki yöntem metnini göndermeden önce kendiniz okuyun.",
         "welcome": "Hoş geldiniz.\n\n1. İlk kez mi kullanıyorsunuz? Üstteki \"Örnekle dene\" düğmesine basın. CASTEP gerekmez; tüm döngüyü birkaç dakikada gösterir.\n2. Kendi çalışmanız için \"Yeni proje\": bir ad yazın, sonra Havuz sekmesinden yapı dosyalarınızı (CIF, xyz, MD kareleri) ekleyin.\n3. Önceki çalışmanıza devam etmek için \"Proje aç\" ve listeden projeyi seçin.\n\nHer adımda \"Şu an ne yapmalıyım?\" kutusu bir sonraki işi söyler; \"Yap\" düğmesi onu çalıştırır.",
         "mc_tab": "Monte Carlo", "mc_info": "Seçilen modelle yapıların atomlarını rastgele oynatır (Metropolis kuralı) ve ortaya çıkan yapıları havuza aday olarak ekler. Hangilerinin DFT'ye gideceğine Seçim adımı karar verir. Komiteden ÖNCE çalıştırın. Zincir modele güvenir: model yanlışsa yanlış bölgeleri tarar.",
         "mc_nstart": "Başlangıç yapısı sayısı (havuzun ilk N yapısı)", "mc_model": "Model", "mc_temp": "Sıcaklık (K)", "mc_eq": "Denge adımı (atılır)", "mc_prod": "Üretim adımı",
@@ -116,7 +116,7 @@ TXT = {
         "na_run_castep": "Press \"Do it\" to run CASTEP (with the settings on the DFT tab).",
         "use_wb": "Use the fine-tuned model in Workbench", "use_wb_none": "There is no fine-tuned model yet. Run the fine-tuning first.",
         "use_wb_missing": "The model file was not found:\n{f}", "use_wb_ok": "Opening Workbench. The model will be selected as your own model file.\n\nModel used: {m}",
-        "paper": "Prepare paper package", "paper_done": "Paper package ready:\n{f}\n\nZip: {z}\n\nRead the method text inside yourself before submitting.",
+        "paper": "Prepare paper package", "paper_figs": "Also draw the figures (PNG + SVG, data as CSV)", "paper_done": "Paper package ready:\n{f}\n\nZip: {z}\n\nRead the method text inside yourself before submitting.",
         "welcome": "Welcome.\n\n1. First time? Press \"Try the example\" above. No CASTEP needed; it shows the whole loop in a few minutes.\n2. For your own work press \"New project\": type a name, then add your structure files (CIF, xyz, MD frames) on the Pool tab.\n3. To continue earlier work press \"Open project\" and pick the project from the list.\n\nAt every step the \"What should I do now?\" box names the next job and \"Do it\" runs it.",
         "mc_tab": "Monte Carlo", "mc_info": "Moves the atoms of the chosen structures at random with the selected model (Metropolis rule) and adds the resulting structures to the pool as candidates. The Selection step decides which go to DFT. Run it BEFORE the committee. The chain trusts the model: where it is wrong, the chain visits wrong regions.",
         "mc_nstart": "Start structures (first N of the pool)", "mc_model": "Model", "mc_temp": "Temperature (K)", "mc_eq": "Equilibration steps (discarded)", "mc_prod": "Production steps",
@@ -421,7 +421,10 @@ class App:
         self.b_tune = ttk.Button(f, command=self.fine_tune); self.b_tune.pack(anchor="w", pady=6)
         self.b_fin = ttk.Button(f, command=self.finish_round); self.b_fin.pack(anchor="w")
         self.b_rep = ttk.Button(f, command=self.write_report); self.b_rep.pack(anchor="w", pady=6)
-        self.b_paper = ttk.Button(f, command=self.make_paper_package); self.b_paper.pack(anchor="w")
+        prow = ttk.Frame(f); prow.pack(anchor="w")
+        self.b_paper = ttk.Button(prow, command=self.make_paper_package); self.b_paper.pack(side="left")
+        self.paper_figs = tk.BooleanVar(value=True)
+        self.c_paper_figs = ttk.Checkbutton(prow, variable=self.paper_figs); self.c_paper_figs.pack(side="left", padx=8)
         self.b_wb = ttk.Button(f, command=self.use_in_workbench); self.b_wb.pack(anchor="w", pady=(6, 0))
         self.tune_lbl = ttk.Label(f, wraplength=600, justify="left"); self.tune_lbl.pack(anchor="w", pady=6)
         self._autowrap(self.tune_lbl, f)
@@ -556,7 +559,7 @@ class App:
         for b, k in ((self.btn_new, "new"), (self.btn_open, "open"), (self.btn_demo, "demo"), (self.btn_help, "help"), (self.go_btn, "go"), (self.cancel_btn, "cancel"),
                      (self.b_add, "add_files"), (self.b_var, "add_var"), (self.b_runcom, "run_com"), (self.b_sel, "select"), (self.b_prep, "prep"),
                      (self.b_mc, "mc_run"), (self.mc_lbl_model, "mc_model"), (self.mc_info, "mc_info"), (self.mc_cost, "mc_cost"),
-                     (self.b_load, "load"), (self.b_logcopy, "m_copyall"), (self.b_logclear, "m_clear"), (self.b_folder, "folder"), (self.b_tune, "tune"), (self.b_fin, "finish"), (self.b_rep, "report"), (self.b_paper, "paper"), (self.b_wb, "use_wb")):
+                     (self.b_load, "load"), (self.b_logcopy, "m_copyall"), (self.b_logclear, "m_clear"), (self.b_folder, "folder"), (self.b_tune, "tune"), (self.b_fin, "finish"), (self.b_rep, "report"), (self.b_paper, "paper"), (self.c_paper_figs, "paper_figs"), (self.b_wb, "use_wb")):
             b.config(text=T(k))
         self.now_box.config(text=T("now"))
         self.run_box.config(text=T("dft_run_box")); self.l_script.config(text=T("dft_script") + ":"); self.l_cores.config(text=T("dft_cores") + ":")
@@ -1055,8 +1058,11 @@ class App:
         from active_learning import paper
         def done(res):
             msg = self.T("paper_done").format(f=res["folder"], z=res["zip"] or "")
+            if res.get("notes"):
+                msg += "\n\n" + "\n".join(res["notes"])
             self.logf(msg); messagebox.showinfo(self.T("title"), msg)
-        self.run_bg(lambda: paper.build(self.session), done)
+        figs = bool(self.paper_figs.get())
+        self.run_bg(lambda: paper.build(self.session, figures=figs), done)
 
     def do_next(self):
         if not self._need():

@@ -7,8 +7,11 @@ Contents (all written from what the project recorded, nothing is estimated or in
   tables/selection_round_N.csv   every pool structure of that round: status, uncertainty, rank, reason
   tables/labeled.csv             every DFT-labelled structure: atoms, energy, largest force, role, round
   tables/finetune_metrics.csv    the numbers of the last fine-tune, one per row
+  tables/finetune_by_round.csv   the fine-tune numbers of every round (the values the result screen shows)
+  figures/                       optional: parity plots, error per round, before/after (PNG 300 dpi + SVG), each with its CSV
+  workbench/                     Workbench results added with "Add to paper package" (figure, data, settings)
   README.txt                     what each file is (TR/EN)
-No figures are drawn here: a figure needs a choice of the author.
+Figures are optional (on by default); each can be redrawn from its CSV, so the author keeps the choice of style.
 """
 from __future__ import annotations
 
@@ -24,10 +27,14 @@ from active_learning.labeled import KEY_ENERGY, KEY_FORCES, load_labeled
 README = """Makale paketi / Paper package
 TR: Bu klasör MLIP Active Learning Studio projesinden otomatik üretildi. yontem_tr.md ve methods_en.md yöntem metnidir (kullanılan ayarlar ve yazılım sürümleriyle);
     tables/ klasöründeki CSV dosyaları ek tablolar içindir; references.txt metinde anılan model kaynaklarıdır; manifest_rounds.json her turun kaydı ve dosya özetleridir (sha256).
-    Şekil çizilmez: şekil seçimi yazara aittir. Metni gönderimden önce kendiniz okuyun.
+    figures/ (isteğe bağlı): parite grafikleri, tur başına hata ve önce/sonra karşılaştırması, PNG (300 dpi) ve SVG; her şeklin verisi yanındaki CSV'dedir,
+    şekli kendi biçiminizde yeniden çizebilirsiniz. workbench/: Workbench'ten "Makale paketine ekle" ile eklenen sonuçlar (şekil, veri, ayarlar).
+    Metni gönderimden önce kendiniz okuyun.
 EN: This folder was generated from a MLIP Active Learning Studio project. yontem_tr.md and methods_en.md are the method text (with the settings and software versions used);
     the CSV files in tables/ are for the supplement; references.txt lists the model references the text cites; manifest_rounds.json is the record of each round with file hashes (sha256).
-    No figures are drawn: choosing figures is the author's job. Read the text yourself before submitting.
+    figures/ (optional): parity plots, error per round and the before/after comparison as PNG (300 dpi) and SVG; the data of each figure is in the CSV next to it,
+    so you can redraw it in your own style. workbench/: results added from the Workbench with "Add to paper package" (figure, data, settings).
+    Read the text yourself before submitting.
 """
 
 
@@ -40,8 +47,9 @@ def _csv(path: Path, header, rows) -> Path:
     return path
 
 
-def build(session, with_zip: bool = True) -> dict:
-    """Write the package into ``<project>/report/paper_package`` (the report files are refreshed first)."""
+def build(session, with_zip: bool = True, figures: bool = True) -> dict:
+    """Write the package into ``<project>/report/paper_package`` (the report files are refreshed first).
+    ``figures``: also draw the figures (their CSV data are written in any case when there is data)."""
     files = [Path(p) for p in session.write_report()]
     root = session.project.root / "report" / "paper_package"
     root.mkdir(parents=True, exist_ok=True)
@@ -82,8 +90,36 @@ def build(session, with_zip: bool = True) -> dict:
         flat = [[k, v] for k, v in m.items() if isinstance(v, (int, float, str, bool)) or v is None]
         out.append(_csv(root / "tables" / "finetune_metrics.csv", ["quantity", "value"], flat))
 
+    from active_learning.report import ROUND_SUMMARY_HEADER, round_summary_rows
+    by_round = round_summary_rows(session.project.data.get("rounds", []))
+    if by_round:
+        out.append(_csv(root / "tables" / "finetune_by_round.csv", ROUND_SUMMARY_HEADER, by_round))
+
+    notes: list = []
+    fig_dir = root / "figures"
+    if fig_dir.exists():                              # drop figures of an earlier build, so no stale picture stays
+        for old in fig_dir.iterdir():
+            if old.is_file():
+                old.unlink()
+    if figures:
+        from active_learning.figures import write_figures
+        fres = write_figures(session.project, fig_dir, lang=getattr(session, "lang", "en"))
+        out += [Path(p) for p in fres["files"]]
+        notes += fres["notes"]
+    wb = root / "workbench"                           # results the Workbench added ("Add to paper package")
+    if wb.exists():
+        out += sorted(p for p in wb.rglob("*") if p.is_file())
+
     readme = root / "README.txt"
-    readme.write_text(README, encoding="utf-8")
+    text = README
+    if not figures:
+        text += "\nŞekiller bu pakette çizilmedi (kutu kapalıydı). / Figures were not drawn for this package (box unticked).\n"
+    if notes:
+        text += "\n" + "\n".join(notes) + "\n"
+    wb_items = sorted({p.relative_to(root).parts[1] for p in out if p.is_relative_to(wb)}) if wb.exists() else []
+    if wb_items:
+        text += "\nworkbench/:\n" + "\n".join(f"  - {x}" for x in wb_items) + "\n"
+    readme.write_text(text, encoding="utf-8")
     out.append(readme)
     zpath = None
     if with_zip:
@@ -91,4 +127,4 @@ def build(session, with_zip: bool = True) -> dict:
         with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
             for p in out:
                 z.write(p, p.relative_to(root).as_posix())
-    return {"folder": str(root), "zip": str(zpath) if zpath else None, "files": [str(p) for p in out]}
+    return {"folder": str(root), "zip": str(zpath) if zpath else None, "files": [str(p) for p in out], "notes": notes}

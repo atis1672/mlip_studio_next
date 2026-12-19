@@ -259,3 +259,27 @@ def tune_summary_lines(m: dict, tr: bool) -> list:
         if m.get("stress_before") is not None and m.get("stress_after") is not None:
             out.append(("Stres RMSE: " if tr else "Stress RMSE: ") + f"{f(m['stress_before'], 4)} -> {f(m['stress_after'], 4)} eV/Å³")
     return out
+
+
+ROUND_SUMMARY_HEADER = ["round", "n_train", "n_valid", "committee_force_rmse_before_eV_per_A", "committee_force_rmse_after_eV_per_A",
+                        "committee_energy_rmse_centered_before_eV_per_atom", "committee_energy_rmse_centered_after_eV_per_atom",
+                        "foundation_label", "foundation_force_rmse_eV_per_A", "fine_tuned_force_rmse_mean_eV_per_A",
+                        "foundation_stress_rmse_eV_per_A3", "fine_tuned_stress_rmse_mean_eV_per_A3", "method", "epochs"]
+
+
+def round_summary_rows(rounds: list) -> list:
+    """One row per fine-tuned round, with the numbers the fine-tune result screen shows (same values, not recomputed)."""
+    def v(x, nd=6):
+        return "" if x is None else (f"{x:.{nd}f}" if isinstance(x, float) else str(x))
+    rows = []
+    for rec in rounds:
+        ft = rec.get("finetune") or {}
+        m = ft.get("metrics") or {}
+        if not ft:
+            continue
+        cfg = ft.get("config") or {}
+        rows.append([rec["n"], v(ft.get("n_train")), v(ft.get("n_valid")), v(m.get("force_rmse_before")), v(m.get("force_rmse_after")),
+                     v(m.get("energy_centered_before")), v(m.get("energy_centered_after")), v(m.get("base_label")),
+                     v(m.get("base_force_before")), v(m.get("tuned_force_mean")), v(m.get("base_stress_before")),
+                     v(m.get("tuned_stress_mean")), v(cfg.get("method")), v(cfg.get("max_epochs"))])
+    return rows

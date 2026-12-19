@@ -1298,7 +1298,7 @@ class MaterialsWorkbenchApp:
             return
         try:
             WorkflowResultsWindow(self.root, data, on_load_structure=self.load_structure,
-                                  on_send_md=self.send_trajectory_to_active_learning)
+                                  on_send_md=self.send_trajectory_to_active_learning, on_paper_project=self._paper_project)
         except Exception as exc:
             messagebox.showerror(i18n.t("r_title"), str(exc))
 
@@ -2199,6 +2199,22 @@ class MaterialsWorkbenchApp:
         ok = self._send_to_al(frames, str(getattr(self.project, "name", "") or "Workbench") + " MD")
         self._refresh_guide()
         return ok
+
+    def _paper_project(self, parent=None) -> str | None:
+        """The Active Learning project whose paper package gets Workbench results; the last choice is offered again."""
+        from active_learning.project import default_projects_root, list_projects as al_list, resolve_project_folder
+        title = i18n.t("r_add_paper")
+        last = getattr(self, "_paper_al_project", None)
+        if last and resolve_project_folder(last) is not None:
+            if messagebox.askyesno(title, i18n.t("r_add_paper_same", p=str(last)), parent=parent or self.root):
+                return str(last)
+        root = default_projects_root()
+        path = ask_open_project(parent or self.root, self._dialog_texts("open"), root, al_list(root), lambda f: resolve_project_folder(f))
+        if not path:
+            return None
+        folder = resolve_project_folder(path)
+        self._paper_al_project = str(folder) if folder is not None else None
+        return self._paper_al_project
 
     def _ask_al_target(self, n: int, title: str) -> str | None:
         """Small window with two clear buttons. Returns "new", "existing" or None."""

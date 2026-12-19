@@ -99,4 +99,4 @@ def capability(calc_id: str, model: ModelEntry, kind: str = "bulk", custom_type:
 
 
 _OK_KEYS = {"sp", "opt", "cell", "eos", "elastic", "nve", "nvt", "npt", "msd", "rdf", "freq", "phon",
-            "ads", "surf", "vac"}
+            "ads", "surf", "vac", "mc"}

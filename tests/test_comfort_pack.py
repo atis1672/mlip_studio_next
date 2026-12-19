@@ -145,6 +145,58 @@ check("paper: one row per labelled structure", len(lab_csv) == 1 + 7, len(lab_cs
 sel_csv = (Path(pk["folder"]) / "tables" / "selection_round_1.csv").read_text(encoding="utf-8").strip().splitlines()
 check("paper: selection table has every pool structure and random reasons", len(sel_csv) == 21 and "random" in "\n".join(sel_csv), len(sel_csv))
 
+# ---- paper figures (plan item 3) and Workbench results in the package (plan item 4)
+import csv as _csv
+_names = set(names)
+check("figures: parity, error per round as PNG + SVG with CSV data",
+      {"figures/parity_energy.png", "figures/parity_energy.svg", "figures/parity_forces.png", "figures/parity_forces.svg",
+       "figures/errors_by_round.png", "figures/errors_by_round.csv", "figures/parity_forces.csv", "tables/finetune_by_round.csv"} <= _names, sorted(_names))
+_m = ses.project.data["rounds"][0]["finetune"]["metrics"]
+_er = {r["model"]: r for r in _csv.DictReader(open(Path(pk["folder"]) / "figures" / "errors_by_round.csv", encoding="utf-8"))}
+check("figures: force RMSE in the CSV = the number on the fine-tune result screen (committee mean, before and after)",
+      abs(float(_er["after"]["force_rmse_eV_per_A"]) - _m["force_rmse_after"]) < 1e-6 and abs(float(_er["before"]["force_rmse_eV_per_A"]) - _m["force_rmse_before"]) < 1e-6,
+      (_er, _m["force_rmse_before"], _m["force_rmse_after"]))
+check("figures: energy RMSE in the CSV = the centered energy RMSE of the result",
+      abs(float(_er["after"]["energy_rmse_eV_per_atom_centered"]) - _m["energy_centered_after"]) < 1e-6)
+_fr = list(_csv.DictReader(open(Path(pk["folder"]) / "tables" / "finetune_by_round.csv", encoding="utf-8")))
+check("table: one fine-tune row per round with the result-screen numbers", len(_fr) == 1 and abs(float(_fr[0]["committee_force_rmse_after_eV_per_A"]) - _m["force_rmse_after"]) < 1e-6)
+_png = Path(pk["folder"]) / "figures" / "parity_forces.png"
+check("figures: PNG written at 300 dpi", _png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n" and _png.stat().st_size > 20000)
+pk2 = paper.build(ses, figures=False)
+check("figures off: no pictures, the package is still made", not any(f.endswith((".png", ".svg")) for f in pk2["files"]) and Path(pk2["zip"]).exists())
+import builtins as _bi
+_real_import = _bi.__import__
+def _no_mpl(name, *a, **k):
+    if name == "matplotlib" or name.startswith("matplotlib."):
+        raise ImportError("matplotlib hidden by the test")
+    return _real_import(name, *a, **k)
+_bi.__import__ = _no_mpl
+try:
+    pk3 = paper.build(ses)
+finally:
+    _bi.__import__ = _real_import
+check("without matplotlib: figures skipped with the reason, CSV data and package still there",
+      not any(f.endswith(".png") for f in pk3["files"]) and any(f.endswith("parity_forces.csv") for f in pk3["files"])
+      and any("matplotlib" in n for n in pk3["notes"]) and Path(pk3["zip"]).exists())
+from core.reports.paper_export import add_result
+from matplotlib.figure import Figure as _Fig
+_f = _Fig(); _f.add_subplot(111).plot([1, 2, 3], [3, 1, 2])
+_run = {"model_family": "MACE_MP", "model_variant": "medium", "device": "cpu", "output_dir": "/x"}
+_st = {"name": "MIL125", "formula": "C48H28O32Ti8", "natoms": 116, "kind": "bulk"}
+_step = {"id": "eos", "name": "EOS", "status": "ok", "time_s": 12.0, "params": {"points": 9, "strain_pct": 2.0},
+         "results": {"v0_a3": 100.0, "bulk_modulus_gpa": 20.0, "fit_energies": [1, 2]}, "headline": "V0 = 100", "warnings": []}
+_dir = add_result(ses.project.root, _run, _st, _step, figures=[("eos", _f)], tables=[("eos", ["V", "E"], [[1, 2], [3, 4]])])
+_set = __import__("json").loads((_dir / "settings.json").read_text(encoding="utf-8"))
+check("Workbench result: figure PNG+SVG, CSV and settings (model, step parameters) written",
+      (_dir / "figure_eos.png").exists() and (_dir / "figure_eos.svg").exists() and (_dir / "eos.csv").exists()
+      and _set["model"]["family"] == "MACE_MP" and _set["step"]["params"]["points"] == 9 and _set["results"]["bulk_modulus_gpa"] == 20.0)
+_dir2 = add_result(ses.project.root, _run, _st, dict(_step, id="rdf", name="RDF"), figures=[("rdf", _f)], tables=[])
+pk4 = paper.build(ses)
+_zn = zipfile.ZipFile(pk4["zip"]).namelist()
+check("paper package: both Workbench results in the zip and listed in README",
+      f"workbench/{_dir.name}/figure_eos.png" in _zn and f"workbench/{_dir2.name}/settings.json" in _zn
+      and _dir.name in (Path(pk4["folder"]) / "README.txt").read_text(encoding="utf-8"), [n for n in _zn if n.startswith("workbench")])
+
 # ---- TR/EN parity of the window texts (needs tkinter for the import)
 try:
     import tkinter  # noqa: F401

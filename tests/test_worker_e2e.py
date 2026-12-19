@@ -142,5 +142,24 @@ p, data, d = run(spec, "tr")
 txt = (Path(data["output_dir"]) / "summary.md").read_text(encoding="utf-8")
 check("Turkish summary", "İş akışı özeti" in txt and "tamam" in txt)
 
+# Monte Carlo step (plan item 4b): 500 atoms, monitoring with a second model, MD-like trajectory for Active Learning
+big = bulk("Cu", "fcc", a=3.62, cubic=True).repeat((5, 5, 5)); big_p = tmp / "Cu500.cif"; write(big_p, big)
+spec = {"structure_path": str(big_p), "chain": True, "on_fail": "stop",
+        "steps": [S("mc", temperature_k=300, n_equil=30, n_prod=120, thin=10, step=0.05, seed=2,
+                    uncertainty_model="custom", uncertainty_custom="EMT/check", uncertainty_every=3, uncertainty_threshold=0.05)]}
+p, data, d = run(spec, "mc")
+st = steps_of(data) if data else {}
+mc = st.get("mc", {})
+r = mc.get("results", {})
+check("MC on 500 atoms ran", data is not None and mc.get("status") == "ok" and r.get("natoms") == 500, (p.stdout[-800:], mc.get("error")))
+check("MC: acceptance, effective samples and energy trace reported", 0 <= r.get("acceptance_prod", -1) <= 1 and r.get("n_saved") == 12
+      and len(r.get("series", {}).get("energy_ev_atom", [])) == 120 and r.get("ess_saved", 0) >= 1, {k: r.get(k) for k in ("acceptance_prod", "n_saved", "ess_saved")})
+u = r.get("uncertainty") or {}
+check("MC: committee check every 3rd frame with the second model", u.get("model") == "EMT/check" and len(u.get("step", [])) == 4
+      and u.get("n_flagged") == 0, u)
+check("MC: frames written as a trajectory (send to Active Learning works on it)",
+      any(f.endswith("mc_trajectory.extxyz") for f in mc.get("files", [])) and mc.get("params", {}).get("n_prod") == 120)
+check("MC: headline", "acceptance" in (mc.get("headline") or ""), mc.get("headline"))
+
 print(f"\n{sum(ok for _, ok in results)}/{len(results)} passed")
 sys.exit(0 if all(ok for _, ok in results) else 1)

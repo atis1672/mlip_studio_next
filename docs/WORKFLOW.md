@@ -16,8 +16,8 @@ Bu sayfa, başlangıç ekranındaki "Makaleye giden yol" rehberiyle aynı sıray
    - Aktif Öğrenme havuzu en çok **300 atomlu** yapıları alır, çünkü seçilen her yapı DFT'ye gider. Daha büyük yapılar reddedilir ve bir kutu her dosyayı nedeniyle listeler.
 4. **Aktif Öğrenme: turlar.** Komite → seçim → DFT → ince ayar. DFT için ya "Yap" düğmesi bilgisayarınızda kurulu CASTEP'i çalıştırır, ya da hesabı Materials Studio'da yapıp `.castep` çıktılarını "CASTEP çıktılarını yükle…" ile içe alırsınız. Çoğu zaman 1–3 tur yeter; "Şu an ne yapmalıyım?" kutusu sıradaki işi söyler. Kılavuz: [`ACTIVE_LEARNING.md`](../ACTIVE_LEARNING.md).
 5. **Aktif Öğrenme → Workbench.** "İnce ayarlı modeli Workbench'te kullan" yeni modeli Workbench'e geçirir.
-6. **Workbench: makale hesapları.** EOS, elastik sabitler, fonon, MD ile g(r) ve MSD. Yayına girecek sayıları birkaç DFT hesabıyla kontrol edin.
-7. **Aktif Öğrenme: makale paketi.** "Makale paketi hazırla" yöntem metnini (TR/EN), tur özetini, tabloları ve atıfları bir klasöre yazar. Yöntem metnini göndermeden önce kendiniz okuyun.
+6. **Workbench: makale hesapları.** EOS, elastik sabitler, fonon, MD ile g(r) ve MSD. Büyük hücrede dizilim taraması (ör. MOF gözeneğinde su yerleşimi, katkı yerleri) için Monte Carlo adımı. Sonuç penceresindeki "Makale paketine ekle" o sonucun grafiklerini, verisini ve ayarlarını Aktif Öğrenme projesinin makale paketine koyar. Yayına girecek sayıları birkaç DFT hesabıyla kontrol edin.
+7. **Aktif Öğrenme: makale paketi.** "Makale paketi hazırla" yöntem metnini (TR/EN), tur özetini, tabloları, atıfları ve (kutu açıksa) parite ve tur başına hata şekillerini bir klasöre yazar. Yöntem metnini göndermeden önce kendiniz okuyun.
 
 **Dürüst sınırlar:** ince ayar yalnız MACE içindir; komite aynı temel modelden türediğinde üyeler birlikte yanılabilir; program kümeye doğrudan bağlanmaz. Ayrıntı: `ACTIVE_LEARNING.md` → "Sınırlar".
 
@@ -34,7 +34,7 @@ Bu sayfa, başlangıç ekranındaki "Makaleye giden yol" rehberiyle aynı sıray
    - The Active Learning pool takes structures of **at most 300 atoms**, because every picked structure goes to DFT. Larger structures are refused, and a box lists each file with its reason.
 4. **Active Learning: rounds.** Committee → selection → DFT → fine-tuning. For DFT either the "Do it" button runs the CASTEP installed on your computer, or you compute in Materials Studio and import the `.castep` outputs with "Load CASTEP outputs…". One to three rounds are usually enough; the "What should I do now?" box names the next job. Guide: [`ACTIVE_LEARNING.md`](../ACTIVE_LEARNING.md).
 5. **Active Learning → Workbench.** "Use the fine-tuned model in Workbench" takes the new model to the Workbench.
-6. **Workbench: paper calculations.** EOS, elastic constants, phonons, g(r) and MSD from MD. Spot-check the numbers that go into the paper with a few DFT calculations.
-7. **Active Learning: paper package.** "Prepare paper package" writes the methods text (TR/EN), the round summary, tables and citations into a folder. Read the methods text yourself before submitting.
+6. **Workbench: paper calculations.** EOS, elastic constants, phonons, g(r) and MSD from MD. For configuration sampling in a large cell (for example water in a MOF pore, dopant sites) the Monte Carlo step. "Add to paper package" in the results window puts that result's plots, data and settings into the paper package of an Active Learning project. Spot-check the numbers that go into the paper with a few DFT calculations.
+7. **Active Learning: paper package.** "Prepare paper package" writes the methods text (TR/EN), the round summary, tables, citations and (box ticked) the parity and error-per-round figures into a folder. Read the methods text yourself before submitting.
 
 **Honest limits:** fine-tuning is MACE only; when the committee derives from one foundation model its members can be wrong together; the program does not connect to a cluster directly. Details: `ACTIVE_LEARNING.md` → "Limits".

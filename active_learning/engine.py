@@ -496,7 +496,10 @@ class ALSession:
             return out, mean_f
 
         core, mean_f = summarize(ok)
+        mean_e_all = np.mean(pred.energies[ok], axis=0)
         res = {"n": len(frames), **core,
+               # ensemble-mean predictions, kept only for the parity data of the paper figures (never stored in project.json)
+               "_pred": {"energy": [float(x) for x in mean_e_all], "forces": [np.asarray(f).tolist() for f in mean_f]},
                "per_structure": {"sumsq": [float(np.sum((mean_f[s] - F_ref[s]) ** 2)) for s in range(len(frames))],
                                  "count": [int(F_ref[s].size) for s in range(len(frames))]},
                "members": [{"index": int(m), "label": pred.labels[m], **summarize([m])[0]} for m in ok]}
@@ -659,6 +662,11 @@ class ALSession:
                 "base_stress_before": base["stress_rmse"] if base else None,
                 "base_energy_centered_before": base["energy_rmse_per_atom_centered"] if base else None,
             })
+        try:  # data of the parity figures (paper package); a failure here must never cost the trained models
+            self._write_parity(folder, valid, before, after)
+        except Exception as exc:
+            if log:
+                log(f"[WARN] parity data could not be written: {exc}")
         self._note_env_versions(rec, out.members)
         rec["finetune"] = {"config": out.config, "notes": out.notes, "models": out.models, "metrics": metrics, "stability": stability, "symmetry": symmetry,
                            "conservation": conservation, "n_train": files["n_train"], "n_valid": files["n_valid"]}
@@ -667,6 +675,25 @@ class ALSession:
         self.project.save()
         self.write_manifest()
         return rec["finetune"]
+
+    @staticmethod
+    def _write_parity(folder, valid, before, after) -> Path | None:
+        """``parity.json`` in the round folder: DFT labels and the committee-mean predictions before and after the
+        fine-tune on the validation structures (energies in eV, forces in eV/A). The paper figures are drawn from it."""
+        if not valid or not after or "_pred" not in after:
+            return None
+        rows = []
+        pb = (before or {}).get("_pred")
+        for k, a in enumerate(valid):
+            rows.append({"id": a.info.get("al_id"), "n_atoms": len(a), "e_dft": float(a.info["REF_energy"]),
+                         "e_before": pb["energy"][k] if pb else None, "e_after": after["_pred"]["energy"][k],
+                         "f_dft": np.asarray(a.arrays["REF_forces"]).tolist(),
+                         "f_before": pb["forces"][k] if pb else None, "f_after": after["_pred"]["forces"][k]})
+        path = Path(folder) / "parity.json"
+        from active_learning.project import _atomic_write
+        _atomic_write(path, json.dumps({"units": {"energy": "eV", "forces": "eV/A"}, "prediction": "committee mean",
+                                         "structures": rows}, ensure_ascii=False))
+        return path
 
     def finish_round(self) -> None:
         rec = self._round(create=False)

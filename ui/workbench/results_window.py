@@ -617,6 +617,48 @@ def render_md(p: StepPage, r: dict, step: dict) -> None:
             p.note(p, f"{key.upper()}: {r[key]['error']}", warn=True)
 
 
+def render_mc(p: StepPage, r: dict, step: dict) -> None:
+    unc = r.get("uncertainty") or {}
+    items = [(t("r_mc_acc"), f"{r.get('acceptance_prod', 0):.2f}", f"{t('r_mc_step')}: {r.get('step_final_a', '—')} Å", BLUE),
+             (t("r_mc_ess"), f"{r.get('ess_saved', 0):.1f} / {r.get('n_saved', 0)}", "", None),
+             (t("r_mc_tau"), f"{r.get('tau_steps', 0):.1f}", "" if r.get("tau_reliable") else "?", None),
+             (t("r_c_avg", q="E"), f"{_fmt(r.get('mean_energy_ev_atom'))}", f"eV/{t('r_atom_short')}", None)]
+    if unc:
+        items.append((t("r_mc_flag"), str(unc.get("n_flagged", 0)), f"> {unc.get('threshold_ev_a')} eV/Å · {unc.get('model')}",
+                      RED if unc.get("n_flagged") else None))
+    items.append((t("r_mc_steps"), f"{r.get('n_equil', 0)} + {r.get('n_prod', 0)}", t("r_c_atoms_n", n=r.get("natoms", "—")), None))
+    p.cards(items[:6])
+    if r.get("n_water"):
+        p.note(p, t("r_mc_water", n=r["n_water"]))
+    s = r.get("series") or {}
+    if s.get("step"):
+        f1 = p.tab(t("r_mc_trace"))
+        fig = p.figure(f1, "mc_energy", 9.6, 3.6)
+        if fig is not None:
+            ax = fig.add_subplot(111)
+            ax.plot(s["step"], s["energy_ev_atom"], lw=1, color=BLUE)
+            ax.set_xlabel(t("r_mc_step"))
+            ax.set_ylabel(t("r_mc_e"))
+            p.show(fig, f1)
+        p.tables.append(("mc_energy", ["step", "energy_eV_per_atom"], [list(z) for z in zip(s["step"], s["energy_ev_atom"])]))
+    if unc.get("step"):
+        f2 = p.tab(t("r_mc_unc"))
+        fig = p.figure(f2, "mc_uncertainty", 9.6, 3.6)
+        if fig is not None:
+            ax = fig.add_subplot(111)
+            ax.plot(unc["step"], unc["max_force_diff_ev_a"], marker="o", ms=3, lw=1, color=ORANGE)
+            ax.axhline(unc.get("threshold_ev_a", 0.3), color=RED, ls="--", lw=1)
+            ax.set_xlabel(t("r_mc_step"))
+            ax.set_ylabel(t("r_mc_df"))
+            p.show(fig, f2)
+        p.tables.append(("mc_uncertainty", ["step", "max_force_diff_eV_per_A"], [list(z) for z in zip(unc["step"], unc["max_force_diff_ev_a"])]))
+    mv = r.get("moves") or {}
+    if mv:
+        bb = p.box(p.tab(t("r_mc_moves")), t("r_mc_moves"))
+        rows = [[k, v["proposed"], v["accepted"], f"{v['accepted'] / v['proposed']:.2f}" if v["proposed"] else "—"] for k, v in mv.items()]
+        p.table(bb, "mc_moves", [t("r_mc_move"), t("r_mc_prop"), t("r_mc_accn"), t("r_mc_acc")], rows, [160, 100, 100, 100], 6)
+
+
 def render_generic(p: StepPage, r: dict, step: dict) -> None:
     bb = p.box(p.area, t("r_b_result"), expand=False)
     p.kv(bb, [(k, _fmt(v)) for k, v in r.items() if not isinstance(v, dict) and k != "extras"])
@@ -625,7 +667,7 @@ def render_generic(p: StepPage, r: dict, step: dict) -> None:
 RENDERERS: dict[str, Callable] = {"opt": render_opt, "cell": render_opt, "sp": render_sp, "eos": render_eos, "elastic": render_elastic,
                                   "phon": render_phon, "freq": render_freq, "ir": render_ir, "neb": render_neb, "ts": render_ts,
                                   "ads": render_ads, "surf": render_surf, "vac": render_vac, "nve": render_md, "nvt": render_md,
-                                  "npt": render_md}
+                                  "npt": render_md, "mc": render_mc}
 
 
 def render_extras(p: StepPage, parent: tk.Frame, ex: dict) -> None:
@@ -692,11 +734,12 @@ def render_extras(p: StepPage, parent: tk.Frame, ex: dict) -> None:
 
 class WorkflowResultsWindow(tk.Toplevel):
     def __init__(self, master: tk.Misc, data: dict, on_load_structure: Callable[[str], Any] | None = None,
-                 on_send_md: Callable[[str], Any] | None = None) -> None:
+                 on_send_md: Callable[[str], Any] | None = None, on_paper_project: Callable[[tk.Misc], Any] | None = None) -> None:
         super().__init__(master)
         self.data = data
         self.on_load_structure = on_load_structure
         self.on_send_md = on_send_md
+        self.on_paper_project = on_paper_project  # returns the Active Learning project folder to add to (or None)
         self.canvas = None
         self.page: StepPage | None = None
         apply_style(self)
@@ -787,6 +830,10 @@ class WorkflowResultsWindow(tk.Toplevel):
         if self.on_send_md:
             self.btn_md = button(foot, t("r_send_md"), self._send_md, small=True)
             self.btn_md.pack(side="left", padx=(8, 0), pady=8)
+        self.btn_paper = None
+        if self.on_paper_project:
+            self.btn_paper = button(foot, t("r_add_paper"), self._add_to_paper, small=True)
+            self.btn_paper.pack(side="left", padx=(8, 0), pady=8)
         target = select if select and self.tree.exists(select) else (first or ("s0" if self.tree.exists("s0") else None))
         if target:
             self.tree.selection_set(target)
@@ -842,6 +889,29 @@ class WorkflowResultsWindow(tk.Toplevel):
             return
         if self.on_send_md:
             self.on_send_md(path)
+
+    def add_to_paper(self, al_project_root) -> Path | None:
+        """Write the shown result (plots, tables, settings) into the paper package of an Active Learning project."""
+        from core.reports.paper_export import add_result
+        if self.page is None or not (self.page.figures or self.page.tables):
+            return None
+        s, r = self._current()
+        return add_result(al_project_root, self.data, s, r, figures=list(self.page.figures), tables=list(self.page.tables))
+
+    def _add_to_paper(self) -> None:
+        if self.page is None or not (self.page.figures or self.page.tables):
+            messagebox.showinfo(t("r_add_paper"), t("r_add_paper_none"), parent=self)
+            return
+        try:
+            target = self.on_paper_project(self) if self.on_paper_project else None
+            if not target:
+                return
+            folder = self.add_to_paper(target)
+        except Exception as exc:
+            messagebox.showerror(t("r_add_paper"), f"{exc}", parent=self)
+            return
+        if folder is not None:
+            messagebox.showinfo(t("r_add_paper"), t("r_add_paper_done", f=str(folder)), parent=self)
 
     def _open_step_folder(self) -> None:
         s, r = self._current()
@@ -923,6 +993,8 @@ class WorkflowResultsWindow(tk.Toplevel):
         self.btn_load.configure(state="normal" if has_struct and self.on_load_structure else "disabled")
         self.btn_csv.configure(state="normal" if page.tables else "disabled")
         self.btn_fig.configure(state="normal" if page.figures else "disabled")
+        if self.btn_paper is not None:
+            self.btn_paper.configure(state="normal" if (page.figures or page.tables) else "disabled")
 
     def _overview(self, page: StepPage, s: dict) -> None:
         label(self.page_head, f"{s.get('name')} · {s.get('formula')}", 13, True, bg=C["bg"]).pack(side="left")

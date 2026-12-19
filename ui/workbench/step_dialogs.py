@@ -48,6 +48,9 @@ class StepSettingsDialog(tk.Toplevel):
             ttk.Label(body, text=t("ui_no_settings")).grid(row=0, column=0, sticky="w")
         for r, p in enumerate(self.params):
             self._add_row(r, p)
+        self.hint_var = tk.StringVar(value="")
+        self.hint = ttk.Label(body, textvariable=self.hint_var, wraplength=460, justify="left", foreground="#5A6372")
+        self.hint.grid(row=len(self.params), column=0, columnspan=2, sticky="w", pady=(8, 0))
         btns = ttk.Frame(self, padding=(12, 0, 12, 12))
         btns.grid(row=1, column=0, sticky="ew")
         ttk.Button(btns, text=t("ui_defaults"), command=self._defaults).pack(side="left")
@@ -113,8 +116,24 @@ class StepSettingsDialog(tk.Toplevel):
                 out[p.name] = var.get()
         return out
 
+    def _update_hint(self, raw: dict) -> None:
+        """A cost note for calculations whose time depends on the settings (Monte Carlo: number of energy evaluations)."""
+        if not hasattr(self, "hint_var"):
+            return
+        if self.calc_id != "mc":
+            self.hint_var.set("")
+            return
+        try:
+            n = int(float(raw.get("n_equil", 0))) + int(float(raw.get("n_prod", 0)))
+            saved = int(float(raw.get("n_prod", 0))) // max(1, int(float(raw.get("thin", 1))))
+            m = 0 if raw.get("uncertainty_model") == "none" else -(-saved // max(1, int(float(raw.get("uncertainty_every", 1))))) * 2
+            self.hint_var.set(t("hint_mc", n=n, m=m))
+        except (ValueError, ZeroDivisionError):
+            self.hint_var.set("")
+
     def _update_visibility(self) -> None:
         raw = {k: str(v) for k, v in self._raw_values().items()}
+        self._update_hint(raw)
         for p in self.params:
             show = p.visible(raw, self.kind)
             for w in self.rows.get(p.name, []):
