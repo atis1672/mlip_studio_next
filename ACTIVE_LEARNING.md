@@ -7,7 +7,7 @@
 
 Makine öğrenmeli potansiyelinizi (MLIP) **az sayıda DFT hesabıyla** geliştirir. Program, aday yapılar arasında modelin en çok yanıldığı ve birbirine en az benzeyenleri seçer; siz bunları CASTEP ile hesaplarsınız; program sonuçları okuyup MACE modelini ince ayarlar ve turu yeniden başlatır. Hangi yapının neden seçildiği her satırda yazılır; makale için yöntem metni taslağı otomatik hazırlanır.
 
-Program **CASTEP'i çalıştırmaz.** Girdi dosyalarını hazırlar, hesabı siz Materials Studio'da (veya komut satırında) yaparsınız, çıktıyı program geri okur.
+Program girdi dosyalarını hazırlar. CASTEP bilgisayarınızda kuruluysa (Materials Studio) **"Yap" düğmesi CASTEP'i çalıştırır** ve sonuçları denetleyip etiket olarak alır; kurulu değilse hesabı siz Materials Studio'da (veya komut satırında) yaparsınız, çıktıyı program geri okur. Ayrıntı: "DFT'yi programdan çalıştırma" bölümü.
 
 ### Önce bunu okuyun: dikkat edilecek on nokta
 
@@ -44,7 +44,8 @@ Program **CASTEP'i çalıştırmaz.** Girdi dosyalarını hazırlar, hesabı siz
 Üstteki şerit adımları gösterir, "Şu an ne yapmalıyım?" kutusu sıradaki işi söyler, **Yap** düğmesi onu çalıştırır.
 
 1. **Havuz:** aday yapıları ekleyin. İyi bir havuz çeşitlidir: denge yapısı, farklı sıcaklıklardaki MD kareleri, kusurlu ya da yüzeyli yapılar. İsterseniz rastgele kaydırma/gerinim ile türetilmiş kopyalar ekleyebilirsiniz.
-   - Atomları çok yakın yapılar, kopyalar ve 300 atomdan büyük yapılar elenir; nedenleri Log'da yazar.
+   - Atomları çok yakın yapılar, kopyalar ve 300 atomdan büyük yapılar elenir. Eklenemeyen her dosya, nedeniyle birlikte bir kutuda listelenir (ör. "502 atom: DFT maliyeti çok yüksek (sınır 300)") ve Log'a da yazılır.
+   - *300 atom sınırı yalnız bu programda:* buradaki yapılar DFT'ye gider ve büyük hücrede DFT çok pahalıdır. **Workbench'te atom sınırı yok;** büyük bir yapıyı (ör. 502 atomluk MIL-125) orada MLIP ile gevşetebilir, MD ya da EOS yapabilirsiniz. Kutudaki "Workbench'i aç" düğmesi Workbench'i açar.
    - *Dikkat:* havuza yalnız aşırı bozulmuş yapılar koymayın; model denge yakınında nasıl davrandığını öğrenemez.
    - **Monte Carlo** sekmesi: seçtiğiniz modelle Metropolis örneklemesi yapıp havuza aday kareler ekler. Yalnız tur başlamadan önce çalışır. Model bir bölgede yanlışsa zincir orada toplanabilir; bu yüzden üretilen kareler sonraki adımda yine belirsizlikle süzülür. Yalnız Demo modelle sınanmıştır; gerçek modelle ilk denemede küçük sayılarla başlayın.
 2. **Modeller:** komite için en az iki model seçin (varsayılan MACE-MP medium). İlk turda hazır temel modeller kullanılır, eğitim gerekmez. Modeller ilk kullanımda indirilebilir, bağlantı gerekebilir.
@@ -112,7 +113,8 @@ Program **CASTEP'i çalıştırmaz.** Girdi dosyalarını hazırlar, hesabı siz
 - İnce ayar yalnız **MACE** içindir; SevenNet, ORB ve MatterSim sonraki sürümlerde.
 - Komite aynı temel modelden türediği için üyeler birlikte yanılabilir; belirsizlik gerçek hatayı küçümseyebilir. Kalibrasyon satırı buna işarettir.
 - Çeşitlilik ölçüsü element çiftlerine ayrılmış mesafe histogramıdır; kimyasal çevre farklarının tamamını yakalamaz.
-- Program CASTEP'i çalıştırmaz ve hesap kümesine bağlanmaz.
+- Program yalnız bilgisayarınızda kurulu CASTEP'i çalıştırır; hesap kümesine bağlanmaz. Küme için girdi klasörü ve `run_all.sh` hazırlanır, sonuçlar elle içe alınır.
+- Havuza en çok 300 atomlu yapılar alınır; büyükleri gerekçesiyle reddedilir (Workbench'te sınır yoktur).
 - **Replay** yöntemi MACE'in temel veri kümesinden örnek karıştırır ve CPU'da çok yavaştır; program varsayılan olarak 300 yapı karıştırır. Replay henüz hiçbir sistemde ölçülmedi; deneyseldir.
 - Küçük bir doğrulama kümesi ve çok bozulmuş yapılar denge yakınındaki doğruluk hakkında bilgi vermez; MD karelerinden doğrulama yapıları ekleyin.
 - ASL lisanslı MACE modelleri yalnız akademik, ticari olmayan kullanım içindir.
@@ -155,7 +157,7 @@ Yöntem metni taslağı CASTEP, ASE ve MACE için kaynakları listeler. Program�
 
 It improves your machine-learning interatomic potential (MLIP) with **as few DFT calculations as possible**. From a pool of candidate structures it picks those where the model is least certain and which differ most from each other; you compute them with CASTEP; the program reads the results, fine-tunes a MACE model and starts the next round. Every pick comes with its reason, and a draft of the methods text for your paper is written automatically.
 
-The program **does not run CASTEP.** It prepares the input files, you run the calculation in Materials Studio (or on the command line), and the program reads the output back.
+The program prepares the input files. If CASTEP is installed on your computer (Materials Studio), **the "Do it" button runs CASTEP** and takes the checked results as labels; otherwise you run the calculation in Materials Studio (or on the command line) and the program reads the output back. Details: the section "Running DFT from this program".
 
 ### Read this first: ten things to watch
 
@@ -192,7 +194,8 @@ The program **does not run CASTEP.** It prepares the input files, you run the ca
 The strip at the top shows the steps, the "What should I do now?" box names the next job, and the **Do it** button runs it.
 
 1. **Pool:** add candidate structures. A good pool is varied: the equilibrium structure, MD frames at different temperatures, defective or surface structures. You can also add copies made by random displacement or strain.
-   - Structures with atoms too close, duplicates and structures above 300 atoms are removed; the reasons are in the Log.
+   - Structures with atoms too close, duplicates and structures above 300 atoms are removed. Every file that could not be added is listed in a box with its reason (for example "502 atoms: DFT cost will be very high (limit 300)") and also written to the Log.
+   - *The 300-atom limit is only in this program:* structures here go to DFT, and DFT on a large cell is very expensive. **The Workbench has no atom limit;** a large structure (for example the 502-atom MIL-125) can be relaxed there with MLIPs or run in MD or EOS. The box's "Open the Workbench" button opens it.
    - The **Monte Carlo** tab: Metropolis sampling with the model you choose adds candidate frames to the pool. It runs only before a round has started. If the model is wrong in some region the chain can pile up there, so the frames are filtered by uncertainty in the next step. It has been tested with the Demo model only; start with small numbers the first time with a real model.
    - *Attention:* do not fill the pool with strongly distorted structures only; the model then never learns how it behaves near equilibrium.
 2. **Models:** choose at least two models for the committee (default MACE-MP medium). The first round uses ready-made foundation models, no training is needed. Models may be downloaded on first use, which may need a connection.
@@ -262,7 +265,8 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 - A small validation set of strongly distorted structures says little about accuracy near equilibrium; add validation structures taken from MD frames.
 - The committee derives from one foundation model, so its members can be wrong together and the uncertainty can understate the real error. The calibration line is the warning sign.
 - Diversity uses element-resolved distance histograms and does not capture every difference in chemical environment.
-- The program does not run CASTEP or connect to a compute cluster.
+- The program runs only the CASTEP installed on your computer; it does not connect to a compute cluster. For a cluster it writes the input folders and `run_all.sh`; you import the results by hand.
+- The pool takes structures of at most 300 atoms; larger ones are refused with the reason (the Workbench has no such limit).
 - ASL-licensed MACE models are for academic, non-commercial use only.
 - **The validation structures may not be independent:** if they were picked from displaced copies of a single CIF they are very similar to each other. The program warns about it; the result indicates a direction and is not conclusive.
 - **LoRA** does not learn the absolute energy offset, and the offset-removed energy error may not improve. In the first real trial (one system: TiO₂ anatase, a single oxygen vacancy) LoRA lowered the force error clearly and the naive method did not. That is one system; compare the methods on your own system with the same validation structures.

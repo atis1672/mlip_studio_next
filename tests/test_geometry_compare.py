@@ -64,6 +64,81 @@ except GeometryCompareError:
 txt_tr, txt_en = format_report(r, "ref", "mlip", "tr"), format_report(r, "ref", "mlip", "en")
 check("report text TR/EN", "Geometri karşılaştırması" in txt_tr and "Geometry comparison" in txt_en and "O-Ti" in txt_en)
 
+# ---- files, report saving and the Workbench window (plan item 1) ---------------------------------------
+import csv, os, tempfile, time
+from ase.io import write
+from core.reports.geometry_compare import main as gc_main
+from core.reports.geometry_export import read_structure, run_compare, save_report
+
+tmp = Path(tempfile.mkdtemp())
+write(tmp / "ref.cif", sc); write(tmp / "test.extxyz", n)
+res_files = run_compare(tmp / "ref.cif", tmp / "test.extxyz")
+check("files: same numbers as from the Atoms objects", abs(res_files["displacement"]["rmsd"] - rn["displacement"]["rmsd"]) < 1e-4,
+      (res_files["displacement"]["rmsd"], rn["displacement"]["rmsd"]))
+md, cs = save_report(res_files, tmp / "out" / "rapor", "ref.cif", "test.extxyz", "tr")
+rows = list(csv.reader(open(cs, encoding="utf-8")))
+check("save: Markdown and CSV written next to each other", md.suffix == ".md" and md.exists() and cs.with_suffix(".md") == md)
+check("save: CSV has cell, displacement and bond rows",
+      {r[0] for r in rows[1:]} == {"cell", "displacement", "bond"} and any(r[1].startswith("O-Ti") for r in rows))
+check("save: CSV RMSD equals the computed RMSD",
+      abs(float(next(r for r in rows if r[1] == "rmsd_A")[4]) - res_files["displacement"]["rmsd"]) < 1e-6)
+gc_main([str(tmp / "ref.cif"), str(tmp / "test.extxyz"), "-o", str(tmp / "cli.md"), "--lang", "tr"])
+check("window/helper and command line give the same report", (tmp / "cli.md").read_text(encoding="utf-8") == md.read_text(encoding="utf-8"))
+
+try:
+    import ase as _ase
+    vdir = Path(_ase.__file__).parent / "test" / "testdata" / "vasp"
+    vx, oc = vdir / "vasprun_pstress.xml", vdir / "OUTCAR_example_1"
+    if vx.exists() and oc.exists():
+        a = read_structure(vx)
+        write(tmp / "from_vasprun.cif", a)
+        rv = run_compare(vx, tmp / "from_vasprun.cif")
+        check("VASP: vasprun.xml read as the reference (last frame)", len(a) == 2 and rv["displacement"]["rmsd"] < 1e-4)
+        b = read_structure(oc)
+        check("VASP: OUTCAR read (last frame)", len(b) == 18 and b.cell.rank == 3)
+    else:
+        print("SKIP VASP sample files (not shipped with this ase)")
+except Exception as exc:
+    check(f"VASP sample files ({exc})", False)
+
+# a cell of about MIL-125 size (500+ atoms): must be well under one minute
+big = rutile.repeat((4, 4, 6))  # 576 atoms
+bn = big.copy(); bn.positions += rng.normal(0, 0.02, bn.positions.shape)
+perm_big = rng.permutation(len(big))
+t0 = time.time()
+rb = compare_structures(big, bn[perm_big], match_order=True)
+dt = time.time() - t0
+check(f"{len(big)} atoms with order matching under one minute ({dt:.1f} s)", dt < 60 and rb["displacement"]["rmsd"] < 0.06)
+
+# window (needs Tk and a display)
+try:
+    import tkinter as tk
+    root = tk.Tk(); root.withdraw()
+except Exception as exc:
+    print(f"SKIP window ({exc})"); root = None
+if root is not None:
+    os.environ.setdefault("MLIP_STUDIO_SETTINGS_DIR", tempfile.mkdtemp())
+    from services.i18n import i18n
+    from ui.workbench.geometry_compare_dialog import GeometryCompareDialog
+    for lang in ("tr", "en"):
+        i18n.set_language(lang, persist=False)
+        dlg = GeometryCompareDialog(root, test_path=str(tmp / "test.extxyz"), ref_path=str(tmp / "ref.cif"), out_dir=tmp / "Reports")
+        root.update()
+        res_w = dlg.run(); root.update()
+        shown = dlg.txt.get("1.0", "end")
+        check(f"window ({lang}): report shown, numbers as the command line", res_w is not None and
+              abs(res_w["displacement"]["rmsd"] - res_files["displacement"]["rmsd"]) < 1e-12 and
+              ("Geometri karşılaştırması" if lang == "tr" else "Geometry comparison") in shown)
+        out = dlg.save(str(tmp / "Reports" / f"w_{lang}.md"))
+        check(f"window ({lang}): saved MD + CSV", out is not None and out[0].exists() and out[1].exists())
+        dlg.destroy()
+    # the Workbench menu entry exists and is translated
+    from services.i18n.strings import UI_PAIRS
+    check("menu entry has a Turkish translation", ("Geometry Comparison Report...", "Geometri kıyas raporu...") in UI_PAIRS)
+    src = (Path(__file__).resolve().parents[1] / "ui" / "workbench" / "workbench_window.py").read_text(encoding="utf-8")
+    check("Workbench Tools menu opens the comparison window", "Geometry Comparison Report..." in src and "def open_geometry_compare" in src)
+    root.destroy()
+
 bad = sum(1 for _, ok in results if not ok)
 print(f"\n{len(results) - bad}/{len(results)} checks passed")
 sys.exit(1 if bad else 0)

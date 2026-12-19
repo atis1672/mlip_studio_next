@@ -408,6 +408,9 @@ STRINGS.update(SCREEN_STRINGS)
 from services.i18n.strings_guide import GUIDE_STRINGS, GUIDE_UI_PAIRS  # noqa: E402  (start screen, Workbench guide)
 
 STRINGS.update(GUIDE_STRINGS)
+from services.i18n.strings_plan import PLAN_STRINGS, PLAN_UI_PAIRS  # noqa: E402  (development plan windows)
+
+STRINGS.update(PLAN_STRINGS)
 
 UI_PAIRS: list[tuple[str, str]] = [
     # window titles
@@ -487,3 +490,4 @@ UI_PAIRS: list[tuple[str, str]] = [
     ("Save PS", "PS kaydet"),
 ]
 UI_PAIRS += GUIDE_UI_PAIRS
+UI_PAIRS += PLAN_UI_PAIRS

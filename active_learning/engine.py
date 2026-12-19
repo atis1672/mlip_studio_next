@@ -17,7 +17,7 @@ from active_learning import castep_io, explain as explain_mod, manifest as manif
 from active_learning.constants import (ROLE_TRAIN, ROLE_VALID, ST_LABELED, ST_POOL, ST_REJECTED, ST_SELECTED)
 from active_learning.fingerprint import fingerprints, species_universe
 from active_learning.labeled import export_for_training, load_labeled, make_labeled, save_labeled, split_roles
-from active_learning.pool import check_structure, drop_duplicates, load_pool, save_pool
+from active_learning.pool import drop_duplicates, load_pool, problem_text, save_pool, structure_problems
 from active_learning.profile import DFTProfile
 from active_learning.selection import SelectionParams, select as run_selection
 from active_learning.uncertainty import energy_spread_per_atom, structure_uncertainty
@@ -87,16 +87,17 @@ class ALSession:
         return species_universe(list(self.pool()) + list(load_labeled(self.project.labeled_file)) + list(extra))
 
     def add_structures(self, frames, max_atoms: int = 300) -> dict:
-        added, rejected, dups = [], [], 0
+        added, rejected, details, dups = [], [], [], 0
         existing = self.pool()
         sp = self._species(frames)
         ex_fp = fingerprints(existing, sp) if existing else np.zeros((0, 0))
         seen = [f for f in ex_fp]
         for a in frames:
             src = a.info.get("source", "?")
-            problems = check_structure(a, max_atoms=max_atoms)
-            if problems:
-                rejected.append((src, problems))
+            codes = structure_problems(a, max_atoms=max_atoms)
+            if codes:
+                rejected.append((src, [problem_text(c, "en") for c in codes]))
+                details.append((src, codes))
                 continue
             f = fingerprints([a], sp)[0]
             if any(len(f) == len(g) and np.linalg.norm(f - g) <= 1e-6 for g in seen):
@@ -111,7 +112,9 @@ class ALSession:
             added.append(b.info["al_id"])
         save_pool(existing, self.project.pool_file)
         self.project.save()
-        return {"added": added, "rejected": rejected, "duplicates": dups}
+        # "rejected": English sentences (unchanged); "rejected_details": the same reasons as codes and numbers, for the
+        # bilingual "why was this not added" box (pool.rejection_lines)
+        return {"added": added, "rejected": rejected, "rejected_details": details, "duplicates": dups}
 
     def counts(self) -> dict:
         c = {ST_POOL: 0, ST_SELECTED: 0, ST_LABELED: 0, ST_REJECTED: 0}
@@ -549,7 +552,7 @@ class ALSession:
         if not use:
             raise SessionError("no start structures: the pool is empty or the chosen ids are not in it")
         res = run_mc(self.backend, member, use, params, log=log, cancel=cancel)
-        add = self.add_structures(res["samples"], max_atoms=max_atoms) if res["samples"] else {"added": [], "rejected": [], "duplicates": 0}
+        add = self.add_structures(res["samples"], max_atoms=max_atoms) if res["samples"] else {"added": [], "rejected": [], "rejected_details": [], "duplicates": 0}
         res.update(add)
         self.project.data.setdefault("mc_runs", []).append({"params": res["params"], "member": res["member"], "starts": [a.info["al_id"] for a in use],
                                                             "summary": res["summary"], "warnings": res["warnings"], "added": len(add["added"])})

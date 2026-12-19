@@ -47,7 +47,7 @@ TXT = {
         "folder": "Klasörü aç", "tune": "İnce ayarı çalıştır", "finish": "Turu bitir", "report": "Rapor yaz",
         "col": ("Yapı", "Durum", "Belirsizlik", "Neden"), "nofiles": "Önce bir proje açın veya oluşturun.",
         "err": "Hata", "err_hint": "Ayrıntı Log sekmesinde. Hata bildirirken Log'u ve ~/.mlip_active_learning_error.log dosyasını ekleyin.", "done": "Bitti.", "need_project": "Önce proje açın.", "project_name": "Proje adı",
-        "added": "{a} yapı eklendi, {d} kopya, {r} reddedildi.", "imp": "{ok} dosya yüklendi, {bad} reddedildi.", "imp_total": "Etiketli yapı sayısı şimdi: {l}.",
+        "added": "{a} yapı eklendi, {d} kopya, {r} reddedildi.", "rej_title": "Havuza eklenemeyen yapılar", "rej_head": "{r} yapı havuza eklenmedi. Nedenleri:", "rej_ok": "Tamam", "rej_wb": "Workbench'i aç", "imp": "{ok} dosya yüklendi, {bad} reddedildi.", "imp_total": "Etiketli yapı sayısı şimdi: {l}.",
         "imp_none": "Hiçbir dosya yüklenmedi, bu yüzden DFT adımında kalındı. Nedenler yukarıdaki REJECTED satırlarında; yanlış tur klasöründen ya da başka bir yapının .castep dosyasını seçmiş olabilirsiniz.",
         "state": "Tur {n} · havuzda toplam {t} yapı · aday {p} · seçili {s} · etiketli {l}",
         "st_names": {"selected": "seçildi", "well_known": "düşük belirsizlik", "flagged": "işaretli", "candidate": "aday", "excluded": "dışarıda", "pool": "havuz", "labeled": "etiketli"},
@@ -95,7 +95,7 @@ TXT = {
         "folder": "Open folder", "tune": "Run fine-tuning", "finish": "Close round", "report": "Write report",
         "col": ("Structure", "Status", "Uncertainty", "Why"), "nofiles": "Open or create a project first.",
         "err": "Error", "err_hint": "Details are in the Log tab. When you report it, attach the Log and the file ~/.mlip_active_learning_error.log.", "done": "Done.", "need_project": "Open a project first.", "project_name": "Project name",
-        "added": "{a} added, {d} duplicates, {r} rejected.", "imp": "{ok} files loaded, {bad} rejected.", "imp_total": "Labelled structures now: {l}.",
+        "added": "{a} added, {d} duplicates, {r} rejected.", "rej_title": "Structures not added to the pool", "rej_head": "{r} structures were not added to the pool. Reasons:", "rej_ok": "OK", "rej_wb": "Open the Workbench", "imp": "{ok} files loaded, {bad} rejected.", "imp_total": "Labelled structures now: {l}.",
         "imp_none": "No file was loaded, so the DFT step stays open. The reasons are in the REJECTED lines above; you may have picked a .castep file from another round or another structure.",
         "state": "Round {n} · {t} structures in the pool · candidates {p} · selected {s} · labelled {l}",
         "st_names": {"selected": "selected", "well_known": "low uncertainty", "flagged": "flagged", "candidate": "candidate", "excluded": "excluded", "pool": "pool", "labeled": "labelled"},
@@ -761,7 +761,7 @@ class App:
             for p in paths:
                 frames += load_structures(p)
             return self.session.add_structures(frames)
-        self.run_bg(work, lambda r: self.logf(self.T("added").format(a=len(r["added"]), d=r["duplicates"], r=len(r["rejected"]))))
+        self.run_bg(work, self._after_add)
 
     def add_variants(self):
         if not self._need() or not self.session.pool():
@@ -773,7 +773,48 @@ class App:
             for a in base:
                 out += rattle_variants(a, 3, seed=1) + strain_variants(a, 2, seed=2)
             return self.session.add_structures(out)
-        self.run_bg(work, lambda r: self.logf(self.T("added").format(a=len(r["added"]), d=r["duplicates"], r=len(r["rejected"]))))
+        self.run_bg(work, self._after_add)
+
+    def _after_add(self, r):
+        self.logf(self.T("added").format(a=len(r["added"]), d=r["duplicates"], r=len(r["rejected"])))
+        self.show_rejections(r)
+
+    def show_rejections(self, res, wait: bool = False):
+        """Box listing every structure that was not added and why (Turkish or English); a structure over the atom limit
+        also gets the hint that the Workbench can calculate it. Returns the box (or None when nothing was rejected)."""
+        from active_learning.pool import rejection_lines
+        details = res.get("rejected_details") or []
+        if not details:
+            return None
+        lines = rejection_lines(details, self.lang)
+        for ln in lines:
+            if ln.startswith("•"):
+                self.logf("REJECTED " + ln.lstrip("• "))
+        win = tk.Toplevel(self.root)
+        win.title(self.T("rej_title"))
+        win.transient(self.root)
+        ttk.Label(win, text=self.T("rej_head").format(r=len(details)), font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=14, pady=(12, 4))
+        box = tk.Text(win, wrap="word", width=86, height=min(18, 3 + len(lines) + 2), relief="flat")
+        box.insert("1.0", "\n".join(lines))
+        box.configure(state="disabled")
+        box.pack(fill="both", expand=True, padx=14)
+        row = ttk.Frame(win)
+        row.pack(anchor="e", padx=14, pady=10)
+        if any(p.get("code") == "too_many_atoms" for _, ps in details for p in ps):
+            def open_wb():
+                try:
+                    from core.platform_utils import open_workbench
+                    open_workbench()
+                except Exception as exc:
+                    messagebox.showerror(self.T("title"), f"{exc}", parent=win)
+                win.destroy()
+            ttk.Button(row, text=self.T("rej_wb"), command=open_wb).pack(side="left", padx=4)
+        ttk.Button(row, text=self.T("rej_ok"), command=win.destroy).pack(side="left", padx=4)
+        win.rej_text = "\n".join(lines)
+        self.last_rejection_box = win
+        if wait:
+            self.root.wait_window(win)
+        return win
 
     def run_mc(self):
         if not self._need():
@@ -805,6 +846,7 @@ class App:
             self.logf(ln)
         self.logf(self.T("mc_added").format(a=len(res["added"]), d=res["duplicates"], r=len(res["rejected"])))
         self._refresh()
+        self.show_rejections(res)
 
     def _save_committee_choice(self):
         """Keep the ticked models as the committee as soon as they are ticked (only before the committee has run)."""

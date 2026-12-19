@@ -1,0 +1,40 @@
+# Başlangıçtan makaleye / From start to paper
+
+Bu sayfa, başlangıç ekranındaki "Makaleye giden yol" rehberiyle aynı sırayı izler. Her adımın başında hangi pencerede yapıldığı yazar; gerekmeyen adımı atlayın.
+*This page follows the same order as "Path to a paper" on the start screen. Each step starts with the window it is done in; skip any step you do not need.*
+
+<!-- TR -->
+## Türkçe
+
+**Başlangıç:** "MLIP Start" kısayolu (ya da `MLIP_Start.bat` / `.sh` / `.command`) başlangıç ekranını açar. İlk kez kullanıyorsanız "Örnekle dene" Aktif Öğrenme döngüsünü örnek anataz yapılarıyla, model ya da CASTEP gerekmeden gösterir.
+
+1. **Workbench: yapı ve model seçimi.** Yapı dosyanızı yükleyin (CIF, xyz, POSCAR) ve iki üç modelle gevşetin (Hesap kurulumu → Hücre + iyon gevşetme). Hücre parametrelerini deney ya da DFT değerleriyle karşılaştırın, en yakın modeli seçin.
+   - Elinizde bir referans yapı varsa (ör. VASP sonucu: `CONTCAR`, `OUTCAR`, `vasprun.xml`), **Araçlar → Geometri kıyas raporu** referansla MLIP sonucunu karşılaştırır: hücre, atom yer değiştirmesi (RMSD) ve aynı bağların uzunlukları. Rapor Markdown ve CSV olarak kaydedilir. Aynı rapor komut satırından da çıkar: `python -m core.reports.geometry_compare REF TEST --match-order -o rapor.md`.
+   - Workbench'te atom sınırı yoktur; 500 atomluk bir MOF burada hesaplanabilir. Yalnız fonon süper hücresi 500 atomu geçince uyarı verilir.
+2. **Workbench: kararlılık.** Seçtiğiniz modelle kısa bir MD (NVT, 300 K) çalıştırın. Yapı dağılmıyorsa model bu sıcaklıkta kararlıdır.
+3. **Model yetmiyorsa: Aktif Öğrenme'ye gönderin.** Workbench sonuç penceresinde "MD karelerini Aktif Öğrenme'ye gönder".
+   - Aktif Öğrenme havuzu en çok **300 atomlu** yapıları alır, çünkü seçilen her yapı DFT'ye gider. Daha büyük yapılar reddedilir ve bir kutu her dosyayı nedeniyle listeler.
+4. **Aktif Öğrenme: turlar.** Komite → seçim → DFT → ince ayar. DFT için ya "Yap" düğmesi bilgisayarınızda kurulu CASTEP'i çalıştırır, ya da hesabı Materials Studio'da yapıp `.castep` çıktılarını "CASTEP çıktılarını yükle…" ile içe alırsınız. Çoğu zaman 1–3 tur yeter; "Şu an ne yapmalıyım?" kutusu sıradaki işi söyler. Kılavuz: [`ACTIVE_LEARNING.md`](../ACTIVE_LEARNING.md).
+5. **Aktif Öğrenme → Workbench.** "İnce ayarlı modeli Workbench'te kullan" yeni modeli Workbench'e geçirir.
+6. **Workbench: makale hesapları.** EOS, elastik sabitler, fonon, MD ile g(r) ve MSD. Yayına girecek sayıları birkaç DFT hesabıyla kontrol edin.
+7. **Aktif Öğrenme: makale paketi.** "Makale paketi hazırla" yöntem metnini (TR/EN), tur özetini, tabloları ve atıfları bir klasöre yazar. Yöntem metnini göndermeden önce kendiniz okuyun.
+
+**Dürüst sınırlar:** ince ayar yalnız MACE içindir; komite aynı temel modelden türediğinde üyeler birlikte yanılabilir; program kümeye doğrudan bağlanmaz. Ayrıntı: `ACTIVE_LEARNING.md` → "Sınırlar".
+
+<!-- EN -->
+## English
+
+**Start:** the "MLIP Start" shortcut (or `MLIP_Start.bat` / `.sh` / `.command`) opens the start screen. First time? "Try the example" shows the active learning loop on sample anatase structures, with no model or CASTEP needed.
+
+1. **Workbench: structure and model.** Load your structure file (CIF, xyz, POSCAR) and relax it with two or three models (Compute Setup → Cell + ion relaxation). Compare the cell parameters with experiment or DFT and pick the closest model.
+   - If you have a reference structure (for example a VASP result: `CONTCAR`, `OUTCAR`, `vasprun.xml`), **Tools → Geometry Comparison Report** compares it with the MLIP result: cell, atom displacement (RMSD) and the lengths of the same bonds. The report is saved as Markdown and CSV. The same report comes from the command line: `python -m core.reports.geometry_compare REF TEST --match-order -o report.md`.
+   - The Workbench has no atom limit; a 500-atom MOF can be calculated there. Only a phonon supercell above 500 atoms gives a warning.
+2. **Workbench: stability.** Run a short MD (NVT, 300 K) with the chosen model. If the structure holds together, the model is stable at this temperature.
+3. **If the model is not good enough: send to Active Learning.** In the Workbench results window press "Send MD frames to Active Learning".
+   - The Active Learning pool takes structures of **at most 300 atoms**, because every picked structure goes to DFT. Larger structures are refused, and a box lists each file with its reason.
+4. **Active Learning: rounds.** Committee → selection → DFT → fine-tuning. For DFT either the "Do it" button runs the CASTEP installed on your computer, or you compute in Materials Studio and import the `.castep` outputs with "Load CASTEP outputs…". One to three rounds are usually enough; the "What should I do now?" box names the next job. Guide: [`ACTIVE_LEARNING.md`](../ACTIVE_LEARNING.md).
+5. **Active Learning → Workbench.** "Use the fine-tuned model in Workbench" takes the new model to the Workbench.
+6. **Workbench: paper calculations.** EOS, elastic constants, phonons, g(r) and MSD from MD. Spot-check the numbers that go into the paper with a few DFT calculations.
+7. **Active Learning: paper package.** "Prepare paper package" writes the methods text (TR/EN), the round summary, tables and citations into a folder. Read the methods text yourself before submitting.
+
+**Honest limits:** fine-tuning is MACE only; when the committee derives from one foundation model its members can be wrong together; the program does not connect to a cluster directly. Details: `ACTIVE_LEARNING.md` → "Limits".

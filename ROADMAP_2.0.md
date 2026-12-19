@@ -17,8 +17,8 @@ Aktif öğrenme döngüsünü **tekrarlanabilir, izlenebilir ve ölçeklenebilir
 
 ## Sonra
 5. **Belirsizlik ve durdurma:** komitede farklı model aileleri; kalibrasyon grafiği; durdurma önerisi doğrulama hatası platosu, belirsizlik düşüşü ve uzun MD kararlılığını birlikte değerlendirir; EOS, g(r), MSD gibi gözlenebilirler küçük DFT referanslarıyla karşılaştırılır.
-6. **HPC dosya akışı:** CASTEP girdileri, manifest, sha256 listesi ve örnek Slurm betiği tek pakette; dönen `.castep` çıktıları toplu ve kısmi olarak içe alınır, SCF ve bütünlük denetlenir.
-7. **Tur bazlı raporlama:** enerji, kuvvet ve gerilme hataları her tur için özetlenir.
+6. **HPC dosya akışı:** CASTEP girdileri, manifest, sha256 listesi ve örnek Slurm betiği tek pakette; dönen `.castep` çıktıları toplu ve kısmi olarak içe alınır, SCF ve bütünlük denetlenir. *Durum: yarısı yapıldı (tur "girdiler hazır" aşamasında kaydedilir, `run_all.sh` yazılır, kısmi içe alma var); tek paket, Slurm şablonu ve bütünlük denetimi açık.*
+7. **Tur bazlı raporlama:** enerji, kuvvet ve gerilme hataları her tur için özetlenir. *Durum: açık.*
 
 ## En son
 8. **Aday üretimi:** model yörüngelerinden MD örneklemesi (yüksek sıcaklık, hacim ve gerilme çeşitleri dahil), hücre germe, atomik titreştirme; Monte Carlo isteğe bağlı. Çakışma ve en küçük mesafe gibi fiziksel filtreler, reddedilen adaylar gerekçeyle.
@@ -31,7 +31,8 @@ Aktif öğrenme döngüsünü **tekrarlanabilir, izlenebilir ve ölçeklenebilir
 - En az ikinci bir sistemde (örn. perovskit) deneme.
 
 ## Kapsam dışı
-Ek DFT kodları, uzak kümeye doğrudan otomasyon, CASTEP'in program tarafından çalıştırılması.
+Uzak kümeye doğrudan otomasyon (akış dosya tabanlı kalır). Ek DFT kodları (VASP, DMol³) yalnız "projede tek DFT kaynağı" kuralının arkasında ve ayrı seçenek olarak; bkz. sıralı geliştirme planı.
+*Kapsamdan çıkarıldı:* "CASTEP'in program tarafından çalıştırılması" artık yapıldı (yayınlanmamış sürüm): DFT sekmesinde "CASTEP'i çalıştır" ve "Yap" düğmesi kurulu CASTEP'i çalıştırır. / *Out of scope: direct automation of a remote cluster (the flow stays file-based). Further DFT codes (VASP, DMol³) only behind the "one DFT source per project" rule and as a separate option. Removed from this list: running CASTEP from the program is now done (unreleased): "Run CASTEP" on the DFT tab and the "Do it" button run the installed CASTEP.*
 
 ## Korunacaklar (1.5.0'dan)
 Varsayılan CASTEP profili (PBE, 571,4 eV, k-aralığı 0,04 1/Å, stres açık), UTF-8 güvenliği, ayrıntılı hücre uyuşmazlığı mesajı, içe aktarma sayaçları, aynı modelin önce/sonrası karşılaştırması, stres ağırlığı 30, replay sınırı.

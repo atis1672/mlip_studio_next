@@ -167,6 +167,23 @@ check("check_structure finds close atoms", any("too close" in p for p in check_s
 nocell = tio2.copy(); nocell.set_cell([0, 0, 0])
 check("check_structure needs a cell", any("cell" in p for p in check_structure(nocell)))
 check("rattle/strain variants", len(rattle_variants(tio2, 3)) == 3 and len(strain_variants(tio2, 2)) == 2)
+# reasons as codes, in Turkish and English (plan item 1b)
+from active_learning.pool import problem_text, rejection_lines, structure_problems
+big502 = tio2.repeat((5, 5, 2))[:502] if len(tio2.repeat((5, 5, 2))) >= 502 else tio2.repeat((6, 6, 2))[:502]
+codes = structure_problems(big502)
+check("502 atoms: code too_many_atoms with the numbers", any(c["code"] == "too_many_atoms" and c["n"] == 502 and c["limit"] == 300 for c in codes), codes)
+check("502 atoms: Turkish and English sentences",
+      problem_text(codes[0], "tr") == "502 atom: DFT maliyeti çok yüksek (sınır 300)" and
+      problem_text(codes[0], "en") == "502 atoms: DFT cost will be very high (limit 300)")
+cc = structure_problems(crash)[0]
+check("close atoms: code with the pair and the distance", cc["code"] == "too_close" and cc["d"] < 0.6 and problem_text(cc, "tr").endswith(f"{cc['d']:.2f} Å".replace(".", ",")))
+check("check_structure keeps its English sentences", check_structure(big502) == ["502 atoms: DFT cost will be very high (limit 300)"])
+rl_tr = rejection_lines([("MIL125.cif", codes), ("x.cif", [cc])], "tr")
+rl_en = rejection_lines([("MIL125.cif", codes), ("x.cif", [cc])], "en")
+check("box lines: every file once, Workbench hint in both languages",
+      rl_tr[0].startswith("• MIL125.cif: 502 atom") and rl_tr[1].startswith("• x.cif: atomlar çok yakın") and
+      "Workbench'te MLIP ile hesaplayabilirsin" in rl_tr[-1] and "in the Workbench" in rl_en[-1])
+check("box lines: no Workbench hint without an atom limit", not any("Workbench" in x for x in rejection_lines([("x.cif", [cc])], "tr")))
 from ase.io import write as ase_write
 ase_write(str(tmp / "t.xyz"), [tio2, tio2], format="extxyz")
 check("multi-frame file gives several structures", len(load_structures(tmp / "t.xyz")) == 2)
@@ -273,6 +290,8 @@ S = ALSession(pj, backend, tuner, lang="en")
 check("next action: add pool", S.next_action()["key"] == "add_pool")
 add = S.add_structures(demo.make_pool(24) + [crash])
 check("pool: 24 added, close-atom structure rejected", len(add["added"]) == 24 and len(add["rejected"]) == 1, add)
+check("pool: reasons also as codes for the box", add["rejected_details"] and add["rejected_details"][0][1][0]["code"] == "too_close"
+      and add["rejected"][0][1][0].startswith("atoms too close"))
 add2 = S.add_structures(demo.make_pool(24))
 check("pool: duplicates are skipped", add2["duplicates"] == 24 and not add2["added"])
 check("next action: choose committee", S.next_action()["key"] == "set_committee")
@@ -424,6 +443,19 @@ check("guide (TR) uses the real button names", all(_TXT["tr"][k].rstrip("…") i
 check("guide (EN) uses the real button names", all(_TXT["en"][k].rstrip("…") in g_en for k in ("go", "finish", "load", "now")))
 check("guide shows the default DFT profile", "571" in g_tr and "571" in g_en and "0,04" in g_tr and "0.04" in g_en)
 check("window texts exist in both languages", set(_TXT["tr"]) == set(_TXT["en"]))
+# documents agree with the code (plan item 2): the program runs CASTEP, the 300-atom limit refuses, a start-to-paper page exists
+_root = Path(__file__).resolve().parents[1]
+_docs = {n: (_root / n).read_text(encoding="utf-8") for n in ("README.md", "ACTIVE_LEARNING.md", "ROADMAP_2.0.md")}
+check("docs no longer say the program does not run CASTEP",
+      not any(x in t for t in _docs.values() for x in ("CASTEP'i çalıştırmaz", "does not run CASTEP", "CASTEP'in program tarafından çalıştırılması.")))
+check("guide explains the 300-atom refusal and the Workbench (TR/EN)",
+      "Workbench'te atom sınırı yok" in g_tr and "Workbench has no atom limit" in g_en)
+_wf = (_root / "docs" / "WORKFLOW.md").read_text(encoding="utf-8")
+_wf_tr, _wf_en = _wf.split("<!-- EN -->", 1)
+check("WORKFLOW.md: both languages with the real button names",
+      _TXT["tr"]["paper"] in _wf_tr and _TXT["en"]["paper"] in _wf_en and _TXT["tr"]["use_wb"] in _wf_tr and _TXT["en"]["use_wb"] in _wf_en
+      and _TXT["tr"]["load"] in _wf_tr and _TXT["en"]["load"] in _wf_en)
+check("README links the start-to-paper page", "docs/WORKFLOW.md" in _docs["README.md"])
 
 # child processes must print UTF-8 even when the console code page cannot (Windows cp1254: mace_run_train --help crashed)
 from active_learning.backends import utf8_env, run_process

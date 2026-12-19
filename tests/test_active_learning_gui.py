@@ -30,8 +30,34 @@ app.run_committee(); wait(app)
 check("committee done", app.session.next_action()["key"] == "select")
 app.nsel.set(5); app.do_select(); wait(app)
 check("selection table filled", len(app.tree.get_children()) > 0)
+# box with the reasons for structures that were not added (plan item 1b)
+from active_learning.pool import structure_problems
+from ase.build import bulk
+big = bulk("Si", "diamond", a=5.43, cubic=True).repeat((4, 4, 4))[:502]
+crash = bulk("Si", "diamond", a=5.43, cubic=True); crash.positions[1] = crash.positions[0] + 0.2
+res = {"added": [], "duplicates": 0, "rejected": [1, 2],
+       "rejected_details": [("MIL125.cif", structure_problems(big)), ("crash.cif", structure_problems(crash))]}
+app.lang_var.set("TR"); root.update()
+box = app.show_rejections(res); root.update()
+check("rejection box (tr): both files, reasons and the Workbench hint",
+      box is not None and "MIL125.cif: 502 atom: DFT maliyeti çok yüksek (sınır 300)" in box.rej_text
+      and "crash.cif: atomlar çok yakın" in box.rej_text and "Workbench'te MLIP ile hesaplayabilirsin" in box.rej_text)
+def _buttons(w):
+    out = []
+    for c in w.winfo_children():
+        if c.winfo_class() == "TButton":
+            out.append(c.cget("text"))
+        out += _buttons(c)
+    return out
+check("rejection box: 'Open the Workbench' button for the atom limit", "Workbench'i aç" in _buttons(box))
+box.destroy()
+check("no box when nothing was rejected", app.show_rejections({"added": [1], "rejected": [], "rejected_details": [], "duplicates": 0}) is None)
 app.lang_var.set("EN"); root.update()
 check("language switch", app.lang == "en" and app.now_lbl.cget("text") != "")
+box = app.show_rejections(res); root.update()
+check("rejection box (en): English reasons and hint", "502 atoms: DFT cost will be very high (limit 300)" in box.rej_text
+      and "in the Workbench" in box.rej_text and "Open the Workbench" in _buttons(box))
+box.destroy()
 root.destroy()
 # the same check the packaged program runs with --guitest: a whole round through the buttons, then a narrow window
 from active_learning.guicheck import run_gui_check

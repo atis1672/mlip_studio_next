@@ -330,6 +330,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Simulation & Workspace Settings...", command=self.open_simulation_settings_window)
         m_tools.add_command(label="MD / EOS / RDF / MSD Plots...", command=lambda: self.open_plots_window("EOS"))
         m_tools.add_command(label="Workflow Results...", command=self.open_last_workflow_results)
+        m_tools.add_command(label="Geometry Comparison Report...", command=self.open_geometry_compare)
         m_tools.add_separator()
         m_tools.add_command(label="Compute Setup...", command=lambda: self.compute_panel.open_setup_window())
         m_tools.add_command(label="Model Catalogue...", command=lambda: self.compute_panel.open_catalog())
@@ -1593,6 +1594,22 @@ class MaterialsWorkbenchApp:
         else:
             self.guide_panel.grid_remove()
 
+    def open_geometry_compare(self) -> None:
+        """Reference structure (for example the client's VASP result) vs the MLIP result: cell, RMSD, bonds."""
+        from ui.workbench.geometry_compare_dialog import GeometryCompareDialog
+
+        test = ""
+        try:
+            test = str(self.structures.get(self.active_structure_id, {}).get("path", "") or "")
+        except Exception:
+            pass
+        out_dir = None
+        try:
+            out_dir = Path(self.project.project_dir) / "Reports"
+        except Exception:
+            pass
+        GeometryCompareDialog(self.root, test_path=test, out_dir=out_dir)
+
     def open_paper_path(self) -> None:
         from ui.start_window import show_paper_path
 
@@ -2238,7 +2255,12 @@ class MaterialsWorkbenchApp:
         except Exception as exc:
             messagebox.showerror(title, f"{exc}", parent=self.root)
             return False
-        if messagebox.askyesno(title, i18n.t("ui_al_done", a=len(res["added"]), d=res["duplicates"], r=len(res["rejected"]), p=res["folder"]), parent=self.root):
+        msg = i18n.t("ui_al_done", a=len(res["added"]), d=res["duplicates"], r=len(res["rejected"]), p=res["folder"])
+        if res.get("rejected_details"):
+            from active_learning.pool import rejection_lines
+            lang = "tr" if i18n.get_language() == "tr" else "en"
+            msg = "\n".join(rejection_lines(res["rejected_details"], lang)) + "\n\n" + msg
+        if messagebox.askyesno(title, msg, parent=self.root):
             try:
                 from core.platform_utils import open_active_learning
                 open_active_learning(project=res["folder"])
