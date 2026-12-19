@@ -4,7 +4,8 @@
     python packaging/bump_version.py 2.2.0 --date 2027-01-05
     python packaging/bump_version.py 2.2.0 --check    (only report what would change)
 
-It changes core/version.py (__version__, RELEASE_DATE), CITATION.cff (version, date-released), CHANGELOG.md (the
+It changes core/version.py (__version__, RELEASE_DATE), CITATION.cff (version, date-released), the citation in
+README.md, CHANGELOG.md (the
 "Unreleased" entries become the "## 2.2.0 (date)" section, an empty "Unreleased" heading stays on top) and the
 installer script's default version. RELEASE_NOTES.md is written by hand: the script stops if it does not name the new
 version. It then prints the git commands: pushing the tag v2.2.0 makes GitHub Actions build and test the installer and
@@ -52,6 +53,12 @@ def bump(root: Path, version: str, date: str, check: bool = False) -> list[str]:
     n = s.replace(UNRELEASED, f"{UNRELEASED}\n\n## {version} ({date})", 1)
     changes.append((p, s, n))
 
+    p = root / "README.md"
+    s = p.read_text(encoding="utf-8-sig")
+    n = re.sub(r"\(version [0-9][^)]*\)", f"(version {version})", s, count=1)
+    n = re.sub(r"version = \{[^}]+\}", f"version = {{{version}}}", n, count=1)
+    changes.append((p, s, n))
+
     p = root / "packaging" / "windows" / "MLIPStudioNext.iss"
     raw = p.read_bytes()
     s = raw.decode("utf-8-sig")
@@ -66,10 +73,9 @@ def bump(root: Path, version: str, date: str, check: bool = False) -> list[str]:
     if check or problems:
         return report
     for path, old_text, new_text in changes:
-        if path.suffix == ".iss":
-            path.write_bytes((b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b"") + new_text.encode("utf-8"))
-        else:
-            path.write_text(new_text, encoding="utf-8")
+        # keep a byte-order mark where the file had one (CITATION.cff and the Inno Setup script carry one)
+        bom = b"\xef\xbb\xbf" if path.read_bytes().startswith(b"\xef\xbb\xbf") else b""
+        path.write_bytes(bom + new_text.encode("utf-8"))
     return report
 
 

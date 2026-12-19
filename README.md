@@ -120,13 +120,13 @@ See `THIRD_PARTY_LICENSES.md` for sources and the software licences of the depen
 
 *English:* If you used the program in your work, cite the version you used. In the program, *Help > About > Copy citation* gives the same text. Please also cite the papers of the MLIP models (MACE, ORB, SevenNet, CHGNet, MatterSim) and of the DFT code you used; `references.txt` in the Active Learning paper package lists them.
 
-> Önen, S., Genç, E. (2026). MLIP Active Learning Studio — Materials AI Workbench (version 2.1.0) [Computer software]. https://github.com/atis1672/mlip_studio_next
+> Önen, S., Genç, E. (2026). MLIP Active Learning Studio — Materials AI Workbench (version 2.2.0) [Computer software]. https://github.com/atis1672/mlip_studio_next
 
 ```bibtex
 @software{onen_genc_mlip_studio_2026,
   author  = {{\"O}nen, Serdar and Gen{\c{c}}, Emre},
   title   = {{MLIP Active Learning Studio --- Materials AI Workbench}},
-  version = {2.1.0},
+  version = {2.2.0},
   year    = {2026},
   url     = {https://github.com/atis1672/mlip_studio_next},
   license = {MIT}

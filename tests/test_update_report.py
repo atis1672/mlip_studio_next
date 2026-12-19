@@ -210,7 +210,7 @@ check("issue address: a long report is shortened to fit, start and end kept, and
 sys.path.insert(0, str(ROOT / "packaging"))
 import bump_version as bv
 rr = tmp / "rel"
-for rel_path in ("core/version.py", "CITATION.cff", "CHANGELOG.md", "packaging/windows/MLIPStudioNext.iss", "RELEASE_NOTES.md"):
+for rel_path in ("core/version.py", "CITATION.cff", "CHANGELOG.md", "packaging/windows/MLIPStudioNext.iss", "RELEASE_NOTES.md", "README.md"):
     (rr / rel_path).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / rel_path, rr / rel_path)
 rep = bv.bump(rr, "9.8.0", "2030-02-03")
@@ -226,6 +226,11 @@ check("release helper: version and date in version.py, CITATION.cff, CHANGELOG (
       '__version__ = "9.8.0"' in vtxt and 'RELEASE_DATE = "2030-02-03"' in vtxt and 'version: "9.8.0"' in cff
       and 'date-released: "2030-02-03"' in cff and chg.index("Unreleased") < chg.index("## 9.8.0 (2030-02-03)") < chg.index("## 2.1.0")
       and '#define MyAppVersion "9.8.0"' in iss2)
+rdm = (rr / "README.md").read_text(encoding="utf-8")
+check("release helper: the citation in README.md carries the new version", "(version 9.8.0)" in rdm and "version = {9.8.0}" in rdm)
+check("release helper: byte-order marks kept, no Windows line endings added",
+      all((rr / f).read_bytes().startswith(b"\xef\xbb\xbf") == (ROOT / f).read_bytes().startswith(b"\xef\xbb\xbf")
+          and b"\r\n" not in (rr / f).read_bytes() for f in ("CITATION.cff", "packaging/windows/MLIPStudioNext.iss", "core/version.py")))
 try:
     bv.bump(rr, "9.7.0", "2030-02-04")
     check("release helper: an older version is refused", False)
