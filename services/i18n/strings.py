@@ -405,6 +405,9 @@ STRINGS: dict[str, dict[str, str]] = {
 from services.i18n.strings_screens import SCREEN_STRINGS  # noqa: E402  (v1.4 windows)
 
 STRINGS.update(SCREEN_STRINGS)
+from services.i18n.strings_guide import GUIDE_STRINGS, GUIDE_UI_PAIRS  # noqa: E402  (start screen, Workbench guide)
+
+STRINGS.update(GUIDE_STRINGS)
 
 UI_PAIRS: list[tuple[str, str]] = [
     # window titles
@@ -483,3 +486,4 @@ UI_PAIRS: list[tuple[str, str]] = [
     ("Check for Updates...", "Güncellemeleri denetle..."),
     ("Save PS", "PS kaydet"),
 ]
+UI_PAIRS += GUIDE_UI_PAIRS

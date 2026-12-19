@@ -170,7 +170,7 @@ done
 
 # --------------------------------------------------------------------------- launchers / menu entry
 section "Launchers"
-chmod +x "$PROJECT/MLIP_Studio_Next.sh" "$PROJECT/MLIP_Studio_Next.command" "$HERE/uninstall.sh" 2>/dev/null
+chmod +x "$PROJECT/MLIP_Start.sh" "$PROJECT/MLIP_Start.command" "$PROJECT/MLIP_Studio_Next.sh" "$PROJECT/MLIP_Studio_Next.command" "$PROJECT/MLIP_Active_Learning.sh" "$HERE/uninstall.sh" 2>/dev/null
 if [ "$OS" = Linux ] && [ -x "$ENV_ROOT/gui/bin/python" ]; then
   apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"; mkdir -p "$apps"
   cat > "$apps/mlip-studio-next.desktop" <<DESK
@@ -184,8 +184,19 @@ Terminal=false
 Categories=Science;Education;Physics;
 DESK
   good "Application-menu entry: $apps/mlip-studio-next.desktop"
+  cat > "$apps/mlip-start.desktop" <<DESK
+[Desktop Entry]
+Type=Application
+Name=MLIP Start
+Comment=Start screen: MLIP Workbench and MLIP Active Learning Studio
+Exec="$PROJECT/MLIP_Start.sh"
+Path=$PROJECT
+Terminal=false
+Categories=Science;Education;Physics;
+DESK
+  good "Application-menu entry: $apps/mlip-start.desktop"
 fi
-good "Start the program with:  $PROJECT/MLIP_Studio_Next.$([ "$OS" = Darwin ] && echo command || echo sh)"
+good "Start the program with:  $PROJECT/MLIP_Start.$([ "$OS" = Darwin ] && echo command || echo sh)"
 
 section "SUMMARY"
 printf '%-10s %-12s %s\n' ENV INSTALL CHECK | tee -a "$LOG"

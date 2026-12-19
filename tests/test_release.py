@@ -140,7 +140,7 @@ check("units note present", "160.2177" in dc.PHYSICS["en"] and "160,2177" in dc.
 check("tab labels complete", set(hw.TAB_LABELS) == set(hw.TABS))
 
 # ── installer / packaging files ────────────────────────────────────────────
-for rel_path in ("installer/install.sh", "installer/uninstall.sh", "MLIP_Studio_Next.sh", "MLIP_Studio_Next.command"):
+for rel_path in ("installer/install.sh", "installer/uninstall.sh", "MLIP_Studio_Next.sh", "MLIP_Studio_Next.command", "MLIP_Start.sh", "MLIP_Start.command"):
     p = PROJ / rel_path
     check(f"{rel_path} exists, LF line endings", p.exists() and b"\r" not in p.read_bytes())
     if HAVE_BASH and p.exists():

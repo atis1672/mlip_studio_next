@@ -14,6 +14,7 @@ $AppName   = 'MLIP Active Learning Studio'
 $WbName    = 'MLIP Workbench'
 $LocalRoot = Join-Path $env:LOCALAPPDATA 'MLIPStudioNext'
 $desktopLink = Join-Path ([Environment]::GetFolderPath('Desktop')) "$WbName.lnk"
+$startLink   = Join-Path ([Environment]::GetFolderPath('Desktop')) 'MLIP Start.lnk'
 $startDir    = Join-Path ([Environment]::GetFolderPath('Programs')) $AppName
 
 Write-Host ''
@@ -22,6 +23,7 @@ Write-Host 'Şunlar silinecek:'
 Write-Host ('  ' + $LocalRoot + '  (Python ortamları ve indirilen kurulum dosyaları)')
 if (-not $EnginesOnly) {
     Write-Host ('  ' + $desktopLink)
+    Write-Host ('  ' + $startLink)
     Write-Host ('  ' + $startDir)
 }
 Write-Host 'Program klasörü, Python ve Microsoft bileşenleri silinmez.'
@@ -32,7 +34,7 @@ if ($ans -notmatch '^\s*[EeYy]') {
     exit 0
 }
 
-$targets = if ($EnginesOnly) { @($LocalRoot) } else { @($desktopLink, $startDir, $LocalRoot) }
+$targets = if ($EnginesOnly) { @($LocalRoot) } else { @($desktopLink, $startLink, $startDir, $LocalRoot) }
 foreach ($p in $targets) {
     if (Test-Path $p) {
         try {

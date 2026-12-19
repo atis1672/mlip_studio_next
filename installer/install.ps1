@@ -34,6 +34,7 @@ try {
 
 $AppName      = 'MLIP Active Learning Studio'
 $WbName       = 'MLIP Workbench'
+$StartName    = 'MLIP Start'
 $InstallerDir = $PSScriptRoot
 $ProjectDir   = Split-Path -Parent $InstallerDir
 $ReqDir       = Join-Path $InstallerDir 'requirements'
@@ -364,12 +365,18 @@ if ($NoShortcuts) {
     $startDir = Join-Path ([Environment]::GetFolderPath('Programs')) $AppName
     New-Item -ItemType Directory -Force -Path $startDir | Out-Null
     $wb = '"' + (Join-Path $ProjectDir 'launch_workbench.py') + '"'
-    $st = '"' + (Join-Path $ProjectDir 'launch_studio_next.py') + '"'
-    if (New-AppShortcut (Join-Path $desktop "$WbName.lnk") $guiPyw $wb $ProjectDir "$WbName - Materials AI Workbench") {
-        Write-Log ('Masaüstü kısayolu: ' + (Join-Path $desktop "$WbName.lnk")) 'Green'
+    $al = '"' + (Join-Path $ProjectDir 'launch_active_learning.py') + '"'
+    # Masaüstünde tek kapı: başlangıç ekranı doğru pencereyi açar. İki pencere Başlat menüsünde ayrıca durur.
+    $startArgs = $wb + ' --start'
+    if (New-AppShortcut (Join-Path $desktop "$StartName.lnk") $guiPyw $startArgs $ProjectDir "$AppName - başlangıç ekranı") {
+        Write-Log ('Masaüstü kısayolu: ' + (Join-Path $desktop "$StartName.lnk")) 'Green'
     }
+    $null = New-AppShortcut (Join-Path $startDir "$StartName.lnk") $guiPyw $startArgs $ProjectDir "$AppName - başlangıç ekranı"
     $null = New-AppShortcut (Join-Path $startDir "$WbName.lnk") $guiPyw $wb $ProjectDir "$WbName - Materials AI Workbench"
-    $null = New-AppShortcut (Join-Path $startDir "MLIP Vertical Studio.lnk") $guiPyw $st $ProjectDir "MLIP Vertical Studio"
+    $null = New-AppShortcut (Join-Path $startDir "$AppName.lnk") $guiPyw $al $ProjectDir "$AppName"
+    # Eski kurulumların "MLIP Vertical Studio" kısayolu (kullanılmayan eski pencere) Başlat menüsünden kalkar.
+    $oldVs = Join-Path $startDir 'MLIP Vertical Studio.lnk'
+    if (Test-Path $oldVs) { Remove-Item -Path $oldVs -Force -ErrorAction SilentlyContinue }
     Write-Log ('Başlat menüsü: ' + $startDir) 'Green'
 } else {
     Write-Log 'Arayüz ortamı kurulmadığı için kısayol oluşturulmadı.' 'Yellow'

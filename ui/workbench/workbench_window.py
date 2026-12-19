@@ -36,6 +36,7 @@ from ui.inspector.right_panel import UnifiedRightPanel
 from ui.viewer.comparison_canvas import ComparisonChartWorkspace
 from ui.viewer.structure_3d_canvas import Structure3DViewer
 from ui.workbench.compute_panel import ComputeSetupPanel
+from ui.workbench.guide_panel import GuidePanel, guide_visible, save_guide_visible
 from ui.workbench.results_window import WorkflowResultsWindow, load_results
 
 try:
@@ -191,6 +192,7 @@ class MaterialsWorkbenchApp:
             except Exception:
                 pass
 
+        self.root.after(200, self._refresh_guide)
         self.root.after(120, self._poll_job_runner)
         self.root.after(500, self._tick_job_timer)
         self.root.after(4000, self._startup_update_check)
@@ -342,6 +344,9 @@ class MaterialsWorkbenchApp:
         m_lang.add_radiobutton(label="English", variable=self.lang_var, value="en")
 
         m_help = tk.Menu(menubar, tearoff=0)
+        m_help.add_command(label="Show Guide", command=lambda: self.set_guide_visible(True))
+        m_help.add_command(label="Path to a Paper...", command=self.open_paper_path)
+        m_help.add_separator()
         m_help.add_command(label="Workbench Help...", command=self.open_help_window)
         m_help.add_command(label="Physics & Mathematics Background...", command=lambda: self.open_help_window("physics"))
         m_help.add_command(label="Installation Guide...", command=lambda: self.open_help_window("install"))
@@ -359,7 +364,7 @@ class MaterialsWorkbenchApp:
 
     def _build_ui(self) -> None:
         self.root.columnconfigure(0, weight=1)
-        self.root.rowconfigure(1, weight=1)
+        self.root.rowconfigure(2, weight=1)
 
         # 1. Clean Top Action Bar (only high-frequency core controls)
         top_bar = ttk.Frame(self.root, padding=(8, 6))
@@ -396,7 +401,7 @@ class MaterialsWorkbenchApp:
 
         # 2. Main 3-Pane Split
         self.main_paned = tk.PanedWindow(self.root, orient="horizontal", sashrelief="flat", sashwidth=6, bg=self._T["line"])
-        self.main_paned.grid(row=1, column=0, sticky="nsew", padx=6, pady=2)
+        self.main_paned.grid(row=2, column=0, sticky="nsew", padx=6, pady=2)
 
         # Left Pane: Full-height Project Explorer (Home Summary removed to eliminate duplication)
         left_pane = ttk.Frame(self.main_paned, width=250)
@@ -517,7 +522,7 @@ class MaterialsWorkbenchApp:
 
         # 3. Bottom Job Monitor Bar (no prototype Step Progress button)
         job_mon = ttk.Labelframe(self.root, text="Job Monitor", padding=(8, 4))
-        job_mon.grid(row=2, column=0, sticky="ew", padx=6, pady=(2, 2))
+        job_mon.grid(row=3, column=0, sticky="ew", padx=6, pady=(2, 2))
         self._jm_dots: dict[str, ttk.Label] = {}
         self._jm_texts: dict[str, ttk.Label] = {}
         for _key in ("run", "queued", "done", "failed"):
@@ -533,7 +538,13 @@ class MaterialsWorkbenchApp:
 
         # 4. Status Bar
         status_lbl = ttk.Label(self.root, textvariable=self.status_var, relief="sunken", anchor="w", padding=(8, 4))
-        status_lbl.grid(row=3, column=0, sticky="ew", padx=6, pady=(0, 6))
+        status_lbl.grid(row=4, column=0, sticky="ew", padx=6, pady=(0, 6))
+
+        # 5. Guide for new users (row 1, between the top bar and the panes): step strip + "What should I do now? / Do it".
+        self.guide_panel = GuidePanel(self.root, self, self._T, padding=(8, 0, 8, 4))
+        self.guide_panel.grid(row=1, column=0, sticky="ew", padx=6)
+        if not guide_visible(self.state_dir):
+            self.guide_panel.grid_remove()
 
     def _build_overview_tab(self, ov_frame: ttk.Frame) -> None:
         ov_frame.columnconfigure(0, weight=1)
@@ -656,6 +667,7 @@ class MaterialsWorkbenchApp:
         except Exception:
             pass
         self.status_var.set(f"{i18n.t('lang_changed')} | {self.project.name}")
+        self._refresh_guide()
 
     def _on_viewer_flags_changed(self, flags: dict[str, bool]) -> None:
         self.viewer_flags = dict(flags)
@@ -1042,6 +1054,7 @@ class MaterialsWorkbenchApp:
         self.center_tabs.select(self.compute_panel)
         self._refresh_explorer()
         self._refresh_job_monitor()
+        self._refresh_guide()
 
         try:
             self.job_runner.start(spec)
@@ -1070,6 +1083,7 @@ class MaterialsWorkbenchApp:
         self._refresh_explorer()
         self._refresh_overview_tab()
         self._refresh_job_monitor()
+        self._refresh_guide()
 
     def _tick_job_timer(self) -> None:
         if self._active_job_id and self._job_start_ts is not None:
@@ -1274,6 +1288,7 @@ class MaterialsWorkbenchApp:
         self._refresh_inspector_panel()
         self.status_var.set(i18n.t("r_finished", ok=c.get("ok", 0), failed=c.get("failed", 0), skipped=c.get("skipped", 0)))
         self._last_workflow_result = data
+        self._refresh_guide()
         self.open_workflow_results(data)
 
     def open_workflow_results(self, data: dict[str, Any] | None = None) -> None:
@@ -1552,7 +1567,36 @@ class MaterialsWorkbenchApp:
         self._refresh_overview_tab()
         self._refresh_inspector_panel()
         self.status_var.set(f"Loaded structure: {p.name} ({info.get('formula', '')}, N={info.get('atoms', '?')})")
+        self._refresh_guide()
         return info
+
+    def load_sample_structure(self) -> dict[str, object]:
+        """Writes the 12-atom anatase sample into the project's Structures folder (kept if already there) and loads it."""
+        from core.sample_structure import write_sample
+
+        return self.load_structure(str(write_sample(Path(self.project.project_dir) / "Structures")))
+
+    # ------------------------------------------------------------------ guide for new users
+    def _refresh_guide(self) -> None:
+        """Never lets the guide break the window."""
+        try:
+            if getattr(self, "guide_panel", None) is not None and self.guide_panel.winfo_exists():
+                self.guide_panel.refresh()
+        except Exception:
+            pass
+
+    def set_guide_visible(self, visible: bool) -> None:
+        save_guide_visible(self.state_dir, visible)
+        if visible:
+            self.guide_panel.grid()
+            self._refresh_guide()
+        else:
+            self.guide_panel.grid_remove()
+
+    def open_paper_path(self) -> None:
+        from ui.start_window import show_paper_path
+
+        show_paper_path(self.root)
 
     def _add_knowledge_from_panel(self, ktype: str, text: str) -> None:
         entry = f"[{ktype}] {text}"
@@ -2121,20 +2165,23 @@ class MaterialsWorkbenchApp:
             return
         self._send_to_al(dict(self.loaded_atoms), str(getattr(self.project, "name", "") or "Workbench"))
 
-    def send_trajectory_to_active_learning(self, path: str) -> None:
-        """Takes evenly spaced frames from an MD trajectory and puts them into an Active Learning pool."""
+    def send_trajectory_to_active_learning(self, path: str) -> bool:
+        """Takes evenly spaced frames from an MD trajectory and puts them into an Active Learning pool.
+        Returns True when the frames were added to a project."""
         title = i18n.t("ui_al_title")
         try:
             from tkinter import simpledialog
             from active_learning.bridge import trajectory_frames
             n = simpledialog.askinteger(title, i18n.t("r_send_md_n"), initialvalue=20, minvalue=1, maxvalue=200, parent=self.root)
             if not n:
-                return
+                return False
             frames = trajectory_frames(path, max_frames=n)
         except Exception as exc:
             messagebox.showerror(title, f"{exc}", parent=self.root)
-            return
-        self._send_to_al(frames, str(getattr(self.project, "name", "") or "Workbench") + " MD")
+            return False
+        ok = self._send_to_al(frames, str(getattr(self.project, "name", "") or "Workbench") + " MD")
+        self._refresh_guide()
+        return ok
 
     def _ask_al_target(self, n: int, title: str) -> str | None:
         """Small window with two clear buttons. Returns "new", "existing" or None."""
@@ -2163,20 +2210,21 @@ class MaterialsWorkbenchApp:
         self.root.wait_window(win)
         return result[0]
 
-    def _send_to_al(self, structures: dict, name: str) -> None:
+    def _send_to_al(self, structures: dict, name: str) -> bool:
+        """Returns True when the structures were added to an Active Learning project."""
         title = i18n.t("ui_al_title")
         try:
             from active_learning.bridge import existing_project_for, send_structures
             from active_learning.project import default_projects_root, list_projects as al_list, resolve_project_folder
             choice = self._ask_al_target(len(structures), title)
             if choice is None:
-                return
+                return False
             if choice == "new":
                 same = existing_project_for(name)
                 if same is not None:
                     # a project with this name exists: never an error, ask whether to add to it
                     if not messagebox.askyesno(title, i18n.t("ui_al_exists", name=name, p=str(same)), parent=self.root):
-                        return
+                        return False
                     res = send_structures(structures, project=same)
                 else:
                     res = send_structures(structures, new_name=name)
@@ -2185,17 +2233,18 @@ class MaterialsWorkbenchApp:
                 path = ask_open_project(self.root, self._dialog_texts("open"), root, al_list(root),
                                         lambda f: resolve_project_folder(f))
                 if not path:
-                    return
+                    return False
                 res = send_structures(structures, project=path)
         except Exception as exc:
             messagebox.showerror(title, f"{exc}", parent=self.root)
-            return
+            return False
         if messagebox.askyesno(title, i18n.t("ui_al_done", a=len(res["added"]), d=res["duplicates"], r=len(res["rejected"]), p=res["folder"]), parent=self.root):
             try:
                 from core.platform_utils import open_active_learning
                 open_active_learning(project=res["folder"])
             except Exception as exc:
                 messagebox.showerror(title, f"{exc}", parent=self.root)
+        return True
 
     def open_help_window(self, tab: str | None = None, check_updates: bool = False) -> None:
         """Help window: guide, physics & maths, installation, FAQ, licences, about / updates."""

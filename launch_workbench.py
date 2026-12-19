@@ -38,22 +38,44 @@ def _use_model(app, path: str) -> None:
     panel.select_model("Custom:file")
 
 
+def _load_sample(app) -> None:
+    """Writes the sample anatase structure into the project's Structures folder and loads it."""
+    try:
+        app.load_sample_structure()
+    except Exception:
+        pass
+
+
 def main() -> None:
+    from core.start_menu import parse_start_args
+
+    args = parse_start_args(sys.argv[1:])
     model = _model_arg()
+    project_dir = args["project"]
+    if args["start"]:
+        # One door to both windows: the start screen starts Active Learning itself, or says to open the Workbench.
+        from ui.start_window import run_start_screen
+
+        choice = run_start_screen()
+        if not choice or choice.get("action") != "workbench":
+            return
+        project_dir = choice.get("project") or project_dir
+    first = True
     # Switching project closes the window and opens it again with the chosen project.
-    project_dir = None
     while True:
         root = tk.Tk()
         app = MaterialsWorkbenchApp(root, project_dir=project_dir)
         sample_env = os.environ.get("MLIP_SAMPLE_CIF", "")
-        if sample_env and project_dir is None:
+        if sample_env and first:
             sample = Path(sample_env).expanduser()
             if sample.exists():
                 try:
                     app.load_structure(str(sample))
                 except Exception:
                     pass
-        if model and project_dir is None:
+        elif args["sample"] and first:
+            root.after(200, lambda: _load_sample(app))
+        if model and first:
             try:
                 root.after(300, lambda: _use_model(app, model))
             except Exception:
@@ -65,6 +87,7 @@ def main() -> None:
         except Exception:
             pass
         root.mainloop()
+        first = False
         project_dir = getattr(root, "_next_project", None)
         if not project_dir:
             break

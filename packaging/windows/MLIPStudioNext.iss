@@ -57,10 +57,13 @@ turkish.AlDesktopIcon=Masaüstüne Active Learning Studio kısayolu ekle
 english.AlDesktopIcon=Create a desktop shortcut for Active Learning Studio
 turkish.DesktopIcon=Masaüstüne kısayol ekle
 english.DesktopIcon=Create a desktop shortcut
+turkish.StartDesktopIcon=Masaüstüne başlangıç ekranı kısayolu ekle (MLIP Start)
+english.StartDesktopIcon=Create a desktop shortcut for the start screen (MLIP Start)
 turkish.RunEngines=Model motorlarını şimdi kur (yaklaşık 6-8 GB indirir, 15-45 dk)
 english.RunEngines=Install the model engines now (downloads about 6-8 GB, 15-45 min)
 
 [Tasks]
+Name: "startdesktopicon"; Description: "{cm:StartDesktopIcon}"
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked
 Name: "aldesktopicon"; Description: "{cm:AlDesktopIcon}"; Flags: unchecked
 
@@ -80,6 +83,7 @@ Source: "..\..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\INSTALL.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
+Name: "{group}\MLIP Start"; Filename: "{app}\{#MyAppExe}"; Parameters: "--start"
 Name: "{group}\{#MyWbName}"; Filename: "{app}\{#MyAppExe}"
 Name: "{group}\{cm:Console}"; Filename: "{app}\MLIP Workbench (console).exe"
 Name: "{group}\MLIP Active Learning Studio"; Filename: "{app}\{#MyAlExe}"
@@ -87,6 +91,7 @@ Name: "{group}\{cm:AlConsole}"; Filename: "{app}\MLIP Active Learning Studio (co
 Name: "{group}\{cm:Engines}"; Filename: "{#PS}"; Parameters: "{#PSArgs} ""{app}\installer\install.ps1"" -SkipGui -NoShortcuts"; WorkingDir: "{app}"
 Name: "{group}\{cm:RemoveEngines}"; Filename: "{#PS}"; Parameters: "{#PSArgs} ""{app}\installer\uninstall.ps1"" -EnginesOnly"; WorkingDir: "{app}"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\MLIP Start"; Filename: "{app}\{#MyAppExe}"; Parameters: "--start"; Tasks: startdesktopicon
 Name: "{autodesktop}\{#MyWbName}"; Filename: "{app}\{#MyAppExe}"; Tasks: desktopicon
 Name: "{autodesktop}\MLIP Active Learning Studio"; Filename: "{app}\{#MyAlExe}"; Tasks: aldesktopicon
 

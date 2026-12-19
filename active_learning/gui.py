@@ -1027,11 +1027,13 @@ class App:
          "finish_round": self.finish_round, "done": self.write_report}.get(k, lambda: None)()
 
 
-def main(project=None) -> None:
+def main(project=None, demo: bool = False) -> None:
     root = tk.Tk()
     app = App(root)
     if project:
         app._open_path(project)
+    elif demo:  # started from the start screen's "Try the example"
+        root.after(200, app.demo_project)
     root.mainloop()
 
 
