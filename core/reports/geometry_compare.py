@@ -188,12 +188,22 @@ def main(argv=None) -> int:
     try:
         res = compare_structures(read(a.reference), read(a.test), a.cutoff_scale, a.match_order)
     except GeometryCompareError as e:
-        print(("HATA: " if a.lang == "tr" else "ERROR: ") + error_text(e, a.lang)); return 2
+        _print_safe(("HATA: " if a.lang == "tr" else "ERROR: ") + error_text(e, a.lang)); return 2
     text = format_report(res, Path(a.reference).name, Path(a.test).name, a.lang)
     if a.out:
         Path(a.out).write_text(text, encoding="utf-8")
-    print(text)
+    _print_safe(text)
     return 0
+
+
+def _print_safe(text: str) -> None:
+    """Print to a console that may not take every character (Windows cp1254/cp1252 when the output is piped):
+    characters such as Δ or Å are replaced there instead of stopping the program. The -o file is always UTF-8."""
+    try:
+        print(text)
+    except UnicodeEncodeError:
+        enc = getattr(sys.stdout, "encoding", None) or "ascii"
+        sys.stdout.write(text.encode(enc, errors="replace").decode(enc) + "\n")
 
 
 if __name__ == "__main__":
