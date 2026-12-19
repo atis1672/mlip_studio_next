@@ -63,6 +63,23 @@ def _d3_calculator(device, dtype, damping):
     )
 
 
+def sevenn_model_arg(variant, opts=None):
+    """SevenNet model name (or checkpoint path) and fidelity ("modal").
+
+    Multi-fidelity models need a modal: "7net-mf-ompa:mpa" selects MPtrj + sAlex, "7net-mf-ompa:omat24" OMat24; without
+    it SevenNet raises "modal argument missing". A checkpoint path is never split at ':', because a Windows path has
+    one after the drive letter ("C:\\...\\sevenn_s1.pth" would become model "C" with a modal of the rest)."""
+    opts = opts or {}
+    model_arg = str(variant) if variant and variant != "default" else "7net-0"
+    modal = str(opts.get("modal", "") or "").strip() or None
+    is_path = os.path.isfile(model_arg) or model_arg.lower().endswith((".pth", ".pt")) or "/" in model_arg or "\\" in model_arg
+    if ":" in model_arg and not is_path:
+        model_arg, modal = model_arg.split(":", 1)
+    elif model_arg == "7net-mf-ompa" and not modal:
+        modal = "mpa"
+    return model_arg, modal
+
+
 def build_calculator(spec):
     family = spec.get("model_family", "MACE_MP")
     variant = spec.get("model_variant", "medium-0b2")
@@ -132,15 +149,7 @@ def build_calculator(spec):
             from sevenn.calculator import SevenNetCalculator
         except ImportError:  # sevenn < 0.10
             from sevenn.sevennet_calculator import SevenNetCalculator
-        model_arg = variant if variant and variant != "default" else "7net-0"
-        # Multi-fidelity models need a fidelity ("modal"): "7net-mf-ompa:mpa" selects
-        # MPtrj + sAlex, "7net-mf-ompa:omat24" selects OMat24. Without it SevenNet
-        # raises "modal argument missing".
-        modal = str(opts.get("modal", "") or "").strip() or None
-        if ":" in model_arg:
-            model_arg, modal = model_arg.split(":", 1)
-        elif model_arg == "7net-mf-ompa" and not modal:
-            modal = "mpa"
+        model_arg, modal = sevenn_model_arg(variant, opts)
         if modal == "auto":
             modal = None
             try:

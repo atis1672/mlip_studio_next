@@ -64,6 +64,14 @@ check("training file: shifted energy, same forces and stress (ASE single-point r
       abs(back[0].get_potential_energy() - (fr[0].info["REF_energy"] - 32 * shift["Cu"])) < 1e-6
       and np.allclose(back[0].get_forces(), fr[0].arrays["REF_forces"]) and np.allclose(back[0].get_stress(voigt=False), fr[0].info["REF_stress"])
       and not any(k.startswith("REF_") for k in back[0].info))
+sys.path.insert(0, str(ROOT / "services" / "calculators"))
+import mlip_worker as _mw
+check("SevenNet: a Windows checkpoint path is not split at the drive letter's ':' (plan stage 8c)",
+      _mw.sevenn_model_arg(r"C:\Users\user\proj\rounds\round_001\models\sevenn_s1.pth") == (r"C:\Users\user\proj\rounds\round_001\models\sevenn_s1.pth", None)
+      and _mw.sevenn_model_arg("D:/runs/checkpoint_best.pth") == ("D:/runs/checkpoint_best.pth", None))
+check("SevenNet: model names with a fidelity are still split", _mw.sevenn_model_arg("7net-mf-ompa:omat24") == ("7net-mf-ompa", "omat24")
+      and _mw.sevenn_model_arg("7net-mf-ompa") == ("7net-mf-ompa", "mpa") and _mw.sevenn_model_arg("7net-0") == ("7net-0", None)
+      and _mw.sevenn_model_arg("default") == ("7net-0", None))
 check("a fine-tuned SevenNet checkpoint runs in the SevenNet environment",
       backends._env_key_for({"family": "SevenNet", "model_path": "x.pth"}) == "sevenn" and backends._env_key_for({"family": "MACE_MP", "model_path": "x.model"}) == "mace")
 src = (ROOT / "active_learning" / "al_worker.py").read_text(encoding="utf-8")

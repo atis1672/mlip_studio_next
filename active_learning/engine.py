@@ -849,7 +849,8 @@ class ALSession:
         pred = self.backend.predict(members, frames)
         ok = pred.valid_members()
         if not ok:
-            raise SessionError("no model produced predictions on the validation set")
+            why = "; ".join(f"{k}: {v}" for k, v in list(getattr(pred, "errors", {}).items())[:3])
+            raise SessionError("no model produced predictions on the validation set" + (f" ({why})" if why else ""))
         F_ref = [np.asarray(a.arrays["REF_forces"]) for a in frames]
         E_ref = np.array([a.info["REF_energy"] for a in frames])
         n = np.array([len(a) for a in frames])
