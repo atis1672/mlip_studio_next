@@ -47,7 +47,7 @@ TXT = {
         "folder": "Klasörü aç", "tune": "İnce ayarı çalıştır", "finish": "Turu bitir", "report": "Rapor yaz",
         "col": ("Yapı", "Durum", "Belirsizlik", "Neden"), "nofiles": "Önce bir proje açın veya oluşturun.",
         "err": "Hata", "err_hint": "Ayrıntı Log sekmesinde. Hata bildirirken Log'u ve ~/.mlip_active_learning_error.log dosyasını ekleyin.", "done": "Bitti.", "need_project": "Önce proje açın.", "project_name": "Proje adı",
-        "added": "{a} yapı eklendi, {d} kopya, {r} reddedildi.", "rej_title": "Havuza eklenemeyen yapılar", "dft_code": "DFT kodu", "prep_vasp": "VASP girdilerini hazırla", "load_vasp": "VASP çıktılarını yükle (vasprun.xml / OUTCAR)…", "hpc_pack": "HPC paketi hazırla (süper bilgisayar)…", "hpc_import": "Dış sonuçları içe al (zip / klasör)…", "hpc_done": "HPC paketi hazır: {z}\n{n} iş ({c}). Tur, sonuçlar gelene kadar bekler; program kapatılabilir.\nKümede: sbatch --array=1-{n} submit_slurm.sh (#SBATCH satırlarını düzenleyin).", "hpc_imp": "{ok} sonuç alındı, {bad} reddedildi; eksik {m}.", "hpc_go": "Gelenlerle devam et", "hpc_go_q": "Dış hesapta {m} iş hâlâ eksik. Beklemeyi bırakıp gelen {d} etiketle devam edilsin mi? Eksikler bu turda kullanılmaz.", "hpc_go_none": "Henüz hiç sonuç gelmedi; devam etmek için en az bir etiket gerekir.", "prep_dmol": "DMol3 girdilerini hazırla (deneysel)", "load_dmol": "DMol3 çıktılarını yükle (.outmol)…", "dmol_norun": "DMol3 bu programdan çalıştırılmaz. Girdileri Materials Studio'da ya da kümede çalıştırın, sonra .outmol dosyalarını yükleyin. DMol3 okuma deneyseldir: gerçek optimizasyon çıktılarıyla (kutuda molekül, k-noktalı anataz) sınandı, spin-polarize hesapla henüz sınanmadı.", "vasp_norun": "VASP bu programdan çalıştırılmaz. Girdileri kümede çalıştırın (\"HPC paketi hazırla\") ya da elle çalıştırıp çıktıları yükleyin.", "ext_box": "Büyük yapıları dış hesap (HPC) için havuza al, en çok", "ext_atoms": "atom", "mc_start_max": "MC başlangıç sınırı (atom)", "ext_head": "{n} yapı \"yalnız dış hesap\" olarak havuza alındı: yerel \"Yap\" bunları atlar, HPC paketine girerler.", "ext_tip": "Bu yapıları süper bilgisayarda hesaplayacaksanız Havuz sekmesindeki \"Büyük yapıları dış hesap (HPC) için havuza al\" kutusunu açıp yeniden ekleyin.", "ext_skip": "{n} yapı \"yalnız dış hesap\" olduğu için yerel hesaba alınmadı; HPC paketini kullanın.", "rej_head": "{r} yapı havuza eklenmedi. Nedenleri:", "rej_ok": "Tamam", "rej_wb": "Workbench'i aç", "imp": "{ok} dosya yüklendi, {bad} reddedildi.", "imp_total": "Etiketli yapı sayısı şimdi: {l}.",
+        "added": "{a} yapı eklendi, {d} kopya, {r} reddedildi.", "rej_title": "Havuza eklenemeyen yapılar", "dft_code": "DFT kodu", "prep_vasp": "VASP girdilerini hazırla", "load_vasp": "VASP çıktılarını yükle (vasprun.xml / OUTCAR)…", "hpc_pack": "HPC paketi hazırla (süper bilgisayar)…", "hpc_import": "Dış sonuçları içe al (zip / klasör)…", "hpc_done": "HPC paketi hazır: {z}\n{n} iş ({c}). Tur, sonuçlar gelene kadar bekler; program kapatılabilir.\nKümede: sbatch --array=1-{n} submit_slurm.sh (#SBATCH satırlarını düzenleyin).", "hpc_imp": "{ok} sonuç alındı, {bad} reddedildi; eksik {m}.", "hpc_go": "Gelenlerle devam et", "hpc_go_q": "Dış hesapta {m} iş hâlâ eksik. Beklemeyi bırakıp gelen {d} etiketle devam edilsin mi? Eksikler bu turda kullanılmaz.", "hpc_go_none": "Henüz hiç sonuç gelmedi; devam etmek için en az bir etiket gerekir.", "prep_dmol": "DMol3 girdilerini hazırla (deneysel)", "load_dmol": "DMol3 çıktılarını yükle (.outmol)…", "dmol_norun": "DMol3 bu programdan çalıştırılmaz. Girdileri Materials Studio'da ya da kümede çalıştırın, sonra .outmol dosyalarını yükleyin. DMol3 okuma deneyseldir: gerçek optimizasyon çıktılarıyla (kutuda molekül, k-noktalı anataz) sınandı, spin-polarize hesapla henüz sınanmadı.", "prep_qe": "Quantum ESPRESSO girdilerini hazırla", "load_qe": "QE çıktılarını yükle (.pwo)…", "qe_norun": "Quantum ESPRESSO (pw.x) bu programdan çalıştırılmaz. Girdileri Linux makinede ya da kümede çalıştırın (\"HPC paketi hazırla\"; Windows'ta pw.x kurmak zahmetlidir), sonra .pwo dosyalarını yükleyin.", "qe_cut": "QE kesme (Ry): ecutwfc", "qe_rho": "ecutrho", "qe_pp": "Psödopotansiyel klasörü (UPF)", "qe_pp_pick": "Seç…", "qe_pp_note": "Önerilen: SSSP (efficiency). Klasördeki dosyalar girdilerle birlikte pakete kopyalanır; ecutwfc için elementlerinizin SSSP'deki en büyük değerini, ecutrho için 8 katını kullanın.", "vasp_norun": "VASP bu programdan çalıştırılmaz. Girdileri kümede çalıştırın (\"HPC paketi hazırla\") ya da elle çalıştırıp çıktıları yükleyin.", "ext_box": "Büyük yapıları dış hesap (HPC) için havuza al, en çok", "ext_atoms": "atom", "mc_start_max": "MC başlangıç sınırı (atom)", "ext_head": "{n} yapı \"yalnız dış hesap\" olarak havuza alındı: yerel \"Yap\" bunları atlar, HPC paketine girerler.", "ext_tip": "Bu yapıları süper bilgisayarda hesaplayacaksanız Havuz sekmesindeki \"Büyük yapıları dış hesap (HPC) için havuza al\" kutusunu açıp yeniden ekleyin.", "ext_skip": "{n} yapı \"yalnız dış hesap\" olduğu için yerel hesaba alınmadı; HPC paketini kullanın.", "rej_head": "{r} yapı havuza eklenmedi. Nedenleri:", "rej_ok": "Tamam", "rej_wb": "Workbench'i aç", "imp": "{ok} dosya yüklendi, {bad} reddedildi.", "imp_total": "Etiketli yapı sayısı şimdi: {l}.",
         "imp_none": "Hiçbir dosya yüklenmedi, bu yüzden DFT adımında kalındı. Nedenler yukarıdaki REJECTED satırlarında; yanlış tur klasöründen ya da başka bir yapının .castep dosyasını seçmiş olabilirsiniz.",
         "state": "Tur {n} · havuzda toplam {t} yapı · aday {p} · seçili {s} · etiketli {l}",
         "st_names": {"selected": "seçildi", "well_known": "düşük belirsizlik", "flagged": "işaretli", "candidate": "aday", "excluded": "dışarıda", "pool": "havuz", "labeled": "etiketli"},
@@ -95,7 +95,7 @@ TXT = {
         "folder": "Open folder", "tune": "Run fine-tuning", "finish": "Close round", "report": "Write report",
         "col": ("Structure", "Status", "Uncertainty", "Why"), "nofiles": "Open or create a project first.",
         "err": "Error", "err_hint": "Details are in the Log tab. When you report it, attach the Log and the file ~/.mlip_active_learning_error.log.", "done": "Done.", "need_project": "Open a project first.", "project_name": "Project name",
-        "added": "{a} added, {d} duplicates, {r} rejected.", "rej_title": "Structures not added to the pool", "dft_code": "DFT code", "prep_vasp": "Prepare VASP inputs", "load_vasp": "Load VASP outputs (vasprun.xml / OUTCAR)…", "hpc_pack": "Prepare HPC package (supercomputer)…", "hpc_import": "Import external results (zip / folder)…", "hpc_done": "HPC package ready: {z}\n{n} jobs ({c}). The round waits for the results; you can close the program.\nOn the cluster: sbatch --array=1-{n} submit_slurm.sh (edit the #SBATCH lines).", "hpc_imp": "{ok} results taken, {bad} refused; {m} missing.", "hpc_go": "Go on with what came back", "hpc_go_q": "{m} external jobs are still missing. Stop waiting and go on with the {d} labels that came back? The missing ones are not used in this round.", "hpc_go_none": "No results have come back yet; at least one label is needed to go on.", "prep_dmol": "Prepare DMol3 inputs (experimental)", "load_dmol": "Load DMol3 outputs (.outmol)…", "dmol_norun": "DMol3 is not run from this program. Run the inputs in Materials Studio or on a cluster, then load the .outmol files. DMol3 reading is experimental: it was checked with real optimisation outputs (a molecule in a box, anatase with k-points), not yet with a spin-polarised run.", "vasp_norun": "VASP is not run from this program. Run the inputs on a cluster (\"Prepare HPC package\") or by hand and load the outputs.", "ext_box": "Accept large structures for external (HPC) DFT, up to", "ext_atoms": "atoms", "mc_start_max": "MC start limit (atoms)", "ext_head": "{n} structures were added as \"external only\": the local \"Do it\" skips them, they go into the HPC package.", "ext_tip": "If you will compute these structures on a supercomputer, tick \"Accept large structures for external (HPC) DFT\" on the Pool tab and add them again.", "ext_skip": "{n} structures are \"external only\" and were left out of the local run; use the HPC package.", "rej_head": "{r} structures were not added to the pool. Reasons:", "rej_ok": "OK", "rej_wb": "Open the Workbench", "imp": "{ok} files loaded, {bad} rejected.", "imp_total": "Labelled structures now: {l}.",
+        "added": "{a} added, {d} duplicates, {r} rejected.", "rej_title": "Structures not added to the pool", "dft_code": "DFT code", "prep_vasp": "Prepare VASP inputs", "load_vasp": "Load VASP outputs (vasprun.xml / OUTCAR)…", "hpc_pack": "Prepare HPC package (supercomputer)…", "hpc_import": "Import external results (zip / folder)…", "hpc_done": "HPC package ready: {z}\n{n} jobs ({c}). The round waits for the results; you can close the program.\nOn the cluster: sbatch --array=1-{n} submit_slurm.sh (edit the #SBATCH lines).", "hpc_imp": "{ok} results taken, {bad} refused; {m} missing.", "hpc_go": "Go on with what came back", "hpc_go_q": "{m} external jobs are still missing. Stop waiting and go on with the {d} labels that came back? The missing ones are not used in this round.", "hpc_go_none": "No results have come back yet; at least one label is needed to go on.", "prep_dmol": "Prepare DMol3 inputs (experimental)", "load_dmol": "Load DMol3 outputs (.outmol)…", "dmol_norun": "DMol3 is not run from this program. Run the inputs in Materials Studio or on a cluster, then load the .outmol files. DMol3 reading is experimental: it was checked with real optimisation outputs (a molecule in a box, anatase with k-points), not yet with a spin-polarised run.", "prep_qe": "Prepare Quantum ESPRESSO inputs", "load_qe": "Load QE outputs (.pwo)…", "qe_norun": "Quantum ESPRESSO (pw.x) is not run from this program. Run the inputs on a Linux machine or a cluster (\"Prepare HPC package\"; pw.x is awkward to install on Windows), then load the .pwo files.", "qe_cut": "QE cut-off (Ry): ecutwfc", "qe_rho": "ecutrho", "qe_pp": "Pseudopotential folder (UPF)", "qe_pp_pick": "Choose…", "qe_pp_note": "Recommended: SSSP (efficiency). The folder's files are copied into the package with the inputs; use the largest SSSP value of your elements for ecutwfc and 8 times it for ecutrho.", "vasp_norun": "VASP is not run from this program. Run the inputs on a cluster (\"Prepare HPC package\") or by hand and load the outputs.", "ext_box": "Accept large structures for external (HPC) DFT, up to", "ext_atoms": "atoms", "mc_start_max": "MC start limit (atoms)", "ext_head": "{n} structures were added as \"external only\": the local \"Do it\" skips them, they go into the HPC package.", "ext_tip": "If you will compute these structures on a supercomputer, tick \"Accept large structures for external (HPC) DFT\" on the Pool tab and add them again.", "ext_skip": "{n} structures are \"external only\" and were left out of the local run; use the HPC package.", "rej_head": "{r} structures were not added to the pool. Reasons:", "rej_ok": "OK", "rej_wb": "Open the Workbench", "imp": "{ok} files loaded, {bad} rejected.", "imp_total": "Labelled structures now: {l}.",
         "imp_none": "No file was loaded, so the DFT step stays open. The reasons are in the REJECTED lines above; you may have picked a .castep file from another round or another structure.",
         "state": "Round {n} · {t} structures in the pool · candidates {p} · selected {s} · labelled {l}",
         "st_names": {"selected": "selected", "well_known": "low uncertainty", "flagged": "flagged", "candidate": "candidate", "excluded": "excluded", "pool": "pool", "labeled": "labelled"},
@@ -293,14 +293,27 @@ class App:
         crow = ttk.Frame(f); crow.pack(fill="x", pady=2)
         self.l_code = ttk.Label(crow, width=22); self.l_code.pack(side="left")
         self.dft_code_var = tk.StringVar(value="CASTEP")
-        cb = ttk.Combobox(crow, textvariable=self.dft_code_var, values=["CASTEP", "VASP", "DMol3"], state="readonly", width=10); cb.pack(side="left")
+        cb = ttk.Combobox(crow, textvariable=self.dft_code_var, values=["CASTEP", "VASP", "DMol3", "QE"], state="readonly", width=10); cb.pack(side="left")
         cb.bind("<<ComboboxSelected>>", lambda _e: self._refresh())
         for key, val in (("xc_functional", d.xc_functional), ("cut_off_energy_ev", d.cut_off_energy_ev), ("kpoints_mp_spacing", d.kpoints_mp_spacing)):
             row = ttk.Frame(f); row.pack(fill="x", pady=2)
             ttk.Label(row, text=key, width=22).pack(side="left")
             v = tk.StringVar(value=str(val)); self.dft_vars[key] = v; ttk.Entry(row, textvariable=v, width=12).pack(side="left")
         self.spin_var = tk.BooleanVar(value=False); ttk.Checkbutton(f, text="spin_polarised", variable=self.spin_var).pack(anchor="w")
+        # Quantum ESPRESSO settings (plan stage 7): shown only when QE is the code
+        self.qe_frame = ttk.Frame(f)
+        qr = ttk.Frame(self.qe_frame); qr.pack(fill="x", pady=2)
+        self.l_qe_cut = ttk.Label(qr, width=22); self.l_qe_cut.pack(side="left")
+        self.qe_ecut = tk.StringVar(value=str(d.qe_ecutwfc_ry)); ttk.Entry(qr, textvariable=self.qe_ecut, width=8).pack(side="left")
+        self.l_qe_rho = ttk.Label(qr); self.l_qe_rho.pack(side="left", padx=(10, 4))
+        self.qe_erho = tk.StringVar(value=str(d.qe_ecutrho_ry)); ttk.Entry(qr, textvariable=self.qe_erho, width=8).pack(side="left")
+        qp = ttk.Frame(self.qe_frame); qp.pack(fill="x", pady=2)
+        self.l_qe_pp = ttk.Label(qp, width=22); self.l_qe_pp.pack(side="left")
+        self.qe_ppdir = tk.StringVar(value=""); ttk.Entry(qp, textvariable=self.qe_ppdir, width=50).pack(side="left")
+        self.b_qe_pp = ttk.Button(qp, command=self._pick_qe_pseudo); self.b_qe_pp.pack(side="left", padx=4)
+        self._qe_note_shown = False      # the advice goes to the Log once: a third row here makes the DFT tab taller than the window
         row = ttk.Frame(f); row.pack(fill="x", pady=4)
+        self._nval_row = row
         self.l_nval = ttk.Label(row); self.l_nval.pack(side="left")
         self.nval = tk.IntVar(value=5); ttk.Spinbox(row, from_=0, to=50, textvariable=self.nval, width=5).pack(side="left", padx=6)
         self.nval_note = ttk.Label(f, justify="left"); self.nval_note.pack(anchor="w")
@@ -382,8 +395,8 @@ class App:
         if not self._need():
             return
         rec = self.session.project.current()
-        if (rec or {}).get("dft_code") in ("vasp", "dmol3") or self.dft_code_var.get() in ("VASP", "DMol3"):
-            messagebox.showinfo(self.T("title"), self.T("dmol_norun" if self.dft_code_var.get() == "DMol3" else "vasp_norun")); return
+        if (rec or {}).get("dft_code") in ("vasp", "dmol3", "qe") or self.dft_code_var.get() in ("VASP", "DMol3", "QE"):
+            messagebox.showinfo(self.T("title"), self.T({"DMol3": "dmol_norun", "QE": "qe_norun"}.get(self.dft_code_var.get(), "vasp_norun"))); return
         script, cores = self._castep_settings()
         if not script:
             messagebox.showinfo(self.T("title"), self.T("dft_noscript")); return
@@ -592,9 +605,18 @@ class App:
             b.config(text=T(k))
         self.now_box.config(text=T("now"))
         code_now = self.dft_code_var.get()
-        vasp = code_now in ("VASP", "DMol3")             # codes this program does not run itself
-        self.b_prep.config(text=T({"VASP": "prep_vasp", "DMol3": "prep_dmol"}.get(code_now, "prep")))
-        self.b_load.config(text=T({"VASP": "load_vasp", "DMol3": "load_dmol"}.get(code_now, "load")))
+        vasp = code_now in ("VASP", "DMol3", "QE")       # codes this program does not run itself
+        self.b_prep.config(text=T({"VASP": "prep_vasp", "DMol3": "prep_dmol", "QE": "prep_qe"}.get(code_now, "prep")))
+        self.b_load.config(text=T({"VASP": "load_vasp", "DMol3": "load_dmol", "QE": "load_qe"}.get(code_now, "load")))
+        for w, k in ((self.l_qe_cut, "qe_cut"), (self.l_qe_rho, "qe_rho"), (self.l_qe_pp, "qe_pp"), (self.b_qe_pp, "qe_pp_pick")):
+            w.config(text=T(k))
+        if code_now == "QE" and not self.qe_frame.winfo_manager():
+            self.qe_frame.pack(fill="x", before=self._nval_row)
+            if not self._qe_note_shown:
+                self._qe_note_shown = True
+                self.logf("[INFO] " + T("qe_pp_note") + " " + T("qe_norun"))
+        elif code_now != "QE" and self.qe_frame.winfo_manager():
+            self.qe_frame.pack_forget()
         self.l_code.config(text=T("dft_code")); self.b_hpc.config(text=T("hpc_pack")); self.b_hpc_imp.config(text=T("hpc_import"))
         try:
             waiting = bool(self.session) and self.session.external_status()["waiting"]
@@ -747,7 +769,11 @@ class App:
         try:
             code = self.session.dft_code()
             if code:
-                self.dft_code_var.set({"dmol3": "DMol3"}.get(code, code.upper()))
+                self.dft_code_var.set({"dmol3": "DMol3", "qe": "QE"}.get(code, code.upper()))
+            if self.session.project.profile_file.exists():       # QE settings of the project (pseudopotential folder, cut-offs)
+                saved = DFTProfile.load(self.session.project.profile_file)
+                if saved.code == "qe":
+                    self.qe_ecut.set(str(saved.qe_ecutwfc_ry)); self.qe_erho.set(str(saved.qe_ecutrho_ry)); self.qe_ppdir.set(saved.qe_pseudo_dir)
             lim = self.session.limits()
             self.ext_on.set(lim["external_max_atoms"] > lim["local_dft_max_atoms"])
             if lim["external_max_atoms"] > lim["local_dft_max_atoms"]:
@@ -1018,8 +1044,21 @@ class App:
         p.cut_off_energy_ev = float(self.dft_vars["cut_off_energy_ev"].get().replace(",", "."))
         p.kpoints_mp_spacing = float(self.dft_vars["kpoints_mp_spacing"].get().replace(",", "."))
         p.spin_polarised = bool(self.spin_var.get())
-        p.code = {"VASP": "vasp", "DMol3": "dmol3"}.get(self.dft_code_var.get(), "castep")
+        p.code = {"VASP": "vasp", "DMol3": "dmol3", "QE": "qe"}.get(self.dft_code_var.get(), "castep")
+        if p.code == "qe":
+            p.qe_ecutwfc_ry = float(self.qe_ecut.get().replace(",", "."))
+            p.qe_ecutrho_ry = float(self.qe_erho.get().replace(",", "."))
+            p.qe_pseudo_dir = self.qe_ppdir.get().strip()
+            if self.session and self.session.project.profile_file.exists():
+                saved = DFTProfile.load(self.session.project.profile_file)
+                if saved.code == "qe" and saved.qe_pseudo_dir == p.qe_pseudo_dir:
+                    p.qe_pseudos, p.qe_pseudo_set = dict(saved.qe_pseudos), saved.qe_pseudo_set   # keep the files chosen before
         return p
+
+    def _pick_qe_pseudo(self):
+        d = filedialog.askdirectory(title=self.T("qe_pp"))
+        if d:
+            self.qe_ppdir.set(d)
 
     def prepare(self):
         if not self._need():
@@ -1066,6 +1105,8 @@ class App:
                 paths = filedialog.askopenfilenames(title=self.T("load_vasp"), filetypes=[("VASP", "vasprun*.xml *.xml OUTCAR*"), ("*", "*")])
             elif self.dft_code_var.get() == "DMol3":
                 paths = filedialog.askopenfilenames(title=self.T("load_dmol"), filetypes=[("DMol3", "*.outmol"), ("*", "*")])
+            elif self.dft_code_var.get() == "QE":
+                paths = filedialog.askopenfilenames(title=self.T("load_qe"), filetypes=[("Quantum ESPRESSO", "*.pwo *.out"), ("*", "*")])
             else:
                 paths = filedialog.askopenfilenames(title=self.T("load"), filetypes=[("CASTEP", "*.castep")])
             if not paths:

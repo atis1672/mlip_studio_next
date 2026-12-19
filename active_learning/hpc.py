@@ -1,7 +1,7 @@
 """HPC package and the waiting round (plan item 7). No tkinter: used by the window and by ``active_learning.cli``.
 
-``make_package`` puts the DFT inputs of the current round (CASTEP .cell/.param or VASP INCAR/POSCAR/KPOINTS; never a
-POTCAR) into one zip with a manifest, a SHA-256 list, a Slurm array script and a README. The round is then marked as
+``make_package`` puts the DFT inputs of the current round (CASTEP .cell/.param, VASP INCAR/POSCAR/KPOINTS but never a
+POTCAR, DMol3 .car/.input, Quantum ESPRESSO .pwi with the pseudopotential files) into one zip with a manifest, a SHA-256 list, a Slurm array script and a README. The round is then marked as
 waiting for the external run (date and package summary are kept in project.json), so the program can be closed for days.
 
 ``import_results`` takes what came back (a zip or a folder, all or part of it): every result file is matched to its job,
@@ -21,7 +21,8 @@ from pathlib import Path
 
 INPUT_NAMES = {"castep": lambda seed: [f"{seed}.cell", f"{seed}.param"],
                "vasp": lambda seed: ["INCAR", "POSCAR", "KPOINTS"],
-               "dmol3": lambda seed: [f"{seed}.car", f"{seed}.input"]}
+               "dmol3": lambda seed: [f"{seed}.car", f"{seed}.input"],
+               "qe": lambda seed: [f"{seed}.pwi"]}
 
 SLURM = """#!/bin/bash
 # Slurm array job: one DFT run per line of jobs.txt. Edit the #SBATCH lines for your cluster (partition, account,
@@ -34,14 +35,16 @@ SLURM = """#!/bin/bash
 ##SBATCH --partition=EDIT_ME
 ##SBATCH --account=EDIT_ME
 set -e
-HERE="$(cd "$(dirname "$0")" && pwd)"
+# sbatch runs a copy of this script from its spool folder, so the package folder is the submit folder (run sbatch inside it)
+HERE="${{SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}}"
 JOB="$(sed -n "${{SLURM_ARRAY_TASK_ID}}p" "$HERE/jobs.txt")"
 cd "$HERE/jobs/$JOB"
 {run}
 """
 RUN = {"castep": 'srun ${{CASTEP_CMD:-castep.mpi}} "$JOB"',
        "vasp": '[ -f POTCAR ] || {{ echo "POTCAR missing in $PWD (see POTCAR_NEEDED.txt)"; exit 2; }}\nsrun ${{VASP_CMD:-vasp_std}} > vasp.out',
-       "dmol3": '${{DMOL_CMD:-RunDMol3.sh}} "$JOB"'}
+       "dmol3": '${{DMOL_CMD:-RunDMol3.sh}} "$JOB"',
+       "qe": 'export ESPRESSO_PSEUDO="${{ESPRESSO_PSEUDO:-$HERE/pseudo}}"\nsrun ${{QE_CMD:-pw.x}} -in "$JOB.pwi" > "$JOB.pwo"'}
 
 README = """MLIP Active Learning Studio - HPC paketi / HPC package
 TR:
@@ -83,7 +86,7 @@ def _round_and_code(session):
 
 def make_package(session, out_zip=None) -> dict:
     rec, code = _round_and_code(session)
-    src = session.project.round_dir(rec["n"]) / (code if code in ("vasp", "dmol3") else "castep")
+    src = session.project.round_dir(rec["n"]) / (code if code in ("vasp", "dmol3", "qe") else "castep")
     have = {a.info.get("al_id") for a in __import__("active_learning.labeled", fromlist=["x"]).load_labeled(session.project.labeled_file)}
     ids = [i for i in rec["castep_ids"] if i not in have]
     if not ids:
@@ -109,6 +112,13 @@ def make_package(session, out_zip=None) -> dict:
                     sums[f"jobs/{i}/{nm}"] = sha256(jd / nm)
             jobs.append({"id": i, "n_atoms": len(by_id[i]) if i in by_id else None,
                          "external_only": bool(by_id[i].info.get("al_external_only")) if i in by_id else False})
+        if code == "qe":                    # pseudopotentials travel with the inputs (SSSP files are freely redistributable)
+            if (src / "pseudo").is_dir():
+                shutil.copytree(src / "pseudo", root / "pseudo")
+                for p in sorted((root / "pseudo").iterdir()):
+                    sums[f"pseudo/{p.name}"] = sha256(p)
+            if (src / "PSEUDOPOTENTIALS.txt").exists():
+                shutil.copy2(src / "PSEUDOPOTENTIALS.txt", root / "PSEUDOPOTENTIALS.txt")
         (root / "logs").mkdir()
         (root / "jobs.txt").write_text("\n".join(ids) + "\n", encoding="utf-8")
         (root / "SHA256SUMS").write_text("".join(f"{h}  {p}\n" for p, h in sums.items()), encoding="utf-8")
@@ -125,6 +135,12 @@ def make_package(session, out_zip=None) -> dict:
         (root / "submit_slurm.sh").write_bytes(SLURM.format(n=len(ids), tag=tag, ntasks=ntasks, run=RUN[code].format()).encode("utf-8"))
         pot_tr = "  POTCAR pakette YOK (lisans): her iş klasöründe POTCAR_NEEDED.txt sırasıyla POTCAR'ı oluşturun.\n" if code == "vasp" else ""
         pot_en = "  POTCAR is NOT in the package (licence): build POTCAR in each job folder in the order of POTCAR_NEEDED.txt.\n" if code == "vasp" else ""
+        if code == "qe":
+            has_pp = (root / "pseudo").is_dir()
+            pot_tr = ("  pseudo/          psödopotansiyeller (PSEUDOPOTENTIALS.txt: set ve SHA-256); betik ESPRESSO_PSEUDO'yu buraya ayarlar.\n" if has_pp else
+                      "  Psödopotansiyeller pakette yok: PSEUDOPOTENTIALS.txt'deki dosyaları pseudo/ klasörüne koyun ya da ESPRESSO_PSEUDO'yu ayarlayın.\n")
+            pot_en = ("  pseudo/          pseudopotentials (PSEUDOPOTENTIALS.txt: set and SHA-256); the script points ESPRESSO_PSEUDO here.\n" if has_pp else
+                      "  Pseudopotentials are not in the package: put the files listed in PSEUDOPOTENTIALS.txt into pseudo/ or set ESPRESSO_PSEUDO.\n")
         (root / "README.txt").write_text(README.format(code=code.upper(), n=len(ids), potcar_tr=pot_tr, potcar_en=pot_en), encoding="utf-8")
         out_zip.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED) as z:
@@ -153,6 +169,9 @@ def _find_result(base: Path, i: str, code: str) -> Path | None:
         return hits[0] if hits else None
     if code == "dmol3":
         hits = sorted(base.rglob(f"{i}.outmol"))
+        return hits[0] if hits else None
+    if code == "qe":
+        hits = sorted(base.rglob(f"{i}.pwo")) or sorted(p for p in base.rglob("*.out") if p.parent.name == i)
         return hits[0] if hits else None
     for name in ("vasprun.xml", "OUTCAR"):
         hits = sorted(p for p in base.rglob(name) if p.parent.name == i)

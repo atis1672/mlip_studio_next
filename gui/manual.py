@@ -171,7 +171,8 @@ MLIP Active Learning Studio... ya da Başlat menüsündeki kısayol.
   -> DFT hesabı -> çıktıları yükleme -> ince ayar -> yeni tur.
 * DFT kodu projede tektir: CASTEP ("Yap" düğmesi kurulu CASTEP'i çalıştırır ya da
   Materials Studio'daki .castep çıktısı okunur), VASP (girdi yazar, vasprun.xml /
-  OUTCAR okur) ya da DMol³ (deneysel; girdi yazar, .outmol okur). Süper bilgisayar
+  OUTCAR okur), DMol³ (deneysel; girdi yazar, .outmol okur) ya da Quantum ESPRESSO
+  (girdi ve SSSP psödopotansiyelleri yazar, .pwo okur). Süper bilgisayar
   için "HPC paketi" hazırlanır.
 * Havuza varsayılan olarak en çok 300 atomlu yapılar alınır; Workbench'te sınır yok.
 * İlk kez mi? Programda "Örnekle dene (CASTEP gerekmez)" düğmesi tüm döngüyü
@@ -357,7 +358,8 @@ possible. Open it from Tools > MLIP Active Learning Studio... or the Start menu.
   inputs -> DFT calculation -> load the outputs -> fine-tuning -> next round.
 * One DFT code per project: CASTEP ("Do it" runs the installed CASTEP, or the
   .castep output from Materials Studio is read), VASP (writes inputs, reads
-  vasprun.xml / OUTCAR) or DMol³ (experimental; writes inputs, reads .outmol).
+  vasprun.xml / OUTCAR), DMol³ (experimental; writes inputs, reads .outmol) or
+  Quantum ESPRESSO (writes inputs with the SSSP pseudopotentials, reads .pwo).
   For a supercomputer an "HPC package" is prepared.
 * The pool takes structures of at most 300 atoms by default; the Workbench has no limit.
 * First time? "Try the example (no CASTEP)" runs the whole loop in a few minutes.

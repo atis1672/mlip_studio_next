@@ -413,6 +413,8 @@ class ALSession:
             return self.prepare_vasp(profile, n_valid, seed)
         if getattr(profile, "code", "castep") == "dmol3":
             return self.prepare_dmol3(profile, n_valid, seed)
+        if getattr(profile, "code", "castep") == "qe":
+            return self.prepare_qe(profile, n_valid, seed)
         problems = profile.validate()
         if not problems:
             self._require_code("castep")
@@ -483,6 +485,7 @@ class ALSession:
         return results
 
     PROFILE_KEYS = ("code", "xc_functional", "cut_off_energy_ev", "kpoints_mp_spacing", "spin_polarised", "species_pot", "elec_energy_tol_ev")
+    QE_PROFILE_KEYS = ("qe_ecutwfc_ry", "qe_ecutrho_ry", "qe_smearing", "qe_degauss_ry", "qe_pseudos")   # compared only between QE rounds
 
     # ---------------------------------------------------------------- one DFT source per project (plan item 5)
     def dft_code(self) -> str | None:
@@ -509,16 +512,18 @@ class ALSession:
             self.project.data["dft_code"] = code
 
     def prepare_dft(self, profile: DFTProfile, n_valid: int = 0, seed: int = 0) -> dict:
-        """Write the DFT inputs of the round for the profile's code (CASTEP, VASP or DMol3)."""
+        """Write the DFT inputs of the round for the profile's code (CASTEP, VASP, DMol3 or Quantum ESPRESSO)."""
         code = getattr(profile, "code", "castep") or "castep"
         if code == "dmol3":
             return self.prepare_dmol3(profile, n_valid, seed)
+        if code == "qe":
+            return self.prepare_qe(profile, n_valid, seed)
         return self.prepare_vasp(profile, n_valid, seed) if code == "vasp" else self.prepare_castep(profile, n_valid, seed)
 
     def dft_folder(self, n: int | None = None) -> Path:
         rec = self.project.current() if n is None else self.project.data["rounds"][n - 1]
         code = (rec or {}).get("dft_code") or ((rec or {}).get("profile") or {}).get("code") or "castep"
-        return self.project.round_dir(rec["n"]) / (code if code in ("vasp", "dmol3") else "castep")
+        return self.project.round_dir(rec["n"]) / (code if code in ("vasp", "dmol3", "qe") else "castep")
 
     def prepare_vasp(self, profile: DFTProfile, n_valid: int = 0, seed: int = 0) -> dict:
         from active_learning import vasp_io
@@ -684,13 +689,101 @@ class ALSession:
         self.write_manifest()
         return results
 
+    # ---------------------------------------------------------------- Quantum ESPRESSO (plan stage 7; see qe_io)
+    def prepare_qe(self, profile: DFTProfile, n_valid: int = 0, seed: int = 0) -> dict:
+        from active_learning import qe_io
+        profile.code = "qe"
+        problems = profile.validate()
+        if problems:
+            raise SessionError("DFT profile: " + "; ".join(problems))
+        self._require_code("qe")
+        rec = self._round(create=False)
+        if not rec.get("selected_ids") and not n_valid:
+            raise SessionError("nothing is selected yet")
+        by_id = self.pool_by_id()
+        ids = list(rec.get("selected_ids", [])) + [i for i in rec.get("valid_ids", []) if i not in rec.get("selected_ids", [])]
+        symbols = [s for i in ids for s in by_id[i].get_chemical_symbols()]
+        if n_valid and not rec.get("valid_ids"):
+            symbols += [s for a in self.pool() for s in a.get_chemical_symbols()]   # validation picks come from the pool
+        pseudos, problems = qe_io.find_pseudos(sorted(set(symbols)), profile.qe_pseudo_dir, profile.qe_pseudos)
+        if problems:
+            T = (lambda tr, en: tr if self.lang == "tr" else en)
+            raise SessionError(T("Psödopotansiyel seçilemedi: ", "Pseudopotentials could not be chosen: ") + "; ".join(problems))
+        if n_valid and not rec.get("valid_ids"):
+            self.pick_validation(n_valid, seed)
+        ids = list(rec.get("selected_ids", [])) + [i for i in rec.get("valid_ids", []) if i not in rec.get("selected_ids", [])]
+        pseudo_set = qe_io.pseudo_record(pseudos, profile.qe_pseudo_dir, profile.qe_pseudo_set)
+        root = self.project.round_dir(rec["n"]) / "qe"
+        for al_id in ids:
+            qe_io.write_job(by_id[al_id], root / al_id, al_id, profile, pseudos, pseudo_set)
+        qe_io.write_batch_files(root, ids, profile, pseudo_set)
+        profile.qe_pseudos = dict(pseudos)
+        profile.save(self.project.profile_file)
+        rec["stage"] = "inputs"
+        rec["castep_ids"] = ids
+        rec["dft_code"] = "qe"
+        rec["profile"] = profile.to_dict()
+        rec["profile"]["qe_pseudo_record"] = pseudo_set
+        rec["pseudopotentials"] = pseudo_set
+        self._fix_code("qe")
+        conflicts = self.profile_conflicts(rec["profile"], upto=rec["n"])
+        if conflicts:
+            rec.setdefault("warnings", []).extend(w for w in conflicts if w not in rec.get("warnings", []))
+        self.project.save()
+        self.write_manifest()
+        return {"folder": str(root), "ids": ids, "warnings": conflicts, "pseudopotentials": pseudo_set}
+
+    def import_qe(self, paths=None) -> list:
+        from active_learning import qe_io
+        self._require_code("qe")
+        rec = self._round(create=False)
+        root = self.project.round_dir(rec["n"]) / "qe"
+        files = [Path(p) for p in paths] if paths else sorted(root.glob("*/*.pwo"))
+        by_id = self.pool_by_id()
+        labeled = load_labeled(self.project.labeled_file)
+        have = {a.info.get("al_id") for a in labeled}
+        results, log = [], []
+        for f in dict.fromkeys(files):
+            m = re.match(r"(s\d{6})", f.name)
+            al_id = m.group(1) if m and m.group(1) in by_id else f.parent.name
+            if al_id not in by_id:
+                r = castep_io.ParseResult(ok=False, seed=al_id, reasons=[f"'{al_id}' is not a structure of this pool"])
+            elif al_id in have:
+                r = castep_io.ParseResult(ok=False, seed=al_id, reasons=["already imported"])
+            else:
+                r = qe_io.parse_qe(f, by_id[al_id], seed=al_id)
+                if r.ok:
+                    r.warnings += qe_io.profile_mismatch(r.castep_info, rec.get("profile"))
+                    role = ROLE_VALID if al_id in rec.get("valid_ids", []) else ROLE_TRAIN
+                    labeled.append(make_labeled(r.atoms, r.energy, r.forces, r.stress, al_id, role, rec["n"], "free_energy"))
+                    rec.setdefault("castep_files", {})[al_id] = {"path": str(f), "sha256": manifest_mod.sha256_file(f), "code": "qe",
+                                                                 "settings": r.castep_info.get("settings", {}),
+                                                                 "version": r.castep_info.get("version", "")}
+                    have.add(al_id)
+                    self.project.set_status(al_id, ST_LABELED, rec["n"])
+                    self._fix_code("qe")
+            results.append(r)
+            log.append({"id": al_id, "ok": r.ok, "reasons": r.reasons, "warnings": r.warnings})
+        save_labeled(labeled, self.project.labeled_file) if labeled else None
+        rec["import_log"] = log
+        rec["energy_kind"] = "free_energy"
+        if rec.get("castep_ids") and all(i in have for i in rec["castep_ids"]):
+            rec["stage"] = "labeled"
+        elif any(r.ok for r in results) and not (rec.get("external") and not rec["external"].get("stopped") and rec["stage"] == "inputs"):
+            rec["stage"] = "labeled" if rec["stage"] in ("inputs", "labeled") else rec["stage"]
+        self.project.save()
+        self.write_manifest()
+        return results
+
     def import_dft(self, paths=None, energy_kind: str = "free_energy") -> list:
         """Import DFT results of either code. Every file must come from the project's code; a mixed choice is refused whole."""
         from active_learning import vasp_io
         from active_learning import dmol_io
+        from active_learning import qe_io
         files = [Path(p) for p in paths] if paths else None
         if files:
-            codes = {"vasp" if vasp_io.is_vasp_output(f) else "dmol3" if dmol_io.is_dmol_output(f) else "castep" for f in files}
+            codes = {"vasp" if vasp_io.is_vasp_output(f) else "dmol3" if dmol_io.is_dmol_output(f) else "qe" if qe_io.is_qe_output(f)
+                     else "castep" for f in files}
             if len(codes) > 1:
                 raise SessionError("Farklı DFT kodlarının dosyaları birlikte seçildi; bir projede tek DFT kodu olur." if self.lang == "tr" else
                                    "Files of different DFT codes were chosen together; a project uses one DFT code.")
@@ -700,6 +793,8 @@ class ALSession:
             code = rec.get("dft_code") or self.dft_code() or "castep"
         if code == "dmol3":
             return self.import_dmol3(files)
+        if code == "qe":
+            return self.import_qe(files)
         return self.import_vasp(files, energy_kind) if code == "vasp" else self.import_castep(files, energy_kind)
 
     def profile_conflicts(self, profile: dict | None = None, upto: int | None = None) -> list[str]:
@@ -717,7 +812,8 @@ class ALSession:
                 continue
             def val(d, k):
                 return d.get(k, "castep") if k == "code" else d.get(k)
-            diffs = [f"{k}: round {r['n']} {val(old, k)!r} -> now {val(profile, k)!r}" for k in self.PROFILE_KEYS if val(old, k) != val(profile, k)]
+            keys = self.PROFILE_KEYS + (self.QE_PROFILE_KEYS if old.get("code") == "qe" and profile.get("code") == "qe" else ())
+            diffs = [f"{k}: round {r['n']} {val(old, k)!r} -> now {val(profile, k)!r}" for k in keys if val(old, k) != val(profile, k)]
             if diffs:
                 out.append(f"DFT settings differ from round {r['n']} ({'; '.join(diffs)}). Labels computed with different settings must "
                            "not be mixed in one training set: use the same profile for the whole project or restart the labels.")
@@ -1057,6 +1153,9 @@ class ALSession:
                                                           "Gelen sonuçları \"Dış sonuçları içe al\" ile yükleyin (zip ya da klasör, kısmi olabilir).",
                                                           f"Waiting for the external run (sent {ext.get('sent', '')[:10]}): {st['n_done']}/{st['n_total']} results in. "
                                                           "Load what came back with \"Import external results\" (zip or folder, partial is fine).")}
+            if rec.get("dft_code") == "qe":
+                return {"key": "run_castep", "text": T("pw.x'i çalıştırın (ADIMLAR.txt; Windows'ta HPC paketiyle Linux makinede ya da kümede), sonra .pwo dosyalarını yükleyin.",
+                                                       "Run pw.x (see STEPS.txt; on Windows use the HPC package on a Linux machine or cluster), then load the .pwo files.")}
             if rec.get("dft_code") == "dmol3":
                 return {"key": "run_castep", "text": T("DMol3'ü Materials Studio'da çalıştırın (DMOL3_AYARLAR.txt), sonra .outmol dosyalarını yükleyin. DMol3 okuma deneyseldir.",
                                                        "Run DMol3 in Materials Studio (see DMOL3_SETTINGS.txt), then load the .outmol files. DMol3 reading is experimental.")}

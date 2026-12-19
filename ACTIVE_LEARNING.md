@@ -67,7 +67,7 @@ Program girdi dosyalarını hazırlar. CASTEP bilgisayarınızda kuruluysa (Mate
 - Varsayılan profil Materials Studio 2017 "Fine" kalitesine göre (PBE, 571,4 eV, k-aralığı 0,04 1/Å) ayarlıdır. **Kesme enerjisi elemente göre değişir**; başka bir sistemde profilinizi kendi hesabınıza göre güncelleyin.
 - Materials Studio'da hücreyi ve atomları **değiştirmeyin**, "Stress" kutusunu işaretleyin. Program hücreyi yeniden yönlendirmişse kuvvetleri ve gerilmeyi kendisi geri döndürür.
 - Yakınsamamış ya da yarım kalan hesaplar etiket olarak alınmaz; neden listelenir ve yapı seçili kalır, yeniden çalıştırabilirsiniz.
-- Bir projede **tek DFT kodu** kullanılır: CASTEP, VASP ya da DMol³ (deneysel). İlk etiketten sonra öbürleri reddedilir, çünkü iki kodun enerjileri aynı sıfır noktasında değildir.
+- Bir projede **tek DFT kodu** kullanılır: CASTEP, VASP, DMol³ (deneysel) ya da Quantum ESPRESSO. İlk etiketten sonra öbürleri reddedilir, çünkü iki kodun enerjileri aynı sıfır noktasında değildir.
 
 ### Sonuçları nasıl okumalı?
 
@@ -115,6 +115,7 @@ Program girdi dosyalarını hazırlar. CASTEP bilgisayarınızda kuruluysa (Mate
 - Çeşitlilik ölçüsü element çiftlerine ayrılmış mesafe histogramıdır; kimyasal çevre farklarının tamamını yakalamaz.
 - Program yalnız bilgisayarınızda kurulu CASTEP'i çalıştırır; hesap kümesine bağlanmaz. Küme için "HPC paketi" (girdiler, SHA-256 listesi, örnek Slurm betiği) hazırlanır; sonuçlar "Dış sonuçları içe al" ile ya da komut satırıyla alınır.
 - VASP okuma, gerçek bir VASP çıktısıyla değil, ASE'nin okuyucusu ve testte üretilen yapay `vasprun.xml` ile sınandı. İlk gerçek VASP sonuçlarını alırken Log'daki uyarıları okuyun.
+- Quantum ESPRESSO okuması resmi QE test takımının gerçek çıktılarıyla sınandı; programın yazdığı `.pwi` girdisi henüz gerçek pw.x ile çalıştırılmadı. Program pw.x'i kendisi çalıştırmaz; Windows'ta HPC paketiyle Linux makine ya da küme kullanın.
 - Havuza varsayılan olarak en çok 300 atomlu yapılar alınır; büyükleri gerekçesiyle reddedilir (Workbench'te sınır yoktur). Havuz sekmesindeki kutuyla büyük yapılar "yalnız dış hesap" olarak alınabilir.
 - **Replay** yöntemi MACE'in temel veri kümesinden örnek karıştırır ve CPU'da çok yavaştır; program varsayılan olarak 300 yapı karıştırır. Replay henüz hiçbir sistemde ölçülmedi; deneyseldir.
 - Küçük bir doğrulama kümesi ve çok bozulmuş yapılar denge yakınındaki doğruluk hakkında bilgi vermez; MD karelerinden doğrulama yapıları ekleyin.
@@ -167,6 +168,15 @@ Yalnız ASE, NumPy ve SciPy gerekir; model paketi ve Tkinter gerekmez.
 - **Enerji sıfır noktası:** DFT kodunun ve SevenNet-0'ın enerji sıfırı farklıdır (CASTEP toplam enerjileri atom başına binlerce eV uzakta olabilir). Eğitimden önce DFT enerjileri, eğitim yapılarında SevenNet-0'ın tahminine göre element başına bir kaydırmayla SevenNet-0'ın ölçeğine taşınır (`energy_shift.json`). Kuvvetler, gerilme ve enerji farkları değişmez; ince ayarlı modelin mutlak enerjisi SevenNet-0'ın ölçeğindedir.
 - **Ölçüm:** bu makinede ASE'nin EMT potansiyeliyle üretilmiş Cu etiketleriyle (fiziksel doğruluk değil, eğitimin işlediğini ölçer) 10 epoch, 10 eğitim yapısında, ayrılmış doğrulama yapılarında kuvvet RMSE 0,165 eV/Å'dan 0,044 eV/Å'a indi. Gerçek DFT verisinde henüz ölçülmedi; MACE ile aynı doğrulama yapılarında karşılaştırın.
 - İnce ayarlı SevenNet modeli (`.pth`) "İnce ayarlı modeli Workbench'te kullan" ile Workbench'e "SevenNet (.pth)" model dosyası olarak geçer. Gereken: SevenNet ortamı (kurulumdaki `sevenn` ortamı).
+
+### Quantum ESPRESSO
+
+**Ne yapar.** DFT sekmesindeki "DFT kodu" kutusunda QE seçilir; CASTEP, VASP ve DMol³ yolları değişmedi, projede yine tek DFT kodu olur. Quantum ESPRESSO ücretsiz ve açık kaynaktır, üniversite kümelerinin çoğunda kuruludur; VASP'taki gibi lisans sorunu yoktur.
+- **Girdiler.** "Quantum ESPRESSO girdilerini hazırla" her yapı için `<kod>.pwi` (pw.x için scf hesabı; kuvvet ve gerilme açık), `<kod>.cif` ve `order.json` yazar. Kesmeler Ry cinsindendir (`ecutwfc`, `ecutrho`; varsayılan 50 ve 400 Ry), yayma Marzari-Vanderbilt 0,01 Ry, k-ızgarası CASTEP ve VASP girdileriyle aynı aralıktan hesaplanır. Fonksiyonel PBE değilse `input_dft` yazılır; spin-polarize profilde `nspin = 2` ve her tür için başlangıç manyetizasyonu yazılır.
+- **Psödopotansiyeller.** Önerilen küme SSSP'dir (efficiency). "Psödopotansiyel klasörü" kutusuna UPF dosyalarınızın klasörünü verin: program her element için adı element simgesiyle başlayan dosyayı bulur (`Ti.pbe…`, `ti_pbe_v1.4…`); bir element için birden çok dosya varsa tahmin etmez, seçmenizi ister. Kullanılan setin adı ve her dosyanın SHA-256 değeri turla birlikte saklanır ve yöntem metnine yazılır. Dosyalar girdilerin yanındaki `pseudo/` klasörüne ve HPC paketine kopyalanır; girdi `pseudo_dir` içermez, pw.x klasörü `ESPRESSO_PSEUDO` değişkeninden alır (`run_all.sh` ve Slurm betiği bunu ayarlar). `ecutwfc` için elementlerinizin SSSP tablosundaki en büyük değerini, `ecutrho` için 8 katını kullanın.
+- **Çalıştırma.** Program pw.x'i kendisi çalıştırmaz (VASP ve DMol³ gibi). Linux'ta `run_all.sh`, kümede HPC paketi kullanılır. Windows'ta pw.x kurmak zahmetlidir; Windows'ta HPC paketini Linux makineye ya da kümeye götürün.
+- **Okuma.** "QE çıktılarını yükle" `.pwo` dosyasını (başka adla kaydedilmiş bir pw.x çıktısını da) okur: enerji `!` satırından (yayma varsa serbest enerji; hibrit fonksiyonelde `!!` satırı), kuvvetler Ry/bohr'dan eV/Å'a, gerilme Ry/bohr³'ten eV/Å³'e. Etiket olmadan önce şunlar denetlenir: `JOB DONE`, SCF yakınsaması, pw.x hata kutusu, kuvvetlerin varlığı, atom sayısı ve yazılan yapıyla konum eşlemesi (başka periyodik görüntüye taşınmış atomlar dahil), profil uyumu (ecutwfc, ecutrho, fonksiyonel, spin, psödopotansiyel dosyaları). relax ya da md çıktısında ilk adım (programın yazdığı yapı) uyarıyla etiket olur.
+- **Durum.** Okuyucu, Quantum ESPRESSO 7.3.1'in resmi test takımındaki kuvvet içeren 82 gerçek pw.x çıktısının hepsini okudu (scf, relax, md, vc-relax, spin-polarize, DFT+U, hibrit fonksiyoneller); ASE'nin de okuyabildiği 73 çıktıda enerji, kuvvet ve konumlar ASE ile aynı. ASE, DFT+U çıktılarını okuyamıyor; program bu yüzden kendi okuyucusunu kullanır. **Programın yazdığı girdi henüz gerçek pw.x ile çalıştırılmadı:** bu makinede Ubuntu'nun QE 6.7 paketi her girdide (QE'nin kendi örneğinde de) çöktü. İlk gerçek hesabınızda Log'daki uyarıları okuyun.
 
 ### Makale paketi ve kıyas
 
@@ -253,7 +263,7 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 - The default profile matches Materials Studio 2017 "Fine" quality (PBE, 571.4 eV, k-spacing 0.04 1/Å). **The cut-off depends on the elements**; for another system, update the profile to match your own calculation.
 - In Materials Studio do **not** change the cell or the atoms, and tick "Stress". If the cell was re-oriented, the program rotates forces and stress back itself.
 - Unconverged or unfinished calculations are not used as labels; the reason is listed and the structure stays selected so you can rerun it.
-- A project uses **one DFT code**: CASTEP, VASP or DMol³ (experimental). After the first label the others are refused, because the energies of two codes do not share a zero point.
+- A project uses **one DFT code**: CASTEP, VASP, DMol³ (experimental) or Quantum ESPRESSO. After the first label the others are refused, because the energies of two codes do not share a zero point.
 
 ### Reading the results
 
@@ -303,6 +313,7 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 - Diversity uses element-resolved distance histograms and does not capture every difference in chemical environment.
 - The program runs only the CASTEP installed on your computer; it does not connect to a compute cluster. For a cluster it writes an "HPC package" (inputs, SHA-256 list, example Slurm script); results come back with "Import external results" or the command line.
 - VASP reading was tested with ASE's reader and synthetic `vasprun.xml` files made in the tests, not with a real VASP output. Read the warnings in the Log when you import the first real VASP results.
+- Quantum ESPRESSO reading was checked with real outputs of the official QE test suite; the `.pwi` input the program writes has not yet been run with a real pw.x. The program does not run pw.x itself; on Windows use the HPC package on a Linux machine or a cluster.
 - By default the pool takes structures of at most 300 atoms; larger ones are refused with the reason (the Workbench has no such limit). The box on the Pool tab accepts large structures as "external only".
 - ASL-licensed MACE models are for academic, non-commercial use only.
 - **The validation structures may not be independent:** if they were picked from displaced copies of a single CIF they are very similar to each other. The program warns about it; the result indicates a direction and is not conclusive.
@@ -353,6 +364,15 @@ Only ASE, NumPy and SciPy are needed; no model package and no Tkinter.
 - **Energy zero:** a DFT code and SevenNet-0 put the zero of energy in different places (CASTEP total energies can be thousands of eV per atom away). Before training the DFT energies are moved onto SevenNet-0's scale by a per-element shift fitted against SevenNet-0's predictions on the training structures (`energy_shift.json`). Forces, stress and energy differences are unchanged; the fine-tuned model's absolute energies are on SevenNet-0's scale.
 - **Measured:** on this machine, with Cu labels made by ASE's EMT potential (this measures that the training works, not physical accuracy), 10 epochs on 10 training structures lowered the force RMSE on held-out validation structures from 0.165 to 0.044 eV/Å. Not yet measured on real DFT data; compare with MACE on the same validation structures.
 - "Use the fine-tuned model in Workbench" takes a fine-tuned SevenNet model (`.pth`) to the Workbench as a "SevenNet (.pth)" model file. Needed: the SevenNet environment (the installer's `sevenn` environment).
+
+### Quantum ESPRESSO
+
+**What it does.** Choose QE in the "DFT code" box on the DFT tab; the CASTEP, VASP and DMol³ paths did not change and a project still uses one DFT code. Quantum ESPRESSO is free and open source and installed on most university clusters; there is no licence question as with VASP.
+- **Inputs.** "Prepare Quantum ESPRESSO inputs" writes for every structure `<id>.pwi` (an scf run for pw.x with forces and stress), `<id>.cif` and `order.json`. Cut-offs are in Ry (`ecutwfc`, `ecutrho`; default 50 and 400 Ry), smearing Marzari-Vanderbilt 0.01 Ry, and the k-point grid comes from the same spacing as the CASTEP and VASP inputs. A functional other than PBE is written as `input_dft`; a spin-polarised profile writes `nspin = 2` and a starting magnetisation per species.
+- **Pseudopotentials.** The recommended set is SSSP (efficiency). Give the folder of your UPF files in "Pseudopotential folder": the program takes, per element, the file whose name starts with the element symbol (`Ti.pbe…`, `ti_pbe_v1.4…`); when several files fit one element it does not guess but asks you to choose. The set's name and every file's SHA-256 are kept with the round and written into the methods text. The files are copied into `pseudo/` next to the inputs and into the HPC package; the input has no `pseudo_dir`, pw.x takes the folder from `ESPRESSO_PSEUDO` (`run_all.sh` and the Slurm script set it). Use the largest SSSP value of your elements for `ecutwfc` and 8 times it for `ecutrho`.
+- **Running.** The program does not run pw.x itself (as for VASP and DMol³). On Linux use `run_all.sh`, on a cluster the HPC package. pw.x is awkward to install on Windows; there, take the HPC package to a Linux machine or a cluster.
+- **Reading.** "Load QE outputs" reads `.pwo` files (and pw.x outputs saved under another name): the energy from the `!` line (the free energy with smearing; the `!!` line for hybrid functionals), forces from Ry/bohr to eV/Å, stress from Ry/bohr³ to eV/Å³. Before a label is taken it checks: `JOB DONE`, SCF convergence, pw.x's error box, forces present, atom count and the match by position with the written structure (atoms moved to another periodic image included), and the profile (ecutwfc, ecutrho, functional, spin, pseudopotential files). In a relax or md output the first step (the structure the program wrote) becomes the label, with a warning.
+- **Status.** The reader read all 82 real pw.x outputs with forces in the official test suite of Quantum ESPRESSO 7.3.1 (scf, relax, md, vc-relax, spin-polarised, DFT+U, hybrid functionals); on the 73 that ASE can read too, energy, forces and positions equal ASE's. ASE cannot read the DFT+U outputs, so the program uses its own reader. **The inputs the program writes have not yet been run with a real pw.x:** on this machine Ubuntu's QE 6.7 package crashed on every input (on QE's own example too). Read the warnings in the Log on your first real run.
 
 ### Paper package and comparison
 

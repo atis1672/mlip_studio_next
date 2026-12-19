@@ -18,8 +18,22 @@ DFT_REFS = {
     "dmol3": ["Delley, B. An all-electron numerical method for solving the local density functional for polyatomic molecules. "
               "J. Chem. Phys. 92, 508-517 (1990). doi:10.1063/1.458452",
               "Delley, B. From molecules to solids with the DMol3 approach. J. Chem. Phys. 113, 7756-7764 (2000). doi:10.1063/1.1316015"],
+    # the two papers pw.x itself asks to cite, and the SSSP library the program recommends
+    "qe": ["Giannozzi, P. et al. QUANTUM ESPRESSO: a modular and open-source software project for quantum simulations of materials. "
+           "J. Phys.: Condens. Matter 21, 395502 (2009). doi:10.1088/0953-8984/21/39/395502",
+           "Giannozzi, P. et al. Advanced capabilities for materials modelling with Quantum ESPRESSO. "
+           "J. Phys.: Condens. Matter 29, 465901 (2017). doi:10.1088/1361-648X/aa8f79",
+           "Prandini, G., Marrazzo, A., Castelli, I. E., Mounet, N. & Marzari, N. Precision and efficiency in solid-state pseudopotential "
+           "calculations. npj Comput. Mater. 4, 72 (2018). doi:10.1038/s41524-018-0127-2"],
 }
-DFT_NAMES = {"castep": "CASTEP", "vasp": "VASP", "dmol3": "DMol3"}
+DFT_NAMES = {"castep": "CASTEP", "vasp": "VASP", "dmol3": "DMol3", "qe": "Quantum ESPRESSO"}
+
+
+def _smear(p: dict) -> str:
+    s = str(p.get("qe_smearing") or "mv").lower()
+    return {"mv": "Marzari-Vanderbilt", "m-v": "Marzari-Vanderbilt", "cold": "Marzari-Vanderbilt", "mp": "Methfessel-Paxton",
+            "m-p": "Methfessel-Paxton", "methfessel-paxton": "Methfessel-Paxton", "gaussian": "Gaussian", "gauss": "Gaussian",
+            "fd": "Fermi-Dirac", "f-d": "Fermi-Dirac", "fermi-dirac": "Fermi-Dirac"}.get(s, s)
 
 
 def _code(facts: dict) -> str:
@@ -71,7 +85,13 @@ def methods_text(facts: dict, lang: str = "tr") -> str:
              f"{_n(facts['hi'], lang, 3)} eV/Å üst eşiğinin üstündekiler fiziksel olmayabileceği için ayrıca incelendi. "
              f"Kalan adaylar, etiketli kümeye ve birbirlerine en uzak noktaları seçen bir yöntemle (en çok {facts.get('n_select', '-')} yapı/tur) "
              f"çeşitlilik gözetilerek seçildi; toplam {facts['selected_total']} yapı DFT'ye gönderildi. ")
-        if _code(facts) == "dmol3":
+        if _code(facts) == "qe":
+            pp = (p.get("qe_pseudo_record") or {}).get("set") or p.get("qe_pseudo_set") or "-"
+            t += (f"DFT tek nokta hesapları Quantum ESPRESSO (pw.x) ile {p.get('xc_functional', '-')} fonksiyoneli, {pp} psödopotansiyelleri, "
+                  f"{_n(float(p.get('qe_ecutwfc_ry') or 0), lang, 0)} Ry dalga fonksiyonu ve {_n(float(p.get('qe_ecutrho_ry') or 0), lang, 0)} Ry yük yoğunluğu kesmesi, "
+                  f"{_smear(p)} yayması ({_n(float(p.get('qe_degauss_ry') or 0), lang, 3)} Ry) ve "
+                  f"{str(p.get('kpoints_mp_spacing', '-')).replace('.', ',')} 1/Å k-nokta aralığıyla yapıldı;")
+        elif _code(facts) == "dmol3":
             t += (f"DFT tek nokta hesapları DMol3 ile {p.get('xc_functional', '-')} fonksiyoneli, {p.get('dmol_basis') or 'dnp'} sayısal temel kümesi ve "
                   f"{str(p.get('kpoints_mp_spacing', '-')).replace('.', ',')} 1/Å k-nokta aralığıyla yapıldı (gerilme etiketi yok);")
         else:
@@ -105,7 +125,13 @@ def methods_text(facts: dict, lang: str = "tr") -> str:
          f"Structures below the lower threshold of {_n(facts['lo'], lang, 3)} eV/Å were discarded and those above the upper threshold of {_n(facts['hi'], lang, 3)} eV/Å "
          f"were examined separately because they may be unphysical. The remaining candidates were picked with a farthest-point rule that favours structures far from the "
          f"labelled set and from each other (at most {facts.get('n_select', '-')} per round); {facts['selected_total']} structures were sent to DFT in total. ")
-    if _code(facts) == "dmol3":
+    if _code(facts) == "qe":
+        pp = (p.get("qe_pseudo_record") or {}).get("set") or p.get("qe_pseudo_set") or "-"
+        t += (f"Single-point DFT calculations were done with Quantum ESPRESSO (pw.x) using the {p.get('xc_functional', '-')} functional, {pp} "
+              f"pseudopotentials, cut-offs of {_n(float(p.get('qe_ecutwfc_ry') or 0), lang, 0)} Ry (wave functions) and {_n(float(p.get('qe_ecutrho_ry') or 0), lang, 0)} Ry "
+              f"(charge density), {_smear(p)} smearing of {_n(float(p.get('qe_degauss_ry') or 0), lang, 3)} Ry and a k-point spacing of "
+              f"{p.get('kpoints_mp_spacing', '-')} 1/Å;")
+    elif _code(facts) == "dmol3":
         t += (f"Single-point DFT calculations were done with DMol3 using the {p.get('xc_functional', '-')} functional, the {p.get('dmol_basis') or 'dnp'} numerical basis set "
               f"and a k-point spacing of {p.get('kpoints_mp_spacing', '-')} 1/Å (no stress labels);")
     else:

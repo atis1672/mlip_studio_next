@@ -2,7 +2,7 @@
 
 Using a single profile keeps all labels consistent. The defaults below are starting
 values only; the user must replace them with the settings of their own CASTEP (or VASP) work.
-``code`` names the DFT program ("castep", "vasp" or "dmol3"); a project takes labels from one code only
+``code`` names the DFT program ("castep", "vasp", "dmol3" or "qe" for Quantum ESPRESSO); a project takes labels from one code only
 (see ``ALSession.dft_code``). Profiles saved before the field existed are CASTEP profiles.
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ from pathlib import Path
 from active_learning.fileio import atomic_write
 
 
-DFT_CODES = ("castep", "vasp", "dmol3")
+DFT_CODES = ("castep", "vasp", "dmol3", "qe")
 
 
 @dataclass
@@ -36,6 +36,14 @@ class DFTProfile:
     vasp_command: str = "vasp_std"
     dmol_basis: str = "dnp"                            # DMol3 numerical basis set (dnp, dnd, dn, tnp ...)
     dmol_command: str = "RunDMol3.sh"
+    qe_ecutwfc_ry: float = 50.0                        # Quantum ESPRESSO wave-function cut-off (Ry); take the largest SSSP value of your elements
+    qe_ecutrho_ry: float = 400.0                       # charge-density cut-off (Ry); 8 x ecutwfc for ultrasoft / PAW (SSSP)
+    qe_smearing: str = "mv"                            # Marzari-Vanderbilt cold smearing
+    qe_degauss_ry: float = 0.01
+    qe_pseudo_dir: str = ""                            # folder with the UPF files on THIS computer (optional; copied into the inputs)
+    qe_pseudos: dict = field(default_factory=dict)     # element -> UPF file name; empty = found in qe_pseudo_dir by name
+    qe_pseudo_set: str = "SSSP 1.3 efficiency (PBE)"   # the set's name, written into the methods text
+    qe_command: str = "pw.x"
     note: str = "Starting values. Replace them with the settings of your own CASTEP work."
 
     def validate(self) -> list[str]:
@@ -48,6 +56,11 @@ class DFTProfile:
             problems.append("kpoints_mp_spacing should be between 0.005 and 1.0 (1/A)")
         if self.elec_energy_tol_ev <= 0:
             problems.append("elec_energy_tol_ev must be positive")
+        if self.code == "qe":
+            if self.qe_ecutwfc_ry < 15:
+                problems.append("qe_ecutwfc_ry looks too low (< 15 Ry)")
+            if self.qe_ecutrho_ry < 4 * self.qe_ecutwfc_ry - 1e-9:
+                problems.append("qe_ecutrho_ry must be at least 4 x qe_ecutwfc_ry (8 x for ultrasoft / PAW pseudopotentials)")
         if self.code not in DFT_CODES:
             problems.append(f"unknown DFT code {self.code!r} (use one of: {', '.join(DFT_CODES)})")
         return problems

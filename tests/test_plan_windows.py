@@ -108,7 +108,22 @@ app.dft_code_var.set("DMol3"); app._refresh(); top.update()
 check("AL: DMol3 offered as a separate engine, marked experimental, local run off",
       "DMol3" in app.b_prep.cget("text") and ("deneysel" in app.b_prep.cget("text") or "experimental" in app.b_prep.cget("text"))
       and str(app.b_runcastep.cget("state")) == "disabled")
+app.dft_code_var.set("QE"); app._refresh(); top.update()
+_cfg = [0]
+app.tabs[3].bind("<Configure>", lambda e: _cfg.__setitem__(0, _cfg[0] + 1), add="+")
+app.nb.select(app.tabs[3])
+import time as _time
+_t = _time.time()
+while _time.time() - _t < 2:
+    root.tk.dooneevent(tk._tkinter.ALL_EVENTS | tk._tkinter.DONT_WAIT)
+check("AL: Quantum ESPRESSO offered; its cut-off and pseudopotential fields show; local run off",
+      "Quantum ESPRESSO" in app.b_prep.cget("text") and bool(app.qe_frame.winfo_manager()) and str(app.b_runcastep.cget("state")) == "disabled")
+check("AL: the DFT tab settles with the QE fields (no resize loop)", _cfg[0] < 50, _cfg[0])
+app.qe_ppdir.set("/x/sssp"); app.qe_ecut.set("60"); app.qe_erho.set("480")
+_p = app._profile()
+check("AL: the QE fields go into the profile", _p.code == "qe" and _p.qe_ecutwfc_ry == 60 and _p.qe_ecutrho_ry == 480 and _p.qe_pseudo_dir == "/x/sssp")
 app.dft_code_var.set("CASTEP"); app._refresh(); top.update()
+check("AL: back to CASTEP hides the QE fields", not app.qe_frame.winfo_manager())
 check("AL: fine-tune model box: MACE by default; SevenNet fixes the method to naive", app.ft_family.get() == "MACE"
       and str(app.cb_method.cget("state")) == "readonly")
 app.ft_family.set("SevenNet"); app._ft_family_changed(); top.update()

@@ -31,7 +31,7 @@ Aktif öğrenme döngüsünü **tekrarlanabilir, izlenebilir ve ölçeklenebilir
 - En az ikinci bir sistemde (örn. perovskit) deneme.
 
 ## Kapsam dışı
-Uzak kümeye doğrudan otomasyon (akış dosya tabanlı kalır). Ek DFT kodları (VASP, DMol³) "projede tek DFT kaynağı" kuralının arkasında ayrı seçenek olarak eklendi (yayınlanmamış; DMol³ deneysel, spin-polarize hesapla henüz sınanmadı). İnce ayara SevenNet-0 eklendi (yayınlanmamış).
+Uzak kümeye doğrudan otomasyon (akış dosya tabanlı kalır). Ek DFT kodları (VASP, DMol³, Quantum ESPRESSO) "projede tek DFT kaynağı" kuralının arkasında ayrı seçenek olarak eklendi (yayınlanmamış; DMol³ deneysel, spin-polarize hesapla henüz sınanmadı). İnce ayara SevenNet-0 eklendi (yayınlanmamış).
 *Kapsamdan çıkarıldı:* "CASTEP'in program tarafından çalıştırılması" artık yapıldı (yayınlanmamış sürüm): DFT sekmesinde "CASTEP'i çalıştır" ve "Yap" düğmesi kurulu CASTEP'i çalıştırır. / *Out of scope: direct automation of a remote cluster (the flow stays file-based). Further DFT codes (VASP, DMol³) were added behind the "one DFT source per project" rule as separate options (unreleased; DMol³ experimental, not yet checked with a spin-polarised run). SevenNet-0 was added to fine-tuning (unreleased). Removed from this list: running CASTEP from the program is now done (unreleased): "Run CASTEP" on the DFT tab and the "Do it" button run the installed CASTEP.*
 
 ## Korunacaklar (1.5.0'dan)
