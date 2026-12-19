@@ -67,7 +67,7 @@ Program girdi dosyalarını hazırlar. CASTEP bilgisayarınızda kuruluysa (Mate
 - Varsayılan profil Materials Studio 2017 "Fine" kalitesine göre (PBE, 571,4 eV, k-aralığı 0,04 1/Å) ayarlıdır. **Kesme enerjisi elemente göre değişir**; başka bir sistemde profilinizi kendi hesabınıza göre güncelleyin.
 - Materials Studio'da hücreyi ve atomları **değiştirmeyin**, "Stress" kutusunu işaretleyin. Program hücreyi yeniden yönlendirmişse kuvvetleri ve gerilmeyi kendisi geri döndürür.
 - Yakınsamamış ya da yarım kalan hesaplar etiket olarak alınmaz; neden listelenir ve yapı seçili kalır, yeniden çalıştırabilirsiniz.
-- DMol3 ve CASTEP etiketlerini aynı projede **karıştırmayın.**
+- Bir projede **tek DFT kodu** kullanılır: CASTEP ya da VASP. İlk etiketten sonra öbürü reddedilir, çünkü iki kodun enerjileri aynı sıfır noktasında değildir. DMol³ etiketleri de karıştırılmamalıdır (program DMol³ okumaz).
 
 ### Sonuçları nasıl okumalı?
 
@@ -113,8 +113,9 @@ Program girdi dosyalarını hazırlar. CASTEP bilgisayarınızda kuruluysa (Mate
 - İnce ayar yalnız **MACE** içindir; SevenNet, ORB ve MatterSim sonraki sürümlerde.
 - Komite aynı temel modelden türediği için üyeler birlikte yanılabilir; belirsizlik gerçek hatayı küçümseyebilir. Kalibrasyon satırı buna işarettir.
 - Çeşitlilik ölçüsü element çiftlerine ayrılmış mesafe histogramıdır; kimyasal çevre farklarının tamamını yakalamaz.
-- Program yalnız bilgisayarınızda kurulu CASTEP'i çalıştırır; hesap kümesine bağlanmaz. Küme için girdi klasörü ve `run_all.sh` hazırlanır, sonuçlar elle içe alınır.
-- Havuza en çok 300 atomlu yapılar alınır; büyükleri gerekçesiyle reddedilir (Workbench'te sınır yoktur).
+- Program yalnız bilgisayarınızda kurulu CASTEP'i çalıştırır; hesap kümesine bağlanmaz. Küme için "HPC paketi" (girdiler, SHA-256 listesi, örnek Slurm betiği) hazırlanır; sonuçlar "Dış sonuçları içe al" ile ya da komut satırıyla alınır.
+- VASP okuma, gerçek bir VASP çıktısıyla değil, ASE'nin okuyucusu ve testte üretilen yapay `vasprun.xml` ile sınandı. İlk gerçek VASP sonuçlarını alırken Log'daki uyarıları okuyun.
+- Havuza varsayılan olarak en çok 300 atomlu yapılar alınır; büyükleri gerekçesiyle reddedilir (Workbench'te sınır yoktur). Havuz sekmesindeki kutuyla büyük yapılar "yalnız dış hesap" olarak alınabilir.
 - **Replay** yöntemi MACE'in temel veri kümesinden örnek karıştırır ve CPU'da çok yavaştır; program varsayılan olarak 300 yapı karıştırır. Replay henüz hiçbir sistemde ölçülmedi; deneyseldir.
 - Küçük bir doğrulama kümesi ve çok bozulmuş yapılar denge yakınındaki doğruluk hakkında bilgi vermez; MD karelerinden doğrulama yapıları ekleyin.
 - ASL lisanslı MACE modelleri yalnız akademik, ticari olmayan kullanım içindir.
@@ -131,6 +132,28 @@ Proje klasöründe `pool/`, `rounds/round_001/` (komite sonucu, seçim tablosu, 
 ### DFT'yi bu programdan çalıştırmak (CASTEP)
 
 Program bir DFT motoru taşımaz; sizin kurulu CASTEP'inizi çağırır. **DFT** sekmesinde: (1) "CASTEP girdilerini hazırla"; (2) "CASTEP başlatma dosyası" kutusuna Materials Studio'daki `RunCASTEP.bat` yolunu yazın veya "Otomatik bul"a basın; (3) "CASTEP'i sına" ile 2 atomlu Si'nin birkaç saniyede bittiğini görün; (4) çekirdek sayısını seçip "CASTEP'i çalıştır". Yapılar sırayla çalışır; durdurursanız tekrar basınca biten yapılar atlanır. Süre sistemin boyutuna çok bağlıdır; ilk yapı bitince ölçülen süreye göre kalan süre yazılır. Bitenler normal bitiş, SCF ve kuvvet denetiminden geçerse etiket olur; geçmeyenler nedenleriyle Log'a yazılır. Materials Studio 17.1 / Windows'ta elle sınandı. Elle çalıştırmak (run_all dosyası veya Materials Studio) ve "CASTEP çıktılarını yükle…" yolu aynen duruyor.
+
+### VASP, süper bilgisayar paketi ve büyük yapılar
+
+**DFT kodu seçimi.** DFT sekmesindeki "DFT kodu" kutusunda CASTEP (varsayılan) ya da VASP seçilir. Seçim projeye ilk girdiler hazırlanınca yazılır; ilk etiketten sonra öbür kodun sonucu alınmaz. CASTEP yolu hiç değişmedi.
+
+**VASP girdileri.** "VASP girdilerini hazırla" her yapı için `POSCAR` (elementler gruplu), `INCAR`, `KPOINTS`, `order.json`, `.cif` ve `POTCAR_NEEDED.txt` yazar. Ayarlar aynı DFT profilinden gelir: fonksiyonel → `GGA`/`METAGGA`, kesme enerjisi → `ENCUT`, spin → `ISPIN`, k-aralığı → `KPOINTS` ızgarası (CASTEP girdileriyle aynı ızgara). **POTCAR dosyaları VASP lisansıyla dağıtılır; program onları yazmaz ve pakete koymaz.** Hangi POTCAR'ın gerektiği `POTCAR_NEEDED.txt` dosyasındadır; kümede kendi POTCAR'larınızı ekleyin. VASP bu programdan çalıştırılmaz.
+
+**VASP çıktılarını okuma.** "VASP çıktılarını yükle" `vasprun.xml` (tercih edilen) ya da `OUTCAR` okur, son iyonik adımı alır. Etiket olmadan önce şunlar denetlenir: hesap normal bitti mi, elektronik döngü yakınsadı mı, hücre ve atomlar yazılanla aynı mı (CASTEP'teki eşleme), DFT ayarları profille uyuşuyor mu (ENCUT, GGA, ISPIN, PREC, k-ızgarası). POTCAR başlıkları kayda geçer. Enerji türü CASTEP'teki gibi seçilir (varsayılan `free_energy` = TOTEN).
+
+**HPC paketi.** "HPC paketi hazırla (süper bilgisayar)…" turun tüm iş klasörlerini tek bir zip'e koyar: `jobs/`, `jobs.txt`, `manifest.json`, `SHA256SUMS`, `submit_slurm.sh` (Slurm dizi işi; `#SBATCH` satırlarını kümenize göre düzenleyin) ve `README.txt`. Tur "dış hesap bekleniyor" olarak işaretlenir; program kapatılabilir, açılınca bekleme sürer ve "Şu an ne yapmalıyım?" kutusu kaç işin geldiğini söyler. Kümede: `sbatch --array=1-N submit_slurm.sh`.
+
+**Sonuçları geri alma.** "Dış sonuçları içe al (zip / klasör)…" kümeden dönen zip'i ya da klasörü okur. Kısmi sonuç alınır; tur eksikler gelene kadar bekler. Girdisi paketteki girdiden farklı olan iş reddedilir (SHA-256 karşılaştırması), nedeni Log'a yazılır. Bir kısmı hiç gelmeyecekse "Gelenlerle devam et" beklemeyi bırakır ve gelen etiketlerle ince ayara geçer (en az bir etiket gerekir).
+
+**Komut satırı (pencere gerekmez).** Kümede ya da uzak bir makinede:
+- `python -m active_learning.cli pack   <proje klasörü> [--out paket.zip]`
+- `python -m active_learning.cli status <proje klasörü>`
+- `python -m active_learning.cli import <proje klasörü> <sonuçlar.zip | klasör>`
+- `python -m active_learning.cli goon   <proje klasörü>`
+- `python -m active_learning.cli limits <proje klasörü> [--local N] [--external N] [--mc-start N]`
+Yalnız ASE, NumPy ve SciPy gerekir; model paketi ve Tkinter gerekmez.
+
+**Büyük yapılar.** Havuz sekmesindeki "Büyük yapıları dış hesap (HPC) için havuza al, en çok … atom" kutusu varsayılan olarak kapalıdır; kapalıyken eski davranış (300 atom üstü reddedilir) aynen sürer. Açılınca 300 atomun üstündeki yapılar (belirttiğiniz sınıra kadar) "yalnız dış hesap" olarak havuza girer: yerel "Yap" / "CASTEP'i çalıştır" bunları atlar ve Log'a yazar, HPC paketine girerler. Monte Carlo'nun başlangıç sınırı ayrıdır (`mc_start_max_atoms`, varsayılan 2000); büyük bir yapıdan çıkan Monte Carlo örnekleri de "yalnız dış hesap" olarak işaretlenir.
 
 ### Makale paketi ve kıyas
 
@@ -217,7 +240,7 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 - The default profile matches Materials Studio 2017 "Fine" quality (PBE, 571.4 eV, k-spacing 0.04 1/Å). **The cut-off depends on the elements**; for another system, update the profile to match your own calculation.
 - In Materials Studio do **not** change the cell or the atoms, and tick "Stress". If the cell was re-oriented, the program rotates forces and stress back itself.
 - Unconverged or unfinished calculations are not used as labels; the reason is listed and the structure stays selected so you can rerun it.
-- **Do not mix** DMol3 and CASTEP labels in one project.
+- A project uses **one DFT code**: CASTEP or VASP. After the first label the other is refused, because the energies of two codes do not share a zero point. Do not mix in DMol³ labels either (the program does not read DMol³).
 
 ### Reading the results
 
@@ -265,8 +288,9 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 - A small validation set of strongly distorted structures says little about accuracy near equilibrium; add validation structures taken from MD frames.
 - The committee derives from one foundation model, so its members can be wrong together and the uncertainty can understate the real error. The calibration line is the warning sign.
 - Diversity uses element-resolved distance histograms and does not capture every difference in chemical environment.
-- The program runs only the CASTEP installed on your computer; it does not connect to a compute cluster. For a cluster it writes the input folders and `run_all.sh`; you import the results by hand.
-- The pool takes structures of at most 300 atoms; larger ones are refused with the reason (the Workbench has no such limit).
+- The program runs only the CASTEP installed on your computer; it does not connect to a compute cluster. For a cluster it writes an "HPC package" (inputs, SHA-256 list, example Slurm script); results come back with "Import external results" or the command line.
+- VASP reading was tested with ASE's reader and synthetic `vasprun.xml` files made in the tests, not with a real VASP output. Read the warnings in the Log when you import the first real VASP results.
+- By default the pool takes structures of at most 300 atoms; larger ones are refused with the reason (the Workbench has no such limit). The box on the Pool tab accepts large structures as "external only".
 - ASL-licensed MACE models are for academic, non-commercial use only.
 - **The validation structures may not be independent:** if they were picked from displaced copies of a single CIF they are very similar to each other. The program warns about it; the result indicates a direction and is not conclusive.
 - **LoRA** does not learn the absolute energy offset, and the offset-removed energy error may not improve. In the first real trial (one system: TiO₂ anatase, a single oxygen vacancy) LoRA lowered the force error clearly and the naive method did not. That is one system; compare the methods on your own system with the same validation structures.
@@ -281,6 +305,28 @@ The project folder holds `pool/`, `rounds/round_001/` (committee result, selecti
 ### Running DFT from this program (CASTEP)
 
 The program ships no DFT engine; it calls the CASTEP you have installed. On the **DFT** tab: (1) "Prepare CASTEP inputs"; (2) put the path of Materials Studio's `RunCASTEP.bat` in the "CASTEP start file" box or press "Find automatically"; (3) "Test CASTEP" should finish a 2-atom Si in a few seconds; (4) choose the number of cores and press "Run CASTEP". Structures run one after the other; if you stop, pressing it again skips the finished ones. The time depends strongly on system size; after the first structure the remaining time is estimated from the measured one. Finished runs become labels if they pass the normal-end, SCF and force checks; the others are listed with their reasons in the Log. Tried by hand with Materials Studio 17.1 / Windows. Running by hand (the run_all file or Materials Studio) and the "Load CASTEP outputs…" route stay as they were.
+
+### VASP, the supercomputer package and large structures
+
+**Choosing the DFT code.** The "DFT code" box on the DFT tab offers CASTEP (default) or VASP. The choice is written into the project when the first inputs are prepared; after the first label, results from the other code are refused. The CASTEP path did not change.
+
+**VASP inputs.** "Prepare VASP inputs" writes for every structure `POSCAR` (elements grouped), `INCAR`, `KPOINTS`, `order.json`, the `.cif` and `POTCAR_NEEDED.txt`. The settings come from the same DFT profile: functional → `GGA`/`METAGGA`, cut-off → `ENCUT`, spin → `ISPIN`, k-spacing → the `KPOINTS` grid (the same grid as the CASTEP inputs). **POTCAR files are distributed under the VASP licence; the program neither writes nor packs them.** `POTCAR_NEEDED.txt` lists which POTCARs are needed; add your own on the cluster. VASP is not run from this program.
+
+**Reading VASP outputs.** "Load VASP outputs" reads `vasprun.xml` (preferred) or `OUTCAR` and takes the last ionic step. Before a result becomes a label the program checks that the run ended normally, the electronic loop converged, the cell and atoms are the ones that were written (the same matching as for CASTEP) and the DFT settings agree with the profile (ENCUT, GGA, ISPIN, PREC, k-grid). POTCAR titles are recorded. The energy kind is chosen as for CASTEP (default `free_energy` = TOTEN).
+
+**HPC package.** "Prepare HPC package (supercomputer)…" puts all job folders of the round into one zip: `jobs/`, `jobs.txt`, `manifest.json`, `SHA256SUMS`, `submit_slurm.sh` (a Slurm array job; edit the `#SBATCH` lines for your cluster) and `README.txt`. The round is marked as "waiting for external DFT"; you can close the program, the waiting state survives reopening and the "What should I do now?" box says how many jobs have come back. On the cluster: `sbatch --array=1-N submit_slurm.sh`.
+
+**Bringing results back.** "Import external results (zip / folder)…" reads the zip or folder that comes back from the cluster. Partial results are accepted; the round waits until the rest arrives. A job whose input differs from the packed input is refused (SHA-256 comparison) and the reason goes to the Log. If some jobs will never come back, "Go on with what came back" stops waiting and moves on to fine-tuning with the labels that arrived (at least one label is needed).
+
+**Command line (no window).** On the cluster or a remote machine:
+- `python -m active_learning.cli pack   <project folder> [--out package.zip]`
+- `python -m active_learning.cli status <project folder>`
+- `python -m active_learning.cli import <project folder> <results.zip | folder>`
+- `python -m active_learning.cli goon   <project folder>`
+- `python -m active_learning.cli limits <project folder> [--local N] [--external N] [--mc-start N]`
+Only ASE, NumPy and SciPy are needed; no model package and no Tkinter.
+
+**Large structures.** The box "Accept large structures for external (HPC) DFT, up to … atoms" on the Pool tab is off by default; while it is off the old behaviour (above 300 atoms is refused) is unchanged. When ticked, structures above 300 atoms (up to the limit you give) enter the pool as "external only": the local "Do it" / "Run CASTEP" skip them and say so in the Log, and they go into the HPC package. The Monte Carlo start limit is separate (`mc_start_max_atoms`, default 2000); Monte Carlo samples from a large structure are also marked "external only".
 
 ### Paper package and comparison
 

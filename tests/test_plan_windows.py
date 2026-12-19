@@ -88,6 +88,23 @@ app.lang_var.set("TR"); top.update()
 check("AL: figures box ticked by default, Turkish text", app.paper_figs.get() is True and "Şekilleri" in app.c_paper_figs.cget("text"))
 app.lang_var.set("EN"); top.update()
 check("AL: figures box follows the language", "figures" in app.c_paper_figs.cget("text"))
+# ---- Active Learning: DFT program choice, HPC package buttons, large-structure box (plan items 6, 7) -------------------
+app.lang_var.set("TR"); top.update()
+check("AL: DFT program starts as CASTEP, run buttons active, HPC buttons labelled",
+      app.dft_code_var.get() == "CASTEP" and str(app.b_runcastep.cget("state")) == "normal"
+      and "HPC" in app.b_hpc.cget("text") and app.b_hpc_imp.cget("text"))
+app.dft_code_var.set("VASP"); app._refresh(); top.update()
+check("AL: VASP chosen: prepare/load texts change, local CASTEP run is off",
+      "VASP" in app.b_prep.cget("text") and "VASP" in app.b_load.cget("text") and str(app.b_runcastep.cget("state")) == "disabled")
+app.dft_code_var.set("CASTEP"); app._refresh(); top.update()
+check("AL: back to CASTEP restores the old buttons", "VASP" not in app.b_prep.cget("text") and str(app.b_runcastep.cget("state")) == "normal")
+check("AL: large-structure box off by default (old behaviour kept)", app.ext_on.get() is False and app.c_ext.cget("text"))
+app.demo_project(); top.update()
+app.ext_on.set(True); app.ext_max.set(1500); app._save_limits()
+check("AL: ticking the box stores the limit in the project", app.session.limits()["external_max_atoms"] == 1500)
+app.ext_on.set(False); app._save_limits()
+check("AL: unticking sets it back to off", app.session.limits()["external_max_atoms"] == 0)
+check("AL: 'go on with what came back' is off when nothing is waiting", str(app.b_hpc_go.cget("state")) == "disabled" and app.b_hpc_go.cget("text"))
 top.destroy()
 root.destroy()
 bad = [n for n, ok in results if not ok]

@@ -47,7 +47,7 @@ TXT = {
         "folder": "Klasörü aç", "tune": "İnce ayarı çalıştır", "finish": "Turu bitir", "report": "Rapor yaz",
         "col": ("Yapı", "Durum", "Belirsizlik", "Neden"), "nofiles": "Önce bir proje açın veya oluşturun.",
         "err": "Hata", "err_hint": "Ayrıntı Log sekmesinde. Hata bildirirken Log'u ve ~/.mlip_active_learning_error.log dosyasını ekleyin.", "done": "Bitti.", "need_project": "Önce proje açın.", "project_name": "Proje adı",
-        "added": "{a} yapı eklendi, {d} kopya, {r} reddedildi.", "rej_title": "Havuza eklenemeyen yapılar", "rej_head": "{r} yapı havuza eklenmedi. Nedenleri:", "rej_ok": "Tamam", "rej_wb": "Workbench'i aç", "imp": "{ok} dosya yüklendi, {bad} reddedildi.", "imp_total": "Etiketli yapı sayısı şimdi: {l}.",
+        "added": "{a} yapı eklendi, {d} kopya, {r} reddedildi.", "rej_title": "Havuza eklenemeyen yapılar", "dft_code": "DFT kodu", "prep_vasp": "VASP girdilerini hazırla", "load_vasp": "VASP çıktılarını yükle (vasprun.xml / OUTCAR)…", "hpc_pack": "HPC paketi hazırla (süper bilgisayar)…", "hpc_import": "Dış sonuçları içe al (zip / klasör)…", "hpc_done": "HPC paketi hazır: {z}\n{n} iş ({c}). Tur, sonuçlar gelene kadar bekler; program kapatılabilir.\nKümede: sbatch --array=1-{n} submit_slurm.sh (#SBATCH satırlarını düzenleyin).", "hpc_imp": "{ok} sonuç alındı, {bad} reddedildi; eksik {m}.", "hpc_go": "Gelenlerle devam et", "hpc_go_q": "Dış hesapta {m} iş hâlâ eksik. Beklemeyi bırakıp gelen {d} etiketle devam edilsin mi? Eksikler bu turda kullanılmaz.", "hpc_go_none": "Henüz hiç sonuç gelmedi; devam etmek için en az bir etiket gerekir.", "vasp_norun": "VASP bu programdan çalıştırılmaz. Girdileri kümede çalıştırın (\"HPC paketi hazırla\") ya da elle çalıştırıp çıktıları yükleyin.", "ext_box": "Büyük yapıları dış hesap (HPC) için havuza al, en çok", "ext_atoms": "atom", "mc_start_max": "MC başlangıç sınırı (atom)", "ext_head": "{n} yapı \"yalnız dış hesap\" olarak havuza alındı: yerel \"Yap\" bunları atlar, HPC paketine girerler.", "ext_tip": "Bu yapıları süper bilgisayarda hesaplayacaksanız Havuz sekmesindeki \"Büyük yapıları dış hesap (HPC) için havuza al\" kutusunu açıp yeniden ekleyin.", "ext_skip": "{n} yapı \"yalnız dış hesap\" olduğu için yerel hesaba alınmadı; HPC paketini kullanın.", "rej_head": "{r} yapı havuza eklenmedi. Nedenleri:", "rej_ok": "Tamam", "rej_wb": "Workbench'i aç", "imp": "{ok} dosya yüklendi, {bad} reddedildi.", "imp_total": "Etiketli yapı sayısı şimdi: {l}.",
         "imp_none": "Hiçbir dosya yüklenmedi, bu yüzden DFT adımında kalındı. Nedenler yukarıdaki REJECTED satırlarında; yanlış tur klasöründen ya da başka bir yapının .castep dosyasını seçmiş olabilirsiniz.",
         "state": "Tur {n} · havuzda toplam {t} yapı · aday {p} · seçili {s} · etiketli {l}",
         "st_names": {"selected": "seçildi", "well_known": "düşük belirsizlik", "flagged": "işaretli", "candidate": "aday", "excluded": "dışarıda", "pool": "havuz", "labeled": "etiketli"},
@@ -95,7 +95,7 @@ TXT = {
         "folder": "Open folder", "tune": "Run fine-tuning", "finish": "Close round", "report": "Write report",
         "col": ("Structure", "Status", "Uncertainty", "Why"), "nofiles": "Open or create a project first.",
         "err": "Error", "err_hint": "Details are in the Log tab. When you report it, attach the Log and the file ~/.mlip_active_learning_error.log.", "done": "Done.", "need_project": "Open a project first.", "project_name": "Project name",
-        "added": "{a} added, {d} duplicates, {r} rejected.", "rej_title": "Structures not added to the pool", "rej_head": "{r} structures were not added to the pool. Reasons:", "rej_ok": "OK", "rej_wb": "Open the Workbench", "imp": "{ok} files loaded, {bad} rejected.", "imp_total": "Labelled structures now: {l}.",
+        "added": "{a} added, {d} duplicates, {r} rejected.", "rej_title": "Structures not added to the pool", "dft_code": "DFT code", "prep_vasp": "Prepare VASP inputs", "load_vasp": "Load VASP outputs (vasprun.xml / OUTCAR)…", "hpc_pack": "Prepare HPC package (supercomputer)…", "hpc_import": "Import external results (zip / folder)…", "hpc_done": "HPC package ready: {z}\n{n} jobs ({c}). The round waits for the results; you can close the program.\nOn the cluster: sbatch --array=1-{n} submit_slurm.sh (edit the #SBATCH lines).", "hpc_imp": "{ok} results taken, {bad} refused; {m} missing.", "hpc_go": "Go on with what came back", "hpc_go_q": "{m} external jobs are still missing. Stop waiting and go on with the {d} labels that came back? The missing ones are not used in this round.", "hpc_go_none": "No results have come back yet; at least one label is needed to go on.", "vasp_norun": "VASP is not run from this program. Run the inputs on a cluster (\"Prepare HPC package\") or by hand and load the outputs.", "ext_box": "Accept large structures for external (HPC) DFT, up to", "ext_atoms": "atoms", "mc_start_max": "MC start limit (atoms)", "ext_head": "{n} structures were added as \"external only\": the local \"Do it\" skips them, they go into the HPC package.", "ext_tip": "If you will compute these structures on a supercomputer, tick \"Accept large structures for external (HPC) DFT\" on the Pool tab and add them again.", "ext_skip": "{n} structures are \"external only\" and were left out of the local run; use the HPC package.", "rej_head": "{r} structures were not added to the pool. Reasons:", "rej_ok": "OK", "rej_wb": "Open the Workbench", "imp": "{ok} files loaded, {bad} rejected.", "imp_total": "Labelled structures now: {l}.",
         "imp_none": "No file was loaded, so the DFT step stays open. The reasons are in the REJECTED lines above; you may have picked a .castep file from another round or another structure.",
         "state": "Round {n} · {t} structures in the pool · candidates {p} · selected {s} · labelled {l}",
         "st_names": {"selected": "selected", "well_known": "low uncertainty", "flagged": "flagged", "candidate": "candidate", "excluded": "excluded", "pool": "pool", "labeled": "labelled"},
@@ -198,6 +198,12 @@ class App:
     def _tab_pool(self, f):
         self.b_add = ttk.Button(f, command=self.add_files); self.b_add.pack(anchor="w")
         self.b_var = ttk.Button(f, command=self.add_variants); self.b_var.pack(anchor="w", pady=4)
+        lr = ttk.Frame(f); lr.pack(anchor="w", pady=(2, 4))
+        self.ext_on = tk.BooleanVar(value=False); self.ext_max = tk.IntVar(value=2000)
+        self.c_ext = ttk.Checkbutton(lr, variable=self.ext_on, command=self._save_limits); self.c_ext.pack(side="left")
+        sp = ttk.Spinbox(lr, from_=301, to=100000, increment=100, textvariable=self.ext_max, width=7, command=self._save_limits); sp.pack(side="left", padx=4)
+        sp.bind("<FocusOut>", lambda _e: self._save_limits())
+        self.l_ext_atoms = ttk.Label(lr); self.l_ext_atoms.pack(side="left")
         self.pool_lbl = ttk.Label(f, justify="left"); self.pool_lbl.pack(anchor="w", pady=6)
         self._autowrap(self.pool_lbl, f)
         self.welcome_lbl = ttk.Label(f, wraplength=700, justify="left", padding=8); self.welcome_lbl.pack(anchor="w", pady=10)
@@ -284,6 +290,11 @@ class App:
     def _tab_dft(self, f):
         self.dft_vars = {}
         d = DFTProfile()
+        crow = ttk.Frame(f); crow.pack(fill="x", pady=2)
+        self.l_code = ttk.Label(crow, width=22); self.l_code.pack(side="left")
+        self.dft_code_var = tk.StringVar(value="CASTEP")
+        cb = ttk.Combobox(crow, textvariable=self.dft_code_var, values=["CASTEP", "VASP"], state="readonly", width=10); cb.pack(side="left")
+        cb.bind("<<ComboboxSelected>>", lambda _e: self._refresh())
         for key, val in (("xc_functional", d.xc_functional), ("cut_off_energy_ev", d.cut_off_energy_ev), ("kpoints_mp_spacing", d.kpoints_mp_spacing)):
             row = ttk.Frame(f); row.pack(fill="x", pady=2)
             ttk.Label(row, text=key, width=22).pack(side="left")
@@ -298,6 +309,10 @@ class App:
         self.b_prep = ttk.Button(f, command=self.prepare); self.b_prep.pack(anchor="w", pady=4)
         self.b_load = ttk.Button(f, command=self.load_castep); self.b_load.pack(anchor="w", pady=4)
         self.b_folder = ttk.Button(f, command=self.open_folder); self.b_folder.pack(anchor="w")
+        hrow = ttk.Frame(f); hrow.pack(anchor="w", pady=(6, 0))
+        self.b_hpc = ttk.Button(hrow, command=self.hpc_package); self.b_hpc.pack(side="left")
+        self.b_hpc_imp = ttk.Button(hrow, command=self.hpc_import); self.b_hpc_imp.pack(side="left", padx=6)
+        self.b_hpc_go = ttk.Button(hrow, command=self.hpc_go_on); self.b_hpc_go.pack(side="left")
         self.run_box = ttk.LabelFrame(f, padding=8); self.run_box.pack(fill="x", pady=(10, 0))
         st = self._read_settings()
         self.dft_script = tk.StringVar(value=st.get("castep_script") or dft_runner.find_castep_script() or "")
@@ -366,11 +381,18 @@ class App:
     def run_castep(self):
         if not self._need():
             return
+        rec = self.session.project.current()
+        if (rec or {}).get("dft_code") == "vasp" or self.dft_code_var.get() == "VASP":
+            messagebox.showinfo(self.T("title"), self.T("vasp_norun")); return
         script, cores = self._castep_settings()
         if not script:
             messagebox.showinfo(self.T("title"), self.T("dft_noscript")); return
-        rec = self.session.project.current()
         ids = list(rec.get("castep_ids", [])) if rec else []
+        by_id0 = self.session.pool_by_id()
+        ext_ids = [i for i in ids if i in by_id0 and by_id0[i].info.get("al_external_only")]
+        if ext_ids:
+            ids = [i for i in ids if i not in ext_ids]
+            self.logf(self.T("ext_skip").format(n=len(ext_ids)))
         root = self.session.project.round_dir(rec["n"]) / "castep" if rec else None
         if not ids or root is None or not (root / ids[0] / f"{ids[0]}.cell").exists():
             messagebox.showinfo(self.T("title"), self.T("dft_noinputs")); return
@@ -562,6 +584,16 @@ class App:
                      (self.b_load, "load"), (self.b_logcopy, "m_copyall"), (self.b_logclear, "m_clear"), (self.b_folder, "folder"), (self.b_tune, "tune"), (self.b_fin, "finish"), (self.b_rep, "report"), (self.b_paper, "paper"), (self.c_paper_figs, "paper_figs"), (self.b_wb, "use_wb")):
             b.config(text=T(k))
         self.now_box.config(text=T("now"))
+        vasp = self.dft_code_var.get() == "VASP"
+        self.b_prep.config(text=T("prep_vasp" if vasp else "prep")); self.b_load.config(text=T("load_vasp" if vasp else "load"))
+        self.l_code.config(text=T("dft_code")); self.b_hpc.config(text=T("hpc_pack")); self.b_hpc_imp.config(text=T("hpc_import"))
+        try:
+            waiting = bool(self.session) and self.session.external_status()["waiting"]
+        except Exception:
+            waiting = False
+        self.b_hpc_go.config(text=T("hpc_go"), state="normal" if waiting else "disabled")
+        self.c_ext.config(text=T("ext_box")); self.l_ext_atoms.config(text=T("ext_atoms"))
+        self.b_runcastep.config(state="disabled" if vasp else "normal"); self.b_testcastep.config(state="disabled" if vasp else "normal")
         self.run_box.config(text=T("dft_run_box")); self.l_script.config(text=T("dft_script") + ":"); self.l_cores.config(text=T("dft_cores") + ":")
         self.b_browse.config(text=T("dft_browse")); self.b_auto.config(text=T("dft_auto")); self.b_runcastep.config(text=T("dft_run")); self.b_testcastep.config(text=T("dft_test"))
         self.l_ft_method.config(text=T("ft_method")); self.l_ft_epochs.config(text=T("ft_epochs")); self.l_ft_stress.config(text=T("ft_stress")); self.l_ft_lr.config(text=T("ft_lr"))
@@ -592,7 +624,7 @@ class App:
             na = dict(na, text=T("na_run_castep"))
         self.now_lbl.config(text=na["text"])
         self._sync_nval(s)
-        self._mark({"add_pool": 0, "set_committee": 1, "run_committee": 2, "select": 3, "prepare": 4, "run_castep": 4, "finetune": 5, "finish_round": 5, "done": 6}.get(na["key"], 0))
+        self._mark({"add_pool": 0, "set_committee": 1, "run_committee": 2, "select": 3, "prepare": 4, "run_castep": 4, "external_wait": 4, "finetune": 5, "finish_round": 5, "done": 6}.get(na["key"], 0))
         self.pool_lbl.config(text=f"{T('pool_info')}: {len(s.pool())}")
         busy = "disabled" if self.busy else "normal"
         self.go_btn.config(state=busy)
@@ -702,6 +734,16 @@ class App:
                 self.logf("[INFO] " + m)
         except Exception as exc:
             self.logf(f"[WARN] project check failed: {exc}")
+        try:
+            code = self.session.dft_code()
+            if code:
+                self.dft_code_var.set(code.upper())
+            lim = self.session.limits()
+            self.ext_on.set(lim["external_max_atoms"] > lim["local_dft_max_atoms"])
+            if lim["external_max_atoms"] > lim["local_dft_max_atoms"]:
+                self.ext_max.set(lim["external_max_atoms"])
+        except Exception:
+            pass
         self._refresh()
 
     def new_project(self):
@@ -787,16 +829,23 @@ class App:
         also gets the hint that the Workbench can calculate it. Returns the box (or None when nothing was rejected)."""
         from active_learning.pool import rejection_lines
         details = res.get("rejected_details") or []
-        if not details:
+        external = res.get("external_only") or []
+        if not details and not external:
             return None
-        lines = rejection_lines(details, self.lang)
+        lines = rejection_lines(details, self.lang) if details else []
+        if details and any(p.get("code") == "too_many_atoms" for _, ps in details for p in ps):
+            lines += ["", self.T("ext_tip")]
+        if external:
+            lines = ([self.T("ext_head").format(n=len(external))] + [f"• {src}: {n} {self.T('ext_atoms')}" for src, n in external]
+                     + ([""] if lines else []) + lines)
         for ln in lines:
             if ln.startswith("•"):
                 self.logf("REJECTED " + ln.lstrip("• "))
         win = tk.Toplevel(self.root)
         win.title(self.T("rej_title"))
         win.transient(self.root)
-        ttk.Label(win, text=self.T("rej_head").format(r=len(details)), font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=14, pady=(12, 4))
+        if details:
+            ttk.Label(win, text=self.T("rej_head").format(r=len(details)), font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=14, pady=(12, 4))
         box = tk.Text(win, wrap="word", width=86, height=min(18, 3 + len(lines) + 2), relief="flat")
         box.insert("1.0", "\n".join(lines))
         box.configure(state="disabled")
@@ -818,6 +867,57 @@ class App:
         if wait:
             self.root.wait_window(win)
         return win
+
+    def _save_limits(self):
+        if not self.session:
+            return
+        try:
+            ext = int(self.ext_max.get()) if self.ext_on.get() else 0
+            self.session.set_limits(external_max_atoms=ext)
+        except (ValueError, tk.TclError, SessionError) as exc:
+            self.logf(f"[WARN] {exc}")
+
+    def hpc_package(self):
+        if not self._need():
+            return
+        from active_learning.hpc import make_package
+        def done(r):
+            msg = self.T("hpc_done").format(z=r["zip"], n=r["n_jobs"], c=r["code"].upper())
+            self.logf(msg); messagebox.showinfo(self.T("title"), msg); self._refresh()
+        self.run_bg(lambda: make_package(self.session), done)
+
+    def hpc_import(self, source=None):
+        if not self._need():
+            return
+        if source is None:
+            source = filedialog.askopenfilename(title=self.T("hpc_import"), filetypes=[("zip", "*.zip"), ("*", "*")])
+            if not source:
+                source = filedialog.askdirectory(title=self.T("hpc_import"))
+            if not source:
+                return
+        from active_learning.hpc import import_results
+        def done(r):
+            for i, why in r["refused"]:
+                self.logf(f"REJECTED {i}: {why}")
+            for i, w in r["warnings"]:
+                self.logf(f"warning {i}: {w}")
+            self.logf(self.T("hpc_imp").format(ok=len(r["imported"]), bad=len(r["refused"]), m=len(r["missing"])))
+            self._refresh()
+        self.run_bg(lambda: import_results(self.session, source), done)
+
+    def hpc_go_on(self, ask=True):
+        if not self._need():
+            return
+        st = self.session.external_status()
+        if not st.get("waiting"):
+            return
+        if st["n_done"] == 0:
+            messagebox.showinfo(self.T("title"), self.T("hpc_go_none")); return
+        if ask and not messagebox.askyesno(self.T("title"), self.T("hpc_go_q").format(m=len(st["missing"]), d=st["n_done"])):
+            return
+        self.session.stop_waiting()
+        self.logf(self.T("hpc_go"))
+        self._refresh()
 
     def run_mc(self):
         if not self._need():
@@ -908,6 +1008,7 @@ class App:
         p.cut_off_energy_ev = float(self.dft_vars["cut_off_energy_ev"].get().replace(",", "."))
         p.kpoints_mp_spacing = float(self.dft_vars["kpoints_mp_spacing"].get().replace(",", "."))
         p.spin_polarised = bool(self.spin_var.get())
+        p.code = "vasp" if self.dft_code_var.get() == "VASP" else "castep"
         return p
 
     def prepare(self):
@@ -918,12 +1019,12 @@ class App:
         except ValueError:
             messagebox.showerror(self.T("err"), "DFT profile: number expected"); return
         n_valid = int(self.nval.get())      # Tk variables are read here, in the main thread, never inside the background job
-        self.run_bg(lambda: self.session.prepare_castep(prof, n_valid=n_valid), self._after_prepare)
+        self.run_bg(lambda: self.session.prepare_dft(prof, n_valid=n_valid), self._after_prepare)
 
     def _after_prepare(self, r):
         rec = self.session.project.current() or {}
         n_sel = len(rec.get("selected_ids", []))
-        self.logf(f"CASTEP: {r['folder']}")
+        self.logf(f"DFT ({'VASP' if self.dft_code_var.get() == 'VASP' else 'CASTEP'}): {r['folder']}")
         self.logf(self.T("prep_done").format(n=len(r["ids"]), s=n_sel, v=len(r["ids"]) - n_sel))
         if not self._can_run_castep():
             self.open_folder()
@@ -934,7 +1035,7 @@ class App:
         rec = self.session.project.current()
         if not rec:
             return
-        folder = self.session.project.round_dir(rec["n"]) / "castep"
+        folder = self.session.dft_folder()
         import os, subprocess
         try:
             if sys.platform.startswith("win"):
@@ -951,7 +1052,10 @@ class App:
             return
         paths = ()
         if not self.demo_mode:
-            paths = filedialog.askopenfilenames(title=self.T("load"), filetypes=[("CASTEP", "*.castep")])
+            if self.dft_code_var.get() == "VASP":
+                paths = filedialog.askopenfilenames(title=self.T("load_vasp"), filetypes=[("VASP", "vasprun*.xml *.xml OUTCAR*"), ("*", "*")])
+            else:
+                paths = filedialog.askopenfilenames(title=self.T("load"), filetypes=[("CASTEP", "*.castep")])
             if not paths:
                 return
 
@@ -964,7 +1068,7 @@ class App:
                     if not (root / al_id / f"{al_id}.castep").exists():
                         demo.write_fake_castep(by_id[al_id], root / al_id, al_id)
                 self.logf("demo: simulated .castep files written")
-            res = self.session.import_castep(paths or None)
+            res = self.session.import_dft(paths or None)
             for r in res:
                 if not r.ok:
                     self.logf(f"REJECTED {r.seed}: " + "; ".join(r.reasons))
@@ -1072,7 +1176,7 @@ class App:
             k = "run_committee"
         {"add_pool": self.add_files, "set_committee": lambda: self.nb.select(self.tabs[1]), "run_committee": self.run_committee,
          "select": self.do_select, "prepare": self.prepare, "run_castep": self.run_castep if self._can_run_castep() else self.load_castep, "finetune": self.fine_tune,
-         "finish_round": self.finish_round, "done": self.write_report}.get(k, lambda: None)()
+         "finish_round": self.finish_round, "done": self.write_report, "external_wait": self.hpc_import}.get(k, lambda: None)()
 
 
 def main(project=None, demo: bool = False) -> None:

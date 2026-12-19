@@ -1,7 +1,9 @@
-"""The DFT profile: one set of CASTEP settings applied to every structure.
+"""The DFT profile: one set of DFT settings applied to every structure.
 
 Using a single profile keeps all labels consistent. The defaults below are starting
-values only; the user must replace them with the settings of their own CASTEP work.
+values only; the user must replace them with the settings of their own CASTEP (or VASP) work.
+``code`` names the DFT program ("castep" or "vasp"); a project takes labels from one code only
+(see ``ALSession.dft_code``). Profiles saved before the field existed are CASTEP profiles.
 """
 from __future__ import annotations
 
@@ -10,6 +12,9 @@ from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
 from active_learning.fileio import atomic_write
+
+
+DFT_CODES = ("castep", "vasp")
 
 
 @dataclass
@@ -27,6 +32,8 @@ class DFTProfile:
     extra_param: dict = field(default_factory=dict)    # extra "key": "value" lines for the .param file
     extra_cell: dict = field(default_factory=dict)     # extra lines for the .cell file
     castep_command: str = "castep"
+    code: str = "castep"                               # "castep" | "vasp" (one DFT source per project)
+    vasp_command: str = "vasp_std"
     note: str = "Starting values. Replace them with the settings of your own CASTEP work."
 
     def validate(self) -> list[str]:
@@ -39,6 +46,8 @@ class DFTProfile:
             problems.append("kpoints_mp_spacing should be between 0.005 and 1.0 (1/A)")
         if self.elec_energy_tol_ev <= 0:
             problems.append("elec_energy_tol_ev must be positive")
+        if self.code not in DFT_CODES:
+            problems.append(f"unknown DFT code {self.code!r} (use one of: {', '.join(DFT_CODES)})")
         return problems
 
     def to_dict(self) -> dict:

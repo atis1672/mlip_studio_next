@@ -86,15 +86,48 @@ class ALSession:
     def _species(self, extra=()) -> list[str]:
         return species_universe(list(self.pool()) + list(load_labeled(self.project.labeled_file)) + list(extra))
 
-    def add_structures(self, frames, max_atoms: int = 300) -> dict:
+    # ---------------------------------------------------------------- limits (plan items 7, 7b)
+    DEFAULT_LIMITS = {"local_dft_max_atoms": 300,   # above this a structure never goes to the local ("Do it") DFT
+                      "external_max_atoms": 0,      # 0 = larger structures are refused; N = accepted up to N atoms as "external only"
+                      "mc_start_max_atoms": 2000}   # largest start structure for Monte Carlo
+
+    def limits(self) -> dict:
+        out = dict(self.DEFAULT_LIMITS)
+        out.update({k: int(v) for k, v in (self.project.data.get("limits") or {}).items() if k in out})
+        return out
+
+    def set_limits(self, **kw) -> dict:
+        cur = self.limits()
+        for k, v in kw.items():
+            if k not in cur:
+                raise SessionError(f"unknown limit {k}")
+            if int(v) < 0:
+                raise SessionError(f"{k} must not be negative")
+            cur[k] = int(v)
+        self.project.data["limits"] = cur
+        self.project.save()
+        return cur
+
+    @staticmethod
+    def is_external_only(a) -> bool:
+        return bool(a.info.get("al_external_only"))
+
+    def add_structures(self, frames, max_atoms: int | None = None) -> dict:
+        """Add structures to the pool. ``max_atoms`` (default: the project's local DFT limit, 300) refuses larger structures,
+        unless the project accepts them for external (HPC) DFT: then they are added up to ``external_max_atoms`` and marked
+        "external only" (the local "Do it" skips them; the HPC package takes them)."""
+        lim = self.limits()
+        local = int(max_atoms) if max_atoms is not None else lim["local_dft_max_atoms"]
+        ext = lim["external_max_atoms"] if lim["external_max_atoms"] > local else 0
         added, rejected, details, dups = [], [], [], 0
+        external = []
         existing = self.pool()
         sp = self._species(frames)
         ex_fp = fingerprints(existing, sp) if existing else np.zeros((0, 0))
         seen = [f for f in ex_fp]
         for a in frames:
             src = a.info.get("source", "?")
-            codes = structure_problems(a, max_atoms=max_atoms)
+            codes = structure_problems(a, max_atoms=ext or local)
             if codes:
                 rejected.append((src, [problem_text(c, "en") for c in codes]))
                 details.append((src, codes))
@@ -106,6 +139,11 @@ class ALSession:
             seen.append(f)
             b = a.copy()
             b.calc = None
+            if ext and len(b) > local:
+                b.info["al_external_only"] = True
+                external.append((src, len(b)))
+            else:
+                b.info.pop("al_external_only", None)
             b.info["al_id"] = self.project.new_id()
             existing.append(b)
             self.project.set_status(b.info["al_id"], ST_POOL)
@@ -114,7 +152,7 @@ class ALSession:
         self.project.save()
         # "rejected": English sentences (unchanged); "rejected_details": the same reasons as codes and numbers, for the
         # bilingual "why was this not added" box (pool.rejection_lines)
-        return {"added": added, "rejected": rejected, "rejected_details": details, "duplicates": dups}
+        return {"added": added, "rejected": rejected, "rejected_details": details, "duplicates": dups, "external_only": external}
 
     def counts(self) -> dict:
         c = {ST_POOL: 0, ST_SELECTED: 0, ST_LABELED: 0, ST_REJECTED: 0}
@@ -360,7 +398,11 @@ class ALSession:
         return ids
 
     def prepare_castep(self, profile: DFTProfile, n_valid: int = 0, seed: int = 0) -> dict:
+        if getattr(profile, "code", "castep") == "vasp":
+            return self.prepare_vasp(profile, n_valid, seed)
         problems = profile.validate()
+        if not problems:
+            self._require_code("castep")
         if problems:
             raise SessionError("DFT profile: " + "; ".join(problems))
         rec = self._round(create=False)
@@ -377,7 +419,9 @@ class ALSession:
         profile.save(self.project.profile_file)
         rec["stage"] = "inputs"
         rec["castep_ids"] = ids
+        rec["dft_code"] = "castep"
         rec["profile"] = profile.to_dict()
+        self._fix_code("castep")
         conflicts = self.profile_conflicts(rec["profile"], upto=rec["n"])
         if conflicts:
             rec.setdefault("warnings", []).extend(w for w in conflicts if w not in rec.get("warnings", []))
@@ -386,6 +430,7 @@ class ALSession:
         return {"folder": str(root), "ids": ids, "warnings": conflicts}
 
     def import_castep(self, paths=None, energy_kind: str = "free_energy") -> list:
+        self._require_code("castep")
         rec = self._round(create=False)
         root = self.project.round_dir(rec["n"]) / "castep"
         files = [Path(p) for p in paths] if paths else sorted(root.glob("**/*.castep"))
@@ -409,6 +454,7 @@ class ALSession:
                     rec.setdefault("castep_files", {})[al_id] = {"path": str(f), "sha256": manifest_mod.sha256_file(f)}
                     have.add(al_id)
                     self.project.set_status(al_id, ST_LABELED, rec["n"])
+                    self._fix_code("castep")
             results.append(r)
             log.append({"id": al_id, "ok": r.ok, "reasons": r.reasons, "warnings": r.warnings})
         save_labeled(labeled, self.project.labeled_file) if labeled else None
@@ -416,13 +462,151 @@ class ALSession:
         rec["energy_kind"] = energy_kind
         if rec.get("castep_ids") and all(i in have for i in rec["castep_ids"]):
             rec["stage"] = "labeled"
-        elif any(r.ok for r in results):
+        elif any(r.ok for r in results) and not (rec.get("external") and not rec["external"].get("stopped") and rec["stage"] == "inputs"):
+            # a round sent out as an HPC package waits until every job is back (plan item 7); otherwise partial labels are usable
             rec["stage"] = "labeled" if rec["stage"] in ("inputs", "labeled") else rec["stage"]
         self.project.save()
         self.write_manifest()
         return results
 
-    PROFILE_KEYS = ("xc_functional", "cut_off_energy_ev", "kpoints_mp_spacing", "spin_polarised", "species_pot", "elec_energy_tol_ev")
+    PROFILE_KEYS = ("code", "xc_functional", "cut_off_energy_ev", "kpoints_mp_spacing", "spin_polarised", "species_pot", "elec_energy_tol_ev")
+
+    # ---------------------------------------------------------------- one DFT source per project (plan item 5)
+    def dft_code(self) -> str | None:
+        """The DFT program whose labels this project holds ("castep" or "vasp"), or None before the first label / inputs.
+        Projects from before this rule are CASTEP projects."""
+        code = self.project.data.get("dft_code")
+        if code:
+            return code
+        if any(r.get("profile") for r in self.project.data.get("rounds", [])) or load_labeled(self.project.labeled_file):
+            return next((r["profile"].get("code", "castep") for r in self.project.data["rounds"] if r.get("profile")), "castep")
+        return None
+
+    def _require_code(self, code: str) -> None:
+        have = self.dft_code()
+        if have and have != code:
+            T = (lambda tr, en: tr if self.lang == "tr" else en)
+            raise SessionError(T(f"Bu projenin etiketleri {have.upper()} ile; {code.upper()} sonucu alınmaz. Farklı DFT kodlarının enerjileri "
+                                 f"aynı sıfır noktasında değildir ve tek eğitim kümesinde karıştırılamaz. {code.upper()} için yeni bir proje açın.",
+                                 f"This project's labels come from {have.upper()}; {code.upper()} results are not accepted. Energies of different "
+                                 f"DFT codes do not share a zero point and cannot be mixed in one training set. Open a new project for {code.upper()}."))
+
+    def _fix_code(self, code: str) -> None:
+        if not self.project.data.get("dft_code"):
+            self.project.data["dft_code"] = code
+
+    def prepare_dft(self, profile: DFTProfile, n_valid: int = 0, seed: int = 0) -> dict:
+        """Write the DFT inputs of the round for the profile's code (CASTEP or VASP)."""
+        code = getattr(profile, "code", "castep") or "castep"
+        return self.prepare_vasp(profile, n_valid, seed) if code == "vasp" else self.prepare_castep(profile, n_valid, seed)
+
+    def dft_folder(self, n: int | None = None) -> Path:
+        rec = self.project.current() if n is None else self.project.data["rounds"][n - 1]
+        code = (rec or {}).get("dft_code") or ((rec or {}).get("profile") or {}).get("code") or "castep"
+        return self.project.round_dir(rec["n"]) / ("vasp" if code == "vasp" else "castep")
+
+    def prepare_vasp(self, profile: DFTProfile, n_valid: int = 0, seed: int = 0) -> dict:
+        from active_learning import vasp_io
+        profile.code = "vasp"
+        problems = profile.validate()
+        if problems:
+            raise SessionError("DFT profile: " + "; ".join(problems))
+        self._require_code("vasp")
+        rec = self._round(create=False)
+        if not rec.get("selected_ids") and not n_valid:
+            raise SessionError("nothing is selected yet")
+        if n_valid and not rec.get("valid_ids"):
+            self.pick_validation(n_valid, seed)
+        by_id = self.pool_by_id()
+        ids = list(rec.get("selected_ids", [])) + [i for i in rec.get("valid_ids", []) if i not in rec.get("selected_ids", [])]
+        root = self.project.round_dir(rec["n"]) / "vasp"
+        for al_id in ids:
+            vasp_io.write_job(by_id[al_id], root / al_id, al_id, profile)
+        vasp_io.write_batch_files(root, ids, profile)
+        profile.save(self.project.profile_file)
+        rec["stage"] = "inputs"
+        rec["castep_ids"] = ids          # the list of DFT jobs of the round (the key keeps its old name for old projects)
+        rec["dft_code"] = "vasp"
+        rec["profile"] = profile.to_dict()
+        self._fix_code("vasp")
+        conflicts = self.profile_conflicts(rec["profile"], upto=rec["n"])
+        if conflicts:
+            rec.setdefault("warnings", []).extend(w for w in conflicts if w not in rec.get("warnings", []))
+        self.project.save()
+        self.write_manifest()
+        return {"folder": str(root), "ids": ids, "warnings": conflicts}
+
+    @staticmethod
+    def _id_of_vasp_file(f: Path, known) -> str:
+        """vasprun.xml / OUTCAR live in the structure's folder (s000001/vasprun.xml); a renamed copy may carry the id
+        in its name (s000001_vasprun.xml, s000001.OUTCAR)."""
+        m = re.match(r"(s\d{6})", f.name)
+        if m and m.group(1) in known:
+            return m.group(1)
+        return f.parent.name
+
+    def import_vasp(self, paths=None, energy_kind: str = "free_energy") -> list:
+        from active_learning import vasp_io
+        self._require_code("vasp")
+        rec = self._round(create=False)
+        root = self.project.round_dir(rec["n"]) / "vasp"
+        if paths:
+            files = [Path(p) for p in paths]
+        else:   # one result per folder: vasprun.xml preferred, else OUTCAR
+            files = []
+            for d in sorted(x for x in root.glob("*") if x.is_dir()):
+                f = d / "vasprun.xml" if (d / "vasprun.xml").exists() else d / "OUTCAR"
+                if f.exists():
+                    files.append(f)
+        by_id = self.pool_by_id()
+        labeled = load_labeled(self.project.labeled_file)
+        have = {a.info.get("al_id") for a in labeled}
+        results, log = [], []
+        for f in files:
+            al_id = self._id_of_vasp_file(f, by_id)
+            if al_id not in by_id:
+                r = castep_io.ParseResult(ok=False, seed=al_id, reasons=[f"'{al_id}' is not a structure of this pool"])
+            elif al_id in have:
+                r = castep_io.ParseResult(ok=False, seed=al_id, reasons=["already imported"])
+            else:
+                r = vasp_io.parse_vasp(f, by_id[al_id], energy_kind, seed=al_id)
+                if r.ok:
+                    r.warnings += vasp_io.profile_mismatch(r.castep_info, rec.get("profile"), r.atoms)
+                    role = ROLE_VALID if al_id in rec.get("valid_ids", []) else ROLE_TRAIN
+                    labeled.append(make_labeled(r.atoms, r.energy, r.forces, r.stress, al_id, role, rec["n"], energy_kind))
+                    rec.setdefault("castep_files", {})[al_id] = {"path": str(f), "sha256": manifest_mod.sha256_file(f), "code": "vasp",
+                                                                 "potcar_titles": r.castep_info.get("potcar_titles", [])}
+                    have.add(al_id)
+                    self.project.set_status(al_id, ST_LABELED, rec["n"])
+                    self._fix_code("vasp")
+            results.append(r)
+            log.append({"id": al_id, "ok": r.ok, "reasons": r.reasons, "warnings": r.warnings})
+        save_labeled(labeled, self.project.labeled_file) if labeled else None
+        rec["import_log"] = log
+        rec["energy_kind"] = energy_kind
+        if rec.get("castep_ids") and all(i in have for i in rec["castep_ids"]):
+            rec["stage"] = "labeled"
+        elif any(r.ok for r in results) and not (rec.get("external") and not rec["external"].get("stopped") and rec["stage"] == "inputs"):
+            # a round sent out as an HPC package waits until every job is back (plan item 7); otherwise partial labels are usable
+            rec["stage"] = "labeled" if rec["stage"] in ("inputs", "labeled") else rec["stage"]
+        self.project.save()
+        self.write_manifest()
+        return results
+
+    def import_dft(self, paths=None, energy_kind: str = "free_energy") -> list:
+        """Import DFT results of either code. Every file must come from the project's code; a mixed choice is refused whole."""
+        from active_learning import vasp_io
+        files = [Path(p) for p in paths] if paths else None
+        if files:
+            codes = {"vasp" if vasp_io.is_vasp_output(f) else "castep" for f in files}
+            if len(codes) > 1:
+                raise SessionError("CASTEP ve VASP dosyaları birlikte seçildi; bir projede tek DFT kodu olur." if self.lang == "tr" else
+                                   "CASTEP and VASP files were chosen together; a project uses one DFT code.")
+            code = codes.pop()
+        else:
+            rec = self.project.current() or {}
+            code = rec.get("dft_code") or self.dft_code() or "castep"
+        return self.import_vasp(files, energy_kind) if code == "vasp" else self.import_castep(files, energy_kind)
 
     def profile_conflicts(self, profile: dict | None = None, upto: int | None = None) -> list[str]:
         """Labels from different rounds must come from one DFT setup, otherwise energies and forces are mixed. Compares the
@@ -437,7 +621,9 @@ class ALSession:
             old = r.get("profile")
             if not old:
                 continue
-            diffs = [f"{k}: round {r['n']} {old.get(k)!r} -> now {profile.get(k)!r}" for k in self.PROFILE_KEYS if old.get(k) != profile.get(k)]
+            def val(d, k):
+                return d.get(k, "castep") if k == "code" else d.get(k)
+            diffs = [f"{k}: round {r['n']} {val(old, k)!r} -> now {val(profile, k)!r}" for k in self.PROFILE_KEYS if val(old, k) != val(profile, k)]
             if diffs:
                 out.append(f"DFT settings differ from round {r['n']} ({'; '.join(diffs)}). Labels computed with different settings must "
                            "not be mixed in one training set: use the same profile for the whole project or restart the labels.")
@@ -541,7 +727,7 @@ class ALSession:
         return {"n_structures": len(use), "label": label, "steps": steps, "dt_fs": dt_fs, "temperature_k": temperature_k,
                 "limit_ev_atom_ps": TOL_DRIFT, "rows": judge_conservation(res)}
 
-    def monte_carlo(self, member: dict, ids=None, params=None, log=None, cancel=None, max_atoms: int = 300) -> dict:
+    def monte_carlo(self, member: dict, ids=None, params=None, log=None, cancel=None, max_atoms: int | None = None) -> dict:
         """Metropolis chains from the chosen pool structures (default: all of them); the snapshots join the pool as new candidates.
         Returns the result of ``mc.run_mc`` plus ``added``, ``rejected`` and ``duplicates`` from adding them to the pool.
         The run is also recorded in ``project.json`` under ``mc_runs`` (settings and summary, no snapshots)."""
@@ -554,6 +740,14 @@ class ALSession:
         use = [a for a in pool if ids is None or a.info["al_id"] in set(ids)]
         if not use:
             raise SessionError("no start structures: the pool is empty or the chosen ids are not in it")
+        start_max = self.limits()["mc_start_max_atoms"]       # plan item 7b: the start limit is separate from the DFT limit
+        too_big = [a for a in use if start_max and len(a) > start_max]
+        use = [a for a in use if not (start_max and len(a) > start_max)]
+        if not use:
+            raise SessionError((f"başlangıç yapıları Monte Carlo sınırından ({start_max} atom) büyük" if self.lang == "tr" else
+                                f"the start structures are larger than the Monte Carlo start limit ({start_max} atoms)"))
+        if too_big and log:
+            log(f"[MC] {len(too_big)} start structure(s) above {start_max} atoms skipped")
         res = run_mc(self.backend, member, use, params, log=log, cancel=cancel)
         add = self.add_structures(res["samples"], max_atoms=max_atoms) if res["samples"] else {"added": [], "rejected": [], "rejected_details": [], "duplicates": 0}
         res.update(add)
@@ -695,6 +889,30 @@ class ALSession:
                                          "structures": rows}, ensure_ascii=False))
         return path
 
+    def stop_waiting(self) -> dict:
+        """Go on with the labels that came back (the rest of the external run is given up for this round)."""
+        rec = self._round(create=False)
+        if rec.get("external") and rec["stage"] == "inputs":
+            have = {a.info.get("al_id") for a in load_labeled(self.project.labeled_file)}
+            if not any(i in have for i in rec.get("castep_ids", [])):
+                raise SessionError(("Henüz hiç sonuç gelmedi; devam etmek için en az bir etiket gerekir." if self.lang == "tr" else
+                                    "No results have come back yet; at least one label is needed to go on."))
+            rec["external"]["stopped"] = datetime.now().isoformat(timespec="seconds")
+            rec["stage"] = "labeled"
+            self.project.save()
+            self.write_manifest()
+        return self.external_status()
+
+    def external_status(self) -> dict:
+        """How far the external (HPC) run of the current round is: jobs sent, labels in, which are missing."""
+        rec = self.project.current() or {}
+        ids = list(rec.get("castep_ids", []))
+        have = {a.info.get("al_id") for a in load_labeled(self.project.labeled_file)}
+        done = [i for i in ids if i in have]
+        ext = rec.get("external") or {}
+        return {"waiting": bool(ext) and rec.get("stage") == "inputs" and not ext.get("stopped"), "sent": ext.get("sent"), "package": ext.get("zip"),
+                "n_total": len(ids), "n_done": len(done), "missing": [i for i in ids if i not in have], "code": rec.get("dft_code", "castep")}
+
     def finish_round(self) -> None:
         rec = self._round(create=False)
         for al_id in rec.get("selected_ids", []) + rec.get("valid_ids", []):
@@ -726,6 +944,16 @@ class ALSession:
         if stage == "selected":
             return {"key": "prepare", "text": T("DFT profilinizi girin ve CASTEP girdilerini hazırlayın.", "Enter your DFT profile and prepare the CASTEP inputs.")}
         if stage == "inputs":
+            ext = rec.get("external")
+            if ext and not ext.get("stopped"):
+                st = self.external_status()
+                return {"key": "external_wait", "text": T(f"Dış hesap bekleniyor ({ext.get('sent', '')[:10]} gönderildi): {st['n_done']}/{st['n_total']} sonuç geldi. "
+                                                          "Gelen sonuçları \"Dış sonuçları içe al\" ile yükleyin (zip ya da klasör, kısmi olabilir).",
+                                                          f"Waiting for the external run (sent {ext.get('sent', '')[:10]}): {st['n_done']}/{st['n_total']} results in. "
+                                                          "Load what came back with \"Import external results\" (zip or folder, partial is fine).")}
+            if rec.get("dft_code") == "vasp":
+                return {"key": "run_castep", "text": T("VASP'ı çalıştırın (ADIMLAR.txt; POTCAR'ı siz ekleyin), sonra vasprun.xml / OUTCAR dosyalarını yükleyin.",
+                                                       "Run VASP (see STEPS.txt; add POTCAR yourself), then load the vasprun.xml / OUTCAR files.")}
             return {"key": "run_castep", "text": T("CASTEP'i çalıştırın (ADIMLAR.txt), sonra .castep dosyalarını yükleyin.", "Run CASTEP (see STEPS.txt), then load the .castep files.")}
         if stage == "labeled":
             return {"key": "finetune", "text": T("İnce ayarı çalıştırın.", "Run the fine-tuning.")}

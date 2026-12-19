@@ -17,8 +17,8 @@ Aktif öğrenme döngüsünü **tekrarlanabilir, izlenebilir ve ölçeklenebilir
 
 ## Sonra
 5. **Belirsizlik ve durdurma:** komitede farklı model aileleri; kalibrasyon grafiği; durdurma önerisi doğrulama hatası platosu, belirsizlik düşüşü ve uzun MD kararlılığını birlikte değerlendirir; EOS, g(r), MSD gibi gözlenebilirler küçük DFT referanslarıyla karşılaştırılır.
-6. **HPC dosya akışı:** CASTEP girdileri, manifest, sha256 listesi ve örnek Slurm betiği tek pakette; dönen `.castep` çıktıları toplu ve kısmi olarak içe alınır, SCF ve bütünlük denetlenir. *Durum: yarısı yapıldı (tur "girdiler hazır" aşamasında kaydedilir, `run_all.sh` yazılır, kısmi içe alma var); tek paket, Slurm şablonu ve bütünlük denetimi açık.*
-7. **Tur bazlı raporlama:** enerji, kuvvet ve gerilme hataları her tur için özetlenir. *Durum: açık.*
+6. **HPC dosya akışı:** CASTEP girdileri, manifest, sha256 listesi ve örnek Slurm betiği tek pakette; dönen `.castep` çıktıları toplu ve kısmi olarak içe alınır, SCF ve bütünlük denetlenir. *Durum: yapıldı (yayınlanmamış): "HPC paketi hazırla" tek zip (girdiler, manifest, SHA256SUMS, Slurm dizi betiği, README), "Dış sonuçları içe al" ile toplu ve kısmi içe alma, girdi bütünlüğü denetimi, bekleyen tur ve komut satırı. VASP girdisi/çıktısı da aynı paketle.*
+7. **Tur bazlı raporlama:** enerji, kuvvet ve gerilme hataları her tur için özetlenir. *Durum: yapıldı (yayınlanmamış): makale paketinde `tables/finetune_by_round.csv` (enerji, kuvvet ve stres RMSE'si, tur başına) ve tur başına RMSE/MAE şekli.*
 
 ## En son
 8. **Aday üretimi:** model yörüngelerinden MD örneklemesi (yüksek sıcaklık, hacim ve gerilme çeşitleri dahil), hücre germe, atomik titreştirme; Monte Carlo isteğe bağlı. Çakışma ve en küçük mesafe gibi fiziksel filtreler, reddedilen adaylar gerekçeyle.
