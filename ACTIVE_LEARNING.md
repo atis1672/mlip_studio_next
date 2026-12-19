@@ -67,7 +67,7 @@ Program girdi dosyalarını hazırlar. CASTEP bilgisayarınızda kuruluysa (Mate
 - Varsayılan profil Materials Studio 2017 "Fine" kalitesine göre (PBE, 571,4 eV, k-aralığı 0,04 1/Å) ayarlıdır. **Kesme enerjisi elemente göre değişir**; başka bir sistemde profilinizi kendi hesabınıza göre güncelleyin.
 - Materials Studio'da hücreyi ve atomları **değiştirmeyin**, "Stress" kutusunu işaretleyin. Program hücreyi yeniden yönlendirmişse kuvvetleri ve gerilmeyi kendisi geri döndürür.
 - Yakınsamamış ya da yarım kalan hesaplar etiket olarak alınmaz; neden listelenir ve yapı seçili kalır, yeniden çalıştırabilirsiniz.
-- Bir projede **tek DFT kodu** kullanılır: CASTEP ya da VASP. İlk etiketten sonra öbürü reddedilir, çünkü iki kodun enerjileri aynı sıfır noktasında değildir. DMol³ etiketleri de karıştırılmamalıdır (program DMol³ okumaz).
+- Bir projede **tek DFT kodu** kullanılır: CASTEP, VASP ya da DMol³ (deneysel). İlk etiketten sonra öbürleri reddedilir, çünkü iki kodun enerjileri aynı sıfır noktasında değildir.
 
 ### Sonuçları nasıl okumalı?
 
@@ -110,7 +110,7 @@ Program girdi dosyalarını hazırlar. CASTEP bilgisayarınızda kuruluysa (Mate
 
 ### Sınırlar (v2.0)
 
-- İnce ayar yalnız **MACE** içindir; SevenNet, ORB ve MatterSim sonraki sürümlerde.
+- İnce ayar **MACE** ve **SevenNet** (SevenNet-0, yalnız naive) içindir; ORB ve MatterSim yok. SevenNet ince ayarı gerçek DFT verisinde henüz ölçülmedi.
 - Komite aynı temel modelden türediği için üyeler birlikte yanılabilir; belirsizlik gerçek hatayı küçümseyebilir. Kalibrasyon satırı buna işarettir.
 - Çeşitlilik ölçüsü element çiftlerine ayrılmış mesafe histogramıdır; kimyasal çevre farklarının tamamını yakalamaz.
 - Program yalnız bilgisayarınızda kurulu CASTEP'i çalıştırır; hesap kümesine bağlanmaz. Küme için "HPC paketi" (girdiler, SHA-256 listesi, örnek Slurm betiği) hazırlanır; sonuçlar "Dış sonuçları içe al" ile ya da komut satırıyla alınır.
@@ -154,6 +154,19 @@ Program bir DFT motoru taşımaz; sizin kurulu CASTEP'inizi çağırır. **DFT**
 Yalnız ASE, NumPy ve SciPy gerekir; model paketi ve Tkinter gerekmez.
 
 **Büyük yapılar.** Havuz sekmesindeki "Büyük yapıları dış hesap (HPC) için havuza al, en çok … atom" kutusu varsayılan olarak kapalıdır; kapalıyken eski davranış (300 atom üstü reddedilir) aynen sürer. Açılınca 300 atomun üstündeki yapılar (belirttiğiniz sınıra kadar) "yalnız dış hesap" olarak havuza girer: yerel "Yap" / "CASTEP'i çalıştır" bunları atlar ve Log'a yazar, HPC paketine girerler. Monte Carlo'nun başlangıç sınırı ayrıdır (`mc_start_max_atoms`, varsayılan 2000); büyük bir yapıdan çıkan Monte Carlo örnekleri de "yalnız dış hesap" olarak işaretlenir.
+
+### DMol³ (deneysel) ve SevenNet ince ayarı
+
+**DMol³.** DFT sekmesindeki "DFT kodu" kutusunda DMol3 ayrı bir motor olarak seçilebilir; CASTEP ve VASP yolları değişmedi, projede yine tek DFT kodu olur. "DMol3 girdilerini hazırla (deneysel)" her yapı için `<kod>.car` (Materials Studio'ya açılır), `<kod>.cif`, `<kod>.input` (Calculate gradient, fonksiyonel, temel küme varsayılan `dnp`, Symmetry off, spin) ve `DMOL3_AYARLAR.txt` yazar. "DMol3 çıktılarını yükle" `.outmol` dosyasını okur: enerji son `Ef` satırından (Ha → eV), kuvvetler `df` bloğundaki türevlerden ya da yanındaki `.grad` dosyasından (eksi işaretle, Ha/bohr → eV/Å), atomlar yazılan yapıyla konumdan eşlenir. Geometri optimizasyonu çıktısında ilk adım (yani programın yazdığı yapı) etiket olur.
+- DMol³ tek nokta hesabında gerilme vermez; bu projede ince ayar gerilmesiz yapılır.
+- Yalnız enerji hesaplayan bir iş ("Calculate energy") kuvvet içermez ve nedeni yazılarak reddedilir. Kuvvet için programın yazdığı `.input` dosyasını ya da kuvvet hesaplayan bir işi kullanın.
+- Enerji DFT-D düzeltmesini içeriyorsa uyarı verilir: bütün yapılar aynı dağılım ayarıyla hesaplanmalı.
+- Durum: gerçek bir DMol³ 2017 çıktısıyla (Calculate energy işi) enerji, ayarlar, normal bitiş ve SCF yakınsaması doğru okundu. Kuvvet okuması henüz yalnız yapay dosyalarla sınandı; bu yüzden her DMol³ etiketi "gerçek çıktıyla sınanmadı" uyarısı taşır.
+
+**SevenNet ince ayarı.** İnce ayar sekmesinde "ince ayarlanacak model" kutusunda MACE (varsayılan) ya da SevenNet seçilir. SevenNet seçilince SevenNet-0, SevenNet'in kendi `sevenn train` komutu ve kendi `fine_tune` ön ayarıyla, her tohum için ayrı ayrı ince ayarlanır (yalnız naive yöntem). Model ayarları kurulu SevenNet'in ön ayarından okunur; programın değiştirdiği yalnız epoch, öğrenme oranı (0,01 bırakılırsa SevenNet'in varsayılanı 0,004), parti büyüklüğü, tohum, stres terimi ve veri dosyalarıdır.
+- **Enerji sıfır noktası:** DFT kodunun ve SevenNet-0'ın enerji sıfırı farklıdır (CASTEP toplam enerjileri atom başına binlerce eV uzakta olabilir). Eğitimden önce DFT enerjileri, eğitim yapılarında SevenNet-0'ın tahminine göre element başına bir kaydırmayla SevenNet-0'ın ölçeğine taşınır (`energy_shift.json`). Kuvvetler, gerilme ve enerji farkları değişmez; ince ayarlı modelin mutlak enerjisi SevenNet-0'ın ölçeğindedir.
+- **Ölçüm:** bu makinede ASE'nin EMT potansiyeliyle üretilmiş Cu etiketleriyle (fiziksel doğruluk değil, eğitimin işlediğini ölçer) 10 epoch, 10 eğitim yapısında, ayrılmış doğrulama yapılarında kuvvet RMSE 0,165 eV/Å'dan 0,044 eV/Å'a indi. Gerçek DFT verisinde henüz ölçülmedi; MACE ile aynı doğrulama yapılarında karşılaştırın.
+- İnce ayarlı SevenNet modeli (`.pth`) "İnce ayarlı modeli Workbench'te kullan" ile Workbench'e "SevenNet (.pth)" model dosyası olarak geçer. Gereken: SevenNet ortamı (kurulumdaki `sevenn` ortamı).
 
 ### Makale paketi ve kıyas
 
@@ -240,7 +253,7 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 - The default profile matches Materials Studio 2017 "Fine" quality (PBE, 571.4 eV, k-spacing 0.04 1/Å). **The cut-off depends on the elements**; for another system, update the profile to match your own calculation.
 - In Materials Studio do **not** change the cell or the atoms, and tick "Stress". If the cell was re-oriented, the program rotates forces and stress back itself.
 - Unconverged or unfinished calculations are not used as labels; the reason is listed and the structure stays selected so you can rerun it.
-- A project uses **one DFT code**: CASTEP or VASP. After the first label the other is refused, because the energies of two codes do not share a zero point. Do not mix in DMol³ labels either (the program does not read DMol³).
+- A project uses **one DFT code**: CASTEP, VASP or DMol³ (experimental). After the first label the others are refused, because the energies of two codes do not share a zero point.
 
 ### Reading the results
 
@@ -283,7 +296,7 @@ The strip at the top shows the steps, the "What should I do now?" box names the 
 
 ### Limits (v2.0)
 
-- Fine-tuning is **MACE only**; SevenNet, ORB and MatterSim come in later versions.
+- Fine-tuning is for **MACE** and **SevenNet** (SevenNet-0, naive only); not ORB or MatterSim. SevenNet fine-tuning has not yet been measured on real DFT data.
 - The **replay** method mixes in samples from MACE's foundation data and is very slow on CPU; the program mixes 300 structures by default. Replay has not yet been measured on any system; it is experimental.
 - A small validation set of strongly distorted structures says little about accuracy near equilibrium; add validation structures taken from MD frames.
 - The committee derives from one foundation model, so its members can be wrong together and the uncertainty can understate the real error. The calibration line is the warning sign.
@@ -327,6 +340,19 @@ The program ships no DFT engine; it calls the CASTEP you have installed. On the 
 Only ASE, NumPy and SciPy are needed; no model package and no Tkinter.
 
 **Large structures.** The box "Accept large structures for external (HPC) DFT, up to … atoms" on the Pool tab is off by default; while it is off the old behaviour (above 300 atoms is refused) is unchanged. When ticked, structures above 300 atoms (up to the limit you give) enter the pool as "external only": the local "Do it" / "Run CASTEP" skip them and say so in the Log, and they go into the HPC package. The Monte Carlo start limit is separate (`mc_start_max_atoms`, default 2000); Monte Carlo samples from a large structure are also marked "external only".
+
+### DMol³ (experimental) and SevenNet fine-tuning
+
+**DMol³.** The "DFT code" box on the DFT tab offers DMol3 as a separate engine; the CASTEP and VASP paths did not change and a project still uses one DFT code. "Prepare DMol3 inputs (experimental)" writes for every structure `<id>.car` (opens in Materials Studio), `<id>.cif`, `<id>.input` (Calculate gradient, functional, basis set default `dnp`, Symmetry off, spin) and `DMOL3_SETTINGS.txt`. "Load DMol3 outputs" reads the `.outmol`: the energy from the last `Ef` line (Ha → eV), the forces from the derivatives in the `df` block or from the `.grad` file next to it (minus sign, Ha/bohr → eV/Å); atoms are matched to the written structure by position. In a geometry-optimisation output the first step (the structure the program wrote) becomes the label.
+- DMol³ gives no stress for a single point; fine-tuning in such a project runs without the stress term.
+- A job that only calculated the energy ("Calculate energy") has no forces and is refused with that reason. For forces use the `.input` file the program wrote, or a task that calculates forces.
+- A warning is given when the energy includes the DFT-D correction: every structure must use the same dispersion setting.
+- Status: with a real DMol³ 2017 output (a Calculate energy job) the energy, the settings, the normal end and SCF convergence were read correctly. Force reading has so far been tested with synthetic files only, so every DMol³ label carries a "not tested with a real output" warning.
+
+**SevenNet fine-tuning.** The "model to fine-tune" box on the Fine-tune tab offers MACE (default) or SevenNet. With SevenNet, SevenNet-0 is fine-tuned with SevenNet's own `sevenn train` and its own `fine_tune` preset, once per seed (naive method only). The model settings are read from the installed SevenNet's preset; the program changes only the epochs, the learning rate (left at 0.01 it becomes SevenNet's default 0.004), the batch size, the seed, the stress term and the data files.
+- **Energy zero:** a DFT code and SevenNet-0 put the zero of energy in different places (CASTEP total energies can be thousands of eV per atom away). Before training the DFT energies are moved onto SevenNet-0's scale by a per-element shift fitted against SevenNet-0's predictions on the training structures (`energy_shift.json`). Forces, stress and energy differences are unchanged; the fine-tuned model's absolute energies are on SevenNet-0's scale.
+- **Measured:** on this machine, with Cu labels made by ASE's EMT potential (this measures that the training works, not physical accuracy), 10 epochs on 10 training structures lowered the force RMSE on held-out validation structures from 0.165 to 0.044 eV/Å. Not yet measured on real DFT data; compare with MACE on the same validation structures.
+- "Use the fine-tuned model in Workbench" takes a fine-tuned SevenNet model (`.pth`) to the Workbench as a "SevenNet (.pth)" model file. Needed: the SevenNet environment (the installer's `sevenn` environment).
 
 ### Paper package and comparison
 

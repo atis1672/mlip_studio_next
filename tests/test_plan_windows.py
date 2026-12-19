@@ -104,6 +104,17 @@ app.ext_on.set(True); app.ext_max.set(1500); app._save_limits()
 check("AL: ticking the box stores the limit in the project", app.session.limits()["external_max_atoms"] == 1500)
 app.ext_on.set(False); app._save_limits()
 check("AL: unticking sets it back to off", app.session.limits()["external_max_atoms"] == 0)
+app.dft_code_var.set("DMol3"); app._refresh(); top.update()
+check("AL: DMol3 offered as a separate engine, marked experimental, local run off",
+      "DMol3" in app.b_prep.cget("text") and ("deneysel" in app.b_prep.cget("text") or "experimental" in app.b_prep.cget("text"))
+      and str(app.b_runcastep.cget("state")) == "disabled")
+app.dft_code_var.set("CASTEP"); app._refresh(); top.update()
+check("AL: fine-tune model box: MACE by default; SevenNet fixes the method to naive", app.ft_family.get() == "MACE"
+      and str(app.cb_method.cget("state")) == "readonly")
+app.ft_family.set("SevenNet"); app._ft_family_changed(); top.update()
+check("AL: SevenNet chosen: method naive, method box off, note shown", app.method.get() == "naive" and str(app.cb_method.cget("state")) == "disabled"
+      and "SevenNet" in app.l_ft_note.cget("text"))
+app.ft_family.set("MACE"); app._ft_family_changed(); top.update()
 check("AL: 'go on with what came back' is off when nothing is waiting", str(app.b_hpc_go.cget("state")) == "disabled" and app.b_hpc_go.cget("text"))
 top.destroy()
 root.destroy()

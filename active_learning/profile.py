@@ -2,7 +2,7 @@
 
 Using a single profile keeps all labels consistent. The defaults below are starting
 values only; the user must replace them with the settings of their own CASTEP (or VASP) work.
-``code`` names the DFT program ("castep" or "vasp"); a project takes labels from one code only
+``code`` names the DFT program ("castep", "vasp" or "dmol3"); a project takes labels from one code only
 (see ``ALSession.dft_code``). Profiles saved before the field existed are CASTEP profiles.
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ from pathlib import Path
 from active_learning.fileio import atomic_write
 
 
-DFT_CODES = ("castep", "vasp")
+DFT_CODES = ("castep", "vasp", "dmol3")
 
 
 @dataclass
@@ -34,6 +34,8 @@ class DFTProfile:
     castep_command: str = "castep"
     code: str = "castep"                               # "castep" | "vasp" (one DFT source per project)
     vasp_command: str = "vasp_std"
+    dmol_basis: str = "dnp"                            # DMol3 numerical basis set (dnp, dnd, dn, tnp ...)
+    dmol_command: str = "RunDMol3.sh"
     note: str = "Starting values. Replace them with the settings of your own CASTEP work."
 
     def validate(self) -> list[str]:

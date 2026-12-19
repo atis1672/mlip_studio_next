@@ -9,6 +9,21 @@ REFS = [
     "Larsen, A. H. et al. The atomic simulation environment (ASE) - a Python library for working with atoms. J. Phys.: Condens. Matter 29, 273002 (2017).",
     "Batatia, I. et al. MACE: Higher order equivariant message passing neural networks for fast and accurate force fields. NeurIPS (2022).",
 ]
+# The DFT program's own reference, by the project's DFT code (checked on 19 December 2026 against the publisher records
+# quoted by two independent bibliographic pages each). The CASTEP line above stays the first entry for CASTEP projects.
+DFT_REFS = {
+    "castep": [REFS[0]],
+    "vasp": ["Kresse, G. & Furthmüller, J. Efficient iterative schemes for ab initio total-energy calculations using a plane-wave basis set. "
+             "Phys. Rev. B 54, 11169 (1996). doi:10.1103/PhysRevB.54.11169"],
+    "dmol3": ["Delley, B. An all-electron numerical method for solving the local density functional for polyatomic molecules. "
+              "J. Chem. Phys. 92, 508-517 (1990). doi:10.1063/1.458452",
+              "Delley, B. From molecules to solids with the DMol3 approach. J. Chem. Phys. 113, 7756-7764 (2000). doi:10.1063/1.1316015"],
+}
+DFT_NAMES = {"castep": "CASTEP", "vasp": "VASP", "dmol3": "DMol3"}
+
+
+def _code(facts: dict) -> str:
+    return str((facts.get("profile") or {}).get("code") or "castep")
 
 
 def _n(x, lang, nd=2):
@@ -35,7 +50,7 @@ def _software_sentence(sw: dict | None, lang: str) -> str:
 
 
 def _refs(facts: dict) -> list:
-    out = list(REFS)
+    out = list(DFT_REFS.get(_code(facts), DFT_REFS["castep"])) + list(REFS[1:])
     for r in facts.get("model_refs") or []:
         if r not in out:
             out.append(r)
@@ -56,8 +71,13 @@ def methods_text(facts: dict, lang: str = "tr") -> str:
              f"{_n(facts['hi'], lang, 3)} eV/Å üst eşiğinin üstündekiler fiziksel olmayabileceği için ayrıca incelendi. "
              f"Kalan adaylar, etiketli kümeye ve birbirlerine en uzak noktaları seçen bir yöntemle (en çok {facts.get('n_select', '-')} yapı/tur) "
              f"çeşitlilik gözetilerek seçildi; toplam {facts['selected_total']} yapı DFT'ye gönderildi. ")
-        t += (f"DFT tek nokta hesapları CASTEP ile {p.get('xc_functional', '-')} fonksiyoneli, {str(p.get('cut_off_energy_ev', '-')).replace('.', ',')} eV kesme enerjisi ve "
-              f"{str(p.get('kpoints_mp_spacing', '-')).replace('.', ',')} 1/Å k-nokta aralığıyla yapıldı; {facts['labeled_total']} etiketli yapının {facts['valid_total']} tanesi "
+        if _code(facts) == "dmol3":
+            t += (f"DFT tek nokta hesapları DMol3 ile {p.get('xc_functional', '-')} fonksiyoneli, {p.get('dmol_basis') or 'dnp'} sayısal temel kümesi ve "
+                  f"{str(p.get('kpoints_mp_spacing', '-')).replace('.', ',')} 1/Å k-nokta aralığıyla yapıldı (gerilme etiketi yok);")
+        else:
+            t += (f"DFT tek nokta hesapları {DFT_NAMES.get(_code(facts), 'CASTEP')} ile {p.get('xc_functional', '-')} fonksiyoneli, {str(p.get('cut_off_energy_ev', '-')).replace('.', ',')} eV kesme enerjisi ve "
+                  f"{str(p.get('kpoints_mp_spacing', '-')).replace('.', ',')} 1/Å k-nokta aralığıyla yapıldı;")
+        t += (f" {facts['labeled_total']} etiketli yapının {facts['valid_total']} tanesi "
               f"eğitimde kullanılmayan doğrulama kümesi olarak ayrıldı. ")
         if ft:
             t += (f"Model, {ft.get('foundation', '-')} temel modelinden {ft.get('method', '-')} yöntemiyle, {len(ft.get('seeds', []))} farklı tohumla "
@@ -85,8 +105,13 @@ def methods_text(facts: dict, lang: str = "tr") -> str:
          f"Structures below the lower threshold of {_n(facts['lo'], lang, 3)} eV/Å were discarded and those above the upper threshold of {_n(facts['hi'], lang, 3)} eV/Å "
          f"were examined separately because they may be unphysical. The remaining candidates were picked with a farthest-point rule that favours structures far from the "
          f"labelled set and from each other (at most {facts.get('n_select', '-')} per round); {facts['selected_total']} structures were sent to DFT in total. ")
-    t += (f"Single-point DFT calculations were done with CASTEP using the {p.get('xc_functional', '-')} functional, a {p.get('cut_off_energy_ev', '-')} eV cut-off energy "
-          f"and a k-point spacing of {p.get('kpoints_mp_spacing', '-')} 1/Å; {facts['valid_total']} of the {facts['labeled_total']} labelled structures were kept as a validation set "
+    if _code(facts) == "dmol3":
+        t += (f"Single-point DFT calculations were done with DMol3 using the {p.get('xc_functional', '-')} functional, the {p.get('dmol_basis') or 'dnp'} numerical basis set "
+              f"and a k-point spacing of {p.get('kpoints_mp_spacing', '-')} 1/Å (no stress labels);")
+    else:
+        t += (f"Single-point DFT calculations were done with {DFT_NAMES.get(_code(facts), 'CASTEP')} using the {p.get('xc_functional', '-')} functional, a {p.get('cut_off_energy_ev', '-')} eV cut-off energy "
+              f"and a k-point spacing of {p.get('kpoints_mp_spacing', '-')} 1/Å;")
+    t += (f" {facts['valid_total']} of the {facts['labeled_total']} labelled structures were kept as a validation set "
           f"that was never used for training. ")
     if ft:
         t += (f"The model was fine-tuned from the {ft.get('foundation', '-')} foundation model with the {ft.get('method', '-')} protocol using {len(ft.get('seeds', []))} seeds "

@@ -42,6 +42,10 @@ def build_member_calculator(member, spec):
     if family == "Demo":
         return demo_calculator(member.get("options") or {})
     path = member.get("model_path")
+    if path and family == "SevenNet":                   # a fine-tuned SevenNet checkpoint (.pth): SevenNetCalculator(model=path)
+        mw = load_mlip_worker(spec["mlip_worker_path"])
+        return mw.build_calculator({"model_family": "SevenNet", "model_variant": str(path), "model_options": {},
+                                    "device": device, "precision": dtype})
     if path:
         from mace.calculators import MACECalculator
         return MACECalculator(model_paths=str(path), device=device, default_dtype=dtype)

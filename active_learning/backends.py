@@ -51,7 +51,7 @@ def _env_key_for(member: dict) -> str:
     if fam == "Demo":
         return "demo"
     if member.get("model_path"):
-        return "mace"
+        return "sevenn" if fam == "SevenNet" else "mace"      # a fine-tuned SevenNet checkpoint runs in the SevenNet environment
     return FAMILY_TO_ENV.get(fam, "mace")
 
 

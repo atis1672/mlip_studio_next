@@ -20,7 +20,8 @@ from datetime import datetime
 from pathlib import Path
 
 INPUT_NAMES = {"castep": lambda seed: [f"{seed}.cell", f"{seed}.param"],
-               "vasp": lambda seed: ["INCAR", "POSCAR", "KPOINTS"]}
+               "vasp": lambda seed: ["INCAR", "POSCAR", "KPOINTS"],
+               "dmol3": lambda seed: [f"{seed}.car", f"{seed}.input"]}
 
 SLURM = """#!/bin/bash
 # Slurm array job: one DFT run per line of jobs.txt. Edit the #SBATCH lines for your cluster (partition, account,
@@ -39,7 +40,8 @@ cd "$HERE/jobs/$JOB"
 {run}
 """
 RUN = {"castep": 'srun ${{CASTEP_CMD:-castep.mpi}} "$JOB"',
-       "vasp": '[ -f POTCAR ] || {{ echo "POTCAR missing in $PWD (see POTCAR_NEEDED.txt)"; exit 2; }}\nsrun ${{VASP_CMD:-vasp_std}} > vasp.out'}
+       "vasp": '[ -f POTCAR ] || {{ echo "POTCAR missing in $PWD (see POTCAR_NEEDED.txt)"; exit 2; }}\nsrun ${{VASP_CMD:-vasp_std}} > vasp.out',
+       "dmol3": '${{DMOL_CMD:-RunDMol3.sh}} "$JOB"'}
 
 README = """MLIP Active Learning Studio - HPC paketi / HPC package
 TR:
@@ -81,7 +83,7 @@ def _round_and_code(session):
 
 def make_package(session, out_zip=None) -> dict:
     rec, code = _round_and_code(session)
-    src = session.project.round_dir(rec["n"]) / ("vasp" if code == "vasp" else "castep")
+    src = session.project.round_dir(rec["n"]) / (code if code in ("vasp", "dmol3") else "castep")
     have = {a.info.get("al_id") for a in __import__("active_learning.labeled", fromlist=["x"]).load_labeled(session.project.labeled_file)}
     ids = [i for i in rec["castep_ids"] if i not in have]
     if not ids:
@@ -149,6 +151,9 @@ def _find_result(base: Path, i: str, code: str) -> Path | None:
     if code == "castep":
         hits = sorted(base.rglob(f"{i}.castep"))
         return hits[0] if hits else None
+    if code == "dmol3":
+        hits = sorted(base.rglob(f"{i}.outmol"))
+        return hits[0] if hits else None
     for name in ("vasprun.xml", "OUTCAR"):
         hits = sorted(p for p in base.rglob(name) if p.parent.name == i)
         if hits:
@@ -198,6 +203,8 @@ def import_results(session, source, energy_kind: str = "free_energy") -> dict:
             d.mkdir(parents=True, exist_ok=True)
             target = d / (f"{i}.castep" if code == "castep" else f.name)
             shutil.copy2(f, target)
+            if code == "dmol3" and f.with_suffix(".grad").exists():      # forces may be only in the .grad file
+                shutil.copy2(f.with_suffix(".grad"), target.with_suffix(".grad"))
             take.append(target)
         results = session.import_dft(take, energy_kind) if take else []
     for i, why in refused:

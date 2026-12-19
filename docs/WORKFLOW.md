@@ -19,7 +19,7 @@ Bu sayfa, başlangıç ekranındaki "Makaleye giden yol" rehberiyle aynı sıray
 6. **Workbench: makale hesapları.** EOS, elastik sabitler, fonon, MD ile g(r) ve MSD. Büyük hücrede dizilim taraması (ör. MOF gözeneğinde su yerleşimi, katkı yerleri) için Monte Carlo adımı. Sonuç penceresindeki "Makale paketine ekle" o sonucun grafiklerini, verisini ve ayarlarını Aktif Öğrenme projesinin makale paketine koyar. Yayına girecek sayıları birkaç DFT hesabıyla kontrol edin.
 7. **Aktif Öğrenme: makale paketi.** "Makale paketi hazırla" yöntem metnini (TR/EN), tur özetini, tabloları, atıfları ve (kutu açıksa) parite ve tur başına hata şekillerini bir klasöre yazar. Yöntem metnini göndermeden önce kendiniz okuyun.
 
-**Dürüst sınırlar:** ince ayar yalnız MACE içindir; komite aynı temel modelden türediğinde üyeler birlikte yanılabilir; program kümeye doğrudan bağlanmaz (akış dosya tabanlıdır); VASP okuma yalnız yapay çıktılarla sınandı. Ayrıntı: `ACTIVE_LEARNING.md` → "Sınırlar".
+**Dürüst sınırlar:** ince ayar MACE ve SevenNet-0 içindir (SevenNet gerçek DFT verisinde henüz ölçülmedi); DMol³ kuvvet okuması gerçek çıktıyla henüz sınanmadı; komite aynı temel modelden türediğinde üyeler birlikte yanılabilir; program kümeye doğrudan bağlanmaz (akış dosya tabanlıdır); VASP okuma yalnız yapay çıktılarla sınandı. Ayrıntı: `ACTIVE_LEARNING.md` → "Sınırlar".
 
 <!-- EN -->
 ## English
@@ -37,4 +37,4 @@ Bu sayfa, başlangıç ekranındaki "Makaleye giden yol" rehberiyle aynı sıray
 6. **Workbench: paper calculations.** EOS, elastic constants, phonons, g(r) and MSD from MD. For configuration sampling in a large cell (for example water in a MOF pore, dopant sites) the Monte Carlo step. "Add to paper package" in the results window puts that result's plots, data and settings into the paper package of an Active Learning project. Spot-check the numbers that go into the paper with a few DFT calculations.
 7. **Active Learning: paper package.** "Prepare paper package" writes the methods text (TR/EN), the round summary, tables, citations and (box ticked) the parity and error-per-round figures into a folder. Read the methods text yourself before submitting.
 
-**Honest limits:** fine-tuning is MACE only; when the committee derives from one foundation model its members can be wrong together; the program does not connect to a cluster directly (the flow is file based); VASP reading was tested with synthetic outputs only. Details: `ACTIVE_LEARNING.md` → "Limits".
+**Honest limits:** fine-tuning is for MACE and SevenNet-0 (SevenNet not yet measured on real DFT data); DMol³ force reading not yet tested with a real output; when the committee derives from one foundation model its members can be wrong together; the program does not connect to a cluster directly (the flow is file based); VASP reading was tested with synthetic outputs only. Details: `ACTIVE_LEARNING.md` → "Limits".

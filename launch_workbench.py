@@ -28,12 +28,12 @@ def _model_arg() -> str | None:
 
 
 def _use_model(app, path: str) -> None:
-    """Selects a MACE model file (for example one fine-tuned in Active Learning) as the user's own model."""
+    """Selects a model file fine-tuned in Active Learning (MACE .model or SevenNet .pth) as the user's own model."""
     p = Path(path).expanduser()
     if not p.exists():
         return
     panel = app.compute_panel
-    panel.model_opts["custom_type"] = "mace"
+    panel.model_opts["custom_type"] = "sevenn" if p.suffix.lower() == ".pth" else "mace"
     panel.model_opts["custom_path"] = str(p)
     panel.select_model("Custom:file")
 

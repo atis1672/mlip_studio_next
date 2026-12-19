@@ -47,7 +47,7 @@ TXT = {
         "folder": "Klasörü aç", "tune": "İnce ayarı çalıştır", "finish": "Turu bitir", "report": "Rapor yaz",
         "col": ("Yapı", "Durum", "Belirsizlik", "Neden"), "nofiles": "Önce bir proje açın veya oluşturun.",
         "err": "Hata", "err_hint": "Ayrıntı Log sekmesinde. Hata bildirirken Log'u ve ~/.mlip_active_learning_error.log dosyasını ekleyin.", "done": "Bitti.", "need_project": "Önce proje açın.", "project_name": "Proje adı",
-        "added": "{a} yapı eklendi, {d} kopya, {r} reddedildi.", "rej_title": "Havuza eklenemeyen yapılar", "dft_code": "DFT kodu", "prep_vasp": "VASP girdilerini hazırla", "load_vasp": "VASP çıktılarını yükle (vasprun.xml / OUTCAR)…", "hpc_pack": "HPC paketi hazırla (süper bilgisayar)…", "hpc_import": "Dış sonuçları içe al (zip / klasör)…", "hpc_done": "HPC paketi hazır: {z}\n{n} iş ({c}). Tur, sonuçlar gelene kadar bekler; program kapatılabilir.\nKümede: sbatch --array=1-{n} submit_slurm.sh (#SBATCH satırlarını düzenleyin).", "hpc_imp": "{ok} sonuç alındı, {bad} reddedildi; eksik {m}.", "hpc_go": "Gelenlerle devam et", "hpc_go_q": "Dış hesapta {m} iş hâlâ eksik. Beklemeyi bırakıp gelen {d} etiketle devam edilsin mi? Eksikler bu turda kullanılmaz.", "hpc_go_none": "Henüz hiç sonuç gelmedi; devam etmek için en az bir etiket gerekir.", "vasp_norun": "VASP bu programdan çalıştırılmaz. Girdileri kümede çalıştırın (\"HPC paketi hazırla\") ya da elle çalıştırıp çıktıları yükleyin.", "ext_box": "Büyük yapıları dış hesap (HPC) için havuza al, en çok", "ext_atoms": "atom", "mc_start_max": "MC başlangıç sınırı (atom)", "ext_head": "{n} yapı \"yalnız dış hesap\" olarak havuza alındı: yerel \"Yap\" bunları atlar, HPC paketine girerler.", "ext_tip": "Bu yapıları süper bilgisayarda hesaplayacaksanız Havuz sekmesindeki \"Büyük yapıları dış hesap (HPC) için havuza al\" kutusunu açıp yeniden ekleyin.", "ext_skip": "{n} yapı \"yalnız dış hesap\" olduğu için yerel hesaba alınmadı; HPC paketini kullanın.", "rej_head": "{r} yapı havuza eklenmedi. Nedenleri:", "rej_ok": "Tamam", "rej_wb": "Workbench'i aç", "imp": "{ok} dosya yüklendi, {bad} reddedildi.", "imp_total": "Etiketli yapı sayısı şimdi: {l}.",
+        "added": "{a} yapı eklendi, {d} kopya, {r} reddedildi.", "rej_title": "Havuza eklenemeyen yapılar", "dft_code": "DFT kodu", "prep_vasp": "VASP girdilerini hazırla", "load_vasp": "VASP çıktılarını yükle (vasprun.xml / OUTCAR)…", "hpc_pack": "HPC paketi hazırla (süper bilgisayar)…", "hpc_import": "Dış sonuçları içe al (zip / klasör)…", "hpc_done": "HPC paketi hazır: {z}\n{n} iş ({c}). Tur, sonuçlar gelene kadar bekler; program kapatılabilir.\nKümede: sbatch --array=1-{n} submit_slurm.sh (#SBATCH satırlarını düzenleyin).", "hpc_imp": "{ok} sonuç alındı, {bad} reddedildi; eksik {m}.", "hpc_go": "Gelenlerle devam et", "hpc_go_q": "Dış hesapta {m} iş hâlâ eksik. Beklemeyi bırakıp gelen {d} etiketle devam edilsin mi? Eksikler bu turda kullanılmaz.", "hpc_go_none": "Henüz hiç sonuç gelmedi; devam etmek için en az bir etiket gerekir.", "prep_dmol": "DMol3 girdilerini hazırla (deneysel)", "load_dmol": "DMol3 çıktılarını yükle (.outmol)…", "dmol_norun": "DMol3 bu programdan çalıştırılmaz. Girdileri Materials Studio'da ya da kümede çalıştırın, sonra .outmol dosyalarını yükleyin. DMol3 okuma henüz gerçek bir çıktıyla sınanmadı.", "vasp_norun": "VASP bu programdan çalıştırılmaz. Girdileri kümede çalıştırın (\"HPC paketi hazırla\") ya da elle çalıştırıp çıktıları yükleyin.", "ext_box": "Büyük yapıları dış hesap (HPC) için havuza al, en çok", "ext_atoms": "atom", "mc_start_max": "MC başlangıç sınırı (atom)", "ext_head": "{n} yapı \"yalnız dış hesap\" olarak havuza alındı: yerel \"Yap\" bunları atlar, HPC paketine girerler.", "ext_tip": "Bu yapıları süper bilgisayarda hesaplayacaksanız Havuz sekmesindeki \"Büyük yapıları dış hesap (HPC) için havuza al\" kutusunu açıp yeniden ekleyin.", "ext_skip": "{n} yapı \"yalnız dış hesap\" olduğu için yerel hesaba alınmadı; HPC paketini kullanın.", "rej_head": "{r} yapı havuza eklenmedi. Nedenleri:", "rej_ok": "Tamam", "rej_wb": "Workbench'i aç", "imp": "{ok} dosya yüklendi, {bad} reddedildi.", "imp_total": "Etiketli yapı sayısı şimdi: {l}.",
         "imp_none": "Hiçbir dosya yüklenmedi, bu yüzden DFT adımında kalındı. Nedenler yukarıdaki REJECTED satırlarında; yanlış tur klasöründen ya da başka bir yapının .castep dosyasını seçmiş olabilirsiniz.",
         "state": "Tur {n} · havuzda toplam {t} yapı · aday {p} · seçili {s} · etiketli {l}",
         "st_names": {"selected": "seçildi", "well_known": "düşük belirsizlik", "flagged": "işaretli", "candidate": "aday", "excluded": "dışarıda", "pool": "havuz", "labeled": "etiketli"},
@@ -72,7 +72,7 @@ TXT = {
         "welcome": "Hoş geldiniz.\n\n1. İlk kez mi kullanıyorsunuz? Üstteki \"Örnekle dene\" düğmesine basın. CASTEP gerekmez; tüm döngüyü birkaç dakikada gösterir.\n2. Kendi çalışmanız için \"Yeni proje\": bir ad yazın, sonra Havuz sekmesinden yapı dosyalarınızı (CIF, xyz, MD kareleri) ekleyin.\n3. Önceki çalışmanıza devam etmek için \"Proje aç\" ve listeden projeyi seçin.\n\nHer adımda \"Şu an ne yapmalıyım?\" kutusu bir sonraki işi söyler; \"Yap\" düğmesi onu çalıştırır.",
         "mc_tab": "Monte Carlo", "mc_info": "Seçilen modelle yapıların atomlarını rastgele oynatır (Metropolis kuralı) ve ortaya çıkan yapıları havuza aday olarak ekler. Hangilerinin DFT'ye gideceğine Seçim adımı karar verir. Komiteden ÖNCE çalıştırın. Zincir modele güvenir: model yanlışsa yanlış bölgeleri tarar.",
         "mc_nstart": "Başlangıç yapısı sayısı (havuzun ilk N yapısı)", "mc_model": "Model", "mc_temp": "Sıcaklık (K)", "mc_eq": "Denge adımı (atılır)", "mc_prod": "Üretim adımı",
-        "mc_thin": "Her kaç adımda bir kare alınsın", "mc_step": "Başlangıç adım genişliği (Å)", "mc_run": "Monte Carlo'yu çalıştır", "ft_method": "yöntem", "ft_epochs": "epoch sayısı", "ft_stress": "stres ağırlığı", "ft_lr": "öğrenme oranı",
+        "mc_thin": "Her kaç adımda bir kare alınsın", "mc_step": "Başlangıç adım genişliği (Å)", "mc_run": "Monte Carlo'yu çalıştır", "ft_model": "ince ayarlanacak model", "ft_sevenn_note": "SevenNet-0, SevenNet'in kendi ayarlarıyla: yalnız naive, stres ağırlığı kutusu kullanılmaz, öğrenme oranı 0,01 bırakılırsa 0,004", "ft_method": "yöntem", "ft_epochs": "epoch sayısı", "ft_stress": "stres ağırlığı", "ft_lr": "öğrenme oranı",
         "mc_cost": "Enerji hesabı sayısı: başlangıç yapısı × (denge + üretim). Gerçek modelde dakikalar sürebilir; önce küçük sayılarla deneyin.",
         "mc_stage": "Monte Carlo yalnızca bir tur başlamadan önce (komite çalışmadan) kullanılabilir. Turu bitirip yeni tura geçince tekrar açılır.",
         "mc_bad": "Ayarlardan biri geçersiz: sayıları ve sınırları (sıcaklık > 0, üretim adımı ≥ seyreltme) kontrol edin.", "mc_added": "Monte Carlo: {a} aday havuza eklendi, {d} kopya, {r} reddedildi.",
@@ -95,7 +95,7 @@ TXT = {
         "folder": "Open folder", "tune": "Run fine-tuning", "finish": "Close round", "report": "Write report",
         "col": ("Structure", "Status", "Uncertainty", "Why"), "nofiles": "Open or create a project first.",
         "err": "Error", "err_hint": "Details are in the Log tab. When you report it, attach the Log and the file ~/.mlip_active_learning_error.log.", "done": "Done.", "need_project": "Open a project first.", "project_name": "Project name",
-        "added": "{a} added, {d} duplicates, {r} rejected.", "rej_title": "Structures not added to the pool", "dft_code": "DFT code", "prep_vasp": "Prepare VASP inputs", "load_vasp": "Load VASP outputs (vasprun.xml / OUTCAR)…", "hpc_pack": "Prepare HPC package (supercomputer)…", "hpc_import": "Import external results (zip / folder)…", "hpc_done": "HPC package ready: {z}\n{n} jobs ({c}). The round waits for the results; you can close the program.\nOn the cluster: sbatch --array=1-{n} submit_slurm.sh (edit the #SBATCH lines).", "hpc_imp": "{ok} results taken, {bad} refused; {m} missing.", "hpc_go": "Go on with what came back", "hpc_go_q": "{m} external jobs are still missing. Stop waiting and go on with the {d} labels that came back? The missing ones are not used in this round.", "hpc_go_none": "No results have come back yet; at least one label is needed to go on.", "vasp_norun": "VASP is not run from this program. Run the inputs on a cluster (\"Prepare HPC package\") or by hand and load the outputs.", "ext_box": "Accept large structures for external (HPC) DFT, up to", "ext_atoms": "atoms", "mc_start_max": "MC start limit (atoms)", "ext_head": "{n} structures were added as \"external only\": the local \"Do it\" skips them, they go into the HPC package.", "ext_tip": "If you will compute these structures on a supercomputer, tick \"Accept large structures for external (HPC) DFT\" on the Pool tab and add them again.", "ext_skip": "{n} structures are \"external only\" and were left out of the local run; use the HPC package.", "rej_head": "{r} structures were not added to the pool. Reasons:", "rej_ok": "OK", "rej_wb": "Open the Workbench", "imp": "{ok} files loaded, {bad} rejected.", "imp_total": "Labelled structures now: {l}.",
+        "added": "{a} added, {d} duplicates, {r} rejected.", "rej_title": "Structures not added to the pool", "dft_code": "DFT code", "prep_vasp": "Prepare VASP inputs", "load_vasp": "Load VASP outputs (vasprun.xml / OUTCAR)…", "hpc_pack": "Prepare HPC package (supercomputer)…", "hpc_import": "Import external results (zip / folder)…", "hpc_done": "HPC package ready: {z}\n{n} jobs ({c}). The round waits for the results; you can close the program.\nOn the cluster: sbatch --array=1-{n} submit_slurm.sh (edit the #SBATCH lines).", "hpc_imp": "{ok} results taken, {bad} refused; {m} missing.", "hpc_go": "Go on with what came back", "hpc_go_q": "{m} external jobs are still missing. Stop waiting and go on with the {d} labels that came back? The missing ones are not used in this round.", "hpc_go_none": "No results have come back yet; at least one label is needed to go on.", "prep_dmol": "Prepare DMol3 inputs (experimental)", "load_dmol": "Load DMol3 outputs (.outmol)…", "dmol_norun": "DMol3 is not run from this program. Run the inputs in Materials Studio or on a cluster, then load the .outmol files. DMol3 reading has not yet been tested with a real output.", "vasp_norun": "VASP is not run from this program. Run the inputs on a cluster (\"Prepare HPC package\") or by hand and load the outputs.", "ext_box": "Accept large structures for external (HPC) DFT, up to", "ext_atoms": "atoms", "mc_start_max": "MC start limit (atoms)", "ext_head": "{n} structures were added as \"external only\": the local \"Do it\" skips them, they go into the HPC package.", "ext_tip": "If you will compute these structures on a supercomputer, tick \"Accept large structures for external (HPC) DFT\" on the Pool tab and add them again.", "ext_skip": "{n} structures are \"external only\" and were left out of the local run; use the HPC package.", "rej_head": "{r} structures were not added to the pool. Reasons:", "rej_ok": "OK", "rej_wb": "Open the Workbench", "imp": "{ok} files loaded, {bad} rejected.", "imp_total": "Labelled structures now: {l}.",
         "imp_none": "No file was loaded, so the DFT step stays open. The reasons are in the REJECTED lines above; you may have picked a .castep file from another round or another structure.",
         "state": "Round {n} · {t} structures in the pool · candidates {p} · selected {s} · labelled {l}",
         "st_names": {"selected": "selected", "well_known": "low uncertainty", "flagged": "flagged", "candidate": "candidate", "excluded": "excluded", "pool": "pool", "labeled": "labelled"},
@@ -120,7 +120,7 @@ TXT = {
         "welcome": "Welcome.\n\n1. First time? Press \"Try the example\" above. No CASTEP needed; it shows the whole loop in a few minutes.\n2. For your own work press \"New project\": type a name, then add your structure files (CIF, xyz, MD frames) on the Pool tab.\n3. To continue earlier work press \"Open project\" and pick the project from the list.\n\nAt every step the \"What should I do now?\" box names the next job and \"Do it\" runs it.",
         "mc_tab": "Monte Carlo", "mc_info": "Moves the atoms of the chosen structures at random with the selected model (Metropolis rule) and adds the resulting structures to the pool as candidates. The Selection step decides which go to DFT. Run it BEFORE the committee. The chain trusts the model: where it is wrong, the chain visits wrong regions.",
         "mc_nstart": "Start structures (first N of the pool)", "mc_model": "Model", "mc_temp": "Temperature (K)", "mc_eq": "Equilibration steps (discarded)", "mc_prod": "Production steps",
-        "mc_thin": "Keep one snapshot every N steps", "mc_step": "Starting step width (A)", "mc_run": "Run Monte Carlo", "ft_method": "method", "ft_epochs": "epochs", "ft_stress": "stress weight", "ft_lr": "learning rate",
+        "mc_thin": "Keep one snapshot every N steps", "mc_step": "Starting step width (A)", "mc_run": "Run Monte Carlo", "ft_model": "model to fine-tune", "ft_sevenn_note": "SevenNet-0 with SevenNet's own settings: naive only, the stress-weight box is not used, a learning rate left at 0.01 becomes 0.004", "ft_method": "method", "ft_epochs": "epochs", "ft_stress": "stress weight", "ft_lr": "learning rate",
         "mc_cost": "Energy evaluations: start structures × (equilibration + production). With a real model this can take minutes; try small numbers first.",
         "mc_stage": "Monte Carlo can only be used before a round starts (before the committee has run). It opens again when you close the round and start the next one.",
         "mc_bad": "One of the settings is not valid: check the numbers and limits (temperature > 0, production steps ≥ thinning).", "mc_added": "Monte Carlo: {a} candidates added to the pool, {d} duplicates, {r} rejected.",
@@ -293,7 +293,7 @@ class App:
         crow = ttk.Frame(f); crow.pack(fill="x", pady=2)
         self.l_code = ttk.Label(crow, width=22); self.l_code.pack(side="left")
         self.dft_code_var = tk.StringVar(value="CASTEP")
-        cb = ttk.Combobox(crow, textvariable=self.dft_code_var, values=["CASTEP", "VASP"], state="readonly", width=10); cb.pack(side="left")
+        cb = ttk.Combobox(crow, textvariable=self.dft_code_var, values=["CASTEP", "VASP", "DMol3"], state="readonly", width=10); cb.pack(side="left")
         cb.bind("<<ComboboxSelected>>", lambda _e: self._refresh())
         for key, val in (("xc_functional", d.xc_functional), ("cut_off_energy_ev", d.cut_off_energy_ev), ("kpoints_mp_spacing", d.kpoints_mp_spacing)):
             row = ttk.Frame(f); row.pack(fill="x", pady=2)
@@ -382,8 +382,8 @@ class App:
         if not self._need():
             return
         rec = self.session.project.current()
-        if (rec or {}).get("dft_code") == "vasp" or self.dft_code_var.get() == "VASP":
-            messagebox.showinfo(self.T("title"), self.T("vasp_norun")); return
+        if (rec or {}).get("dft_code") in ("vasp", "dmol3") or self.dft_code_var.get() in ("VASP", "DMol3"):
+            messagebox.showinfo(self.T("title"), self.T("dmol_norun" if self.dft_code_var.get() == "DMol3" else "vasp_norun")); return
         script, cores = self._castep_settings()
         if not script:
             messagebox.showinfo(self.T("title"), self.T("dft_noscript")); return
@@ -430,9 +430,16 @@ class App:
         self.run_bg(work, done)
 
     def _tab_tune(self, f):
+        row0 = ttk.Frame(f); row0.pack(fill="x", pady=(0, 4))
+        self.l_ft_model = ttk.Label(row0, text=self.T("ft_model")); self.l_ft_model.pack(side="left")
+        self.ft_family = tk.StringVar(value="MACE")
+        fcb = ttk.Combobox(row0, textvariable=self.ft_family, values=["MACE", "SevenNet"], width=10, state="readonly"); fcb.pack(side="left", padx=6)
+        fcb.bind("<<ComboboxSelected>>", lambda _e: self._ft_family_changed())
+        self.l_ft_note = ttk.Label(row0, text=""); self.l_ft_note.pack(side="left", padx=6)
         row = ttk.Frame(f); row.pack(fill="x")
         self.l_ft_method = ttk.Label(row, text=self.T("ft_method")); self.l_ft_method.pack(side="left")
-        self.method = tk.StringVar(value="naive"); ttk.Combobox(row, textvariable=self.method, values=["naive", "replay", "lora"], width=8, state="readonly").pack(side="left", padx=6)
+        self.method = tk.StringVar(value="naive")
+        self.cb_method = ttk.Combobox(row, textvariable=self.method, values=["naive", "replay", "lora"], width=8, state="readonly"); self.cb_method.pack(side="left", padx=6)
         self.l_ft_epochs = ttk.Label(row, text=self.T("ft_epochs")); self.l_ft_epochs.pack(side="left")
         self.epochs = tk.IntVar(value=40); ttk.Spinbox(row, from_=1, to=500, textvariable=self.epochs, width=5).pack(side="left", padx=6)
         self.l_ft_stress = ttk.Label(row, text=self.T("ft_stress")); self.l_ft_stress.pack(side="left")
@@ -584,8 +591,10 @@ class App:
                      (self.b_load, "load"), (self.b_logcopy, "m_copyall"), (self.b_logclear, "m_clear"), (self.b_folder, "folder"), (self.b_tune, "tune"), (self.b_fin, "finish"), (self.b_rep, "report"), (self.b_paper, "paper"), (self.c_paper_figs, "paper_figs"), (self.b_wb, "use_wb")):
             b.config(text=T(k))
         self.now_box.config(text=T("now"))
-        vasp = self.dft_code_var.get() == "VASP"
-        self.b_prep.config(text=T("prep_vasp" if vasp else "prep")); self.b_load.config(text=T("load_vasp" if vasp else "load"))
+        code_now = self.dft_code_var.get()
+        vasp = code_now in ("VASP", "DMol3")             # codes this program does not run itself
+        self.b_prep.config(text=T({"VASP": "prep_vasp", "DMol3": "prep_dmol"}.get(code_now, "prep")))
+        self.b_load.config(text=T({"VASP": "load_vasp", "DMol3": "load_dmol"}.get(code_now, "load")))
         self.l_code.config(text=T("dft_code")); self.b_hpc.config(text=T("hpc_pack")); self.b_hpc_imp.config(text=T("hpc_import"))
         try:
             waiting = bool(self.session) and self.session.external_status()["waiting"]
@@ -596,6 +605,7 @@ class App:
         self.b_runcastep.config(state="disabled" if vasp else "normal"); self.b_testcastep.config(state="disabled" if vasp else "normal")
         self.run_box.config(text=T("dft_run_box")); self.l_script.config(text=T("dft_script") + ":"); self.l_cores.config(text=T("dft_cores") + ":")
         self.b_browse.config(text=T("dft_browse")); self.b_auto.config(text=T("dft_auto")); self.b_runcastep.config(text=T("dft_run")); self.b_testcastep.config(text=T("dft_test"))
+        self.l_ft_model.config(text=T("ft_model")); self.l_ft_note.config(text=T("ft_sevenn_note") if self.ft_family.get() == "SevenNet" else "")
         self.l_ft_method.config(text=T("ft_method")); self.l_ft_epochs.config(text=T("ft_epochs")); self.l_ft_stress.config(text=T("ft_stress")); self.l_ft_lr.config(text=T("ft_lr"))
         i = max(0, self.meth.current())
         self.meth.config(values=(T("m_committee"), T("m_dopt"), T("m_random"))); self.meth.current(i); self.l_meth.config(text=T("method"))
@@ -737,7 +747,7 @@ class App:
         try:
             code = self.session.dft_code()
             if code:
-                self.dft_code_var.set(code.upper())
+                self.dft_code_var.set({"dmol3": "DMol3"}.get(code, code.upper()))
             lim = self.session.limits()
             self.ext_on.set(lim["external_max_atoms"] > lim["local_dft_max_atoms"])
             if lim["external_max_atoms"] > lim["local_dft_max_atoms"]:
@@ -1008,7 +1018,7 @@ class App:
         p.cut_off_energy_ev = float(self.dft_vars["cut_off_energy_ev"].get().replace(",", "."))
         p.kpoints_mp_spacing = float(self.dft_vars["kpoints_mp_spacing"].get().replace(",", "."))
         p.spin_polarised = bool(self.spin_var.get())
-        p.code = "vasp" if self.dft_code_var.get() == "VASP" else "castep"
+        p.code = {"VASP": "vasp", "DMol3": "dmol3"}.get(self.dft_code_var.get(), "castep")
         return p
 
     def prepare(self):
@@ -1024,7 +1034,7 @@ class App:
     def _after_prepare(self, r):
         rec = self.session.project.current() or {}
         n_sel = len(rec.get("selected_ids", []))
-        self.logf(f"DFT ({'VASP' if self.dft_code_var.get() == 'VASP' else 'CASTEP'}): {r['folder']}")
+        self.logf(f"DFT ({self.dft_code_var.get()}): {r['folder']}")
         self.logf(self.T("prep_done").format(n=len(r["ids"]), s=n_sel, v=len(r["ids"]) - n_sel))
         if not self._can_run_castep():
             self.open_folder()
@@ -1054,6 +1064,8 @@ class App:
         if not self.demo_mode:
             if self.dft_code_var.get() == "VASP":
                 paths = filedialog.askopenfilenames(title=self.T("load_vasp"), filetypes=[("VASP", "vasprun*.xml *.xml OUTCAR*"), ("*", "*")])
+            elif self.dft_code_var.get() == "DMol3":
+                paths = filedialog.askopenfilenames(title=self.T("load_dmol"), filetypes=[("DMol3", "*.outmol"), ("*", "*")])
             else:
                 paths = filedialog.askopenfilenames(title=self.T("load"), filetypes=[("CASTEP", "*.castep")])
             if not paths:
@@ -1089,7 +1101,18 @@ class App:
         if not self._need():
             return
         cfg = FineTuneConfig(method=self.method.get(), max_epochs=int(self.epochs.get()), stress_weight=float(self.stress_w.get() or 1), lr=float(self.lr_v.get() or 0.01))
+        if self.ft_family.get() == "SevenNet":
+            cfg.model_family, cfg.method = "SevenNet", "naive"
+            if cfg.lr == 0.01:          # the MACE default left in the box: use SevenNet's own fine-tune default
+                cfg.lr = 0.004
         self.run_bg(lambda: self.session.fine_tune(cfg, log=self.logf, cancel=self.cancel), self._show_tune)
+
+    def _ft_family_changed(self):
+        sev = self.ft_family.get() == "SevenNet"
+        if sev:
+            self.method.set("naive")
+        self.cb_method.config(state="disabled" if sev else "readonly")
+        self.l_ft_note.config(text=self.T("ft_sevenn_note") if sev else "")
 
     def _show_tune(self, ft):
         tr = self.lang == "tr"

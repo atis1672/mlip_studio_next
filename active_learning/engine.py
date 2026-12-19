@@ -50,16 +50,27 @@ def _voigt(stress) -> np.ndarray:
     return np.array([m[0, 0], m[1, 1], m[2, 2], m[1, 2], m[0, 2], m[0, 1]])
 
 
-def foundation_member(foundation) -> dict:
-    """Committee-style member dict for a MACE foundation model given as alias (small/medium/...) or path to a .model file."""
+def foundation_member(foundation, family: str = "MACE") -> dict:
+    """Committee-style member dict for the foundation model being fine-tuned: a MACE alias (small/medium/...) or path to a
+    .model file, or for SevenNet an alias such as "7net-0"."""
+    if family == "SevenNet":
+        from active_learning.finetune import sevenn_foundation, FineTuneConfig
+        f = sevenn_foundation(FineTuneConfig(foundation=str(foundation or "")))
+        return {"label": f"SevenNet-{f}", "family": "SevenNet", "variant": f}
     f = str(foundation or "medium")
     if Path(f).suffix == ".model" or Path(f).exists():
         return {"label": f"foundation-{Path(f).stem}", "family": "MACE_MP", "model_path": f, "variant": Path(f).stem}
     return {"label": f"MACE-MP-{f}", "family": "MACE_MP", "variant": f}
 
 
-def base_member_index(members, foundation) -> int | None:
+def base_member_index(members, foundation, family: str = "MACE") -> int | None:
     """Index of the committee member that is the foundation model being fine-tuned (e.g. MACE-MP "medium"), else None."""
+    if family == "SevenNet":
+        f = foundation_member(foundation, "SevenNet")["variant"].lower()
+        for i, m in enumerate(members):
+            if not m.get("model_path") and m.get("family") == "SevenNet" and str(m.get("variant", "") or "7net-0").lower() in (f, "default"):
+                return i
+        return None
     f = str(foundation or "").lower()
     if not f:
         return None
@@ -400,6 +411,8 @@ class ALSession:
     def prepare_castep(self, profile: DFTProfile, n_valid: int = 0, seed: int = 0) -> dict:
         if getattr(profile, "code", "castep") == "vasp":
             return self.prepare_vasp(profile, n_valid, seed)
+        if getattr(profile, "code", "castep") == "dmol3":
+            return self.prepare_dmol3(profile, n_valid, seed)
         problems = profile.validate()
         if not problems:
             self._require_code("castep")
@@ -498,12 +511,14 @@ class ALSession:
     def prepare_dft(self, profile: DFTProfile, n_valid: int = 0, seed: int = 0) -> dict:
         """Write the DFT inputs of the round for the profile's code (CASTEP or VASP)."""
         code = getattr(profile, "code", "castep") or "castep"
+        if code == "dmol3":
+            return self.prepare_dmol3(profile, n_valid, seed)
         return self.prepare_vasp(profile, n_valid, seed) if code == "vasp" else self.prepare_castep(profile, n_valid, seed)
 
     def dft_folder(self, n: int | None = None) -> Path:
         rec = self.project.current() if n is None else self.project.data["rounds"][n - 1]
         code = (rec or {}).get("dft_code") or ((rec or {}).get("profile") or {}).get("code") or "castep"
-        return self.project.round_dir(rec["n"]) / ("vasp" if code == "vasp" else "castep")
+        return self.project.round_dir(rec["n"]) / (code if code in ("vasp", "dmol3") else "castep")
 
     def prepare_vasp(self, profile: DFTProfile, n_valid: int = 0, seed: int = 0) -> dict:
         from active_learning import vasp_io
@@ -593,19 +608,98 @@ class ALSession:
         self.write_manifest()
         return results
 
+    # ---------------------------------------------------------------- DMol3 (plan item 10; experimental, see dmol_io)
+    def prepare_dmol3(self, profile: DFTProfile, n_valid: int = 0, seed: int = 0) -> dict:
+        from active_learning import dmol_io
+        profile.code = "dmol3"
+        problems = profile.validate()
+        if problems:
+            raise SessionError("DFT profile: " + "; ".join(problems))
+        self._require_code("dmol3")
+        rec = self._round(create=False)
+        if not rec.get("selected_ids") and not n_valid:
+            raise SessionError("nothing is selected yet")
+        if n_valid and not rec.get("valid_ids"):
+            self.pick_validation(n_valid, seed)
+        by_id = self.pool_by_id()
+        ids = list(rec.get("selected_ids", [])) + [i for i in rec.get("valid_ids", []) if i not in rec.get("selected_ids", [])]
+        root = self.project.round_dir(rec["n"]) / "dmol3"
+        for al_id in ids:
+            dmol_io.write_job(by_id[al_id], root / al_id, al_id, profile)
+        dmol_io.write_batch_files(root, ids, profile)
+        profile.save(self.project.profile_file)
+        rec["stage"] = "inputs"
+        rec["castep_ids"] = ids
+        rec["dft_code"] = "dmol3"
+        rec["profile"] = profile.to_dict()
+        self._fix_code("dmol3")
+        conflicts = self.profile_conflicts(rec["profile"], upto=rec["n"])
+        if conflicts:
+            rec.setdefault("warnings", []).extend(w for w in conflicts if w not in rec.get("warnings", []))
+        self.project.save()
+        self.write_manifest()
+        return {"folder": str(root), "ids": ids, "warnings": conflicts}
+
+    def import_dmol3(self, paths=None) -> list:
+        from active_learning import dmol_io
+        self._require_code("dmol3")
+        rec = self._round(create=False)
+        root = self.project.round_dir(rec["n"]) / "dmol3"
+        if paths:
+            files = [Path(p).with_suffix(".outmol") if Path(p).suffix.lower() == ".grad" else Path(p) for p in paths]
+        else:
+            files = sorted(root.glob("*/*.outmol"))
+        by_id = self.pool_by_id()
+        labeled = load_labeled(self.project.labeled_file)
+        have = {a.info.get("al_id") for a in labeled}
+        results, log = [], []
+        for f in dict.fromkeys(files):
+            m = re.match(r"(s\d{6})", f.name)
+            al_id = m.group(1) if m and m.group(1) in by_id else f.parent.name
+            if al_id not in by_id:
+                r = castep_io.ParseResult(ok=False, seed=al_id, reasons=[f"'{al_id}' is not a structure of this pool"])
+            elif al_id in have:
+                r = castep_io.ParseResult(ok=False, seed=al_id, reasons=["already imported"])
+            else:
+                r = dmol_io.parse_dmol(f, by_id[al_id], seed=al_id)
+                if r.ok:
+                    r.warnings += dmol_io.profile_mismatch(r.castep_info, rec.get("profile"))
+                    role = ROLE_VALID if al_id in rec.get("valid_ids", []) else ROLE_TRAIN
+                    labeled.append(make_labeled(r.atoms, r.energy, r.forces, None, al_id, role, rec["n"], "energy"))
+                    rec.setdefault("castep_files", {})[al_id] = {"path": str(f), "sha256": manifest_mod.sha256_file(f), "code": "dmol3",
+                                                                 "settings": r.castep_info.get("settings", {})}
+                    have.add(al_id)
+                    self.project.set_status(al_id, ST_LABELED, rec["n"])
+                    self._fix_code("dmol3")
+            results.append(r)
+            log.append({"id": al_id, "ok": r.ok, "reasons": r.reasons, "warnings": r.warnings})
+        save_labeled(labeled, self.project.labeled_file) if labeled else None
+        rec["import_log"] = log
+        rec["energy_kind"] = "energy"
+        if rec.get("castep_ids") and all(i in have for i in rec["castep_ids"]):
+            rec["stage"] = "labeled"
+        elif any(r.ok for r in results) and not (rec.get("external") and not rec["external"].get("stopped") and rec["stage"] == "inputs"):
+            rec["stage"] = "labeled" if rec["stage"] in ("inputs", "labeled") else rec["stage"]
+        self.project.save()
+        self.write_manifest()
+        return results
+
     def import_dft(self, paths=None, energy_kind: str = "free_energy") -> list:
         """Import DFT results of either code. Every file must come from the project's code; a mixed choice is refused whole."""
         from active_learning import vasp_io
+        from active_learning import dmol_io
         files = [Path(p) for p in paths] if paths else None
         if files:
-            codes = {"vasp" if vasp_io.is_vasp_output(f) else "castep" for f in files}
+            codes = {"vasp" if vasp_io.is_vasp_output(f) else "dmol3" if dmol_io.is_dmol_output(f) else "castep" for f in files}
             if len(codes) > 1:
-                raise SessionError("CASTEP ve VASP dosyaları birlikte seçildi; bir projede tek DFT kodu olur." if self.lang == "tr" else
-                                   "CASTEP and VASP files were chosen together; a project uses one DFT code.")
+                raise SessionError("Farklı DFT kodlarının dosyaları birlikte seçildi; bir projede tek DFT kodu olur." if self.lang == "tr" else
+                                   "Files of different DFT codes were chosen together; a project uses one DFT code.")
             code = codes.pop()
         else:
             rec = self.project.current() or {}
             code = rec.get("dft_code") or self.dft_code() or "castep"
+        if code == "dmol3":
+            return self.import_dmol3(files)
         return self.import_vasp(files, energy_kind) if code == "vasp" else self.import_castep(files, energy_kind)
 
     def profile_conflicts(self, profile: dict | None = None, upto: int | None = None) -> list[str]:
@@ -788,13 +882,17 @@ class ALSession:
         if not train:
             raise SessionError("no labelled training structures yet")
         before = self._metrics(self.committee_members(), valid) if valid and self.committee_members() else None
-        base_idx = base_member_index(self.committee_members(), getattr(cfg, "foundation", ""))
+        family = getattr(cfg, "model_family", "MACE") or "MACE"
+        if family == "SevenNet":                           # record the model that is really fine-tuned (a MACE alias means SevenNet-0)
+            from active_learning.finetune import sevenn_foundation
+            cfg.foundation = sevenn_foundation(cfg)
+        base_idx = base_member_index(self.committee_members(), getattr(cfg, "foundation", ""), family)
         base_alone = None
         demo_only = bool(self.committee_members()) and all(m.get("family") == "Demo" for m in self.committee_members())
         if valid and base_idx is None and not demo_only:      # the Demo model has no foundation model to evaluate
             # after an earlier fine-tune the committee no longer holds the foundation model: evaluate it on its own
             try:
-                base_alone = self._metrics([foundation_member(getattr(cfg, "foundation", ""))], valid)["members"][0]
+                base_alone = self._metrics([foundation_member(getattr(cfg, "foundation", ""), family)], valid)["members"][0]
             except Exception as exc:
                 if log:
                     log(f"[WARN] the foundation model could not be evaluated alone: {exc}")
@@ -802,8 +900,8 @@ class ALSession:
         files = export_for_training(labeled, folder / "training")
         has_stress = all("REF_stress" in a.info for a in train)
         z = sorted({int(z) for a in labeled for z in a.numbers})
-        out = self.tuner.run(cfg, files["train"], files["valid"], folder / "models", rec["n"], atomic_numbers=z,
-                             has_stress=has_stress, log=log, cancel=cancel)
+        out = self._tuner_for(cfg).run(cfg, files["train"], files["valid"], folder / "models", rec["n"], atomic_numbers=z,
+                                       has_stress=has_stress, log=log, cancel=cancel)
         try:
             after = self._metrics(out.members, valid) if valid else None
         except Exception as exc:  # the trained models must not be lost because the evaluation failed
@@ -869,6 +967,14 @@ class ALSession:
         self.project.save()
         self.write_manifest()
         return rec["finetune"]
+
+    def _tuner_for(self, cfg):
+        """The project's fine-tuner, or the SevenNet one when the configuration asks for SevenNet (plan item 9). The demo
+        tuner stays the demo tuner whatever is asked."""
+        from active_learning.finetune import MaceFineTuner, SevennetFineTuner
+        if (getattr(cfg, "model_family", "MACE") or "MACE") == "SevenNet" and isinstance(self.tuner, MaceFineTuner):
+            return SevennetFineTuner(backend=self.backend)
+        return self.tuner
 
     @staticmethod
     def _write_parity(folder, valid, before, after) -> Path | None:
@@ -951,6 +1057,9 @@ class ALSession:
                                                           "Gelen sonuçları \"Dış sonuçları içe al\" ile yükleyin (zip ya da klasör, kısmi olabilir).",
                                                           f"Waiting for the external run (sent {ext.get('sent', '')[:10]}): {st['n_done']}/{st['n_total']} results in. "
                                                           "Load what came back with \"Import external results\" (zip or folder, partial is fine).")}
+            if rec.get("dft_code") == "dmol3":
+                return {"key": "run_castep", "text": T("DMol3'ü Materials Studio'da çalıştırın (DMOL3_AYARLAR.txt), sonra .outmol dosyalarını yükleyin. DMol3 okuma deneyseldir.",
+                                                       "Run DMol3 in Materials Studio (see DMOL3_SETTINGS.txt), then load the .outmol files. DMol3 reading is experimental.")}
             if rec.get("dft_code") == "vasp":
                 return {"key": "run_castep", "text": T("VASP'ı çalıştırın (ADIMLAR.txt; POTCAR'ı siz ekleyin), sonra vasprun.xml / OUTCAR dosyalarını yükleyin.",
                                                        "Run VASP (see STEPS.txt; add POTCAR yourself), then load the vasprun.xml / OUTCAR files.")}
@@ -986,7 +1095,10 @@ class ALSession:
         demo_only = bool(all_specs) and all(s.get("family") == "Demo" for s in all_specs)   # the Demo model has no foundation model
         found = bool(last_ft and last_ft["config"].get("foundation") and not demo_only
                      and not str(last_ft["config"].get("foundation")).lower().endswith((".model", ".pt", ".pth")))
-        return {"model_refs": model_references(specs, foundation_used=found), "software": software, "members": next((r.get("members") for r in reversed(rounds) if r.get("members")), []), "rounds": len(rounds),
+        ft_family = (last_ft or {}).get("config", {}).get("model_family", "MACE") if last_ft else "MACE"
+        if found and ft_family == "SevenNet":
+            specs = specs + [{"family": "SevenNet"}]
+        return {"model_refs": model_references(specs, foundation_used=found and ft_family != "SevenNet"), "software": software, "members": next((r.get("members") for r in reversed(rounds) if r.get("members")), []), "rounds": len(rounds),
                 "selected_total": sum(len(r.get("selected_ids", [])) for r in rounds), "labeled_total": len(labeled), "valid_total": len(valid),
                 "lo": lo, "hi": hi, "n_select": next((r.get("n_select") for r in reversed(rounds) if r.get("n_select")), None),
                 "profile": next((r["profile"] for r in reversed(rounds) if r.get("profile")), None),
