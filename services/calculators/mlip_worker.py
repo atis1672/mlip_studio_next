@@ -2781,6 +2781,219 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
     return dict(results=res, files=files, out_atoms=None, warnings=warnings)
 
 
+# ---------------------------------------------------------------------------
+# Cluster expansion + Monte Carlo with icet (Workbench step "ce", plan stage 10c)
+# ---------------------------------------------------------------------------
+# icet is optional and usually lives in its own environment ("icet", made by the installer on request), because it
+# needs a C++ compiler on Windows and pulls numba and pandas, which the model environments do not need. The worker
+# runs in the model environment and does the part that needs the model: the energies of the training structures.
+# Enumeration, fitting and the Monte Carlo run in services/calculators/ce_icet.py, imported directly when icet is
+# importable here, otherwise started with the icet environment's Python.
+
+def _parse_species_map(txt):
+    """'Cu: Cu, Au; O: O, X' -> {'Cu': ['Cu', 'Au'], 'O': ['O', 'X']}."""
+    out = {}
+    for part in str(txt or "").split(";"):
+        if ":" not in part:
+            continue
+        k, v = part.split(":", 1)
+        k = k.strip()
+        vals = [x.strip() for x in v.replace(" ", ",").split(",") if x.strip()]
+        if k and vals:
+            out[k] = vals
+    return out
+
+
+def _parse_value_map(txt):
+    """'Au: 0,25; Zr: 0.1' -> {'Au': 0.25, 'Zr': 0.1} (decimal comma allowed)."""
+    out = {}
+    for part in str(txt or "").split(";"):
+        if ":" not in part:
+            continue
+        k, v = part.split(":", 1)
+        k, v = k.strip(), v.strip().replace(",", ".")
+        if k and v:
+            out[k] = float(v)
+    return out
+
+
+def icet_python():
+    """Interpreter of the icet environment: MLIP_ICET_PYTHON, else <envs>/icet (same folders as core/env_registry.py)."""
+    exp = os.environ.get("MLIP_ICET_PYTHON")
+    if exp:
+        return Path(exp).expanduser()
+    root = os.environ.get("MLIP_STUDIO_ENVS")
+    if root:
+        base = Path(root).expanduser()
+    elif os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local")) / "MLIPStudioNext" / "envs"
+    else:
+        base = Path.home() / ".local" / "share" / "mlip_studio_next" / "envs"
+    return base / "icet" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def _icet_here():
+    try:
+        import icet  # noqa: F401
+        import mchammer  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def _icet_call(phase, job, d):
+    """Run one phase of ce_icet.py; returns its result dict or raises RuntimeError with the helper's message."""
+    import subprocess
+
+    d.mkdir(parents=True, exist_ok=True)
+    jf, of = d / f"ce_{phase}_job.json", d / f"ce_{phase}_out.json"
+    jf.write_text(json.dumps(job, indent=1), encoding="utf-8")
+    here = Path(__file__).resolve().parent
+    if _icet_here() and os.environ.get("MLIP_ICET_SUBPROCESS") != "1":
+        sys.path.insert(0, str(here))
+        import ce_icet
+
+        ce_icet.main(["ce_icet.py", phase, str(jf), str(of)])
+    else:
+        py = icet_python()
+        if not py.exists():
+            raise RuntimeError(L(
+                f"icet kurulu değil. Küme açılımı isteğe bağlı 'icet' ortamını ister: Install.bat'ı yeniden çalıştırıp icet sorusuna "
+                f"'e' deyin (Windows'ta Microsoft C++ Build Tools gerekir) ya da MLIP_ICET_PYTHON ile icet kurulu bir Python gösterin. "
+                f"Aranan yer: {py}",
+                f"icet is not installed. The cluster expansion needs the optional 'icet' environment: run Install.bat again and "
+                f"answer 'y' to the icet question (Windows needs the Microsoft C++ Build Tools), or point MLIP_ICET_PYTHON to a "
+                f"Python with icet. Looked in: {py}"))
+        env = dict(os.environ, PYTHONIOENCODING="utf-8")
+        flags = 0x08000000 if os.name == "nt" else 0
+        proc = subprocess.Popen([str(py), "-u", str(here / "ce_icet.py"), phase, str(jf), str(of)], stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env, creationflags=flags)
+        for line in proc.stdout:
+            line = line.rstrip()
+            if line:
+                log(line)
+        proc.wait()
+    if not of.exists():
+        raise RuntimeError(L("icet yardımcısı sonuç yazmadı.", "The icet helper wrote no result."))
+    res = json.loads(of.read_text(encoding="utf-8"))
+    if not res.get("ok"):
+        raise RuntimeError(L("icet: ", "icet: ") + str(res.get("error")))
+    return res
+
+
+def step_ce(ctx, atoms, p, kind, vac, d):
+    d.mkdir(parents=True, exist_ok=True)
+    warnings = []
+    subs = _parse_species_map(p.get("substitutions", ""))
+    if not subs:
+        raise ValueError(L("Yer değiştirmeleri yazın, ör. 'Cu: Cu, Au' ya da 'Ti: Ti, Zr; O: O, X' (X = boşluk).",
+                           "Write the substitutions, e.g. 'Cu: Cu, Au' or 'Ti: Ti, Zr; O: O, X' (X = vacancy)."))
+    cutoffs = parse_numlist(str(p.get("cutoffs", "6; 4,5"))) or [6.0, 4.5]
+    seed = int(float(p.get("seed", 0)))
+    parent = atoms.copy()
+    parent.calc = None
+    parent.constraints = []
+    pf = d / "ce_parent.extxyz"
+    write(str(pf), parent)
+    job = {"parent": str(pf), "out_dir": str(d), "substitutions": subs, "seed": seed, "to_primitive": True,
+           "n_train": int(float(p.get("n_train", 60))), "enum_max_size": int(float(p.get("enum_max_size", 4))),
+           "random_max_sites": int(float(p.get("random_max_sites", 64)))}
+    log(f"[CE] substitutions {subs}, cutoffs {cutoffs}, {job['n_train']} training structures")
+    prep = _icet_call("prepare", job, d)
+    cands = read(prep["candidates"], index=":")
+    relax = str(p.get("train_relax", "none"))
+    fmax = float(p.get("fmax", 0.05))
+    tr_path = d / "ce_training.extxyz"
+    if tr_path.exists():
+        tr_path.unlink()
+    n_fail = 0
+    t0 = time.time()
+    for k, a in enumerate(cands):
+        n_sites = len(a)
+        b = a.copy()
+        del b[[x.index for x in b if x.symbol == "X"]]
+        e = float("nan")
+        if len(b):
+            b.calc = ctx.calc
+            try:
+                if relax == "positions":
+                    opt = BFGS(b, logfile=None)
+                    opt.run(fmax=fmax, steps=int(float(p.get("relax_steps", 100))))
+                e = float(b.get_potential_energy())
+            except Exception as exc:
+                n_fail += 1
+                log(f"[CE] structure {k + 1}: {exc}")
+        out = a.copy()
+        out.info["ce_energy_per_site"] = e / n_sites if np.isfinite(e) else None
+        out.info["ce_energy_total"] = e if np.isfinite(e) else None
+        write(str(tr_path), out, append=k > 0)
+        if (k + 1) % 10 == 0 or k + 1 == len(cands):
+            log(f"[CE] energies {k + 1}/{len(cands)} ({time.time() - t0:.0f} s)")
+    if n_fail:
+        warnings.append(L(f"{n_fail} eğitim yapısında model enerjisi alınamadı; bunlar uydurmaya girmedi.",
+                          f"No model energy for {n_fail} training structures; they were left out of the fit."))
+    mode = str(p.get("mc_mode", "canonical"))
+    sc = parse_supercell(str(p.get("mc_supercell", "auto")))
+    if sc in ("auto", None):
+        from ase.io import read as _r
+
+        nprim = len(_r(prep["primitive"]))
+        n = max(2, int(round((float(p.get("mc_sites", 500)) / nprim) ** (1.0 / 3.0))))
+        sc = (n, n, n)
+    temps = parse_numlist(str(p.get("mc_temperatures", "1500; 1000; 800; 600; 400; 200"))) or [1000.0, 600.0, 300.0]
+    job2 = {"primitive": prep["primitive"], "out_dir": str(d), "substitutions": subs, "seed": seed, "cutoffs": cutoffs,
+            "training": str(tr_path), "fit_method": str(p.get("fit_method", "ardr")),
+            "mc": {"enabled": mode != "off", "mode": "canonical" if mode == "canonical" else "sgc", "supercell": list(sc),
+                   "temperatures": sorted(temps, reverse=True), "sweeps": int(float(p.get("mc_sweeps", 200))),
+                   "concentration": _parse_value_map(p.get("mc_composition", "")),
+                   "dmu": _parse_value_map(p.get("mc_dmu", ""))}}
+    if mode == "canonical" and not job2["mc"]["concentration"]:
+        raise ValueError(L("Kanonik MC için bileşim yazın, ör. 'Au: 0,25' (yer değiştirilebilen yerlerin oranı).",
+                           "Canonical MC needs a composition, e.g. 'Au: 0.25' (fraction of the substitutable sites)."))
+    fit = _icet_call("fit_mc", job2, d)
+    f = fit["fit"]
+    res = {"substitutions": {k: v for k, v in subs.items()}, "cutoffs_a": cutoffs, "n_primitive_sites": prep["n_primitive_sites"],
+           "n_enumerated": prep["n_enumerated"], "n_enumerated_total": prep["n_enumerated_total"], "n_random": prep["n_random"],
+           "relax": relax, "fit": f}
+    if fit.get("mc"):
+        res["mc"] = fit["mc"]
+    rmse = f["rmse_cv_mev"]
+    spread = float(np.std(f["y_mlip_ev"])) * 1000.0 if f["y_mlip_ev"] else 0.0
+    if rmse > 10.0:
+        warnings.append(L(f"Çapraz doğrulama hatası yüksek ({rmse:.1f} meV/yer): kesme yarıçaplarını ya da eğitim yapı sayısını artırın; "
+                          "MC sonuçları bu hatadan daha ince ayrımlara güvenmemeli.",
+                          f"Cross-validation error is high ({rmse:.1f} meV/site): increase the cutoffs or the number of training "
+                          "structures; do not trust MC results for differences finer than this error."))
+    if spread and rmse > 0.25 * spread:
+        warnings.append(L("Küme açılımı eğitim enerjilerinin yayılımının dörtte birinden fazla hata yapıyor; model enerjileri iyi yakalamıyor.",
+                          "The cluster expansion error is more than a quarter of the spread of the training energies; it does not capture them well."))
+    if f["n_skipped"]:
+        warnings.append(L(f"{f['n_skipped']} yapı uydurmaya girmedi.", f"{f['n_skipped']} structures were not used in the fit."))
+    if relax == "none":
+        warnings.append(L("Eğitim yapıları gevşetilmedi: küme açılımı sabit örgüdeki enerjileri öğrenir; büyük boyut farkı olan "
+                          "elementlerde (ör. Au–Cu) gevşetme ('konumlar') sonucu değiştirebilir.",
+                          "Training structures were not relaxed: the expansion learns energies on the fixed lattice; with a large size "
+                          "mismatch (e.g. Au–Cu) relaxing the positions can change the result."))
+    warnings.append(L("Küme açılımı modele güvenir: MLIP'in alaşım/katkı enerjilerini doğru verdiği birkaç DFT hesabıyla denetlenmeli. "
+                      "Hücre boyutu sabit olduğundan hacim değişimi ve titreşim entropisi yoktur.",
+                      "The cluster expansion trusts the model: check with a few DFT calculations that the MLIP gets the mixing "
+                      "energies right. The cell is fixed, so there is no volume change and no vibrational entropy."))
+    m = fit.get("mc") or {}
+    if m.get("enlarged"):
+        warnings.append(L(f"MC süper hücresi kesme yarıçapının iki katından geniş olacak biçimde {'x'.join(str(x) for x in m['supercell'])} yapıldı "
+                          "(daha küçük hücrede küme kendi görüntüsüyle etkileşir).",
+                          f"The MC supercell was enlarged to {'x'.join(str(x) for x in m['supercell'])} so that it is wider than twice the "
+                          "cutoff (in a smaller cell a cluster meets its own periodic image)."))
+    files = [str(tr_path), str(d / "model.ce")]
+    if m.get("frames_file"):
+        files.append(m["frames_file"])
+    out_atoms = None
+    if m.get("lowest_t_file") and Path(m["lowest_t_file"]).exists():
+        low = read(m["lowest_t_file"])
+        files += save_structure(low, d, "ce_mc_lowest_T")
+    return dict(results=res, files=files, out_atoms=out_atoms, warnings=warnings)
+
+
 STEP_FUNCS = {
     "sp": step_sp, "opt": step_opt, "cell": step_cell, "eos": step_eos, "elastic": step_elastic,
     "freq": step_freq, "ir": step_ir, "phon": step_phon, "neb": step_neb, "ts": step_ts,
@@ -2788,11 +3001,11 @@ STEP_FUNCS = {
     "nve": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "nve", an),
     "nvt": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "nvt", an),
     "npt": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "npt", an),
-    "mc": step_mc, "gcmc": step_gcmc,
+    "mc": step_mc, "gcmc": step_gcmc, "ce": step_ce,
 }
 STRUCTURE_STEPS = {"cell", "opt", "ads", "neb", "ts", "npt", "nvt", "nve"}
 BRANCH_STEPS = {"ads", "neb", "ts"}  # their structure feeds only freq / IR / TS, not the main line
-PERIODIC_STEPS = {"cell", "eos", "elastic", "phon", "npt", "ads", "surf", "vac", "gcmc"}
+PERIODIC_STEPS = {"cell", "eos", "elastic", "phon", "npt", "ads", "surf", "vac", "gcmc", "ce"}
 STEP_NAMES = {
     "sp": ("Tek nokta enerji", "Single point"), "opt": ("Yapı optimizasyonu", "Geometry optimisation"),
     "cell": ("Hücre + iyon gevşetme", "Cell + ion relaxation"), "eos": ("EOS", "EOS"),
@@ -2803,6 +3016,7 @@ STEP_NAMES = {
     "nve": ("MD · NVE", "MD · NVE"), "nvt": ("MD · NVT", "MD · NVT"), "npt": ("MD · NPT", "MD · NPT"),
     "mc": ("Monte Carlo", "Monte Carlo"),
     "gcmc": ("Büyük kanonik Monte Carlo (GCMC)", "Grand-canonical Monte Carlo (GCMC)"),
+    "ce": ("Küme açılımı + MC (icet)", "Cluster expansion + MC (icet)"),
 }
 
 
@@ -2862,6 +3076,13 @@ def headline(sid, r):
             s = ", ".join(f"{q['value_kpa']:g} kPa: <N> = {q['mean_n']:.2f}" for q in pts[:4]) + (" …" if len(pts) > 4 else "")
             if r.get("uncertainty"):
                 s += "; " + L("eşik üstü kare", "frames above threshold") + f" {r['uncertainty']['n_flagged']}"
+            return s
+        if sid == "ce":
+            f = r.get("fit") or {}
+            s = L("CV hatası", "CV error") + f" {f.get('rmse_cv_mev', float('nan')):.2f} meV/" + L("yer", "site") + f", {f.get('n_nonzero')}/{f.get('n_parameters')} " + L("parametre", "parameters")
+            rows = (r.get("mc") or {}).get("rows") or []
+            if rows:
+                s += f"; MC {rows[0]['temperature_k']:g}→{rows[-1]['temperature_k']:g} K"
             return s
         if sid in ("nve", "nvt", "npt"):
             s = f"<T> = {r['avg_temperature_k']:.1f} K"

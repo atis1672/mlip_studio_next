@@ -698,6 +698,79 @@ def render_mc(p: StepPage, r: dict, step: dict) -> None:
         p.table(bb, "mc_moves", [t("r_mc_move"), t("r_mc_prop"), t("r_mc_accn"), t("r_mc_acc")], rows, [160, 100, 100, 100], 6)
 
 
+def render_ce(p: StepPage, r: dict, step: dict) -> None:
+    f = r.get("fit") or {}
+    m = r.get("mc") or {}
+    rows = m.get("rows") or []
+    items = [(t("r_ce_cv"), f"{f.get('rmse_cv_mev', float('nan')):.2f}", f"meV/{t('r_site_short')} · train {f.get('rmse_train_mev', 0):.2f}", BLUE),
+             (t("r_ce_params"), f"{f.get('n_nonzero', 0)} / {f.get('n_parameters', 0)}", str(f.get("method", "")), None),
+             (t("r_ce_train"), str(f.get("n_train", 0)), f"{r.get('n_enumerated', 0)} + {r.get('n_random', 0)}", None)]
+    if rows:
+        low = rows[-1]
+        sro = low.get("sro_first_shell") or {}
+        items.append((t("r_ce_sro"), ", ".join(f"{k} {v:+.3f}" for k, v in list(sro.items())[:2]) or "—", f"{low['temperature_k']:g} K", None))
+        items.append((t("r_ce_lowest"), f"{_fmt(m.get('lowest_t_energy_ev_site'))}", f"eV/{t('r_site_short')}", None))
+    p.cards(items[:6])
+    if f.get("y_mlip_ev"):
+        f1 = p.tab(t("r_ce_parity"))
+        fig = p.figure(f1, "ce_parity", 5.6, 4.6)
+        if fig is not None:
+            ax = fig.add_subplot(111)
+            x, y = f["y_mlip_ev"], f["y_ce_ev"]
+            ax.scatter(x, y, s=12, color=BLUE)
+            lo, hi = min(min(x), min(y)), max(max(x), max(y))
+            ax.plot([lo, hi], [lo, hi], color="gray", lw=1, ls="--")
+            ax.set_xlabel(t("r_ce_mlip"))
+            ax.set_ylabel(t("r_ce_pred"))
+            p.show(fig, f1)
+        p.tables.append(("ce_parity", ["E_MLIP_eV_per_site", "E_CE_eV_per_site"], [list(z) for z in zip(f["y_mlip_ev"], f["y_ce_ev"])]))
+    orb = f.get("orbits") or []
+    if orb:
+        bb = p.box(p.tab(t("r_ce_eci")), t("r_ce_eci"))
+        tab_rows = [[o.get("order"), o.get("radius_a"), o.get("multiplicity"), o.get("eci_mev")] for o in orb]
+        p.table(bb, "ce_eci", [t("r_ce_order"), t("r_ce_radius"), t("r_ce_mult"), "ECI (meV)"], tab_rows, [100, 120, 100, 140], 12)
+    if rows:
+        f2 = p.tab(t("r_ce_mc"))
+        fig = p.figure(f2, "ce_mc", 9.6, 3.6)
+        if fig is not None:
+            tt = [q["temperature_k"] for q in rows]
+            ax = fig.add_subplot(131)
+            ax.errorbar(tt, [q["mean_energy_ev_site"] for q in rows], yerr=[q["energy_error_ev_site"] or 0 for q in rows], marker="o", ms=3,
+                        lw=1, color=BLUE, capsize=2)
+            ax.set_xlabel("T (K)")
+            ax.set_ylabel("E (eV/site)")
+            ax2 = fig.add_subplot(132)
+            ax2.errorbar(tt, [q["cv_kb_site"] or 0 for q in rows], yerr=[q["cv_error_kb_site"] or 0 for q in rows], marker="s", ms=3,
+                         lw=1, color=ORANGE, capsize=2)
+            ax2.set_xlabel("T (K)")
+            ax2.set_ylabel("Cv (kB/site)")
+            ax3 = fig.add_subplot(133)
+            keys = sorted({k for q in rows for k in (q.get("sro_first_shell") or {})})
+            for k in keys[:4]:
+                ax3.plot(tt, [(q.get("sro_first_shell") or {}).get(k, float("nan")) for q in rows], marker="o", ms=3, lw=1, label=k)
+            conc_keys = sorted({k for q in rows for k in (q.get("concentration") or {})})
+            if m.get("mode") == "sgc" and conc_keys:
+                ax3.cla()
+                for k in conc_keys:
+                    ax3.plot(tt, [(q.get("concentration") or {}).get(k, float("nan")) for q in rows], marker="o", ms=3, lw=1, label=k)
+                ax3.set_ylabel(t("r_ce_conc"))
+            else:
+                ax3.set_ylabel("α₁ (SRO)")
+            ax3.set_xlabel("T (K)")
+            if keys or conc_keys:
+                ax3.legend(fontsize=7)
+            fig.tight_layout()
+            p.show(fig, f2)
+        cols = ["T_K", "E_eV_per_site", "E_err", "Cv_kB_per_site", "Cv_err", "acceptance"]
+        sro_keys = sorted({k for q in rows for k in (q.get("sro_first_shell") or {})})
+        conc_keys = sorted({k for q in rows for k in (q.get("concentration") or {})})
+        cols += [f"SRO1_{k}" for k in sro_keys] + [f"c_{k}" for k in conc_keys]
+        data = [[q["temperature_k"], q["mean_energy_ev_site"], q["energy_error_ev_site"], q["cv_kb_site"], q["cv_error_kb_site"], q.get("acceptance")]
+                + [(q.get("sro_first_shell") or {}).get(k) for k in sro_keys] + [(q.get("concentration") or {}).get(k) for k in conc_keys]
+                for q in rows]
+        p.tables.append(("ce_mc", cols, data))
+
+
 def render_gcmc(p: StepPage, r: dict, step: dict) -> None:
     pts = r.get("points") or []
     unc = r.get("uncertainty") or {}
@@ -789,7 +862,7 @@ def render_generic(p: StepPage, r: dict, step: dict) -> None:
 RENDERERS: dict[str, Callable] = {"opt": render_opt, "cell": render_opt, "sp": render_sp, "eos": render_eos, "elastic": render_elastic,
                                   "phon": render_phon, "freq": render_freq, "ir": render_ir, "neb": render_neb, "ts": render_ts,
                                   "ads": render_ads, "surf": render_surf, "vac": render_vac, "nve": render_md, "nvt": render_md,
-                                  "npt": render_md, "mc": render_mc, "gcmc": render_gcmc}
+                                  "npt": render_md, "mc": render_mc, "gcmc": render_gcmc, "ce": render_ce}
 
 
 def render_extras(p: StepPage, parent: tk.Frame, ex: dict) -> None:

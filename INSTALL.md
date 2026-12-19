@@ -96,6 +96,10 @@ python.org'daki "macOS 64-bit universal2 installer" Python 3.12 de Tk ile birlik
 
 Kurulum sonunda her ortam için bir içe aktarma denemesi yapılır ve özet tablo yazılır. El ile: `python installer/check_env.py gui .` ve `<ortam>/bin/python installer/check_env.py mace`. Programda **Help → Hakkında → Sistem bilgisini kopyala** ortamların durumunu gösterir.
 
+### 8b. İsteğe bağlı: icet (küme açılımı)
+
+Workbench'teki "Küme açılımı + MC" adımı için icet ayrı bir ortama kurulur. Install.bat kurulum sırasında sorar (Enter = Hayır); `MLIP_WITH_ICET=1` ile sormadan kurar. icet yalnız kaynak olarak dağıtıldığı için derlenir: Windows'ta Microsoft C++ Build Tools gerekir (MatterSim ile aynı araç; kurulum betiği gerekirse Microsoft'un penceresini açar ve lisansı siz onaylarsınız). Kurulan paketler `installer/requirements/icet.txt` dosyasındadır: icet 4.0 (MPL-2.0), trainstation, numba, pandas, scikit-learn, spglib, ase. Model ortamlarına dokunulmaz; icet yoksa yalnız bu adım çalışmaz ve ne yapılacağını söyler. Başka bir icet kurulumunu `MLIP_ICET_PYTHON` ile gösterebilirsiniz.
+
 ### 9. Güncelleme
 
 - Program ilk açılışta bir kez, açılışta güncelleme denetlemeye izin verip vermediğinizi sorar (sonra **Help → Hakkında** bölümünden değiştirilir). Denetim GitHub'a yalnız sürüm bilgisini sorar; sizden bilgi gönderilmez. **Help → Güncellemeleri denetle…** her zaman çalışır.
@@ -207,6 +211,10 @@ The "macOS 64-bit universal2 installer" Python 3.12 from python.org includes Tk 
 ### 8. Verification
 
 At the end each environment gets an import test and a summary table is printed. By hand: `python installer/check_env.py gui .` and `<env>/bin/python installer/check_env.py mace`. In the program **Help → About → Copy system info** shows the state of the environments.
+
+### 8b. Optional: icet (cluster expansion)
+
+For the Workbench step "Cluster expansion + MC", icet goes into its own environment. Install.bat asks during the install (Enter = No); `MLIP_WITH_ICET=1` installs it without asking. icet is distributed only as source and is compiled: on Windows this needs the Microsoft C++ Build Tools (the same tool as MatterSim; the script opens Microsoft's installer if needed and you accept its licence). The packages are listed in `installer/requirements/icet.txt`: icet 4.0 (MPL-2.0), trainstation, numba, pandas, scikit-learn, spglib, ase. The model environments are not touched; without icet only this step does not run and says what to do. Another icet installation can be named with `MLIP_ICET_PYTHON`.
 
 ### 9. Updating
 

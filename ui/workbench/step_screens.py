@@ -59,6 +59,9 @@ SECTIONS["gcmc"] = [("ss_sec_gcmc_guest", ("molecule", "molecule_file", "relax_t
                     ("ss_sec_mc_moves", ("exchange_prob", "step", "rotation_deg", "framework", "framework_move_prob")),
                     ("ss_sec_gcmc_region", ("min_distance_a", "region_z_min", "region_z_max")),
                     ("ss_sec_mc_check", _MC_CHECK)]
+SECTIONS["ce"] = [("ss_sec_ce_lattice", ("substitutions", "cutoffs")),
+                  ("ss_sec_ce_training", ("n_train", "enum_max_size", "random_max_sites", "train_relax", "fmax", "fit_method", "seed")),
+                  ("ss_sec_ce_mc", ("mc_mode", "mc_composition", "mc_dmu", "mc_temperatures", "mc_supercell", "mc_sites", "mc_sweeps"))]
 for _md in ("nve", "nvt", "npt"):
     SECTIONS[_md] = [("ss_sec_system", ("supercell", "velocities")), ("ss_sec_temp_press", _MD_TP),
                      ("ss_sec_duration", ("steps", "timestep_fs")), ("ss_sec_recording", ("traj_interval", "equil_fraction")),
@@ -453,6 +456,9 @@ class StepScreen(tk.Toplevel):
             rows.append((t("ss_calls_estimate"), str(n_calls)))
             if n_check:
                 rows.append((t("ss_check_calls"), str(n_check)))
+        if self.cid == "ce":
+            n = int(_f(v.get("n_train"), 0))
+            rows.append((t("ss_calls_estimate"), str(n) if str(v.get("train_relax", "none")) == "none" else f"{n} × ≤100"))
         if self.cid == "sp":
             extras = self.panel.plan.extras
             rows.append((t("ss_outputs"), ", ".join(["E", "F", "σ"] + [t(f"calc_{c}") for c in extras])))

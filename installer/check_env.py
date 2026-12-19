@@ -5,7 +5,7 @@ Exit codes: 0 = OK, 1 = import error, 3 = PyTorch DLL could not be loaded
 (on Windows this almost always means the Microsoft Visual C++ Redistributable
 is missing or a restart is pending).
 
-Usage: python check_env.py <gui|cli|mace|orb|sevenn|mattersim|chgnet> [project_dir]
+Usage: python check_env.py <gui|cli|mace|orb|sevenn|mattersim|chgnet|icet> [project_dir]
 """
 
 from __future__ import annotations
@@ -72,6 +72,17 @@ def _check_model(key: str) -> str:
     return f"torch {torch.__version__}"
 
 
+def _check_icet() -> str:
+    """The optional cluster-expansion environment (no torch)."""
+    import icet
+    import mchammer  # noqa: F401
+    import trainstation  # noqa: F401
+    from icet.tools import enumerate_structures  # noqa: F401
+    from mchammer.ensembles import CanonicalEnsemble  # noqa: F401
+
+    return f"icet {icet.__version__}"
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print(__doc__)
@@ -79,7 +90,8 @@ def main() -> int:
     key = sys.argv[1]
     project_dir = sys.argv[2] if len(sys.argv) > 2 else None
     try:
-        info = _check_gui(project_dir) if key == "gui" else _check_cli(project_dir) if key == "cli" else _check_model(key)
+        info = (_check_gui(project_dir) if key == "gui" else _check_cli(project_dir) if key == "cli"
+                else _check_icet() if key == "icet" else _check_model(key))
     except OSError as exc:
         traceback.print_exc()
         text = str(exc)

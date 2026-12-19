@@ -69,5 +69,27 @@ def resolve_env_python(key: str) -> Path:
 KNOWN_ENVS: dict[str, Path] = {key: resolve_env_python(key) for key in ENV_KEYS if key != "gui"}
 
 
+def icet_python() -> Path:
+    """Interpreter of the optional cluster-expansion environment (``MLIP_ICET_PYTHON`` or ``<envs>/icet``). It is not
+    a model environment, so it is not in ``ENV_KEYS``."""
+    explicit = os.environ.get("MLIP_ICET_PYTHON")
+    if explicit:
+        return Path(explicit).expanduser()
+    return _python_in(envs_root() / "icet")
+
+
+def icet_available() -> bool:
+    """True when the icet environment exists or icet can be imported here (then the worker may find it in a model
+    environment too; the worker checks again at run time)."""
+    if icet_python().exists():
+        return True
+    try:
+        import importlib.util
+
+        return importlib.util.find_spec("icet") is not None
+    except Exception:
+        return False
+
+
 def discover_environments() -> dict[str, Path]:
     return {name: exe for name, exe in KNOWN_ENVS.items() if exe.exists()}

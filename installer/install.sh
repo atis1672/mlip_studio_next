@@ -15,6 +15,7 @@
 #    PYTHON=/path/to/python3.12   use this interpreter
 #    MLIP_STUDIO_ENVS=/folder     where the environments go
 #    MLIP_WITH_MATTERSIM=1|0      install MatterSim too (needs a C/C++ compiler)
+#    MLIP_WITH_ICET=1|0           install the optional icet environment (cluster expansion; needs a C++ compiler)
 #    MLIP_LOOSE=1                 if pinned install fails, retry without version pins
 #    MLIP_ASSUME_YES=1            do not ask questions (non-interactive)
 #    MLIP_ALLOW_OTHER_PYTHON=1    allow a Python other than 3.12 (pins may not fit)
@@ -169,9 +170,23 @@ elif [ -z "${MLIP_WITH_MATTERSIM:-}" ]; then
   fi
 fi
 
+# --------------------------------------------------------------------------- icet? (cluster expansion, optional)
+WANT_ICET=0
+if [ "${MLIP_WITH_ICET:-}" = 1 ]; then WANT_ICET=1
+elif [ -z "${MLIP_WITH_ICET:-}" ]; then
+  if command -v c++ >/dev/null 2>&1 || command -v g++ >/dev/null 2>&1 || command -v clang++ >/dev/null 2>&1; then
+    say ""
+    say "icet (cluster expansion + fast Monte Carlo for alloy, dopant and vacancy ordering) is optional and is compiled (C++)."
+    ask "Install icet as well? [y/N]" n && WANT_ICET=1
+  else
+    say "No C++ compiler found; icet (cluster expansion, optional) is skipped."
+  fi
+fi
+
 # --------------------------------------------------------------------------- environments
 ENVS=(gui mace orb sevenn chgnet)
 [ "$WANT_MS" = 1 ] && ENVS+=(mattersim)
+[ "$WANT_ICET" = 1 ] && ENVS+=(icet)
 declare -a SUMMARY=()
 CHECK_FAIL=0
 
@@ -195,7 +210,7 @@ for key in "${ENVS[@]}"; do
     ok=1
     [ -x "$py" ] || run "$PY" -m venv "$dir" || ok=0
     [ "$ok" = 1 ] && { run "$py" -m pip install --upgrade pip --no-color || ok=0; }
-    if [ "$ok" = 1 ] && [ "$key" != gui ]; then
+    if [ "$ok" = 1 ] && [ "$key" != gui ] && [ "$key" != icet ]; then
       say "Installing PyTorch $TORCH_VERSION (CPU)..."
       if [ "$OS" = Darwin ]; then targs=(); else targs=(--index-url "$TORCH_INDEX"); fi
       if ! run "$py" -m pip install "torch==$TORCH_VERSION" "${targs[@]}" --no-color; then
@@ -258,6 +273,7 @@ section "SUMMARY"
 printf '%-10s %-12s %s\n' ENV INSTALL CHECK | tee -a "$LOG"
 for line in "${SUMMARY[@]}"; do echo "$line" | tee -a "$LOG"; done
 [ "$WANT_MS" = 1 ] || say "MatterSim was not installed (optional). Re-run with MLIP_WITH_MATTERSIM=1 to add it."
+[ "$WANT_ICET" = 1 ] || say "icet (cluster expansion) was not installed (optional). Re-run with MLIP_WITH_ICET=1 to add it."
 say "Model weights are downloaded from the internet on the first calculation."
 say "Install log: $LOG"
 [ "$CHECK_FAIL" = 0 ] || { warn "Some environments failed their import check; see the log and the FAQ in Help."; exit 2; }

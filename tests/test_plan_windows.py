@@ -210,6 +210,40 @@ check("AL: SevenNet chosen: method naive, method box off, note shown", app.metho
       and "SevenNet" in app.l_ft_note.cget("text"))
 app.ft_family.set("MACE"); app._ft_family_changed(); top.update()
 check("AL: 'go on with what came back' is off when nothing is waiting", str(app.b_hpc_go.cget("state")) == "disabled" and app.b_hpc_go.cget("text"))
+# ---- results window: cluster expansion page (plan stage 10c); results as the worker writes them ---------------------
+ce_res = {"substitutions": {"Cu": ["Cu", "Au"]}, "cutoffs_a": [6.0, 4.5], "n_primitive_sites": 1, "n_enumerated": 36, "n_enumerated_total": 136,
+          "n_random": 24, "relax": "none",
+          "fit": {"n_parameters": 8, "n_nonzero": 8, "n_train": 60, "n_skipped": 0, "method": "ardr", "rmse_cv_mev": 1.3, "rmse_train_mev": 1.1,
+                  "y_mlip_ev": [0.0, -0.1, -0.18, -0.12, 0.0], "y_ce_ev": [0.001, -0.099, -0.181, -0.121, -0.001],
+                  "orbits": [{"order": 0, "radius_a": 0.0, "multiplicity": 1, "eci_mev": -120.0},
+                             {"order": 2, "radius_a": 1.34, "multiplicity": 6, "eci_mev": 25.0}],
+                  "reference_ev_site": {"Au": 0.43, "Cu": 0.12}, "mixing_energy": True},
+          "mc": {"mode": "canonical", "supercell": [6, 6, 6], "n_sites": 216, "n_active_sites": 216, "temperatures_k": [1000, 600, 300],
+                 "sweeps": 100, "rows": [{"temperature_k": tk, "mean_energy_ev_site": e, "energy_error_ev_site": 0.0002, "cv_kb_site": c,
+                                          "cv_error_kb_site": 0.02, "acceptance": 0.3, "concentration": {}, "sro_first_shell": {"Au_Cu": a}}
+                                         for tk, e, c, a in ((1000, -0.15, 0.06, -0.11), (600, -0.16, 0.15, -0.15), (300, -0.18, 0.11, -0.33))],
+                 "lowest_t_energy_ev_site": -0.184}}
+data_ce = {"output_dir": str(tmp), "structures": [{"name": "Cu", "structure_path": str(tmp / "Cu32.cif"), "kind": "bulk",
+                                                   "steps": [{"id": "ce", "status": "ok", "results": ce_res, "files": [], "warnings": ["w"],
+                                                              "headline": "CV", "params": {}}]}]}
+for lang in ("tr", "en"):
+    i18n.set_language(lang, persist=False)
+    try:
+        win4 = WorkflowResultsWindow(root, data_ce); root.update()
+        win4.tree.selection_set("s0_0"); win4._show(); root.update()
+        names4 = [n for n, _f in win4.page.figures]
+        tabs4 = [n for n, *_ in win4.page.tables]
+        check(f"results ({lang}): cluster expansion page: parity plot, ECI table, MC plot (E, Cv, SRO) and tables",
+              "ce_parity" in names4 and "ce_mc" in names4 and "ce_parity" in tabs4 and "ce_mc" in tabs4, (names4, tabs4))
+        win4.close()
+    except Exception as exc:
+        check(f"results ({lang}): cluster expansion page", False, repr(exc))
+from ui.workbench.step_dialogs import StepSettingsDialog as _SD
+dlg = _SD(root, "ce", [], {}, "bulk"); root.update()
+check("CE settings: rows for substitutions, cutoffs, Monte Carlo; Δμ hidden in canonical mode",
+      "substitutions" in dlg.vars and "mc_temperatures" in dlg.vars and dlg.rows["mc_dmu"][0].winfo_manager() == "")
+dlg.destroy()
+
 # ---- kinetic Monte Carlo window (plan stage 10b) ----------------------------------------------------------------------
 from ui.workbench.kmc_dialog import KMCDialog, parse_temps
 import tkinter.messagebox as _mb

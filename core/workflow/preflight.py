@@ -114,6 +114,24 @@ def run_preflight(plan: Plan, step_params: dict, model: ModelEntry, model_option
                 pass
             if first is not None and first.kind == "slab" and first.vacuum_axis not in (2, None):
                 issues.append(Issue(BLOCK, "pf_vacuum_axis", step=step.id))
+        if step.id == "ce":
+            from core.env_registry import icet_available
+
+            subs = {}
+            for part in str(params.get("substitutions", "")).split(";"):
+                if ":" in part:
+                    k, v = part.split(":", 1)
+                    vals = [x for x in v.replace(" ", ",").split(",") if x.strip()]
+                    if k.strip() and vals:
+                        subs[k.strip()] = vals
+            if not subs:
+                issues.append(Issue(BLOCK, "pf_ce_subs", step=step.id))
+            elif first is not None and first.symbols and not set(subs) <= set(first.symbols):
+                issues.append(Issue(BLOCK, "pf_ce_subs_missing", {"el": ", ".join(sorted(set(subs) - set(first.symbols)))}, step.id))
+            if str(params.get("mc_mode", "canonical")) == "canonical" and ":" not in str(params.get("mc_composition", "")):
+                issues.append(Issue(BLOCK, "pf_ce_composition", step=step.id))
+            if not icet_available():
+                issues.append(Issue(CONFIRM, "pf_ce_icet", step=step.id))
         if step.capability is not None and step.capability.status == "warn":
             issues.append(Issue(CONFIRM, step.capability.key, dict(step.capability.kw), step.id))
         if step.auto:

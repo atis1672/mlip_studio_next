@@ -215,6 +215,18 @@ if ($BuildTools) {
     if ($ans -match '^\s*[EeYy]') { $WantMatterSim = $true }
 }
 
+# icet isteğe bağlı: Workbench'teki "Küme açılımı + MC" adımı için ayrı ortam. Kaynaktan derlenir, bu yüzden
+# Windows'ta da Microsoft C++ Build Tools gerekir. Diğer hesaplar bundan etkilenmez.
+$WantIcet = $false
+if ($env:MLIP_WITH_ICET -eq '1') { $WantIcet = $true }
+elseif ($env:MLIP_WITH_ICET -ne '0') {
+    Write-Host ''
+    Write-Log 'Küme açılımı (icet): alaşım, katkı ve boşluk dizilimi için hızlı Monte Carlo. İsteğe bağlıdır;'
+    Write-Log 'icet derlendiği için Microsoft C++ Build Tools gerekir (MatterSim ile aynı araç).'
+    $ans = Read-Host 'icet de kurulsun mu? [E/H] (Enter = Hayır)'
+    if ($ans -match '^\s*[EeYy]') { $WantIcet = $true }
+}
+
 # ---------------------------------------------------------------------------
 #  1. Python 3.12
 # ---------------------------------------------------------------------------
@@ -272,8 +284,8 @@ if ($vc -and $vc -ge $MinVcRuntime) {
 # ---------------------------------------------------------------------------
 #  3. MatterSim için Microsoft C++ Build Tools (isteğe bağlı)
 # ---------------------------------------------------------------------------
-if ($WantMatterSim -and -not $BuildTools) {
-    Write-Section 'Microsoft C++ Build Tools (MatterSim için)'
+if (($WantMatterSim -or $WantIcet) -and -not $BuildTools) {
+    Write-Section 'Microsoft C++ Build Tools (MatterSim / icet için)'
     $btExe = Get-SignedFile -Urls @($BuildToolsUrl) -FileName 'vs_BuildTools.exe' -Signer 'Microsoft Corporation'
     if ($btExe) {
         Write-Log 'Visual Studio Installer penceresi "C++ ile masaüstü geliştirme" seçili olarak açılacak.' 'Yellow'
@@ -284,8 +296,9 @@ if ($WantMatterSim -and -not $BuildTools) {
         $BuildTools = Find-BuildTools
     }
     if (-not $BuildTools) {
-        Write-Log 'Build Tools bulunamadı; MatterSim bu sefer atlanacak. İsterseniz daha sonra Install.bat ile tekrar deneyebilirsiniz.' 'Yellow'
+        Write-Log 'Build Tools bulunamadı; MatterSim ve icet bu sefer atlanacak. İsterseniz daha sonra Install.bat ile tekrar deneyebilirsiniz.' 'Yellow'
         $WantMatterSim = $false
+        $WantIcet = $false
     }
 }
 
@@ -300,6 +313,7 @@ $Envs = @(
     @{ Key = 'chgnet';    Name = 'CHGNet';    Torch = $true }
 )
 if ($WantMatterSim) { $Envs += @{ Key = 'mattersim'; Name = 'MatterSim'; Torch = $true } }
+if ($WantIcet) { $Envs += @{ Key = 'icet'; Name = 'icet (küme açılımı)'; Torch = $false } }
 if ($SkipGui) { $Envs = @($Envs | Where-Object { $_.Key -ne 'gui' }) }
 
 $Results = @()
@@ -382,7 +396,7 @@ if ($NoShortcuts) {
     Write-Log 'Arayüz ortamı kurulmadığı için kısayol oluşturulmadı.' 'Yellow'
 }
 
-$info = [ordered]@{ app = $AppName; project_dir = $ProjectDir; envs = $EnvRoot; python = $Python; installed = (Get-Date -Format s); mattersim = $WantMatterSim }
+$info = [ordered]@{ app = $AppName; project_dir = $ProjectDir; envs = $EnvRoot; python = $Python; installed = (Get-Date -Format s); mattersim = $WantMatterSim; icet = $WantIcet }
 ($info | ConvertTo-Json) | Set-Content -Path (Join-Path $LocalRoot 'install_info.json') -Encoding UTF8
 
 # Eski (v1.1) ortamlar hakkında bilgi
@@ -411,6 +425,7 @@ if ($VcProblem) {
     }
 }
 if (-not $WantMatterSim) { Write-Log 'MatterSim kurulmadı (isteğe bağlı). İsterseniz Install.bat ile daha sonra ekleyebilirsiniz.' }
+if (-not $WantIcet) { Write-Log 'icet (küme açılımı) kurulmadı (isteğe bağlı). İsterseniz Install.bat ile daha sonra ekleyebilirsiniz.' }
 Write-Log ''
 Write-Log ("Programı açmak için masaüstündeki '$WbName' kısayolunu ya da program klasöründeki MLIP_Studio_Next.bat dosyasını kullanın.") 'Green'
 Write-Log 'Model ağırlıkları ilk hesapta internetten indirilir.'

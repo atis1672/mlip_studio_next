@@ -96,6 +96,10 @@ Monte Carlo      : T, adım sayısı, su hamlesi, yer   | kabul oranı, etkin ö
  (deneysel)        değiştiren çiftler, ikinci model, | hata çubuklu ortalama enerji, ısı sığası,
                    paralel tavlama (en yüksek T,     | g(r), paralel tavlamada sıcaklık başına E
                    kopya sayısı), g(r)               | ve ısı sığası, mc_trajectory.extxyz
+Küme açılımı +   : yer değiştirmeler (ör. Cu: Cu, Au | CV hatası, ECI tablosu, uyum grafiği;
+ MC (icet,          ya da O: O, X), kesme yarıçapları,| sıcaklık başına E, ısı sığası, kısa erim
+ isteğe bağlı)      eğitim yapısı sayısı, MC türü,   | düzeni (kanonik) ya da bileşim (yarı-büyük
+                   bileşim ya da Δμ, sıcaklıklar     | kanonik), model.ce, en düşük T yapısı
 GCMC (deneysel)  : molekül (su, CO₂, CH₄, N₂, H₂, Ar | basınç başına ortalama molekül sayısı,
                    ya da dosya), T, basınç listesi   | izoterm (mmol/g; CSV, PNG, SVG), kabul
                    (kPa, ';' ile), en kısa mesafe,   | oranları, izosterik ısı, yoğunluk haritası
@@ -293,6 +297,10 @@ Monte Carlo      : T, number of steps, water moves,  | acceptance, effective sam
  (experimental)    swap pairs, second model, paral-  | mean energy with error bar, heat capacity,
                    lel tempering (top T, replicas),  | g(r), E and heat capacity per temperature
                    g(r)                              | with tempering, mc_trajectory.extxyz
+Cluster expansion: substitutions (e.g. Cu: Cu, Au or | CV error, ECI table, parity plot; per
+ + MC (icet,        O: O, X), cutoffs, number of      | temperature E, heat capacity, short-range
+ optional)          training structures, ensemble,    | order (canonical) or composition (semi-
+                   composition or Δμ, temperatures   | grand canonical), model.ce, lowest-T cell
 GCMC             : molecule (water, CO₂, CH₄, N₂, H₂,| mean molecule count per pressure, isotherm
  (experimental)    Ar or a file), T, pressure list   | (mmol/g; CSV, PNG, SVG), acceptance rates,
                    (kPa, with ';'), shortest         | isosteric heat, density map (.cube),
