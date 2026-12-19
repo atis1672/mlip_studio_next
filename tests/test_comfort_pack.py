@@ -140,6 +140,8 @@ pk = paper.build(ses)
 names = sorted(Path(f).relative_to(pk["folder"]).as_posix() for f in pk["files"])
 check("paper: expected files", {"README.txt", "references.txt", "tables/labeled.csv", "tables/selection_round_1.csv", "methods_en.md", "yontem_tr.md"} <= set(names), names)
 check("paper: zip holds the same files", sorted(zipfile.ZipFile(pk["zip"]).namelist()) == names)
+from core.version import CITATION_TEXT
+check("paper: README says how to cite the program (Help > About text)", CITATION_TEXT in (Path(pk["folder"]) / "README.txt").read_text(encoding="utf-8"))
 lab_csv = (Path(pk["folder"]) / "tables" / "labeled.csv").read_text(encoding="utf-8").strip().splitlines()
 check("paper: one row per labelled structure", len(lab_csv) == 1 + 7, len(lab_csv))
 sel_csv = (Path(pk["folder"]) / "tables" / "selection_round_1.csv").read_text(encoding="utf-8").strip().splitlines()

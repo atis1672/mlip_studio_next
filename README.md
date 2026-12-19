@@ -15,6 +15,7 @@
 | **Windows 10/11** | Kurulum sihirbazı / setup wizard `MLIP_Studio_Next_Setup_<version>.exe` from [Releases](https://github.com/atis1672/mlip_studio_next/releases) — or `Install.bat` (source) |
 | **Linux** | `bash installer/install.sh`, then `./MLIP_Studio_Next.sh` |
 | **macOS** | `bash installer/install.sh`, then `./MLIP_Studio_Next.command` |
+| **Küme / cluster** (Active Learning command line only, no window) | `bash installer/install.sh --cli-only` |
 
 Tam rehber / full guide: [`INSTALL.md`](INSTALL.md) (also in the program: Help → Installation). In the program, **Help** has the user guide, physics & mathematics background, FAQ, licences and **Check for Updates**.
 
@@ -109,4 +110,25 @@ See `THIRD_PARTY_LICENSES.md` for sources and the software licences of the depen
 
 ## License & Citation
 - MLIP Active Learning Studio is licensed under the **MIT License** (`LICENSE`). Model checkpoints keep their own licences (see above).
-- Academic citation metadata is available in `CITATION.cff`.
+- Academic citation metadata is available in `CITATION.cff` (GitHub shows it as "Cite this repository").
+
+### Nasıl atıf yapılır / How to cite
+
+*Türkçe:* Programı bir çalışmada kullandıysanız kullandığınız sürümü belirterek atıf yapın. Programda *Yardım > Hakkında > Atıf metnini kopyala* aynı metni verir. Kullandığınız MLIP modellerinin (MACE, ORB, SevenNet, CHGNet, MatterSim) ve DFT programının kendi makalelerine de atıf yapın; Aktif Öğrenme'nin makale paketindeki `references.txt` bunları listeler.
+
+*English:* If you used the program in your work, cite the version you used. In the program, *Help > About > Copy citation* gives the same text. Please also cite the papers of the MLIP models (MACE, ORB, SevenNet, CHGNet, MatterSim) and of the DFT code you used; `references.txt` in the Active Learning paper package lists them.
+
+> Önen, S., Genç, E. (2026). MLIP Active Learning Studio — Materials AI Workbench (version 2.1.0) [Computer software]. https://github.com/atis1672/mlip_studio_next
+
+```bibtex
+@software{onen_genc_mlip_studio_2026,
+  author  = {{\"O}nen, Serdar and Gen{\c{c}}, Emre},
+  title   = {{MLIP Active Learning Studio --- Materials AI Workbench}},
+  version = {2.1.0},
+  year    = {2026},
+  url     = {https://github.com/atis1672/mlip_studio_next},
+  license = {MIT}
+}
+```
+
+A DOI (Zenodo) will be added here once the release archive is created.

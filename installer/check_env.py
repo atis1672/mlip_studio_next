@@ -5,7 +5,7 @@ Exit codes: 0 = OK, 1 = import error, 3 = PyTorch DLL could not be loaded
 (on Windows this almost always means the Microsoft Visual C++ Redistributable
 is missing or a restart is pending).
 
-Usage: python check_env.py <gui|mace|orb|sevenn|mattersim|chgnet> [project_dir]
+Usage: python check_env.py <gui|cli|mace|orb|sevenn|mattersim|chgnet> [project_dir]
 """
 
 from __future__ import annotations
@@ -26,6 +26,20 @@ def _check_gui(project_dir: str | None) -> str:
         import ui.main_window  # noqa: F401
         import ui.workbench.workbench_window  # noqa: F401
     return "GUI modules OK"
+
+
+def _check_cli(project_dir: str | None) -> str:
+    """The command line of Active Learning (cluster use): ASE, NumPy, SciPy, no Tkinter."""
+    import numpy  # noqa: F401
+    import scipy  # noqa: F401
+    import ase  # noqa: F401
+
+    if project_dir:
+        sys.path.insert(0, project_dir)
+        import active_learning.cli  # noqa: F401
+        import active_learning.hpc  # noqa: F401
+        import active_learning.vasp_io  # noqa: F401
+    return f"ase {ase.__version__}, numpy {numpy.__version__}, scipy {scipy.__version__}"
 
 
 def _check_model(key: str) -> str:
@@ -65,7 +79,7 @@ def main() -> int:
     key = sys.argv[1]
     project_dir = sys.argv[2] if len(sys.argv) > 2 else None
     try:
-        info = _check_gui(project_dir) if key == "gui" else _check_model(key)
+        info = _check_gui(project_dir) if key == "gui" else _check_cli(project_dir) if key == "cli" else _check_model(key)
     except OSError as exc:
         traceback.print_exc()
         text = str(exc)

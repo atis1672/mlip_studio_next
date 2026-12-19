@@ -180,6 +180,17 @@ ups = (PROJ / "installer/uninstall.ps1").read_text(encoding="utf-8-sig")
 check("uninstall.ps1 has -EnginesOnly", "$EnginesOnly" in ups)
 mt = re.search(r"\$TorchVersion\s*=\s*'([0-9.]+)'", ps)
 check("torch version readable by install.sh", mt is not None)
+_ish = (PROJ / "installer/install.sh").read_text(encoding="utf-8")
+check("install.sh has --cli-only (cluster: command line only, no Tkinter)", "--cli-only" in _ish and "MLIP_CLI_ONLY" in _ish and "check_env.py\" cli" in _ish)
+_pins = lambda f: dict(ln.split("==", 1) for ln in (reqdir / f).read_text(encoding="utf-8").splitlines() if "==" in ln and not ln.startswith("#"))
+_cli, _gui = _pins("cli.txt"), _pins("gui.txt")
+check("requirements/cli.txt: ase, numpy, scipy with the same pins as gui.txt", set(_cli) == {"ase", "numpy", "scipy"} and all(_gui.get(k) == v for k, v in _cli.items()))
+check("check_env.py knows the cli environment", "_check_cli" in (PROJ / "installer/check_env.py").read_text(encoding="utf-8"))
+check("CITATION.cff has the repository address", "repository-code:" in cff and ver.REPO_URL in cff)
+check("citation text uses the DOI when set, the repository otherwise", hasattr(ver, "DOI") and (ver.DOI in ver.CITATION_TEXT if ver.DOI else ver.REPO_URL in ver.CITATION_TEXT))
+_readme = (PROJ / "README.md").read_text(encoding="utf-8")
+check("README has a 'How to cite' section with the current version", "How to cite" in _readme and f"version = {{{ver.__version__}}}" in _readme and f"(version {ver.__version__})" in _readme)
+check("release date matches CITATION.cff", f'date-released: "{ver.RELEASE_DATE}"' in cff)
 
 
 # --- guards against "works from source, breaks in the installed program" -------------------------------------------------------

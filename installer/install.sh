@@ -2,6 +2,8 @@
 # =============================================================================
 #  MLIP Active Learning Studio - Linux / macOS installer (CPU)
 #  Usage:  bash installer/install.sh
+#          bash installer/install.sh --cli-only   (cluster / server: only the Active Learning command line,
+#                                                  no window, no Tkinter, no model packages; about 200 MB)
 #  Safe to re-run: up-to-date environments are skipped, missing ones are completed.
 #
 #  Creates isolated Python 3.12 virtual environments (gui, mace, orb, sevenn,
@@ -16,8 +18,18 @@
 #    MLIP_LOOSE=1                 if pinned install fails, retry without version pins
 #    MLIP_ASSUME_YES=1            do not ask questions (non-interactive)
 #    MLIP_ALLOW_OTHER_PYTHON=1    allow a Python other than 3.12 (pins may not fit)
+#    MLIP_CLI_ONLY=1              same as --cli-only
 # =============================================================================
 set -u
+
+CLI_ONLY="${MLIP_CLI_ONLY:-0}"
+for arg in "$@"; do
+  case "$arg" in
+    --cli-only) CLI_ONLY=1 ;;
+    -h|--help) sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $arg (see: bash installer/install.sh --help)"; exit 1 ;;
+  esac
+done
 
 APP="MLIP Active Learning Studio"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -58,14 +70,20 @@ say "=== $APP installer (CPU, $OS $(uname -m)) ==="
 say "Program folder : $PROJECT"
 say "Environments   : $ENV_ROOT"
 say ""
+if [ "$CLI_ONLY" = 1 ]; then
+  say "Command-line only (--cli-only): one environment with ASE, NumPy and SciPy for"
+  say "'python -m active_learning.cli' (HPC package, status, import). No window, no models."
+  say "About 200 MB disk, a few minutes. No administrator rights needed."
+else
 say "This downloads from the internet: PyTorch (CPU), ASE, NumPy, Matplotlib and"
 say "dependencies; MACE (MIT; some models ASL: academic, non-commercial only), ORB"
 say "(Apache-2.0), SevenNet (MIT), CHGNet (BSD-3) and optionally MatterSim (MIT)."
 say "See THIRD_PARTY_LICENSES.md. About 6-8 GB disk, 15-45 minutes."
+fi
 FREE_KB="$(df -Pk "$ENV_ROOT" 2>/dev/null | awk 'NR==2{print $4}')"
 if [ -n "${FREE_KB:-}" ]; then
   FREE_GB=$(( FREE_KB / 1024 / 1024 )); say "Free disk space: ${FREE_GB} GB"
-  [ "$FREE_GB" -lt 8 ] && warn "WARNING: less than 8 GB free; the installation may fail."
+  [ "$CLI_ONLY" = 1 ] || { [ "$FREE_GB" -lt 8 ] && warn "WARNING: less than 8 GB free; the installation may fail."; }
 fi
 ask "Press Enter to continue (Ctrl+C to cancel)." y || exit 0
 
@@ -78,6 +96,13 @@ for cand in "${PYTHON:-}" python3.12 python3 python; do
   v="$("$p" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)" || continue
   if [ "$v" = "3.12" ] || { [ "${MLIP_ALLOW_OTHER_PYTHON:-0}" = 1 ] && [ -n "$v" ]; }; then PY="$p"; break; fi
 done
+if [ -z "$PY" ] && [ "$CLI_ONLY" = 1 ]; then   # the command line needs no pinned stack: any Python 3.10 or newer will do
+  for cand in "${PYTHON:-}" python3 python; do
+    [ -n "$cand" ] || continue
+    p="$(command -v "$cand" 2>/dev/null)" || continue
+    if "$p" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then PY="$p"; break; fi
+  done
+fi
 if [ -z "$PY" ]; then
   bad "ERROR: Python 3.12 was not found."
   if [ "$OS" = Darwin ]; then
@@ -94,10 +119,41 @@ good "Using Python: $PY ($("$PY" -V 2>&1))"
 if ! "$PY" -c 'import venv, ensurepip' 2>/dev/null; then
   bad "ERROR: the venv module is missing (Ubuntu/Debian: sudo apt install python3.12-venv)."; exit 1
 fi
-if ! "$PY" -c 'import tkinter' 2>/dev/null; then
+if [ "$CLI_ONLY" = 0 ] && ! "$PY" -c 'import tkinter' 2>/dev/null; then
   bad "ERROR: this Python has no tkinter."
   if [ "$OS" = Darwin ]; then say "  brew install python-tk@3.12"; else say "  Ubuntu/Debian: sudo apt install python3-tk   Fedora: sudo dnf install python3-tkinter"; fi
   exit 1
+fi
+
+# --------------------------------------------------------------------------- command line only
+if [ "$CLI_ONLY" = 1 ]; then
+  section "cli environment ($ENV_ROOT/cli)"
+  dir="$ENV_ROOT/cli"; py="$dir/bin/python"; req="$REQ/cli.txt"; ok=1
+  [ -x "$py" ] || run "$PY" -m venv "$dir" || ok=0
+  [ "$ok" = 1 ] && { run "$py" -m pip install --upgrade pip --no-color || ok=0; }
+  if [ "$ok" = 1 ]; then
+    if "$py" -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 12) else 1)'; then
+      run "$py" -m pip install -r "$req" --no-color || { warn "Pinned install failed; retrying without version pins."; run "$py" -m pip install ase numpy scipy --no-color || ok=0; }
+    else
+      warn "Python is not 3.12: installing ase, numpy and scipy without the tested version pins."
+      run "$py" -m pip install ase numpy scipy --no-color || ok=0
+    fi
+  fi
+  [ "$ok" = 1 ] || { bad "Installation failed; see $LOG."; exit 1; }
+  run "$py" "$HERE/check_env.py" cli "$PROJECT" || { bad "Import check failed; see $LOG."; exit 2; }
+  wrapper="$dir/bin/mlip-al"
+  cat > "$wrapper" <<WRAP
+#!/usr/bin/env bash
+# MLIP Active Learning Studio - command line (written by install.sh --cli-only)
+PYTHONPATH="$PROJECT\${PYTHONPATH:+:\$PYTHONPATH}" exec "$py" -m active_learning.cli "\$@"
+WRAP
+  chmod +x "$wrapper"
+  good "Done. Command line: $wrapper --help"
+  say "  $wrapper pack   <project folder>"
+  say "  $wrapper status <project folder>"
+  say "  $wrapper import <project folder> <results.zip | folder>"
+  say "Install log: $LOG"
+  exit 0
 fi
 
 # --------------------------------------------------------------------------- mattersim?

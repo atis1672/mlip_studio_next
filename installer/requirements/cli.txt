@@ -1,0 +1,6 @@
+# MLIP Active Learning Studio - cli environment (install.sh --cli-only). Python 3.12.
+# Only what "python -m active_learning.cli" needs: no Tkinter, no model packages (ASE brings matplotlib along).
+# Same versions as gui.txt.
+ase==3.30.0
+numpy==2.5.5
+scipy==1.18.1

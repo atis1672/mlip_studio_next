@@ -5,6 +5,8 @@ title: "MLIP Active Learning Studio — Materials AI Workbench"
 version: "2.1.0"
 date-released: "2026-12-16"
 license: MIT
+repository-code: "https://github.com/atis1672/mlip_studio_next"
+url: "https://github.com/atis1672/mlip_studio_next"
 authors:
   - family-names: "Onen"
     given-names: "Serdar"
@@ -17,4 +19,6 @@ keywords:
   - molecular dynamics
   - equation of state
   - radial distribution function
+  - active learning
+  - density functional theory
 

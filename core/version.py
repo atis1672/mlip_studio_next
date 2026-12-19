@@ -6,7 +6,7 @@ the Git tag (``v<version>``) must carry the same number.
 from __future__ import annotations
 
 __version__ = "2.1.0"
-RELEASE_DATE = "2026-12-12"
+RELEASE_DATE = "2026-12-16"
 
 APP_NAME = "MLIP Active Learning Studio"
 APP_SUBTITLE = "Materials AI Workbench"
@@ -20,7 +20,11 @@ RELEASES_URL = f"{REPO_URL}/releases"
 ISSUES_URL = f"{REPO_URL}/issues"
 LATEST_RELEASE_API = f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/releases/latest"
 
+# Zenodo DOI of the release, e.g. "10.5281/zenodo.1234567". Empty until the GitHub-Zenodo link is switched on;
+# then write it here, as ``doi:`` in CITATION.cff and in the README's "How to cite" section.
+DOI = ""
+
 CITATION_TEXT = (
     f"Önen, S., Genç, E. ({RELEASE_DATE[:4]}). {APP_NAME} — {APP_SUBTITLE} "
-    f"(version {__version__}) [Computer software]. {REPO_URL}"
+    f"(version {__version__}) [Computer software]. " + (f"https://doi.org/{DOI}" if DOI else REPO_URL)
 )

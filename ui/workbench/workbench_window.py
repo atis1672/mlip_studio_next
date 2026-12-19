@@ -2155,7 +2155,7 @@ class MaterialsWorkbenchApp:
         _theme_cb = ttk.Combobox(
             frm,
             textvariable=self.theme_var,
-            values=["Dark Mode", "System", "Light (A\u00e7\u0131k Mod)"],
+            values=(["Koyu", "Sistem", "A\u00e7\u0131k"] if i18n.get_language() == "tr" else ["Dark Mode", "System", "Light Mode"]),
             state="readonly",
             width=20,
         )

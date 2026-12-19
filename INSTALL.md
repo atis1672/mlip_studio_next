@@ -32,6 +32,8 @@ Program iki parçadır: **arayüz** (hafif) ve **model motorları** (MACE, ORB, 
 
 Projeleriniz `Belgeler` değil `~\MLIP Studio Next\projects` klasöründe durur; kaldırma bu klasöre dokunmaz.
 
+**Yönetici izni olmayan bilgisayar (üniversite, kurum).** Program, Python ortamları ve projeler kullanıcı klasörünüze kurulur; bunlar için yönetici izni gerekmez. İzin isteyebilecek iki şey vardır: (1) **Visual C++ Redistributable** bilgisayarda yoksa Microsoft'un kurulumu yönetici ister; çoğu bilgisayarda zaten vardır. Yoksa bilgi işlemden kurmasını isteyin (`https://aka.ms/vc14/vc_redist.x64.exe`), sonra **"Model motorlarını kur / onar"** ile devam edin. (2) İsteğe bağlı **MatterSim** derleme araçları; atlayabilirsiniz, öbür modeller etkilenmez. Kurum, `%LOCALAPPDATA%` altındaki programların çalışmasını engelliyorsa (AppLocker) program açılmaz; bunu yalnız bilgi işlem açabilir. Bu kurulum henüz yönetilen bir kurum bilgisayarında denenmedi; denerseniz sonucu bildirmeniz yeterli.
+
 ### 4. Windows — kaynak koddan
 
 `Install.bat` dosyasına çift tıklayın (Python 3.12, Visual C++ Redistributable ve ortamlar kurulur; masaüstü kısayolu eklenir). Başlatmak için `MLIP_Studio_Next.bat`, hata ayıklamak için `MLIP_Studio_Next.bat console`. Kaldırmak için `Uninstall.bat`. Ayrıntılar `README.md` içindedir.
@@ -50,6 +52,18 @@ cd mlip_studio_next
 bash installer/install.sh          # ortamları kurur, uygulama menüsüne kısayol ekler
 ./MLIP_Studio_Next.sh              # programı başlatır
 ```
+
+**Süper bilgisayar / küme (yalnız komut satırı).** Kümede pencere ve model gerekmez; Aktif Öğrenme'nin HPC paketini açmak, durumunu görmek ve sonuçları içe almak için yalnız komut satırı kurulur (Tkinter yok, model yok, yönetici izni yok, yaklaşık 350 MB):
+
+```bash
+git clone https://github.com/atis1672/mlip_studio_next.git
+cd mlip_studio_next
+bash installer/install.sh --cli-only
+~/.local/share/mlip_studio_next/envs/cli/bin/mlip-al status /proje/klasoru
+~/.local/share/mlip_studio_next/envs/cli/bin/mlip-al import /proje/klasoru sonuclar.zip
+```
+
+Python 3.12 yoksa 3.10 veya daha yenisi de olur (paketler o zaman sabit sürümsüz kurulur). Komutlar: `pack`, `status`, `import`, `goon`, `limits`; ayrıntı `ACTIVE_LEARNING.md` → "VASP, süper bilgisayar paketi ve büyük yapılar".
 
 Başka bir Python 3.12 yolunu `PYTHON=/yol/python3.12 bash installer/install.sh` ile verebilirsiniz. Ortamlar `~/.local/share/mlip_studio_next/envs` altına kurulur. Kurulum betiği çalışması bitince `~/.local/share/applications/mlip-studio-next.desktop` dosyasını oluşturur (uygulama menüsünde görünür).
 
@@ -128,6 +142,8 @@ The program has two parts: the **interface** (light) and the **model engines** (
 
 Your projects live in `~\MLIP Studio Next\projects` (not in Documents); uninstalling does not touch that folder.
 
+**A computer without administrator rights (university, institution).** The program, the Python environments and the projects are installed in your user folder; none of that needs administrator rights. Two things may ask for them: (1) the **Visual C++ Redistributable**, if missing, is installed by Microsoft's own setup, which needs an administrator; most computers already have it. If not, ask IT to install it (`https://aka.ms/vc14/vc_redist.x64.exe`), then continue with **"Install / repair model engines"**. (2) The optional **MatterSim** build tools; you can skip them, the other models are unaffected. If the institution blocks programs under `%LOCALAPPDATA%` (AppLocker), the program does not start; only IT can allow it. This installation has not yet been tried on a managed institutional computer; please report the result if you try it.
+
 ### 4. Windows — from source
 
 Double-click `Install.bat` (installs Python 3.12, the Visual C++ Redistributable and the environments; adds a desktop shortcut). Start with `MLIP_Studio_Next.bat`, debug with `MLIP_Studio_Next.bat console`. Uninstall with `Uninstall.bat`. See `README.md` for details.
@@ -146,6 +162,18 @@ cd mlip_studio_next
 bash installer/install.sh          # installs the environments, adds an application-menu entry
 ./MLIP_Studio_Next.sh              # starts the program
 ```
+
+**Supercomputer / cluster (command line only).** On a cluster you need no window and no models; to open Active Learning's HPC package, see its status and import the results only the command line is installed (no Tkinter, no models, no administrator rights, about 350 MB):
+
+```bash
+git clone https://github.com/atis1672/mlip_studio_next.git
+cd mlip_studio_next
+bash installer/install.sh --cli-only
+~/.local/share/mlip_studio_next/envs/cli/bin/mlip-al status /path/to/project
+~/.local/share/mlip_studio_next/envs/cli/bin/mlip-al import /path/to/project results.zip
+```
+
+Without Python 3.12, 3.10 or newer works too (the packages are then installed without fixed versions). Commands: `pack`, `status`, `import`, `goon`, `limits`; details in `ACTIVE_LEARNING.md` → "VASP, the supercomputer package and large structures".
 
 Point to another Python 3.12 with `PYTHON=/path/python3.12 bash installer/install.sh`. The environments go to `~/.local/share/mlip_studio_next/envs`. When it finishes the script creates `~/.local/share/applications/mlip-studio-next.desktop` (shows up in the application menu).
 

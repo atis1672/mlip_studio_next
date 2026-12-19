@@ -112,6 +112,11 @@ def build(session, with_zip: bool = True, figures: bool = True) -> dict:
 
     readme = root / "README.txt"
     text = README
+    try:                                              # how to cite the program itself (same text as Help > About)
+        from core.version import CITATION_TEXT
+        text += f"\nProgramın atfı / Citing the program:\n  {CITATION_TEXT}\n"
+    except Exception:
+        pass
     if not figures:
         text += "\nŞekiller bu pakette çizilmedi (kutu kapalıydı). / Figures were not drawn for this package (box unticked).\n"
     if notes:
