@@ -52,6 +52,7 @@ jobs:
           python tests/test_qe.py
           python tests/test_gcmc.py
           python tests/test_update_report.py
+          python tests/test_mc_extras.py
       - name: Worker end-to-end and window tests (Linux)
         if: runner.os == 'Linux'
         run: |

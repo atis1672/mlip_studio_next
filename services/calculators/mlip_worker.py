@@ -23,6 +23,7 @@ import numpy as np
 from ase import Atoms, units
 from ase.constraints import FixAtoms
 from ase.io import read, write
+from ase.calculators.calculator import Calculator as _AseCalculator, all_changes as _all_changes
 from ase.optimize import BFGS, FIRE, LBFGS, MDMin
 
 try:
@@ -80,6 +81,42 @@ def sevenn_model_arg(variant, opts=None):
     return model_arg, modal
 
 
+class _TestPotential(_AseCalculator):
+    """Analytic potentials with exact canonical averages (test suite only).
+
+    HARMONIC:   E = k/2 sum |r_i - r0_i|^2 (Einstein crystal; r0 = positions at the first call).
+                Classical: <E> = 3/2 N kT and configurational heat capacity 3/2 N kB at every T.
+    DOUBLEWELL: E = sum h ((x_i - x0_i)^2 / a^2 - 1)^2 + k/2 ((y_i - y0_i)^2 + (z_i - z0_i)^2): two wells at
+                x0 +- a with a barrier h; the wells are equally deep, so each is visited half of the time."""
+
+    implemented_properties = ["energy", "free_energy", "forces"]
+
+    def __init__(self, family, opts):
+        super().__init__()
+        self.family = family
+        self.k = float(opts.get("k", 1.0))
+        self.h = float(opts.get("h", 0.5))
+        self.a = float(opts.get("a", 0.5))
+        self.r0 = None
+
+    def calculate(self, atoms=None, properties=("energy",), system_changes=_all_changes):
+        super().calculate(atoms, properties, system_changes)
+        x = self.atoms.positions
+        if self.r0 is None or len(self.r0) != len(x):
+            self.r0 = x.copy()
+        d = x - self.r0
+        if self.family == "HARMONIC":
+            e = 0.5 * self.k * float((d * d).sum())
+            f = -self.k * d
+        else:
+            q = d[:, 0] / self.a
+            e = float((self.h * (q * q - 1.0) ** 2).sum() + 0.5 * self.k * (d[:, 1:] ** 2).sum())
+            f = np.zeros_like(d)
+            f[:, 0] = -4.0 * self.h * (q * q - 1.0) * q / self.a
+            f[:, 1:] = -self.k * d[:, 1:]
+        self.results = {"energy": e, "free_energy": e, "forces": f}
+
+
 def build_calculator(spec):
     family = spec.get("model_family", "MACE_MP")
     variant = spec.get("model_variant", "medium-0b2")
@@ -98,6 +135,9 @@ def build_calculator(spec):
 
         sig = float(opts.get("sigma", 3.4))
         return LennardJones(sigma=sig, epsilon=float(opts.get("epsilon", 0.0104)), rc=float(opts.get("rc", 3.0 * sig)))
+
+    if family in ("HARMONIC", "DOUBLEWELL"):  # analytic test potentials, used by the test suite only (MC observers, tempering)
+        return _TestPotential(family, opts)
 
     if family in ("MACE_MP", "MACE_OFF23", "MACE_POLAR", "MACE_OMOL", "MACE_MDP", "MACE_ANICC"):
         # Import only what this family needs, so an older mace-torch without
@@ -1767,6 +1807,63 @@ def _rotation(axis, angle):
                      [z * x * C - y * s, z * y * C + x * s, c + z * z * C]])
 
 
+def _mc_pairs(atoms, swap_pairs):
+    sym = np.array(atoms.get_chemical_symbols())
+    pairs = []
+    for pa in swap_pairs:
+        ia, ib = np.where(sym == pa[0])[0], np.where(sym == pa[1])[0]
+        if len(ia) and len(ib) and pa[0] != pa[1]:
+            pairs.append((ia, ib))
+    return pairs
+
+
+def _mc_propose(a, old, rng, st, p_all, pm, ps, molecules, pairs, rot):
+    """Make one trial move on ``a`` (positions ``old`` before the move). Same random numbers, in the same order, as
+    Active Learning's chain when only the default moves are on. Returns the kind of move."""
+    u = rng.random()
+    if u < p_all:
+        a.positions = old + rng.normal(scale=0.3 * st, size=old.shape)
+        return "all"
+    if pm and u < p_all + pm:
+        m = molecules[int(rng.integers(len(molecules)))]
+        p = _unwrapped(a, m)
+        masses = a.get_masses()[m]
+        com = (masses[:, None] * p).sum(0) / masses.sum()
+        R = _rotation(rng.normal(size=3), rng.uniform(-rot, rot))
+        pos = old.copy()
+        pos[m] = com + (p - com) @ R.T + rng.normal(scale=st, size=3)
+        a.positions = pos
+        return "molecule"
+    if ps and u < p_all + pm + ps:
+        ia, ib = pairs[int(rng.integers(len(pairs)))]
+        i, j = int(ia[int(rng.integers(len(ia)))]), int(ib[int(rng.integers(len(ib)))])
+        pos = old.copy()
+        pos[[i, j]] = pos[[j, i]]
+        a.positions = pos
+        return "swap"
+    j = int(rng.integers(len(a)))
+    pos = old.copy()
+    pos[j] += rng.normal(scale=st, size=3)
+    a.positions = pos
+    return "atom"
+
+
+def _mc_energy(a):
+    try:
+        return float(a.get_potential_energy())
+    except Exception:
+        return float("inf")
+
+
+def _mc_tune(st, n_acc, n):
+    r = n_acc / n
+    if r > 0.5:
+        return min(st * 1.2, 0.5)
+    if r < 0.3:
+        return max(st * 0.8, 0.005)
+    return st
+
+
 def mc_chain(atoms, calc, temperature_k=300.0, n_equil=500, n_prod=2000, thin=20, step=0.05, p_all=0.1, adapt=True, seed=0,
              molecules=(), p_mol=0.0, rot_deg=30.0, swap_pairs=(), p_swap=0.0, on_snapshot=None, progress=None, cancelled=None):
     """One Metropolis chain. Returns energies of every production step, acceptance numbers per move and the final state.
@@ -1774,18 +1871,13 @@ def mc_chain(atoms, calc, temperature_k=300.0, n_equil=500, n_prod=2000, thin=20
     Move choice per step: u = random(); u < p_all -> all atoms shaken by 0.3*step; then, if molecules are given,
     u < p_all + p_mol -> one molecule moved rigidly; then, if swap pairs are given, u < ... + p_swap -> two atoms of a
     pair exchange positions; otherwise one atom is displaced by a Gaussian of width ``step``. The step width is tuned
-    in the equilibration phase only (as in Active Learning) and then frozen."""
+    in the equilibration phase only (as in Active Learning: towards an acceptance of 0.3-0.5) and then frozen."""
     rng = np.random.default_rng(seed)
     a = atoms
     a.calc = calc
     kT = float(temperature_k) * units.kB
-    sym = np.array(a.get_chemical_symbols())
     molecules = [list(m) for m in molecules]
-    pairs = []
-    for pa in swap_pairs:
-        ia, ib = np.where(sym == pa[0])[0], np.where(sym == pa[1])[0]
-        if len(ia) and len(ib) and pa[0] != pa[1]:
-            pairs.append((ia, ib))
+    pairs = _mc_pairs(a, swap_pairs)
     pm = float(p_mol) if molecules else 0.0
     ps = float(p_swap) if pairs else 0.0
     rot = np.radians(float(rot_deg))
@@ -1800,37 +1892,8 @@ def mc_chain(atoms, calc, temperature_k=300.0, n_equil=500, n_prod=2000, thin=20
         if cancelled is not None and cancelled():
             raise RuntimeError("stopped")
         old = a.positions.copy()
-        u = rng.random()
-        if u < p_all:
-            kind = "all"
-            a.positions = old + rng.normal(scale=0.3 * st, size=old.shape)
-        elif pm and u < p_all + pm:
-            kind = "molecule"
-            m = molecules[int(rng.integers(len(molecules)))]
-            p = _unwrapped(a, m)
-            masses = a.get_masses()[m]
-            com = (masses[:, None] * p).sum(0) / masses.sum()
-            R = _rotation(rng.normal(size=3), rng.uniform(-rot, rot))
-            pos = old.copy()
-            pos[m] = com + (p - com) @ R.T + rng.normal(scale=st, size=3)
-            a.positions = pos
-        elif ps and u < p_all + pm + ps:
-            kind = "swap"
-            ia, ib = pairs[int(rng.integers(len(pairs)))]
-            i, j = int(ia[int(rng.integers(len(ia)))]), int(ib[int(rng.integers(len(ib)))])
-            pos = old.copy()
-            pos[[i, j]] = pos[[j, i]]
-            a.positions = pos
-        else:
-            kind = "atom"
-            j = int(rng.integers(len(a)))
-            pos = old.copy()
-            pos[j] += rng.normal(scale=st, size=3)
-            a.positions = pos
-        try:
-            e_new = float(a.get_potential_energy())
-        except Exception:
-            e_new = float("inf")
+        kind = _mc_propose(a, old, rng, st, p_all, pm, ps, molecules, pairs, rot)
+        e_new = _mc_energy(a)
         d = e_new - e_cur
         accept = bool(np.isfinite(e_new) and (d <= 0 or rng.random() < np.exp(-d / kT)))
         moves[kind][0] += 1
@@ -1844,11 +1907,7 @@ def mc_chain(atoms, calc, temperature_k=300.0, n_equil=500, n_prod=2000, thin=20
             n_acc_blk += int(accept)
             n_blk += 1
             if adapt and n_blk == 50:
-                r = n_acc_blk / n_blk
-                if r > 0.5:
-                    st = min(st * 1.2, 0.5)
-                elif r < 0.3:
-                    st = max(st * 0.8, 0.005)
+                st = _mc_tune(st, n_acc_blk, n_blk)
                 n_acc_blk, n_blk = 0, 0
         else:
             n_acc_prod += int(accept)
@@ -1859,6 +1918,156 @@ def mc_chain(atoms, calc, temperature_k=300.0, n_equil=500, n_prod=2000, thin=20
             progress(it + 1, n_equil + n_prod)
     return {"energies": energies, "step_final": st, "acceptance_equil": n_acc_eq / max(n_equil, 1),
             "acceptance_prod": n_acc_prod / max(n_prod, 1), "moves": moves, "energy": e_cur}
+
+
+def tempering_temperatures(t_min, t_max, n):
+    """Geometric ladder T_i = T_min (T_max/T_min)^(i/(n-1)); geometric spacing gives roughly equal swap acceptance when
+    the heat capacity changes little with T."""
+    n = max(2, int(n))
+    if not t_max > t_min:
+        raise ValueError("the highest temperature must be above the lowest")
+    return [float(t_min) * (float(t_max) / float(t_min)) ** (i / (n - 1)) for i in range(n)]
+
+
+def pt_chains(atoms, calc, temperatures, n_equil=500, n_prod=2000, swap_every=10, thin=20, step=0.05, p_all=0.1, adapt=True,
+              seed=0, molecules=(), p_mol=0.0, rot_deg=30.0, swap_pairs=(), p_swap=0.0, on_snapshot=None, progress=None,
+              cancelled=None):
+    """Parallel tempering (replica exchange; Swendsen & Wang 1986, Geyer 1991; Earl & Deem, PCCP 7, 3910 (2005)).
+
+    One Metropolis chain per temperature, all started from ``atoms``; every ``swap_every`` steps neighbouring
+    temperatures try to exchange their configurations, accepted with min(1, exp[(1/kT_i - 1/kT_j)(E_i - E_j)]) (even
+    pairs and odd pairs in turn). Each temperature keeps its own step width (tuned in equilibration only). ``atoms``
+    stays the lowest-temperature replica: snapshots, the final frame and the monitoring are taken from it.
+    Every step costs one energy per replica."""
+    temps = [float(t) for t in temperatures]
+    nrep = len(temps)
+    rng = np.random.default_rng(seed)
+    reps = [atoms] + [atoms.copy() for _ in range(nrep - 1)]
+    for r in reps:
+        r.calc = calc
+    beta = [1.0 / (t * units.kB) for t in temps]
+    molecules = [list(m) for m in molecules]
+    pairs = _mc_pairs(atoms, swap_pairs)
+    pm = float(p_mol) if molecules else 0.0
+    ps = float(p_swap) if pairs else 0.0
+    rot = np.radians(float(rot_deg))
+    e0 = _mc_energy(atoms)
+    if not np.isfinite(e0):
+        raise ValueError("the starting energy is not finite")
+    e = [e0] * nrep
+    st = [float(step)] * nrep
+    walker = list(range(nrep))          # which starting replica's configuration sits at each temperature now
+    moves = [{k: [0, 0] for k in ("atom", "all", "molecule", "swap")} for _ in range(nrep)]
+    acc_eq, acc_prod, blk = [0] * nrep, [0] * nrep, [[0, 0] for _ in range(nrep)]
+    sw_try, sw_acc = [0] * (nrep - 1), [0] * (nrep - 1)
+    energies = [[] for _ in range(nrep)]
+    trips, last_end = [0] * nrep, [None] * nrep    # round trips of each walker: bottom -> top -> bottom
+    n_tot = n_equil + n_prod
+    parity = 0
+    for it in range(n_tot):
+        if cancelled is not None and cancelled():
+            raise RuntimeError("stopped")
+        for k in range(nrep):
+            a = reps[k]
+            old = a.positions.copy()
+            kind = _mc_propose(a, old, rng, st[k], p_all, pm, ps, molecules, pairs, rot)
+            e_new = _mc_energy(a)
+            d = e_new - e[k]
+            accept = bool(np.isfinite(e_new) and (d <= 0 or rng.random() < np.exp(-d * beta[k])))
+            moves[k][kind][0] += 1
+            moves[k][kind][1] += int(accept)
+            if accept:
+                e[k] = e_new
+            else:
+                a.positions = old
+            if it < n_equil:
+                acc_eq[k] += int(accept)
+                blk[k][0] += int(accept)
+                blk[k][1] += 1
+                if adapt and blk[k][1] == 50:
+                    st[k] = _mc_tune(st[k], *blk[k])
+                    blk[k] = [0, 0]
+            else:
+                acc_prod[k] += int(accept)
+        if (it + 1) % max(1, int(swap_every)) == 0:
+            for i in range(parity, nrep - 1, 2):
+                j = i + 1
+                x = (beta[i] - beta[j]) * (e[i] - e[j])
+                sw_try[i] += 1
+                if x >= 0 or rng.random() < np.exp(x):
+                    sw_acc[i] += 1
+                    pi, pj = reps[i].positions.copy(), reps[j].positions.copy()
+                    reps[i].positions, reps[j].positions = pj, pi
+                    e[i], e[j] = e[j], e[i]
+                    walker[i], walker[j] = walker[j], walker[i]
+            parity = 1 - parity
+            w_lo, w_hi = walker[0], walker[-1]
+            if last_end[w_hi] == "bottom":
+                last_end[w_hi] = "top"
+            if last_end[w_lo] == "top":
+                trips[w_lo] += 1
+            if last_end[w_lo] is None or last_end[w_lo] == "top":
+                last_end[w_lo] = "bottom"
+        if it >= n_equil:
+            for k in range(nrep):
+                energies[k].append(e[k])
+            if on_snapshot is not None and (it - n_equil + 1) % thin == 0:
+                on_snapshot(it - n_equil + 1, e[0])
+        if progress is not None and (it + 1) % 100 == 0:
+            progress(it + 1, n_tot)
+    return {"temperatures": temps, "energies": energies, "step_final": st,
+            "acceptance_equil": [x / max(n_equil, 1) for x in acc_eq], "acceptance_prod": [x / max(n_prod, 1) for x in acc_prod],
+            "swap_tried": sw_try, "swap_accepted": sw_acc, "round_trips": int(sum(trips)), "moves": moves, "energy": e[0]}
+
+
+# ── observers: block averages, heat capacity ────────────────────────────────
+def block_average(x, min_blocks=16):
+    """Mean and its standard error by blocking (Flyvbjerg & Petersen, J. Chem. Phys. 91, 461 (1989)): the series is
+    halved into blocks of 1, 2, 4, ... values while at least ``min_blocks`` blocks remain; the error of the mean from
+    the block means grows with the block length until the blocks are longer than the correlation time and then levels
+    off. The largest estimate over the block lengths is reported (a cautious choice); ``plateau`` says whether the last
+    two estimates agree within their own uncertainty, i.e. whether the series was long enough."""
+    x = np.asarray(x, dtype=float)
+    n = len(x)
+    if n < 2:
+        return {"mean": float(x.mean()) if n else float("nan"), "error": float("nan"), "block": 1, "plateau": False}
+    errs = []
+    b = 1
+    while n // b >= min_blocks:
+        m = n // b
+        y = x[: m * b].reshape(m, b).mean(1)
+        se = float(y.std(ddof=1) / np.sqrt(m))
+        errs.append((b, se, se / np.sqrt(2.0 * (m - 1))))
+        b *= 2
+    if not errs:
+        se = float(x.std(ddof=1) / np.sqrt(n))
+        return {"mean": float(x.mean()), "error": se, "block": 1, "plateau": False}
+    bb, se, _ = max(errs, key=lambda z: z[1])
+    plateau = len(errs) >= 3 and abs(errs[-1][1] - errs[-2][1]) <= 2.0 * max(errs[-1][2], errs[-2][2])
+    return {"mean": float(x.mean()), "error": se, "block": int(bb), "plateau": bool(plateau)}
+
+
+def heat_capacity(energies, temperature_k, natoms, tau=1.0, n_blocks=20):
+    """Configurational heat capacity from energy fluctuations, C = (<E^2> - <E>^2) / (kB T^2), in kB per atom. The
+    error is a jackknife over ``n_blocks`` blocks (each block should be several autocorrelation times long; the result
+    says when it is not). MC samples only the potential energy: for the classical total add 3/2 kB per atom of kinetic
+    energy; quantum effects (below the Debye temperature) are not included."""
+    e = np.asarray(energies, dtype=float)
+    n = len(e)
+    kT = float(temperature_k) * units.kB
+    if n < 4 or not np.all(np.isfinite(e)):
+        return {"cv_kb_atom": None, "error": None, "blocks_long_enough": False}
+    cv = float(e.var() / (kT * kT) / natoms)
+    nb = int(min(n_blocks, n // 2))
+    L = n // nb
+    e = e[: nb * L]
+    jk = []
+    for i in range(nb):
+        rest = np.concatenate([e[: i * L], e[(i + 1) * L:]])
+        jk.append(rest.var() / (kT * kT) / natoms)
+    jk = np.asarray(jk)
+    err = float(np.sqrt((nb - 1) / nb * ((jk - jk.mean()) ** 2).sum()))
+    return {"cv_kb_atom": cv, "error": err, "blocks_long_enough": bool(L >= 5.0 * max(float(tau), 1.0))}
 
 
 def _uncertainty_member(ctx, choice, custom):
@@ -1939,13 +2148,34 @@ def step_mc(ctx, atoms, p, kind, vac, d):
                     warnings.append(L(f"Belirsizlik izlemesi bir karede başarısız: {exc}", f"Monitoring failed on a frame: {exc}"))
         write(str(samples_path), s, append=True)
 
+    tempering = str(p.get("tempering", "off")) == "on"
+    temps = tempering_temperatures(T, float(p.get("t_max_k", 3.0 * T)), int(float(p.get("n_replicas", 4)))) if tempering else [T]
+    frames = []
+    want_rdf = str(p.get("rdf", True)).lower() in ("true", "1") and is_periodic(atoms)
+    snap0 = snap
+
+    def snap(k, e):  # noqa: F811  (keeps the frames for g(r) too)
+        snap0(k, e)
+        if want_rdf:
+            f = atoms.copy()
+            f.calc = None
+            frames.append(f)
+
     log(f"[MC] T={T} K, {n_eq}+{n_prod} steps, {len(atoms)} atoms, water molecules: {len(water)}, swap pairs: {pairs or '-'}"
-        + (f", check model {unc_label}" if unc_label else ""))
-    r = mc_chain(atoms, ctx.calc, T, n_eq, n_prod, thin, float(p.get("step", 0.05)), float(p.get("p_all", 0.1)),
-                 bool(p.get("adapt", True)) if not isinstance(p.get("adapt"), str) else p.get("adapt") == "True",
-                 int(float(p.get("seed", 0))), molecules=water, p_mol=float(p.get("water_move_prob", 0.3)),
-                 rot_deg=float(p.get("rotation_deg", 30.0)), swap_pairs=pairs, p_swap=float(p.get("swap_prob", 0.1)),
-                 on_snapshot=snap, progress=lambda i, n: log(f"[MC {i}/{n}]"))
+        + (f", check model {unc_label}" if unc_label else "")
+        + (f", parallel tempering: {len(temps)} replicas {', '.join(f'{t:.0f}' for t in temps)} K" if tempering else ""))
+    kw = dict(thin=thin, step=float(p.get("step", 0.05)), p_all=float(p.get("p_all", 0.1)),
+              adapt=bool(p.get("adapt", True)) if not isinstance(p.get("adapt"), str) else p.get("adapt") == "True",
+              seed=int(float(p.get("seed", 0))), molecules=water, p_mol=float(p.get("water_move_prob", 0.3)),
+              rot_deg=float(p.get("rotation_deg", 30.0)), swap_pairs=pairs, p_swap=float(p.get("swap_prob", 0.1)),
+              on_snapshot=snap, progress=lambda i, n: log(f"[MC {i}/{n}]"))
+    pt = None
+    if tempering:
+        pt = pt_chains(atoms, ctx.calc, temps, n_eq, n_prod, swap_every=int(float(p.get("swap_every", 10))), **kw)
+        r = {"energies": pt["energies"][0], "step_final": pt["step_final"][0], "acceptance_equil": pt["acceptance_equil"][0],
+             "acceptance_prod": pt["acceptance_prod"][0], "moves": pt["moves"][0], "energy": pt["energy"]}
+    else:
+        r = mc_chain(atoms, ctx.calc, T, n_eq, n_prod, **kw)
     e = np.asarray(r["energies"], float)
     tau, reliable = mc_autocorr_time(e)
     n_steps = len(e)
@@ -1960,6 +2190,54 @@ def step_mc(ctx, atoms, p, kind, vac, d):
            "n_water": len(water), "swap_pairs": ["-".join(x) for x in pairs],
            "moves": {k: {"proposed": v[0], "accepted": v[1]} for k, v in r["moves"].items() if v[0]},
            "series": {"step": decimate(list(range(1, n_steps + 1))), "energy_ev_atom": decimate([round(x / nat, 7) for x in e])}}
+    ba = block_average(e) if n_steps else {}
+    cv = heat_capacity(e, T, nat, tau=tau)
+    res["energy_error_ev_atom"] = round(ba["error"] / nat, 7) if ba and np.isfinite(ba.get("error", np.nan)) else None
+    res["energy_error_plateau"] = bool(ba.get("plateau")) if ba else False
+    res["cv_kb_atom"] = round(cv["cv_kb_atom"], 4) if cv["cv_kb_atom"] is not None else None
+    res["cv_error_kb_atom"] = round(cv["error"], 4) if cv["error"] is not None else None
+    if n_steps and not res["energy_error_plateau"]:
+        warnings.append(L("Enerjinin hata çubuğu blok uzunluğuyla hâlâ büyüyor: zincir özilişki süresine göre kısa, hata olduğundan küçük görünebilir.",
+                          "The energy error bar still grows with the block length: the chain is short for its correlation time and the error may be underestimated."))
+    if cv["cv_kb_atom"] is not None and not cv["blocks_long_enough"]:
+        warnings.append(L("Isı sığasının hata çubuğu için bloklar özilişki süresine göre kısa: hata olduğundan küçük olabilir; zinciri uzatın.",
+                          "The heat-capacity blocks are short compared with the correlation time: the error may be underestimated; run longer."))
+    if pt is not None:
+        rows = []
+        for k, (tk, ek) in enumerate(zip(pt["temperatures"], pt["energies"])):
+            ek = np.asarray(ek, float)
+            tk_tau = mc_autocorr_time(ek)[0]
+            bk = block_average(ek)
+            ck = heat_capacity(ek, tk, nat, tau=tk_tau)
+            rows.append({"temperature_k": round(tk, 2), "mean_energy_ev_atom": round(float(ek.mean()) / nat, 7),
+                         "energy_error_ev_atom": round(bk["error"] / nat, 7) if np.isfinite(bk["error"]) else None,
+                         "cv_kb_atom": round(ck["cv_kb_atom"], 4) if ck["cv_kb_atom"] is not None else None,
+                         "cv_error_kb_atom": round(ck["error"], 4) if ck["error"] is not None else None,
+                         "acceptance": round(pt["acceptance_prod"][k], 4), "step_final_a": round(pt["step_final"][k], 5)})
+        swaps = [{"pair": f"{pt['temperatures'][i]:.0f}-{pt['temperatures'][i + 1]:.0f}", "tried": pt["swap_tried"][i],
+                  "accepted": pt["swap_accepted"][i],
+                  "rate": round(pt["swap_accepted"][i] / pt["swap_tried"][i], 4) if pt["swap_tried"][i] else None}
+                 for i in range(len(pt["swap_tried"]))]
+        res["tempering"] = {"temperatures_k": [round(x, 2) for x in pt["temperatures"]], "replicas": rows, "swaps": swaps,
+                            "swap_every": int(float(p.get("swap_every", 10))), "round_trips": pt["round_trips"]}
+        low = [w for w in swaps if w["rate"] is not None and w["rate"] < 0.1]
+        if low:
+            warnings.append(L(f"Paralel tavlama: {', '.join(w['pair'] for w in low)} K arasında yer değiştirme oranı %10'un altında; "
+                              "sıcaklıkları sıklaştırın (daha çok kopya) ya da en yüksek sıcaklığı düşürün.",
+                              f"Parallel tempering: swap rate below 10% between {', '.join(w['pair'] for w in low)} K; "
+                              "use more replicas or a lower top temperature."))
+        if pt["round_trips"] == 0:
+            warnings.append(L("Paralel tavlama: hiçbir yapı en düşükten en yükseğe gidip geri dönmedi; sıcaklıklar arasında bilgi taşınmadı, zinciri uzatın.",
+                              "Parallel tempering: no configuration travelled from the lowest to the highest temperature and back; run longer."))
+        warnings.append(L(f"Paralel tavlama her adımda {len(temps)} enerji hesabı yapar (kopya başına bir).",
+                          f"Parallel tempering costs {len(temps)} energy evaluations per step (one per replica)."))
+    if frames:
+        try:
+            rd = _rdf(frames, {"rdf_rmax": p.get("rdf_rmax", 6.0), "rdf_nbins": 200, "rdf_pairs": True})
+            if rd:
+                res["rdf"] = rd
+        except Exception as exc:
+            res["rdf"] = {"error": str(exc)}
     if unc_label:
         res["uncertainty"] = unc
         if unc["n_flagged"]:

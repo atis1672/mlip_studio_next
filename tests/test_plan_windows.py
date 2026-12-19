@@ -57,6 +57,15 @@ for lang in ("tr", "en"):
     check(f"MC settings ({lang}): the note follows the settings", "5200" in dlg.hint_var.get(), dlg.hint_var.get())
     dlg.vars["swap_pairs"].set(""); root.update()
     check(f"MC settings ({lang}): swap probability hidden without swap pairs", not dlg.rows["swap_prob"][0].winfo_ismapped())
+    check(f"MC settings ({lang}): tempering rows hidden while tempering is off", dlg.rows["t_max_k"][0].winfo_manager() == ""
+          and dlg.rows["n_replicas"][0].winfo_manager() == "")
+    from core.workflow.step_params import params_for as _pf
+    from ui.workbench.step_dialogs import choice_label as _cl
+    _pd = {q.name: q for q in _pf("mc")}
+    dlg.vars["tempering"].set(_cl(_pd["tempering"], "on")); root.update()
+    dlg.vars["n_replicas"].set("4"); root.update()
+    check(f"MC settings ({lang}): tempering rows shown, the note counts one energy per replica",
+          dlg.rows["t_max_k"][0].winfo_manager() == "grid" and "20800" in dlg.hint_var.get(), dlg.hint_var.get())
     dlg.destroy()
 
 # ---- results window: MC page and "Add to paper package" ----------------------------------------------------------------
@@ -78,6 +87,30 @@ check("results: added to the Active Learning paper package (figures, tables, set
 win.close()
 win2 = WorkflowResultsWindow(root, data); root.update()
 check("results: no paper button when the Workbench gives no callback (older callers keep working)", win2.btn_paper is None)
+win2.close()
+
+# ---- results window: MC with parallel tempering and g(r) (plan stage 10a) ---------------------------------------------
+cu = bulk("Cu", "fcc", a=3.6, cubic=True).repeat((2, 2, 2))
+write(tmp / "Cu32.cif", cu)
+spec_pt = dict(spec, structure_path=str(tmp / "Cu32.cif"), output_dir=str(tmp / "run_pt"), lang="en",
+               steps=[{"id": "mc", "params": {"temperature_k": 300, "n_equil": 20, "n_prod": 80, "thin": 10, "seed": 2,
+                                              "uncertainty_model": "none", "tempering": "on", "t_max_k": 900, "n_replicas": 3,
+                                              "swap_every": 4, "rdf": True, "rdf_rmax": 3.5}}])
+(tmp / "spec_pt.json").write_text(json.dumps(spec_pt), encoding="utf-8")
+p = subprocess.run([sys.executable, "-u", str(ROOT / "services/calculators/mlip_worker.py"), str(tmp / "spec_pt.json"), str(tmp / "out_pt.json")],
+                   capture_output=True, text=True, timeout=900)
+data_pt = json.loads((tmp / "out_pt.json").read_text(encoding="utf-8"))
+st_pt = data_pt["structures"][0]["steps"][0]
+check("worker: MC with parallel tempering ran", st_pt["status"] == "ok" and len(st_pt["results"]["tempering"]["replicas"]) == 3,
+      (st_pt.get("error"), p.stdout[-400:]))
+i18n.set_language("en", persist=False)
+win3 = WorkflowResultsWindow(root, data_pt); root.update()
+win3.tree.selection_set("s0_0"); win3._show(); root.update()
+names = [n for n, _f in win3.page.figures]
+tabs = [n for n, *_ in win3.page.tables]
+check("results: tempering page (E and heat capacity against T) and g(r) page", "mc_tempering" in names and "rdf" in names, names)
+check("results: tempering and g(r) tables for the paper package", "mc_tempering" in tabs and "rdf" in tabs, tabs)
+win3.close()
 win2.close()
 
 # ---- GCMC (plan stage 8): settings screen with the cost estimate, results page, paper package -------------------------

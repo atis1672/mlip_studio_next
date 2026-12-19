@@ -93,7 +93,9 @@ Yüzey enerjisi   : kristalde hkl/katman/vakum,       | γ (J/m²)
                    yüzeyde kristal referans dosyası  |
 Boşluk oluşumu   : atom no, süper hücre, μ           | E_f, kullanılan μ
 Monte Carlo      : T, adım sayısı, su hamlesi, yer   | kabul oranı, etkin örnek sayısı, enerji izi,
- (deneysel)        değiştiren çiftler, ikinci model  | mc_trajectory.extxyz, eşik üstü kareler
+ (deneysel)        değiştiren çiftler, ikinci model, | hata çubuklu ortalama enerji, ısı sığası,
+                   paralel tavlama (en yüksek T,     | g(r), paralel tavlamada sıcaklık başına E
+                   kopya sayısı), g(r)               | ve ısı sığası, mc_trajectory.extxyz
 GCMC (deneysel)  : molekül (su, CO₂, CH₄, N₂, H₂, Ar | basınç başına ortalama molekül sayısı,
                    ya da dosya), T, basınç listesi   | izoterm (mmol/g; CSV, PNG, SVG), kabul
                    (kPa, ';' ile), en kısa mesafe,   | oranları, izosterik ısı, yoğunluk haritası
@@ -282,7 +284,9 @@ Surface energy   : bulk: hkl/layers/vacuum;          | γ (J/m²)
                    slab: bulk reference file         |
 Vacancy          : atom number, supercell, μ         | E_f, μ used
 Monte Carlo      : T, number of steps, water moves,  | acceptance, effective samples, energy trace,
- (experimental)    swap pairs, second model          | mc_trajectory.extxyz, frames over the threshold
+ (experimental)    swap pairs, second model, paral-  | mean energy with error bar, heat capacity,
+                   lel tempering (top T, replicas),  | g(r), E and heat capacity per temperature
+                   g(r)                              | with tempering, mc_trajectory.extxyz
 GCMC             : molecule (water, CO₂, CH₄, N₂, H₂,| mean molecule count per pressure, isotherm
  (experimental)    Ar or a file), T, pressure list   | (mmol/g; CSV, PNG, SVG), acceptance rates,
                    (kPa, with ';'), shortest         | isosteric heat, density map (.cube),

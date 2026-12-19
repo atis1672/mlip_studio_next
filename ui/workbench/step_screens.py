@@ -50,6 +50,8 @@ SECTIONS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
 _MC_CHECK = ("uncertainty_model", "uncertainty_custom", "uncertainty_every", "uncertainty_threshold")
 SECTIONS["mc"] = [("ss_sec_mc_sampling", ("temperature_k", "n_equil", "n_prod", "thin", "seed")),
                   ("ss_sec_mc_moves", ("step", "p_all", "adapt", "water_moves", "water_move_prob", "rotation_deg", "swap_pairs", "swap_prob")),
+                  ("ss_sec_mc_tempering", ("tempering", "t_max_k", "n_replicas", "swap_every")),
+                  ("ss_sec_mc_observers", ("rdf", "rdf_rmax")),
                   ("ss_sec_mc_check", _MC_CHECK)]
 SECTIONS["gcmc"] = [("ss_sec_gcmc_guest", ("molecule", "molecule_file", "relax_template", "existing")),
                     ("ss_sec_gcmc_reservoir", ("temperature_k", "pressure_kind", "pressures_kpa")),
@@ -87,6 +89,8 @@ def mc_cost(cid: str, v: dict) -> tuple[int, int, int]:
     saved = (n_prod // thin) * pts
     check = 0 if str(v.get("uncertainty_model")) == "none" else -(-saved // every) * 2
     calls = pts * (n_eq + n_prod)
+    if cid == "mc" and str(v.get("tempering", "off")) == "on":
+        calls *= max(2, int(_f(v.get("n_replicas"), 2)))
     if cid == "gcmc":
         calls += 2 + (300 if v.get("relax_template", True) in (True, "True") and str(v.get("molecule")) != "ar" else 1)
     return calls, check, pts

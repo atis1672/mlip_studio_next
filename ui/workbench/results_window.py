@@ -597,6 +597,13 @@ def render_md(p: StepPage, r: dict, step: dict) -> None:
         data = [msd["lag_fs"], msd["msd_a2"]] + [rec["msd_a2"] for rec in (msd.get("per_element") or {}).values()]
         p.tables.append(("msd", cols, [list(z) for z in zip(*data)]))
     rdf = r.get("rdf") or {}
+    _render_rdf(p, rdf)
+    for key in ("msd", "rdf"):
+        if (r.get(key) or {}).get("error"):
+            p.note(p, f"{key.upper()}: {r[key]['error']}", warn=True)
+
+
+def _render_rdf(p: StepPage, rdf: dict) -> None:
     if rdf.get("g_total"):
         f4 = p.tab("RDF")
         fig = p.figure(f4, "rdf", 9.6, 3.8)
@@ -612,9 +619,6 @@ def render_md(p: StepPage, r: dict, step: dict) -> None:
         cols = ["r_A", "g_total"] + [f"g_{k}" for k in (rdf.get("partials") or {})]
         data = [rdf["r_a"], rdf["g_total"]] + list((rdf.get("partials") or {}).values())
         p.tables.append(("rdf", cols, [list(z) for z in zip(*data)]))
-    for key in ("msd", "rdf"):
-        if (r.get(key) or {}).get("error"):
-            p.note(p, f"{key.upper()}: {r[key]['error']}", warn=True)
 
 
 def render_mc(p: StepPage, r: dict, step: dict) -> None:
@@ -622,7 +626,11 @@ def render_mc(p: StepPage, r: dict, step: dict) -> None:
     items = [(t("r_mc_acc"), f"{r.get('acceptance_prod', 0):.2f}", f"{t('r_mc_step')}: {r.get('step_final_a', '—')} Å", BLUE),
              (t("r_mc_ess"), f"{r.get('ess_saved', 0):.1f} / {r.get('n_saved', 0)}", "", None),
              (t("r_mc_tau"), f"{r.get('tau_steps', 0):.1f}", "" if r.get("tau_reliable") else "?", None),
-             (t("r_c_avg", q="E"), f"{_fmt(r.get('mean_energy_ev_atom'))}", f"eV/{t('r_atom_short')}", None)]
+             (t("r_c_avg", q="E"), f"{_fmt(r.get('mean_energy_ev_atom'))}",
+              f"± {_fmt(r.get('energy_error_ev_atom'))} eV/{t('r_atom_short')}" if r.get("energy_error_ev_atom") is not None
+              else f"eV/{t('r_atom_short')}", None)]
+    if r.get("cv_kb_atom") is not None:
+        items.append((t("r_mc_cv"), f"{r['cv_kb_atom']:.3f} ± {r.get('cv_error_kb_atom') or 0:.3f}", t("r_mc_cv_unit"), None))
     if unc:
         items.append((t("r_mc_flag"), str(unc.get("n_flagged", 0)), f"> {unc.get('threshold_ev_a')} eV/Å · {unc.get('model')}",
                       RED if unc.get("n_flagged") else None))
@@ -652,6 +660,37 @@ def render_mc(p: StepPage, r: dict, step: dict) -> None:
             ax.set_ylabel(t("r_mc_df"))
             p.show(fig, f2)
         p.tables.append(("mc_uncertainty", ["step", "max_force_diff_eV_per_A"], [list(z) for z in zip(unc["step"], unc["max_force_diff_ev_a"])]))
+    pt = r.get("tempering") or {}
+    if pt.get("replicas"):
+        rep = pt["replicas"]
+        f3 = p.tab(t("r_mc_pt"))
+        fig = p.figure(f3, "mc_tempering", 9.6, 3.6)
+        if fig is not None:
+            tt = [x["temperature_k"] for x in rep]
+            ax = fig.add_subplot(121)
+            ax.errorbar(tt, [x["mean_energy_ev_atom"] for x in rep], yerr=[x["energy_error_ev_atom"] or 0 for x in rep],
+                        marker="o", ms=4, lw=1, color=BLUE, capsize=3)
+            ax.set_xlabel(t("r_mc_pt_t"))
+            ax.set_ylabel(t("r_mc_e"))
+            ax2 = fig.add_subplot(122)
+            ax2.errorbar(tt, [x["cv_kb_atom"] or 0 for x in rep], yerr=[x["cv_error_kb_atom"] or 0 for x in rep],
+                         marker="s", ms=4, lw=1, color=ORANGE, capsize=3)
+            ax2.set_xlabel(t("r_mc_pt_t"))
+            ax2.set_ylabel(t("r_mc_cv") + " (kB/atom)")
+            fig.tight_layout()
+            p.show(fig, f3)
+        p.tables.append(("mc_tempering", ["T_K", "E_eV_per_atom", "E_err", "Cv_kB_per_atom", "Cv_err", "acceptance", "step_A"],
+                         [[x["temperature_k"], x["mean_energy_ev_atom"], x["energy_error_ev_atom"], x["cv_kb_atom"],
+                           x["cv_error_kb_atom"], x["acceptance"], x["step_final_a"]] for x in rep]))
+        bb = p.box(f3, t("r_mc_pt_swaps"))
+        p.table(bb, "mc_swaps", [t("r_mc_pt_pair"), t("r_mc_prop"), t("r_mc_accn"), t("r_mc_pt_rate")],
+                [[w["pair"], w["tried"], w["accepted"], f"{w['rate']:.2f}" if w["rate"] is not None else "—"] for w in pt.get("swaps", [])],
+                [160, 100, 100, 100], 6)
+        p.note(f3, t("r_mc_pt_trips", n=pt.get("round_trips", 0)))
+    rdf = r.get("rdf") or {}
+    _render_rdf(p, rdf)
+    if rdf.get("error"):
+        p.note(p, f"RDF: {rdf['error']}", warn=True)
     mv = r.get("moves") or {}
     if mv:
         bb = p.box(p.tab(t("r_mc_moves")), t("r_mc_moves"))
