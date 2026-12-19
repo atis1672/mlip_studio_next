@@ -1,0 +1,30 @@
+data_benzene_molecule
+_symmetry_space_group_name_H-M 'P 1'
+_symmetry_Int_Tables_number 1
+_cell_length_a 15.0
+_cell_length_b 15.0
+_cell_length_c 15.0
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+loop_
+_symmetry_equiv_pos_as_xyz
+  'x, y, z'
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+C1 C 0.59313 0.50000 0.50000
+C2 C 0.54657 0.58066 0.50000
+C3 C 0.45343 0.58066 0.50000
+C4 C 0.40687 0.50000 0.50000
+C5 C 0.45343 0.41934 0.50000
+C6 C 0.54657 0.41934 0.50000
+H1 H 0.66560 0.50000 0.50000
+H2 H 0.58280 0.64341 0.50000
+H3 H 0.41720 0.64341 0.50000
+H4 H 0.33440 0.50000 0.50000
+H5 H 0.41720 0.35659 0.50000
+H6 H 0.58280 0.35659 0.50000

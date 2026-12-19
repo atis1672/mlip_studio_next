@@ -1,0 +1,112 @@
+     Materials Studio DMol^3 version 2017
+# Trimmed from a real DMol3 2017 geometry optimisation (benzene in a 15 A box, PBE/DNP, Symmetry off, 19 Dec 2026):
+# kept unchanged are the echoed keywords, the cell, the final SCF lines of each step, the three df blocks and the end message.
+N_atoms =   12     N_atom_types =  2
+
+INPUT_DMOL keywords (for archive):
+______________________________________________________________________>8
+# Task parameters                                                                                                                   <--
+Calculate                     optimize                                                                                              <--
+Opt_iterations                5                                                                                                     <--
+Symmetry                      off                                                                                                   <--
+Scf_density_convergence       1.000000e-006                                                                                         <--
+Scf_iterations                100                                                                                                   <--
+Spin_polarization             restricted                                                                                            <--
+Charge                        0                                                                                                     <--
+Basis                         dnp                                                                                                   <--
+Pseudopotential               none                                                                                                  <--
+Functional                    pbe                                                                                                   <--
+Integration_grid              medium                                                                                                <--
+Occupation                    thermal 0.0050                                                                                        <--
+Kpoints                       off                                                                                                   <--
+# Calculated properties                                                                                                             <--
+______________________________________________________________________>8
+
+Lattice:
+ translation vector [a0]    1   28.345891875    0.000000000    0.000000000
+ translation vector [a0]    2    0.000000000   28.345891875    0.000000000
+ translation vector [a0]    3    0.000000000    0.000000000   28.345891875
+Cell volume        22775.629 a0^3
+
+            Total Energy           Binding E       Cnvgnce     Time   Iter
+Ef         -232.193148Ha        -2.4562943Ha      1.33E-01     0.0m      1
+Ef         -232.004172Ha        -2.2673186Ha      1.01E-06     0.3m     12
+Ef         -232.004172Ha        -2.2673186Ha      5.92E-07     0.3m     13
+Message: SCF converged
+
+df              ATOMIC  COORDINATES (au)                  DERIVATIVES (au)
+df            x          y          z            x          y          z
+df    C   -11.533093  14.172946  14.172946     0.003992   0.000000  -0.000000
+df    C   -12.852878 -11.886566  14.172946     0.002072   0.003179  -0.000000
+df    C    12.852878 -11.886566  14.172946    -0.002072   0.003179   0.000000
+df    C    11.533093  14.172946  14.172946    -0.003992  -0.000000   0.000000
+df    C    12.852878  11.886566  14.172946    -0.002072  -0.003179  -0.000000
+df    C   -12.852878  11.886566  14.172946     0.002072  -0.003179   0.000000
+df    H    -9.478866  14.172946  14.172946    -0.003078  -0.000000   0.000000
+df    H   -11.825906 -10.107862  14.172946    -0.001594  -0.002814   0.000000
+df    H    11.825906 -10.107862  14.172946     0.001594  -0.002814   0.000000
+df    H     9.478866  14.172946  14.172946     0.003078  -0.000000  -0.000000
+df    H    11.825906  10.107862  14.172946     0.001594   0.002814   0.000000
+df    H   -11.825906  10.107862  14.172946    -0.001594   0.002814   0.000000
+df  binding energy      -2.2673186Ha       -61.69690eV       -1422.792kcal/mol
+
+            Total Energy           Binding E                   Time   Iter
+Ef         -232.004172Ha        -2.2673186Ha                   0.4m     14
+
+Df  binding energy extrapolated to T=0K      -2.2673186 Ha       -61.69690 eV
+
+opt==  Cycle    Total Energy   Energy change   Max Gradient   Max Displacement
+opt==    1      -232.0041723      0.0000000        0.003992       0.005276
+
+Ef         -232.004243Ha        -2.2673895Ha      7.09E-03     0.4m      1
+Ef         -232.004249Ha        -2.2673951Ha      7.74E-07     0.5m      8
+Message: SCF converged
+
+df              ATOMIC  COORDINATES (au)                  DERIVATIVES (au)
+df            x          y          z            x          y          z
+df    C   -11.535930  14.172946  14.172946     0.001052  -0.000000  -0.000000
+df    C   -12.853813 -11.886725  14.172946     0.000531   0.000944   0.000000
+df    C    12.853813 -11.886725  14.172946    -0.000531   0.000944  -0.000000
+df    C    11.535930  14.172946  14.172946    -0.001052  -0.000000   0.000000
+df    C    12.853813  11.886725  14.172946    -0.000531  -0.000944  -0.000000
+df    C   -12.853813  11.886725  14.172946     0.000531  -0.000944  -0.000000
+df    H    -9.475549  14.172946  14.172946    -0.000989   0.000000   0.000000
+df    H   -11.823324 -10.102586  14.172946    -0.000534  -0.000848  -0.000000
+df    H    11.823324 -10.102586  14.172946     0.000534  -0.000848  -0.000000
+df    H     9.475549  14.172946  14.172946     0.000989  -0.000000  -0.000000
+df    H    11.823324  10.102586  14.172946     0.000534   0.000848  -0.000000
+df    H   -11.823324  10.102586  14.172946    -0.000534   0.000848  -0.000000
+df  binding energy      -2.2673951Ha       -61.69899eV       -1422.840kcal/mol
+
+            Total Energy           Binding E                   Time   Iter
+Ef         -232.004249Ha        -2.2673951Ha                   0.6m      9
+
+opt==    2      -232.0042489     -0.0000766        0.001052       0.002728
+
+Ef         -232.004255Ha        -2.2674016Ha      7.02E-03     0.6m      1
+Ef         -232.004254Ha        -2.2674007Ha      7.78E-07     0.8m      8
+Message: SCF converged
+
+df              ATOMIC  COORDINATES (au)                  DERIVATIVES (au)
+df            x          y          z            x          y          z
+df    C   -11.536078  14.172946  14.172946     0.000005   0.000000  -0.000000
+df    C   -12.853862 -11.887005  14.172946     0.000045  -0.000024   0.000000
+df    C    12.853862 -11.887005  14.172946    -0.000045  -0.000024   0.000000
+df    C    11.536078  14.172946  14.172946    -0.000005   0.000000  -0.000000
+df    C    12.853862  11.887005  14.172946    -0.000045   0.000024   0.000000
+df    C   -12.853862  11.887005  14.172946     0.000045   0.000024   0.000000
+df    H    -9.472821  14.172946  14.172946    -0.000005   0.000000   0.000000
+df    H   -11.821436 -10.100620  14.172946    -0.000010  -0.000003   0.000000
+df    H    11.821436 -10.100620  14.172946     0.000010  -0.000003  -0.000000
+df    H     9.472821  14.172946  14.172946     0.000005   0.000000   0.000000
+df    H    11.821436  10.100620  14.172946     0.000010   0.000003   0.000000
+df    H   -11.821436  10.100620  14.172946    -0.000010   0.000003  -0.000000
+df  binding energy      -2.2674007Ha       -61.69914eV       -1422.844kcal/mol
+
+            Total Energy           Binding E                   Time   Iter
+Ef         -232.004254Ha        -2.2674007Ha                   0.9m      9
+
+opt==    3      -232.0042544     -0.0000056        0.000045       0.000121
+  Geometry optimization completed successfully in    3 steps.
+
+Message: DMol3 job finished successfully

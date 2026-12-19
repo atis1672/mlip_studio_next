@@ -1,0 +1,89 @@
+     Materials Studio DMol^3 version 2017
+# Trimmed from a real DMol3 2017 geometry optimisation (TiO2 anatase, 12 atoms, PBE/DNP, k-points 5x5x2, Symmetry off,
+# 19 Dec 2026): kept unchanged are the echoed keywords, the cell, the final SCF lines of the first two steps, their df
+# blocks and the end message.
+N_atoms =   12     N_atom_types =  2
+
+INPUT_DMOL keywords (for archive):
+______________________________________________________________________>8
+# Task parameters                                                                                                                   <--
+Calculate                     optimize                                                                                              <--
+Opt_iterations                5                                                                                                     <--
+Symmetry                      off                                                                                                   <--
+Scf_density_convergence       1.000000e-006                                                                                         <--
+Scf_iterations                100                                                                                                   <--
+Spin_polarization             restricted                                                                                            <--
+Charge                        0                                                                                                     <--
+Basis                         dnp                                                                                                   <--
+Pseudopotential               none                                                                                                  <--
+Functional                    pbe                                                                                                   <--
+Integration_grid              medium                                                                                                <--
+Occupation                    thermal 0.0050                                                                                        <--
+Cutoff_Global                 4.5000 angstrom                                                                                       <--
+Kpoints                       file     5 5 2 0.0000 0.0000 0.0000                                                                   <--
+TiO2_anatase_P1.kpoints
+# Calculated properties                                                                                                             <--
+______________________________________________________________________>8
+
+Lattice:
+ translation vector [a0]    1    7.151668520    0.000000000    0.000000000
+ translation vector [a0]    2    0.000000000    7.151668520    0.000000000
+ translation vector [a0]    3    0.000000000    0.000000000   17.979421271
+Cell volume          919.582 a0^3
+
+Kpoints mesh:   5   5   2    0  0  0    0  0      50
+
+            Total Energy           Binding E       Cnvgnce     Time   Iter
+Ef        -4000.265589Ha        -3.8417602Ha      3.08E-01     0.4m      1
+Ef        -3999.589348Ha        -3.1655194Ha      4.08E-06     3.8m     14
+Ef        -3999.589348Ha        -3.1655190Ha      6.89E-07     4.1m     15
+Message: SCF converged
+
+df              ATOMIC  COORDINATES (au)                  DERIVATIVES (au)
+df            x          y          z            x          y          z
+df   Ti     0.000000   0.000000   0.000000     0.000000  -0.000000  -0.000000
+df   Ti     3.575834   3.575834   8.989711    -0.000000  -0.000000   0.000000
+df   Ti     0.000000   3.575834   4.494855    -0.000000  -0.000000   0.000000
+df   Ti     3.575834   0.000000  -4.494855     0.000000   0.000000  -0.000000
+df    O     0.000000   0.000000   3.741518    -0.000000   0.000000  -0.002195
+df    O     3.575834   3.575834  -5.248193     0.000000   0.000000  -0.002195
+df    O     0.000000   0.000000  -3.741518    -0.000000  -0.000000   0.002195
+df    O     3.575834   3.575834   5.248193    -0.000000  -0.000000   0.002195
+df    O     0.000000   3.575834   8.236373    -0.000000   0.000000  -0.002195
+df    O     3.575834   0.000000  -0.753338    -0.000000  -0.000000  -0.002195
+df    O     0.000000   3.575834   0.753338     0.000000   0.000000   0.002195
+df    O     3.575834   0.000000  -8.236373    -0.000000   0.000000   0.002195
+df  binding energy      -3.1655190Ha       -86.13819eV       -1986.433kcal/mol
+
+            Total Energy           Binding E                   Time   Iter
+Ef        -3999.589348Ha        -3.1655190Ha                   4.5m     16
+
+opt==    1     -3999.5893476      0.0000000        0.002195       0.003466
+
+Ef        -3999.589394Ha        -3.1655659Ha      9.01E-03     4.9m      1
+Ef        -3999.589394Ha        -3.1655655Ha      4.37E-07     7.4m     11
+Message: SCF converged
+
+df              ATOMIC  COORDINATES (au)                  DERIVATIVES (au)
+df            x          y          z            x          y          z
+df   Ti     0.000000   0.000000   0.000000    -0.000000  -0.000000  -0.000000
+df   Ti     3.575834   3.575834   8.989711    -0.000000  -0.000000   0.000000
+df   Ti     0.000000   3.575834   4.494855     0.000000   0.000000   0.000000
+df   Ti     3.575834   0.000000  -4.494855     0.000000   0.000000   0.000000
+df    O     0.000000   0.000000   3.744984     0.000000   0.000000  -0.001621
+df    O     3.575834   3.575834  -5.244727    -0.000000   0.000000  -0.001621
+df    O     0.000000   0.000000  -3.744984     0.000000   0.000000   0.001621
+df    O     3.575834   3.575834   5.244727     0.000000   0.000000   0.001621
+df    O     0.000000   3.575834   8.239839     0.000000  -0.000000  -0.001621
+df    O     3.575834   0.000000  -0.749872     0.000000   0.000000  -0.001621
+df    O     0.000000   3.575834   0.749872     0.000000  -0.000000   0.001621
+df    O     3.575834   0.000000  -8.239839    -0.000000   0.000000   0.001621
+df  binding energy      -3.1655655Ha       -86.13946eV       -1986.462kcal/mol
+
+            Total Energy           Binding E                   Time   Iter
+Ef        -3999.589394Ha        -3.1655655Ha                   7.9m     12
+
+opt==    2     -3999.5893940     -0.0000465        0.001621       0.009796
+  Geometry optimization completed successfully in    4 steps.
+
+Message: DMol3 job finished successfully

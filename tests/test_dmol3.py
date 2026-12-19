@@ -114,6 +114,33 @@ pm, em, fm = write_fake(mol, tmp / "m", "h2o")
 rm = dmol_io.parse_dmol(pm, mol)
 check("isolated molecule (no cell): read and matched", rm.ok and np.allclose(rm.forces, fm, atol=1e-5), rm.reasons)
 
+# ---- a real DMol3 2017 optimisation (trimmed, shipped) --------------------------------------------------------------------------
+from ase.io import read as _read
+bz = _read(str(ROOT / "tests" / "fixtures" / "dmol3" / "benzene_box15.cif"))
+rb = dmol_io.parse_dmol(ROOT / "tests" / "fixtures" / "dmol3" / "benzene_opt_real_trimmed.outmol", bz, seed="bz")
+check("real optimisation: atoms matched (DMol3 wrapped them into another periodic image), first step used",
+      rb.ok and any("first step" in w for w in rb.warnings), rb.reasons)
+check("real optimisation: energy = the first step's converged 'Ef' (-232.004172 Ha)", rb.ok and abs(rb.energy - (-232.004172 * 27.211386245988)) < 1e-3)
+check("real optimisation: force = minus the derivative (atom 1: dE/dx = +0.003992 Ha/bohr -> -0.2053 eV/Å), sums to zero",
+      rb.ok and abs(rb.forces[0, 0] + 0.003992 * 27.211386245988 / 0.52917721067) < 1e-4 and np.abs(rb.forces.sum(axis=0)).max() < 1e-6)
+x1 = [8.896950, 8.895448]; x7 = [9.984000, 9.985755]          # x of atoms 1 and 7 in steps 1 and 2 (from the same output)
+check("real optimisation: the forces point the way DMol3's optimiser moved the atoms (C1 inward, H7 outward)",
+      rb.ok and np.sign(rb.forces[0, 0]) == np.sign(x1[1] - x1[0]) and np.sign(rb.forces[6, 0]) == np.sign(x7[1] - x7[0]))
+check("real optimisation: settings read (optimize, Symmetry off, pbe, dnp)", rb.ok and rb.castep_info["settings"].get("calculate") == "optimize"
+      and rb.castep_info["settings"].get("symmetry") == "off" and rb.castep_info["settings"].get("functional") == "pbe")
+
+an = _read(str(ROOT / "tests" / "fixtures" / "dmol3" / "anatase_p1.cif"))
+ra = dmol_io.parse_dmol(ROOT / "tests" / "fixtures" / "dmol3" / "anatase_opt_real_trimmed.outmol", an, seed="an")
+check("real anatase optimisation (k-points 5x5x2): read, atoms matched across the wrapped cell", ra.ok, ra.reasons)
+check("real anatase: first step's energy (-3999.589348 Ha), forces only on O along z, Ti free, sum zero",
+      ra.ok and abs(ra.energy - (-3999.589348 * 27.211386245988)) < 1e-3 and np.abs(ra.forces[:4]).max() < 1e-6
+      and np.abs(ra.forces[4:, :2]).max() < 1e-6 and abs(abs(ra.forces[4, 2]) - 0.002195 * 27.211386245988 / 0.52917721067) < 1e-4
+      and np.abs(ra.forces.sum(axis=0)).max() < 1e-6)
+z1, z3 = [1.979926, 1.981760], [7.534374, 7.532540]          # z of O1 and O3 in steps 1 and 2 (from the same output)
+check("real anatase: the forces point the way DMol3's optimiser moved the O atoms (O1 up, O3 down)",
+      ra.ok and np.sign(ra.forces[4, 2]) == np.sign(z1[1] - z1[0]) and np.sign(ra.forces[6, 2]) == np.sign(z3[1] - z3[0]))
+check("real anatase: k-point grid read from the settings", ra.ok and "5 5 2" in ra.castep_info["settings"].get("kpoints", ""))
+
 # ---- a real DMol3 output, when one is given (not shipped: it is the user's own file) ----------------------------------------
 real = os.environ.get("MLIP_TEST_DMOL_OUTMOL")
 if real and Path(real).exists():

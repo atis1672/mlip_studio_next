@@ -1,6 +1,10 @@
 """DMol³ input writing and output reading (plan item 10), next to castep_io and vasp_io.
 
-NOT YET TESTED WITH A REAL DMol³ OUTPUT. The reader follows the .outmol layout that ASE's DMol³ interface
+Checked against real DMol³ 2017 outputs (19 December 2026): an energy job (settings, energy with DFT-D, refusal
+for missing forces) and a geometry optimisation of benzene in a periodic box (first step's energy and forces; the
+forces point the way the optimiser then moved the atoms), and a geometry optimisation of TiO2 anatase with a 5x5x2
+k-point grid (same checks). Not yet checked: spin-polarised runs, a job run with Symmetry on, the .grad file. The
+reader follows the .outmol layout that ASE's DMol³ interface
 (``ase.calculators.dmol``) reads: the last ``Ef ...Ha`` line is the total energy, the last ``df ATOMIC COORDINATES``
 block holds the positions (bohr) and, when DMol³ printed them, the energy derivatives (Ha/bohr) in the same lines;
 ``translation vector [a0]`` lines hold the cell; "Message: DMol3 job finished successfully" marks a normal end. When
@@ -30,8 +34,8 @@ from active_learning.castep_io import ParseResult, _match_order
 from active_learning.fileio import atomic_write
 from active_learning.profile import DFTProfile
 
-UNTESTED_NOTE = ("DMol3 reading has not yet been tested with a real DMol3 output; check this label "
-                 "(energy in Ha, forces from the derivatives) against Materials Studio before relying on it")
+UNTESTED_NOTE = ("DMol3 reading is experimental: it was checked on real DMol3 2017 optimisations (a molecule in a box, TiO2 "
+                 "anatase with k-points), not yet on spin-polarised runs; check the first labels of a new system against Materials Studio")
 
 _FUNCTIONALS = {"PBE": "pbe", "PW91": "pw91", "RPBE": "rpbe", "PBESOL": "pbesol", "BLYP": "blyp", "BP": "bp",
                 "PWC": "pwc", "VWN": "vwn", "HCTH": "hcth", "M06L": "m06-l", "SCAN": "scan"}
