@@ -9,6 +9,47 @@ def _s(tr: str, en: str) -> dict[str, str]:
 
 PLAN_STRINGS: dict[str, dict[str, str]] = {
     # ---- geometry comparison window (plan item 1) ----------------------------------------------------
+    # ---- kinetic Monte Carlo from NEB barriers (plan stage 10b) -----------------------------------------------------------
+    "kmc_title": _s("Kinetik Monte Carlo (NEB bariyerlerinden)", "Kinetic Monte Carlo (from NEB barriers)"),
+    "kmc_intro": _s("Bir iz parçacık yer türleri arasında sıçrar; her sıçramanın hızı k = ν·exp(−Ea/kT). Bariyerleri elle yazın ya da "
+                    "bir Workbench çalışmasının NEB adımlarından alın (results.json). Sonuç: sıcaklık başına difüzyon katsayısı D "
+                    "(hata çubuğuyla), yerlerde geçen süre oranı ve Arrhenius doğrusu (etkin bariyer, D0). Seyreltik sınır: tek "
+                    "parçacık, etkileşim ve yer kapama yok. ν hesaplanmaz; 10 THz olağan bir tahmindir.",
+                    "One tracer hops between site types; each hop has the rate k = nu·exp(−Ea/kT). Type the barriers or take them "
+                    "from the NEB steps of a Workbench run (results.json). Result: diffusion coefficient D per temperature (with an "
+                    "error bar), time fraction per site and the Arrhenius line (effective barrier, D0). Dilute limit: one tracer, no "
+                    "interactions or site blocking. nu is not computed; 10 THz is a usual guess."),
+    "kmc_events": _s("Sıçramalar (olaylar)", "Hops (events)"),
+    "kmc_col_from": _s("Başlangıç yeri", "From site"),
+    "kmc_col_to": _s("Varış yeri", "To site"),
+    "kmc_col_ea": _s("Ea (eV)", "Ea (eV)"),
+    "kmc_col_nu": _s("ν (THz)", "nu (THz)"),
+    "kmc_col_disp": _s("Yer değiştirme (Å: uzunluk ya da x y z)", "Displacement (Å: length or x y z)"),
+    "kmc_col_m": _s("Kat", "m"),
+    "kmc_col_label": _s("Ad", "Label"),
+    "kmc_iso": _s("Yön rastgele (izotrop; eşdeğer yön sayısını 'Kat' olarak yazın)", "Random direction (isotropic; write the number of equivalent directions as 'm')"),
+    "kmc_iso_short": _s("izotrop", "isotropic"),
+    "kmc_add": _s("Satırı ekle", "Add row"),
+    "kmc_import": _s("Workbench NEB sonuçlarından al…", "Take from Workbench NEB results…"),
+    "kmc_remove": _s("Seçileni sil", "Remove selected"),
+    "kmc_cubic": _s("Örnek: basit kübik (6 sıçrama)", "Example: simple cubic (6 hops)"),
+    "kmc_cubic_lbl": _s("basit kübik örnek", "simple cubic example"),
+    "kmc_temps": _s("Sıcaklıklar (K, ';' ile)", "Temperatures (K, with ';')"),
+    "kmc_walkers": _s("Yürüyücü", "Walkers"),
+    "kmc_hops": _s("Sıçrama/yürüyücü", "Hops/walker"),
+    "kmc_seed": _s("Tohum", "Seed"),
+    "kmc_run": _s("Çalıştır", "Run"),
+    "kmc_save": _s("Kaydet (CSV, grafik, rapor)…", "Save (CSV, plot, report)…"),
+    "kmc_need": _s("Önce en az bir sıçrama ekleyin.", "Add at least one hop first."),
+    "kmc_bad_row": _s("Satır eksik: Ea bir sayı, yer değiştirme bir uzunluk ya da üç sayı (x y z) olmalı.",
+                      "Row incomplete: Ea must be a number, the displacement a length or three numbers (x y z)."),
+    "kmc_bad_counts": _s("En az 2 yürüyücü ve 1 sıçrama gerekir.", "At least 2 walkers and 1 hop are needed."),
+    "kmc_bad_settings": _s("Ayarlar okunamadı: {e}", "Settings could not be read: {e}"),
+    "kmc_no_neb": _s("Bu dosyada başarılı bir NEB adımı (ve neb_images.extxyz) bulunamadı.", "No successful NEB step (with neb_images.extxyz) was found in this file."),
+    "kmc_imported": _s("{n} sıçrama eklendi (ileri ve geri).", "{n} hops added (forward and backward)."),
+    "kmc_running": _s("Çalışıyor…", "Running…"),
+    "kmc_done": _s("Bitti ({s:.1f} s).", "Done ({s:.1f} s)."),
+    "kmc_saved": _s("Kaydedildi: {f}", "Saved: {f}"),
     "gc_title": _s("Geometri kıyas raporu", "Geometry comparison report"),
     "gc_intro": _s("Referans yapıyı (ör. VASP sonucu: CONTCAR, OUTCAR, vasprun.xml) MLIP sonucuyla karşılaştırır: hücre, "
                    "atom yer değiştirmesi (RMSD) ve aynı bağların uzunlukları. Çok kareli dosyalarda son kare alınır.",
@@ -173,4 +214,5 @@ PLAN_STRINGS: dict[str, dict[str, str]] = {
 PLAN_UI_PAIRS: list[tuple[str, str]] = [
     ("Geometry Comparison Report...", "Geometri kıyas raporu..."),
     ("Report a Problem...", "Sorun bildir..."),
+    ("Kinetic Monte Carlo (NEB barriers)...", "Kinetik Monte Carlo (NEB bariyerleri)..."),
 ]

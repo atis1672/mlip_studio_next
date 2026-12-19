@@ -10,6 +10,7 @@ Bu sayfa, başlangıç ekranındaki "Makaleye giden yol" rehberiyle aynı sıray
 
 1. **Workbench: yapı ve model seçimi.** Yapı dosyanızı yükleyin (CIF, xyz, POSCAR) ve iki üç modelle gevşetin (Hesap kurulumu → Hücre + iyon gevşetme). Hücre parametrelerini deney ya da DFT değerleriyle karşılaştırın, en yakın modeli seçin.
    - Elinizde bir referans yapı varsa (ör. VASP sonucu: `CONTCAR`, `OUTCAR`, `vasprun.xml`), **Araçlar → Geometri kıyas raporu** referansla MLIP sonucunu karşılaştırır: hücre, atom yer değiştirmesi (RMSD) ve aynı bağların uzunlukları. Rapor Markdown ve CSV olarak kaydedilir. Aynı rapor komut satırından da çıkar: `python -m core.reports.geometry_compare REF TEST --match-order -o rapor.md`.
+   - NEB ile sıçrama bariyerlerini hesapladıysanız **Araçlar → Kinetik Monte Carlo (NEB bariyerleri)** onlardan sıcaklık başına difüzyon katsayısı ve Arrhenius doğrusu çıkarır (tek parçacık, seyreltik sınır; ν varsayılan 10 THz).
    - Workbench'te atom sınırı yoktur; 500 atomluk bir MOF burada hesaplanabilir. Yalnız fonon süper hücresi 500 atomu geçince uyarı verilir.
 2. **Workbench: kararlılık.** Seçtiğiniz modelle kısa bir MD (NVT, 300 K) çalıştırın. Yapı dağılmıyorsa model bu sıcaklıkta kararlıdır.
 3. **Model yetmiyorsa: Aktif Öğrenme'ye gönderin.** Workbench sonuç penceresinde "MD karelerini Aktif Öğrenme'ye gönder".
@@ -28,6 +29,7 @@ Bu sayfa, başlangıç ekranındaki "Makaleye giden yol" rehberiyle aynı sıray
 
 1. **Workbench: structure and model.** Load your structure file (CIF, xyz, POSCAR) and relax it with two or three models (Compute Setup → Cell + ion relaxation). Compare the cell parameters with experiment or DFT and pick the closest model.
    - If you have a reference structure (for example a VASP result: `CONTCAR`, `OUTCAR`, `vasprun.xml`), **Tools → Geometry Comparison Report** compares it with the MLIP result: cell, atom displacement (RMSD) and the lengths of the same bonds. The report is saved as Markdown and CSV. The same report comes from the command line: `python -m core.reports.geometry_compare REF TEST --match-order -o report.md`.
+   - If you computed hop barriers with NEB, **Tools → Kinetic Monte Carlo (NEB barriers)** turns them into a diffusion coefficient per temperature and an Arrhenius line (one tracer, dilute limit; nu 10 THz by default).
    - The Workbench has no atom limit; a 500-atom MOF can be calculated there. Only a phonon supercell above 500 atoms gives a warning.
 2. **Workbench: stability.** Run a short MD (NVT, 300 K) with the chosen model. If the structure holds together, the model is stable at this temperature.
 3. **If the model is not good enough: send to Active Learning.** In the Workbench results window press "Send MD frames to Active Learning".

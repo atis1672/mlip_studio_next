@@ -210,6 +210,36 @@ check("AL: SevenNet chosen: method naive, method box off, note shown", app.metho
       and "SevenNet" in app.l_ft_note.cget("text"))
 app.ft_family.set("MACE"); app._ft_family_changed(); top.update()
 check("AL: 'go on with what came back' is off when nothing is waiting", str(app.b_hpc_go.cget("state")) == "disabled" and app.b_hpc_go.cget("text"))
+# ---- kinetic Monte Carlo window (plan stage 10b) ----------------------------------------------------------------------
+from ui.workbench.kmc_dialog import KMCDialog, parse_temps
+import tkinter.messagebox as _mb
+_shown = []
+_old = (_mb.showerror, _mb.showinfo)
+_mb.showerror = lambda *a, **k: _shown.append(("error", a))
+_mb.showinfo = lambda *a, **k: _shown.append(("info", a))
+for lang in ("tr", "en"):
+    i18n.set_language(lang, persist=False)
+    kd = KMCDialog(root, out_dir=tmp / "kmc"); root.update()
+    check(f"KMC window ({lang}): title and the hop table", kd.title() and tuple(kd.tree["columns"]) == ("from", "to", "ea", "nu", "disp", "m", "label"))
+    kd.add_cubic_example(); root.update()
+    check(f"KMC window ({lang}): the cubic example adds six hops", len(kd.tree.get_children()) == 6)
+    kd.v["disp"].set("abc")
+    ok = kd.add_from_form(); root.update()
+    check(f"KMC window ({lang}): a bad row is refused with a message", ok is False and _shown and _shown[-1][0] == "error")
+    kd.temps_var.set("400; 600"); kd.walkers_var.set("40"); kd.hops_var.set("300")
+    res = kd.run(wait=True); root.update()
+    check(f"KMC window ({lang}): run gives D at both temperatures and the report", res and len(res["points"]) == 2
+          and all(q["d_m2_s"] > 0 for q in res["points"]) and "Arrhenius" in kd.txt.get("1.0", "end"))
+    files = kd.save(str(tmp / f"kmc_{lang}")); root.update()
+    check(f"KMC window ({lang}): CSV and Arrhenius plot saved", files and all(Path(f).exists() for f in files) and len(files) == 2, files)
+    kd.tree.selection_set("0"); kd.remove_selected(); root.update()
+    check(f"KMC window ({lang}): a selected row is removed", len(kd.rows) == 5)
+    kd.destroy()
+check("KMC: temperature list with ';', spaces and decimal commas", parse_temps("300; 400,5 500") == [300.0, 400.5, 500.0])
+_mb.showerror, _mb.showinfo = _old
+from services.i18n.i18n import translate_text as _tt
+check("KMC: Tools menu entry translated", _tt("Kinetic Monte Carlo (NEB barriers)...", "tr") == "Kinetik Monte Carlo (NEB bariyerleri)...")
+
 top.destroy()
 root.destroy()
 bad = [n for n, ok in results if not ok]

@@ -131,6 +131,12 @@ GCMC (deneysel)  : molekül (su, CO₂, CH₄, N₂, H₂, Ar | basınç başın
 * Araçlar > Geometri kıyas raporu: bir referans yapıyı (ör. VASP'ın CONTCAR,
   OUTCAR ya da vasprun.xml dosyası) MLIP sonucuyla karşılaştırır: hücre, RMSD ve
   aynı bağların uzunlukları. Rapor Markdown ve CSV olarak kaydedilir.
+* Araçlar > Kinetik Monte Carlo (NEB bariyerleri): sıçramaları (başlangıç ve
+  varış yeri, Ea, ν, yer değiştirme) elle yazın ya da bir Workbench çalışmasının
+  results.json dosyasındaki NEB adımlarından alın. Sıcaklık başına difüzyon
+  katsayısı D (hata çubuğuyla), yerlerde geçen süre oranı ve Arrhenius doğrusu
+  verir; CSV, grafik ve rapor kaydedilir. Seyreltik sınır (tek parçacık); ν
+  hesaplanmaz, varsayılan 10 THz.
 
 9. DİL
 ---------------------------------------------------------------------------------
@@ -324,6 +330,11 @@ GCMC             : molecule (water, CO₂, CH₄, N₂, H₂,| mean molecule cou
 * Tools > Geometry Comparison Report: compares a reference structure (e.g. a VASP
   CONTCAR, OUTCAR or vasprun.xml) with the MLIP result: cell, RMSD and the lengths
   of the same bonds. The report is saved as Markdown and CSV.
+* Tools > Kinetic Monte Carlo (NEB barriers): type the hops (from and to site, Ea,
+  nu, displacement) or take them from the NEB steps in a Workbench run's
+  results.json. Gives the diffusion coefficient D per temperature (with an error
+  bar), the time fraction per site and the Arrhenius line; CSV, plot and report
+  are saved. Dilute limit (one tracer); nu is not computed, 10 THz by default.
 
 9. LANGUAGE
 ---------------------------------------------------------------------------------

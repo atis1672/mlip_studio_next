@@ -331,6 +331,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="MD / EOS / RDF / MSD Plots...", command=lambda: self.open_plots_window("EOS"))
         m_tools.add_command(label="Workflow Results...", command=self.open_last_workflow_results)
         m_tools.add_command(label="Geometry Comparison Report...", command=self.open_geometry_compare)
+        m_tools.add_command(label="Kinetic Monte Carlo (NEB barriers)...", command=self.open_kmc)
         m_tools.add_separator()
         m_tools.add_command(label="Compute Setup...", command=lambda: self.compute_panel.open_setup_window())
         m_tools.add_command(label="Model Catalogue...", command=lambda: self.compute_panel.open_catalog())
@@ -1615,6 +1616,17 @@ class MaterialsWorkbenchApp:
         except Exception:
             pass
         GeometryCompareDialog(self.root, test_path=test, out_dir=out_dir)
+
+    def open_kmc(self) -> None:
+        """Kinetic Monte Carlo from NEB barriers: diffusion coefficient, site occupation, Arrhenius fit."""
+        from ui.workbench.kmc_dialog import KMCDialog
+
+        out_dir = None
+        try:
+            out_dir = Path(self.project.project_dir) / "Reports"
+        except Exception:
+            pass
+        KMCDialog(self.root, out_dir=out_dir)
 
     def open_paper_path(self) -> None:
         from ui.start_window import show_paper_path
