@@ -122,9 +122,15 @@ else:
                                                      e - 1500.0 * len(a), fo, -st * 1602.1766208, encut=520.0, kpts=(1, 1, 1)), encoding="utf-8")
     imp = S.import_dft()
     check("round: VASP-format labels (EMT, zero moved by -1500 eV/atom) imported", all(r.ok for r in imp), [r.reasons for r in imp if not r.ok])
-    ft = S.fine_tune(FineTuneConfig(model_family="SevenNet", seeds=(1,), max_epochs=10, lr=0.004, batch_size=4), log=lambda s: None, run_stability=False)
+    ft_log = []
+    ft = S.fine_tune(FineTuneConfig(model_family="SevenNet", seeds=(1,), max_epochs=10, lr=0.004, batch_size=4), log=ft_log.append, run_stability=False)
     m = ft.get("metrics") or {}
     print("  force RMSE SevenNet-0:", m.get("base_force_before"), "-> fine-tuned:", m.get("tuned_force_mean"))
+    if m.get("tuned_force_mean") is None:   # say why the validation gave no numbers (warnings and notes of the run)
+        for line in [str(x) for x in ft_log if "WARN" in str(x) or "ERROR" in str(x) or "rror" in str(x)][-10:]:
+            print("  log:", line[:400])
+        for n in (ft.get("notes") or getattr(ft, "notes", None) or []):
+            print("  note:", str(n)[:400])
     check("fine-tuned with SevenNet's trainer; committee is now the SevenNet checkpoint",
           ft["config"]["model_family"] == "SevenNet" and ft["config"]["foundation"] == "7net-0"
           and all(x["family"] == "SevenNet" and x["model_path"].endswith(".pth") for x in S.committee_members()))
