@@ -228,9 +228,24 @@ check("release helper: version and date in version.py, CITATION.cff, CHANGELOG (
       and '#define MyAppVersion "9.8.0"' in iss2)
 rdm = (rr / "README.md").read_text(encoding="utf-8")
 check("release helper: the citation in README.md carries the new version", "(version 9.8.0)" in rdm and "version = {9.8.0}" in rdm)
-check("release helper: byte-order marks kept, no Windows line endings added",
-      all((rr / f).read_bytes().startswith(b"\xef\xbb\xbf") == (ROOT / f).read_bytes().startswith(b"\xef\xbb\xbf")
-          and b"\r\n" not in (rr / f).read_bytes() for f in ("CITATION.cff", "packaging/windows/MLIPStudioNext.iss", "core/version.py")))
+def _ends(b: bytes) -> tuple:
+    # (byte-order mark, CRLF count, bare LF count): a Windows checkout has CRLF files, Linux/macOS LF ones
+    return b.startswith(b"\xef\xbb\xbf"), b.count(b"\r\n") > 0, b.replace(b"\r\n", b"").count(b"\n") > 0
+check("release helper: byte-order marks and line endings kept as the files had them",
+      all(_ends((rr / f).read_bytes()) == _ends((ROOT / f).read_bytes())
+          for f in ("CITATION.cff", "packaging/windows/MLIPStudioNext.iss", "core/version.py", "README.md", "CHANGELOG.md")))
+rc = tmp / "rel_crlf"
+for rel_path in ("core/version.py", "CITATION.cff", "CHANGELOG.md", "packaging/windows/MLIPStudioNext.iss", "RELEASE_NOTES.md", "README.md"):
+    (rc / rel_path).parent.mkdir(parents=True, exist_ok=True)
+    (rc / rel_path).write_bytes((rr / rel_path).read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+(rc / "RELEASE_NOTES.md").write_bytes(b"## MLIP Active Learning Studio v9.9.0\r\n\r\nnotes\r\n")
+bv.bump(rc, "9.9.0", "2030-03-04")
+crlf_ok = []
+for rel_path in ("core/version.py", "CITATION.cff", "CHANGELOG.md", "packaging/windows/MLIPStudioNext.iss", "README.md"):
+    b = (rc / rel_path).read_bytes()
+    crlf_ok.append(b.count(b"\r\n") > 0 and b.replace(b"\r\n", b"").count(b"\n") == 0 and b"\r\r" not in b)
+check("release helper: a CRLF checkout stays CRLF, no mixed line endings",
+      all(crlf_ok) and '__version__ = "9.9.0"' in (rc / "core/version.py").read_text(encoding="utf-8"))
 try:
     bv.bump(rr, "9.7.0", "2030-02-04")
     check("release helper: an older version is refused", False)

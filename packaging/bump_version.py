@@ -23,13 +23,30 @@ ROOT = Path(__file__).resolve().parents[1]
 UNRELEASED = "## Yayınlanmamış / Unreleased"
 
 
+def _read(p: Path) -> tuple[str, bytes, str]:
+    """Text with "\\n" line ends, plus the byte-order mark and the line end the file had.
+
+    A Windows checkout (git core.autocrlf=true) gives CRLF files; they are written back with CRLF, a LF file stays LF,
+    so the tool never changes line endings or the byte-order mark of a file it edits."""
+    raw = p.read_bytes()
+    bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
+    nl = "\r\n" if b"\r\n" in raw else "\n"
+    return raw[len(bom):].decode("utf-8").replace("\r\n", "\n"), bom, nl
+
+
 def bump(root: Path, version: str, date: str, check: bool = False) -> list[str]:
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise SystemExit(f"version must look like 2.2.0, not {version!r}")
     changes: list[tuple[Path, str, str]] = []
+    fmt: dict[Path, tuple[bytes, str]] = {}
+
+    def read(path: Path) -> str:
+        text, bom, nl = _read(path)
+        fmt[path] = (bom, nl)
+        return text
 
     p = root / "core" / "version.py"
-    s = p.read_text(encoding="utf-8")
+    s = read(p)
     old = re.search(r'__version__ = "([^"]+)"', s).group(1)
     from_parts = tuple(int(x) for x in old.split("."))
     if tuple(int(x) for x in version.split(".")) <= from_parts:
@@ -39,13 +56,13 @@ def bump(root: Path, version: str, date: str, check: bool = False) -> list[str]:
     changes.append((p, s, n))
 
     p = root / "CITATION.cff"
-    s = p.read_text(encoding="utf-8-sig")
+    s = read(p)
     n = re.sub(r'(?m)^version: "[^"]+"', f'version: "{version}"', s, count=1)
     n = re.sub(r'(?m)^date-released: "[^"]+"', f'date-released: "{date}"', n, count=1)
     changes.append((p, s, n))
 
     p = root / "CHANGELOG.md"
-    s = p.read_text(encoding="utf-8-sig")
+    s = read(p)
     if UNRELEASED not in s:
         raise SystemExit("CHANGELOG.md has no 'Unreleased' heading")
     if f"## {version} " in s or s.rstrip().endswith(f"## {version}"):
@@ -54,14 +71,13 @@ def bump(root: Path, version: str, date: str, check: bool = False) -> list[str]:
     changes.append((p, s, n))
 
     p = root / "README.md"
-    s = p.read_text(encoding="utf-8-sig")
+    s = read(p)
     n = re.sub(r"\(version [0-9][^)]*\)", f"(version {version})", s, count=1)
     n = re.sub(r"version = \{[^}]+\}", f"version = {{{version}}}", n, count=1)
     changes.append((p, s, n))
 
     p = root / "packaging" / "windows" / "MLIPStudioNext.iss"
-    raw = p.read_bytes()
-    s = raw.decode("utf-8-sig")
+    s = read(p)
     n = re.sub(r'(#define MyAppVersion ")[^"]+(")', rf'\g<1>{version}\g<2>', s, count=1)
     changes.append((p, s, n))
 
@@ -73,9 +89,9 @@ def bump(root: Path, version: str, date: str, check: bool = False) -> list[str]:
     if check or problems:
         return report
     for path, old_text, new_text in changes:
-        # keep a byte-order mark where the file had one (CITATION.cff and the Inno Setup script carry one)
-        bom = b"\xef\xbb\xbf" if path.read_bytes().startswith(b"\xef\xbb\xbf") else b""
-        path.write_bytes(bom + new_text.encode("utf-8"))
+        # same byte-order mark and line ends as the file had (written as bytes: no text-mode newline translation)
+        bom, nl = fmt[path]
+        path.write_bytes(bom + new_text.replace("\n", nl).encode("utf-8"))
     return report
 
 
