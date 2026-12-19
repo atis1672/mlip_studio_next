@@ -103,11 +103,11 @@ check("an energy-only job ('Calculate energy', as Materials Studio's Energy task
 p8, _, _ = write_fake(ti, tmp / "h", "x8", symmetry="on")
 r8 = dmol_io.parse_dmol(p8, ti)
 check("'Symmetry on' gives a warning", r8.ok and any("Symmetry on" in w for w in r8.warnings))
-st = dmol_io.scan_outmol(p7.read_text())["settings"]
+st = dmol_io.scan_outmol(p7.read_text(encoding="utf-8"))["settings"]
 check("echoed settings read through the '<--' marks", st.get("calculate") == "energy" and st.get("functional") == "pbe" and st.get("basis") == "dnp", st)
 other = ti.copy(); other.positions[0] += 0.3
 check("a changed structure is refused", not dmol_io.parse_dmol(p, other).ok)
-w = dmol_io.profile_mismatch(dmol_io.scan_outmol((tmp / "a" / "x1.outmol").read_text()), DFTProfile(xc_functional="PW91").to_dict())
+w = dmol_io.profile_mismatch(dmol_io.scan_outmol((tmp / "a" / "x1.outmol").read_text(encoding="utf-8")), DFTProfile(xc_functional="PW91").to_dict())
 check("functional different from the profile gives a warning", any("functional" in x for x in w), w)
 mol = molecule("H2O"); mol.center(vacuum=4.0); mol.pbc = False
 pm, em, fm = write_fake(mol, tmp / "m", "h2o")
@@ -161,10 +161,10 @@ S = session("dmol")
 to_round(S)
 prep = S.prepare_dft(DFTProfile(code="dmol3", dmol_basis="dnd"), n_valid=2)
 job = Path(prep["folder"]) / prep["ids"][0]
-inp = (job / f"{prep['ids'][0]}.input").read_text()
+inp = (job / f"{prep['ids'][0]}.input").read_text(encoding="utf-8")
 check("DMol3 inputs: .car, .input (gradient, functional, basis, symmetry off), .cif, settings text",
       (job / f"{prep['ids'][0]}.car").exists() and "gradient" in inp and "pbe" in inp and "dnd" in inp and "off" in inp
-      and (job.parent / "DMOL3_AYARLAR.txt").exists() and "DENEYSEL" in (job.parent / "DMOL3_AYARLAR.txt").read_text())
+      and (job.parent / "DMOL3_AYARLAR.txt").exists() and "DENEYSEL" in (job.parent / "DMOL3_AYARLAR.txt").read_text(encoding="utf-8"))
 check("project fixed to DMol3", S.dft_code() == "dmol3" and S.project.current()["dft_code"] == "dmol3")
 try:
     S.prepare_dft(DFTProfile(code="castep")); check("CASTEP refused in a DMol3 project", False)

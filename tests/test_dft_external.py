@@ -94,10 +94,10 @@ S = session("vasp")
 to_round(S)
 prep = S.prepare_dft(DFTProfile(code="vasp", species_pot={"Ti": "Ti_pv"}), n_valid=2)
 job = Path(prep["folder"]) / prep["ids"][0]
-inc = (job / "INCAR").read_text()
+inc = (job / "INCAR").read_text(encoding="utf-8")
 check("VASP inputs: POSCAR, INCAR (ENCUT, GGA=PE), KPOINTS, POTCAR names, no POTCAR",
       (job / "POSCAR").exists() and "ENCUT = 571.4" in inc and "GGA = PE" in inc and (job / "KPOINTS").exists()
-      and "Ti_pv" in (job / "POTCAR_NEEDED.txt").read_text() and not (job / "POTCAR").exists())
+      and "Ti_pv" in (job / "POTCAR_NEEDED.txt").read_text(encoding="utf-8") and not (job / "POTCAR").exists())
 check("project fixed to VASP", S.dft_code() == "vasp" and S.project.current()["dft_code"] == "vasp")
 by_id = S.pool_by_id()
 half = prep["ids"][: len(prep["ids"]) // 2]
@@ -168,10 +168,10 @@ check("package: jobs, manifest, SHA256SUMS, Slurm script, README, job list",
 unz = Path(tempfile.mkdtemp())
 z.extractall(unz)
 ok_sums = all(hashlib.sha256((unz / top / p).read_bytes()).hexdigest() == h for h, p in
-              (ln.split("  ", 1) for ln in (unz / top / "SHA256SUMS").read_text().splitlines()))
+              (ln.split("  ", 1) for ln in (unz / top / "SHA256SUMS").read_text(encoding="utf-8").splitlines()))
 check("package: every input matches its SHA-256 line", ok_sums)
-check("package: Slurm array over all jobs, editable #SBATCH lines", "#SBATCH --job-name" in (unz / top / "submit_slurm.sh").read_text()
-      and "sbatch --array=1-6" in (unz / top / "README.txt").read_text())
+check("package: Slurm array over all jobs, editable #SBATCH lines", "#SBATCH --job-name" in (unz / top / "submit_slurm.sh").read_text(encoding="utf-8")
+      and "sbatch --array=1-6" in (unz / top / "README.txt").read_text(encoding="utf-8"))
 check("round marked as waiting, with the date", H.external_status()["waiting"] and H.next_action()["key"] == "external_wait"
       and H.project.data["rounds"][0]["external"]["sent"])
 H3 = ALSession(ALProject.open(H.project.root), H.backend, H.tuner, lang="tr")
@@ -193,7 +193,7 @@ check("partial import: 3 labels in, round still waiting, 3 missing", len(out["im
       and len(out["missing"]) == 3 and H.project.current()["stage"] == "inputs", out)
 # one remaining job comes back from a changed input
 bad = ph["ids"][3]
-(jobs / bad / f"{bad}.param").write_text((jobs / bad / f"{bad}.param").read_text() + "\ncut_off_energy : 300 eV\n")
+(jobs / bad / f"{bad}.param").write_text((jobs / bad / f"{bad}.param").read_text(encoding="utf-8") + "\ncut_off_energy : 300 eV\n", encoding="utf-8")
 demo.write_fake_castep(byh[bad], jobs / bad, bad)
 for i in ph["ids"][4:]:
     demo.write_fake_castep(byh[i], jobs / i, i)

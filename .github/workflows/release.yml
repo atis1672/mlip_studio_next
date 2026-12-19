@@ -45,12 +45,19 @@ jobs:
           python tests/test_dft_runner.py
           python tests/test_comfort_pack.py
           python tests/test_start_guide.py
+          python tests/test_geometry_compare.py
+          python tests/test_dft_external.py
+          python tests/test_dmol3.py
+          python tests/test_sevenn_finetune.py
       - name: Worker end-to-end and window tests (Linux)
         if: runner.os == 'Linux'
         run: |
           python tests/test_worker_e2e.py
           xvfb-run -a python tests/test_active_learning_gui.py
           xvfb-run -a python tests/test_start_guide.py
+          xvfb-run -a python tests/test_geometry_compare.py
+          xvfb-run -a python tests/test_plan_windows.py
+          xvfb-run -a python tests/test_english_texts.py
 
   windows-installer:
     # Runs on a manual run and on a version tag. Builds the installer and fails before anything is published if the built program is broken.
