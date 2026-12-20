@@ -398,6 +398,32 @@ STRINGS: dict[str, dict[str, str]] = {
     # ---- menus ------------------------------------------------------------------------------------
     "menu_language": _s("Dil / Language", "Language / Dil"),
     "lang_changed": _s("Dil Türkçe olarak ayarlandı.", "Language set to English."),
+    # ---- several models at once (setup) ------------------------------------------------------------
+    "mm_button": _s("Birkaç modelle kuyruğa ekle…", "Queue with several models…"),
+    "mm_title": _s("Birkaç modelle kuyruğa ekle", "Queue with several models"),
+    "mm_hint": _s("İşaretlediğin her model için ayrı bir iş kuyruğa eklenir. Hesaplar, yapı ve ayarlar şu anki kurulumdan alınır. İşler, üst çubuktaki ⏭ Kuyruk düğmesine basınca sırayla çalışır.",
+                  "One job is queued for each model you tick. The calculations, structure and settings come from the current setup. The jobs run one after another when you press ⏭ Queue in the top bar."),
+    "mm_settings": _s("Hesaplar: {calcs} · Cihaz: {device} · Hassasiyet: {precision} · D3: {d3}",
+                      "Calculations: {calcs} · Device: {device} · Precision: {precision} · D3: {d3}"),
+    "mm_d3_note": _s("D3 düzeltmesi yalnız bu seçeneği sunan modellere uygulanır; diğerlerinde D3 kapalı kalır.",
+                     "The D3 correction is applied only to models that offer it; for the others D3 stays off."),
+    "mm_queue": _s("Kuyruğa ekle", "Add to queue"),
+    "mm_cancel": _s("Vazgeç", "Cancel"),
+    "mm_none": _s("Hiç model işaretlenmedi.", "No model is ticked."),
+    "mm_no_calcs": _s("Önce Hesap kurulumunda en az bir hesap seç.", "First choose at least one calculation in Compute setup."),
+    "mm_done": _s("{n} iş kuyruğa eklendi. Çalıştırmak için üst çubuktaki ⏭ Kuyruk düğmesine bas.",
+                  "{n} jobs added to the queue. Press ⏭ Queue in the top bar to run them."),
+    "mm_skipped": _s("Atlanan modeller (seçilen hesapları yapamıyor ya da ön kontrol iptal edildi): {names}",
+                     "Skipped models (cannot run the chosen calculations, or the pre-flight check was cancelled): {names}"),
+    # ---- running the queue (Workbench top bar) ------------------------------------------------------
+    "rq_title": _s("Kuyruğu çalıştır", "Run the queue"),
+    "rq_empty": _s("Kuyrukta bekleyen iş yok. Hesap kurulumunda \"Kuyruğa ekle\" ile iş ekleyebilirsin.",
+                   "There are no queued jobs. Add jobs with \"Add to queue\" in Compute setup."),
+    "rq_confirm": _s("Kuyrukta {n} iş var; eklendikleri sırayla, biri bitince öteki başlar:\n\n{jobs}\n\nBir iş hata verirse kuyruk devam eder; ⏹ Durdur kuyruğun kalanını da durdurur.\n\nBaşlansın mı?",
+                     "{n} jobs are queued; they run in the order they were added, each starting when the previous one ends:\n\n{jobs}\n\nIf a job fails the queue goes on; ⏹ Stop also stops the rest of the queue.\n\nStart now?"),
+    "rq_skip_license": _s("lisans kabul edilmedi", "licence not accepted"),
+    "rq_skip_structure": _s("yapı dosyası bulunamadı", "structure file not found"),
+    "rq_finished": _s("Kuyruk bitti.", "Queue finished."),
 }
 
 
@@ -466,7 +492,7 @@ UI_PAIRS: list[tuple[str, str]] = [
     ("Save PNG", "PNG kaydet"), ("Drag: Rotate  |  Scroll: Zoom  |  Click atoms: Distance / Angle",
      "Sürükle: döndür  |  Tekerlek: yakınlaştır  |  Atomlara tıkla: uzaklık / açı"),
     ("VIEW", "GÖRÜNÜM"), ("CUBE", "KÜP"), ("Project:", "Proje:"), ("+ New", "+ Yeni"),
-    ("📂 Load Structure", "📂 Yapı yükle"), ("▶ Run", "▶ Çalıştır"), ("⏹ Stop", "⏹ Durdur"), ("⚙ Settings", "⚙ Ayarlar"),
+    ("📂 Load Structure", "📂 Yapı yükle"), ("▶ Run", "▶ Çalıştır"), ("⏹ Stop", "⏹ Durdur"), ("⏭ Queue", "⏭ Kuyruk"), ("⚙ Settings", "⚙ Ayarlar"),
     ("Print", "Yazdır"), ("Search:", "Ara:"), ("Find", "Bul"), ("Reports & Recent Results", "Raporlar ve son sonuçlar"),
     ("Research Knowledge Graph", "Araştırma bilgi grafiği"), ("Global Activity Feed", "Etkinlik akışı"),
     ("Comparison Analytics", "Karşılaştırma analizi"), ("Language:", "Dil:"), ("Workspace Mode:", "Çalışma alanı kipi:"),

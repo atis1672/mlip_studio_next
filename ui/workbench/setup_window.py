@@ -3,7 +3,7 @@ model, workflow and Start, in three columns."""
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from core.models.model_registry import CUSTOM_TYPES, GROUP_LABELS, GROUP_PACKAGES, GROUPS, MH_HEADS, models_in_group
 from core.workflow.calc_catalog import CALC_BY_ID, CALCS, CATEGORIES, PRESETS
@@ -188,6 +188,7 @@ class SetupWindow(tk.Toplevel):
         self.btn_start = button(inner, "", self._start, primary=True)
         self.btn_start.pack(fill="x")
         button(inner, t("ui_queue"), self._queue, small=True).pack(fill="x", pady=(6, 0))
+        button(inner, t("mm_button"), self._queue_many, small=True).pack(fill="x", pady=(6, 0))
         rs = Scroll(right)
         rs.pack(fill="both", expand=True)
         self.model_card_box = tk.Frame(rs.inner, bg=C["bg"])
@@ -484,6 +485,11 @@ class SetupWindow(tk.Toplevel):
         if self.panel.queue(self):
             self._focus_main()
 
+    def _queue_many(self) -> None:
+        done, _skipped = self.panel.queue_many(self)
+        if done:
+            self._focus_main()
+
     def _focus_main(self) -> None:
         top = self.panel.winfo_toplevel()
         try:
@@ -494,3 +500,78 @@ class SetupWindow(tk.Toplevel):
             pass
         self.close()
         top.lift()
+
+
+class MultiModelDialog(tk.Toplevel):
+    """Tick several models; the current calculations and settings are then queued once per ticked model.
+
+    Reads only ``selected``, ``device``, ``precision``, ``d3`` and ``model_key`` from the panel.
+    After the window closes, ``result`` is the list of ticked model keys (None when cancelled)."""
+
+    def __init__(self, parent: tk.Misc, panel) -> None:
+        super().__init__(parent)
+        self.panel = panel
+        self.result: list[str] | None = None
+        apply_style(self)
+        self.title(t("mm_title"))
+        self.configure(bg=C["bg"])
+        sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
+        self.geometry(f"{min(760, sw - 60)}x{min(720, sh - 120)}")
+        self.minsize(520, 420)
+        try:
+            self.transient(parent)
+        except tk.TclError:
+            pass
+        window_header(self, t("mm_title")).pack(fill="x")
+
+        top = tk.Frame(self, bg=C["bg"])
+        top.pack(fill="x", padx=12, pady=(8, 4))
+        autowrap(label(top, t("mm_hint"), 9, color=C["muted"], bg=C["bg"], wrap=700)).pack(fill="x")
+        calcs = ", ".join(t(f"calc_{c}") for c in panel.selected) or "—"
+        autowrap(label(top, t("mm_settings", calcs=calcs, device=panel.device, precision=panel.precision, d3=panel.d3),
+                       9, bold=True, bg=C["bg"], wrap=700)).pack(fill="x", pady=(6, 0))
+        if panel.d3 != "none":
+            autowrap(label(top, t("mm_d3_note"), 8, color=C["warn_fg"], bg=C["bg"], wrap=700)).pack(fill="x", pady=(2, 0))
+
+        bar = tk.Frame(self, bg=C["bg"])
+        bar.pack(side="bottom", fill="x", padx=12, pady=10)
+        button(bar, t("mm_queue"), self._ok, primary=True).pack(side="right")
+        button(bar, t("mm_cancel"), self._cancel, small=True).pack(side="right", padx=(0, 8))
+
+        sc = Scroll(self)
+        sc.pack(fill="both", expand=True, padx=12)
+        self.vars: dict[str, tk.BooleanVar] = {}
+        for g in GROUPS:
+            models = [m for m in models_in_group(g) if not m.custom]
+            if not models:
+                continue
+            o, b = card(sc.inner, GROUP_LABELS.get(g, g))
+            o.pack(fill="x", pady=(0, 6))
+            for m in models:
+                var = tk.BooleanVar(value=(m.key == panel.model_key))
+                self.vars[m.key] = var
+                txt = m.name + (f"  ·  {m.license}" if m.license != "MIT" else "")
+                tk.Checkbutton(b, text=txt, variable=var, bg=C["card"], activebackground=C["card"], font=(FONT, 9),
+                               anchor="w").pack(fill="x")
+
+        self.protocol("WM_DELETE_WINDOW", self._cancel)
+        self.bind("<Escape>", lambda _e: self._cancel())
+        try:
+            self.grab_set()
+        except tk.TclError:
+            pass
+
+    def ticked(self) -> list[str]:
+        return [k for k, v in self.vars.items() if v.get()]
+
+    def _ok(self) -> None:
+        keys = self.ticked()
+        if not keys:
+            messagebox.showinfo(t("mm_title"), t("mm_none"), parent=self)
+            return
+        self.result = keys
+        self.destroy()
+
+    def _cancel(self) -> None:
+        self.result = None
+        self.destroy()

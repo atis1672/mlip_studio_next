@@ -336,6 +336,69 @@ class ComputeSetupPanel(ttk.Frame):
     _handle_run = run
     _handle_queue = queue
 
+    def queue_models(self, keys: list[str], parent: tk.Misc | None = None) -> tuple[list[str], list[tuple[str, str]]]:
+        """Add one queued job per model in ``keys``, each with the calculations, settings and structure chosen now.
+
+        Returns (queued keys, [(skipped key, reason)]); reason is "no_queue", "unknown", "no_calcs" (the model can run none of the
+        chosen calculations) or "preflight" (the pre-flight check was cancelled or blocked).
+        D3 goes only to models that offer it. The panel's own model, family, D3 and options are put back
+        afterwards, also when queueing raises."""
+        keys = list(keys)
+        if self.on_queue_job is None:
+            return [], [(k, "no_queue") for k in keys]
+        saved = (self.group, self.model_key, self.d3, self.model_opts)
+        done: list[str] = []
+        skipped: list[tuple[str, str]] = []
+        try:
+            for key in keys:
+                entry = get_model(key)
+                if entry is None:
+                    skipped.append((key, "unknown"))
+                    continue
+                opts = dict(saved[3])
+                if entry.modals and opts.get("modal") not in entry.modals:
+                    opts["modal"] = entry.modals[0]
+                self.group, self.model_key, self.d3, self.model_opts = entry.group, key, saved[2], opts
+                self._plan = None
+                if not self.plan.steps:
+                    skipped.append((key, "no_calcs"))
+                    continue
+                if not self.confirm_preflight(parent):
+                    skipped.append((key, "preflight"))
+                    continue
+                self.on_queue_job(self.get_job_spec())
+                done.append(key)
+        finally:
+            self.group, self.model_key, self.d3, self.model_opts = saved
+            self._plan = None
+            try:
+                self.refresh()
+            except tk.TclError:
+                pass
+        return done, skipped
+
+    def queue_many(self, parent: tk.Misc | None = None) -> tuple[list[str], list[tuple[str, str]]]:
+        """Tick several models in a small window and queue the current setup once for each."""
+        from tkinter import messagebox
+
+        from ui.workbench.setup_window import MultiModelDialog
+
+        parent = parent or self.winfo_toplevel()
+        if not self.selected:
+            messagebox.showinfo(t("mm_title"), t("mm_no_calcs"), parent=parent)
+            return [], []
+        dlg = MultiModelDialog(parent, self)
+        parent.wait_window(dlg)
+        if not dlg.result:
+            return [], []
+        done, skipped = self.queue_models(dlg.result, parent)
+        msg = t("mm_done", n=len(done))
+        if skipped:
+            names = ", ".join((get_model(k).name if get_model(k) else k) for k, _r in skipped)
+            msg += "\n\n" + t("mm_skipped", names=names)
+        messagebox.showinfo(t("mm_title"), msg, parent=parent)
+        return done, skipped
+
     # --------------------------------------------------------------- windows
     def open_setup_window(self):
         from ui.workbench.setup_window import SetupWindow
@@ -451,6 +514,8 @@ class ComputeSetupPanel(ttk.Frame):
         self.btn_run_now.pack(side="right")
         self.btn_queue = button(bar, t("ui_queue"), lambda: self.queue(), small=True)
         self.btn_queue.pack(side="right", padx=(0, 8))
+        self.btn_queue_many = button(bar, t("mm_button"), lambda: self.queue_many(), small=True)
+        self.btn_queue_many.pack(side="right", padx=(0, 8))
 
     def _edit_from_tree(self) -> None:
         sel = self.wf_tree.selection()

@@ -55,6 +55,8 @@ jobs:
           python tests/test_mc_extras.py
           python tests/test_kmc.py
           python tests/test_ce.py
+          python tests/test_multi_model_queue.py
+          python tests/test_queue_runner.py
       - name: Worker end-to-end and window tests (Linux)
         if: runner.os == 'Linux'
         run: |

@@ -143,6 +143,7 @@ class MaterialsWorkbenchApp:
         self.last_pdf_path: str = ""
         self._active_job_id: str | None = None
         self._job_start_ts: float | None = None
+        self._queue_run: bool = False  # True while the queued jobs run one after another
         self._popup_windows: dict[str, tk.Toplevel] = {}
 
         self._knowledge_entries: list[str] = []
@@ -387,7 +388,11 @@ class MaterialsWorkbenchApp:
         self.btn_run_top.pack(side="left", padx=(0, 4))
 
         self.btn_stop_top = ttk.Button(top_bar, text="⏹ Stop", style="Stop.TButton", command=self.stop_active_compute_job, state="disabled")
-        self.btn_stop_top.pack(side="left", padx=(0, 8))
+        self.btn_stop_top.pack(side="left", padx=(0, 4))
+
+        # Runs the jobs added with "Add to queue", one after another.
+        self.btn_queue_top = ttk.Button(top_bar, text="⏭ Queue", command=self.run_queued_jobs)
+        self.btn_queue_top.pack(side="left", padx=(0, 8))
 
         ttk.Label(top_bar, textvariable=self.run_status_var, font=("Segoe UI", 9, "bold"), foreground=self._T["ink"]).pack(side="left")
 
@@ -1029,19 +1034,27 @@ class MaterialsWorkbenchApp:
 
         wf = str(spec.get("workflow", "EOS"))
         jid = self._next_job_id(wf)
-        spec = dict(spec)
-        spec["job_id"] = jid
-        spec["output_dir"] = str(self.project.project_dir / "Runs" / jid)
-
-        self.jobs.insert(0, {
+        job = {
             "id": jid,
             "kind": f"{wf}Job",
             "model": spec.get("model_family", "MACE_MP"),
             "status": "Running",
             "progress": 0,
             "elapsed": "00:00:00",
-            "spec": spec,
-        })
+            "spec": dict(spec),
+        }
+        self.jobs.insert(0, job)
+        self._start_job(job)
+
+    def _start_job(self, job: dict[str, Any]) -> None:
+        """Start one entry of ``self.jobs`` (already in the list) under its own id; output goes to Runs/<job id>."""
+        jid = str(job["id"])
+        spec = dict(job.get("spec") or {})
+        spec["job_id"] = jid
+        spec["output_dir"] = str(self.project.project_dir / "Runs" / jid)
+        job["spec"] = spec
+        job["status"] = "Running"
+        job["progress"] = 0
         self._active_job_id = jid
         self._job_start_ts = time.time()
         self.btn_run_top.configure(state="disabled")
@@ -1065,7 +1078,62 @@ class MaterialsWorkbenchApp:
             self._finish_job_ui(jid, "Failed")
             messagebox.showerror("Runner Error", str(exc))
 
+    # ── Queue: run the queued jobs one after another ────────────────────────
+    def run_queued_jobs(self) -> None:
+        """Top-bar Queue button: list the queued jobs, ask once, then run them in the order they were added."""
+        if self.job_runner.is_running():
+            messagebox.showinfo("Job Runner", i18n.t("ui_already_running"))
+            return
+        queued = [j for j in self.jobs if j.get("status") == "Queued"]
+        if not queued:
+            messagebox.showinfo(i18n.t("rq_title"), i18n.t("rq_empty"))
+            return
+        lines = []
+        for j in queued[:15]:
+            sp = j.get("spec") or {}
+            model = sp.get("model_name") or sp.get("model_family") or j.get("model", "")
+            lines.append(f"• {j['id']}  ·  {model}  ·  {sp.get('structure_name') or Path(str(sp.get('structure_path') or '')).name}")
+        if len(queued) > 15:
+            lines.append(f"… +{len(queued) - 15}")
+        if not messagebox.askyesno(i18n.t("rq_title"), i18n.t("rq_confirm", n=len(queued), jobs="\n".join(lines))):
+            return
+        # Licences are asked now, not halfway through an unattended queue.
+        for j in queued:
+            sp = j.get("spec") or {}
+            if not self._confirm_license(str(sp.get("model_family", "")), str(sp.get("model_variant", ""))):
+                self._skip_queued(j, i18n.t("rq_skip_license"))
+        self._queue_run = True
+        self._start_next_queued()
+
+    def _skip_queued(self, job: dict[str, Any], reason: str) -> None:
+        job["status"] = "Skipped"
+        self._activity_items.append(f"{datetime.now().strftime('%d.%m %H:%M')} {job['id']} Skipped: {reason}")
+        try:
+            self.compute_panel.append_log(f"\n[SKIPPED] {job['id']}: {reason}\n")
+        except Exception:
+            pass
+
+    def _start_next_queued(self) -> None:
+        if not self._queue_run or self.job_runner.is_running():
+            return
+        for j in self.jobs:
+            if j.get("status") != "Queued":
+                continue
+            sp = j.get("spec") or {}
+            path = str(sp.get("structure_path") or "").strip()
+            if not path or not Path(path).exists():
+                self._skip_queued(j, i18n.t("rq_skip_structure"))
+                continue
+            self._start_job(j)
+            return
+        self._queue_run = False
+        self.status_var.set(i18n.t("rq_finished"))
+        self._refresh_explorer()
+        self._refresh_overview_tab()
+        self._refresh_job_monitor()
+
     def stop_active_compute_job(self) -> None:
+        self._queue_run = False  # Stop also ends the queue; the jobs not started stay Queued
         self.job_runner.stop()
         self.run_status_var.set("Job Runner: Stopping...")
 
@@ -1087,6 +1155,11 @@ class MaterialsWorkbenchApp:
         self._refresh_overview_tab()
         self._refresh_job_monitor()
         self._refresh_guide()
+        if final_status == "Stopped":
+            self._queue_run = False
+        elif self._queue_run:
+            # a failed job does not stop the rest; the next one starts once this callback has returned
+            self.root.after(300, self._start_next_queued)
 
     def _tick_job_timer(self) -> None:
         if self._active_job_id and self._job_start_ts is not None:
