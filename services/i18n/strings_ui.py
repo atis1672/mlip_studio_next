@@ -41,6 +41,64 @@ UI_STRINGS: dict[str, dict[str, str]] = {
     "insp_step2": _s("Hesap kurulumunda model ve hesapları seçin", "Choose a model and calculations in Compute Setup"),
     "insp_step3": _s("Yeşil Çalıştır'a basın; sonuç burada ve sonuç penceresinde görünür",
                      "Press the green Run; the result appears here and in the results window"),
+    # ---- AI assistant and Interpret Result (stage 18) -------------------------------------------------------
+    "ai_intro": _s("Yapay zekâ yardımcısı varsayılan olarak kapalıdır; hiçbir şey gönderilmez. Yapay zekâ ayarlarında "
+                   "Claude'u (kendi API anahtarınızla) ya da kurumunuzun yerel sunucusunu (Ollama, LM Studio) seçebilirsiniz. "
+                   "Her sorudan önce gidecek metnin tamamı gösterilir; Gönder'e basmadıkça bir şey çıkmaz. Sonucu yorumla, "
+                   "yapay zekâ kapalıyken de çevrimdışı denetimlerle çalışır.",
+                   "The AI assistant is off by default; nothing is sent. In AI Settings you can choose Claude (with your "
+                   "own API key) or your institution's local server (Ollama, LM Studio). Before every question you see "
+                   "the full text that would be sent; nothing leaves until you press Send. Interpret Result works with "
+                   "offline checks even when the AI is off."),
+    "ai_status_off": _s("Yapay zekâ: kapalı (hiçbir şey gönderilmez)", "AI: off (nothing is sent)"),
+    "ai_status_claude": _s("Yapay zekâ: Claude · {model} (Anthropic API, sizin anahtarınız)",
+                           "AI: Claude · {model} (Anthropic API, your key)"),
+    "ai_status_local": _s("Yapay zekâ: yerel · {model} ({url})", "AI: local · {model} ({url})"),
+    "ai_status_remote": _s("Yapay zekâ: sunucu · {model} ({url}) — veri bu bilgisayardan çıkar",
+                           "AI: server · {model} ({url}) - data leaves this computer"),
+    "ai_off": _s("Yapay zekâ kapalı. Açmak için Yapay zekâ ayarları'na girin; Sonucu yorumla çevrimdışı çalışmaya devam eder.",
+                 "The AI is off. Turn it on in AI Settings; Interpret Result keeps working offline."),
+    "ai_need_key": _s("Claude için API anahtarı yok. Yapay zekâ ayarları'na anahtarınızı girin.",
+                      "No API key for Claude yet. Enter your key in AI Settings."),
+    "ai_need_url": _s("Yerel sunucunun adresi ya da model adı eksik. Yapay zekâ ayarları'nda girin.",
+                      "The local server address or model name is missing. Enter them in AI Settings."),
+    "ai_settings_title": _s("Yapay zekâ ayarları", "AI Settings"),
+    "ai_settings_sub": _s("Hangi yapay zekânın kullanılacağını siz seçersiniz. Her gönderimden önce gidecek metin gösterilir.",
+                          "You choose which AI is used. Before anything is sent you see exactly what goes out."),
+    "ai_prov_off": _s("Kapalı (varsayılan) — hiçbir şey gönderilmez", "Off (default) - nothing is sent"),
+    "ai_prov_claude": _s("Claude — Anthropic API, kendi anahtarınızla", "Claude - Anthropic API with your own key"),
+    "ai_prov_local": _s("Yerel / kurum sunucusu — OpenAI uyumlu (Ollama, LM Studio)",
+                        "Local or institutional server - OpenAI-compatible (Ollama, LM Studio)"),
+    "ai_model": _s("Model:", "Model:"),
+    "ai_key": _s("API anahtarı:", "API key:"),
+    "ai_key_opt": _s("Anahtar (isteğe bağlı):", "Key (optional):"),
+    "ai_url": _s("Adres:", "Address:"),
+    "ai_local_box": _s("Yerel / kurum sunucusu", "Local or institutional server"),
+    "ai_remove_key": _s("Anahtarı sil", "Remove key"),
+    "ai_key_note": _s("Anahtar yalnızca bu bilgisayarda, kullanıcı ayar klasörünüzde saklanır; kayıtlara ve hata "
+                      "raporlarına yazılmaz. Modeli kutuya yazarak değiştirebilirsiniz.",
+                      "The key is kept only on this computer, in your user settings folder; it is never written to "
+                      "logs or error reports. You can type another model id in the box."),
+    "ai_remote_warn": _s("Bu adres bu bilgisayarda değil: sorular ve bağlam o sunucuya gider.",
+                         "This address is not on this computer: questions and context go to that server."),
+    "ai_save": _s("Kaydet", "Save"),
+    "ai_cancel": _s("Vazgeç", "Cancel"),
+    "ai_close": _s("Kapat", "Close"),
+    "ai_send": _s("Gönder", "Send"),
+    "ai_sending": _s("Gönderiliyor...", "Sending..."),
+    "ai_preview_title": _s("Gönderilecek metin", "What will be sent"),
+    "ai_preview_sub_claude": _s("Aşağıdaki istek Anthropic'e (Claude) gider. Anahtar gizlendi. Gönder'e basmadıkça bir şey gitmez.",
+                                "The request below goes to Anthropic (Claude). The key is hidden. Nothing goes until you press Send."),
+    "ai_preview_sub_local": _s("Aşağıdaki istek bu bilgisayardaki sunucuya ({url}) gider. Gönder'e basmadıkça bir şey gitmez.",
+                               "The request below goes to the server on this computer ({url}). Nothing goes until you press Send."),
+    "ai_preview_sub_remote": _s("Aşağıdaki istek başka bir bilgisayardaki sunucuya ({url}) gider. Gönder'e basmadıkça bir şey gitmez.",
+                                "The request below goes to a server on another computer ({url}). Nothing goes until you press Send."),
+    "ai_interp_title": _s("Sonucu yorumla", "Interpret Result"),
+    "ai_interp_sub": _s("Projedeki biten hesapların kural tabanlı denetimi. Bu bilgisayarda yapılır; hiçbir şey gönderilmez.",
+                        "Rule-based checks of the finished calculations in this project. Done on this computer; nothing is sent."),
+    "ai_ask_too": _s("Yapay zekâya da sor...", "Ask the AI too..."),
+    "ai_offline_only": _s("Yapay zekâ kapalı: yalnız çevrimdışı denetim.", "AI off: offline checks only."),
+    "ai_to_notes": _s("Bilgi notlarına ekle", "Add to Knowledge"),
 }
 
 # Literal English UI strings (menus) -> Turkish.
@@ -54,5 +112,6 @@ UI_UI_PAIRS: list[tuple[str, str]] = [
     ("Pool View", "Havuz görünümü"), ("Models View", "Model görünümü"), ("Uncertainty View", "Belirsizlik görünümü"),
     ("Selection View", "Seçim görünümü"), ("DFT View", "DFT görünümü"), ("Fine-tune View", "İnce ayar görünümü"),
     ("Report View", "Rapor görünümü"), ("Log View", "Kayıt görünümü"),
+    ("AI Settings...", "Yapay zekâ ayarları..."), ("AI Assistant:", "Yapay zekâ yardımcısı:"),
     ("Cascade", "Basamakla"), ("Tile Horizontally", "Yatay döşe"), ("Tile Vertically", "Dikey döşe"), ("Close All", "Tümünü kapat"),
 ]

@@ -1,66 +1,25 @@
 from __future__ import annotations
 
-def _redact_secrets(text: str, secret: str = "") -> str:
-    import re
-    out = str(text or "")
-    if secret:
-        out = out.replace(secret, "***REDACTED***")
-    out = re.sub(r"([?&]key=)[^&\s]+", r"\1***REDACTED***", out, flags=re.IGNORECASE)
-    out = re.sub(r"(Bearer\s+)[^\s]+", r"\1***REDACTED***", out, flags=re.IGNORECASE)
-    return out
-
-
-import json
 import os
-import queue
-import threading
 import tkinter as tk
 from tkinter import scrolledtext, ttk
-import urllib.request
 from typing import Any, Callable
 
-
-AI_PROVIDERS = {
-    # Ollama models run locally, EXCEPT names ending in ":cloud" / "-cloud",
-    # which Ollama runs on its own servers (data leaves the computer).
-    "Ollama": {
-        "default_model": "qwen2.5:14b",
-        "models": ["qwen2.5:14b", "llama3.2", "mistral", "gemma4:cloud"],
-        "needs_key": False,
-        "default_url": "http://localhost:11434",
-    },
-    "Gemini (Google AI)": {
-        "default_model": "gemini-2.5-flash",
-        "models": ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"],
-        "needs_key": True,
-        "default_url": "",
-    },
-    "OpenAI / Compatible": {
-        "default_model": "gpt-4o-mini",
-        "models": ["gpt-4o-mini", "gpt-4o", "deepseek-chat"],
-        "needs_key": True,
-        "default_url": "https://api.openai.com/v1",
-    },
-    "Anthropic (Claude)": {
-        "default_model": "claude-sonnet-4-5",
-        "models": ["claude-sonnet-4-5", "claude-haiku-4-5"],
-        "needs_key": True,
-        "default_url": "https://api.anthropic.com",
-    },
-}
+from services.ai import assistant
 
 
-def _is_ollama_cloud_model(model: str) -> bool:
-    m = (model or "").strip().lower()
-    return m.endswith(":cloud") or m.endswith("-cloud")
+def _redact_secrets(text: str, secret: str = "") -> str:
+    return assistant.redact(text, secret)
 
 
 def _sanitize_research_context(ctx_text: str) -> str:
-    import re
-    txt = str(ctx_text or "")
-    txt = re.sub(r"[A-Za-z]:\\(?:[^\\\r\n]+\\)*([^\\\r\n]+)", r"<local>/\1", txt)
-    txt = re.sub(r"/(?:home|Users|mnt|media|tmp|var)/[^/\s]+(?:/[^/\s]+)*/([^/\s]+)", r"<local>/\1", txt)
-    return _redact_secrets(txt)
+    return assistant.sanitize_context(ctx_text)
+
+
+def assistant_intro() -> str:
+    from services.i18n import i18n
+    return i18n.t("ai_intro") + "\n\n"
+
 
 class UnifiedRightPanel(ttk.Frame):
     """3-tab right panel: dynamic Inspector, Knowledge & Notebook, and live AI Assistant."""
@@ -91,9 +50,8 @@ class UnifiedRightPanel(ttk.Frame):
         self._opt_step_idx: int = -1
 
         self.ai_history: list[tuple[str, str]] = []
-        self.ai_busy = False
-        self._cloud_warned: set[str] = set()
-        self._ai_queue: queue.Queue[tuple[str, str]] = queue.Queue()
+        self.ai_busy = False            # a confirmed question is on its way
+        self.ai_preview = None          # the open "what will be sent" window, if any
 
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
@@ -112,7 +70,6 @@ class UnifiedRightPanel(ttk.Frame):
         self._build_inspector_tab()
         self._build_knowledge_tab()
         self._build_ai_tab()
-        self.after(120, self._poll_ai_queue)
 
     def _build_inspector_tab(self) -> None:
         self.tab_inspector.columnconfigure(0, weight=1)
@@ -202,51 +159,40 @@ class UnifiedRightPanel(ttk.Frame):
         ttk.Button(self.tab_knowledge, text="Save Note to Project", command=self._handle_save_note).grid(row=5, column=0, sticky="e")
 
     def _build_ai_tab(self) -> None:
+        """Status of the chosen provider + AI Settings, quick buttons, chat. Every question goes through the
+        "exactly what will be sent" window first; with the provider off nothing is ever sent."""
         self.tab_ai.columnconfigure(0, weight=1)
         self.tab_ai.rowconfigure(3, weight=1)
 
         cfg = ttk.Frame(self.tab_ai)
         cfg.grid(row=0, column=0, sticky="ew", pady=(0, 4))
-        cfg.columnconfigure(1, weight=1)
-
-        self.ai_provider_var = tk.StringVar(value="Ollama")
-        self.ai_model_var = tk.StringVar(value="qwen2.5:14b")
-        self.ai_key_var = tk.StringVar(value="")
-        self.ai_url_var = tk.StringVar(value="http://localhost:11434")
+        cfg.columnconfigure(0, weight=1)
+        self.ai_status_lbl = ttk.Label(cfg, text="", wraplength=200, justify="left")
+        self.ai_status_lbl.grid(row=0, column=0, sticky="ew")
+        cfg.bind("<Configure>", lambda e: self.ai_status_lbl.configure(wraplength=max(140, e.width - 110)), add="+")
+        ttk.Button(cfg, text="AI Settings...", command=self.open_ai_settings).grid(row=0, column=1, sticky="ne", padx=(6, 0))
         self.ai_ctx_var = tk.BooleanVar(value=True)
-
-        ttk.Label(cfg, text="Provider:").grid(row=0, column=0, sticky="w", padx=(0, 4), pady=2)
-        cb_p = ttk.Combobox(cfg, textvariable=self.ai_provider_var, values=list(AI_PROVIDERS.keys()), state="readonly")
-        cb_p.grid(row=0, column=1, sticky="ew", pady=2)
-        cb_p.bind("<<ComboboxSelected>>", lambda _e: self._on_provider_change())
-
-        ttk.Label(cfg, text="Model:").grid(row=1, column=0, sticky="w", padx=(0, 4), pady=2)
-        self.ai_model_cb = ttk.Combobox(cfg, textvariable=self.ai_model_var, values=AI_PROVIDERS["Ollama"]["models"])
-        self.ai_model_cb.grid(row=1, column=1, sticky="ew", pady=2)
-
-        self.ai_key_lbl = ttk.Label(cfg, text="API Key:")
-        self.ai_key_ent = ttk.Entry(cfg, textvariable=self.ai_key_var, show="*")
-        self.ai_url_lbl = ttk.Label(cfg, text="URL:")
-        self.ai_url_ent = ttk.Entry(cfg, textvariable=self.ai_url_var)
-
         ttk.Checkbutton(cfg, text="Include active project & result context", variable=self.ai_ctx_var).grid(
-            row=4, column=0, columnspan=2, sticky="w", pady=(2, 0)
+            row=1, column=0, columnspan=2, sticky="w", pady=(2, 0)
         )
 
         qbar = ttk.Frame(self.tab_ai)
         qbar.grid(row=1, column=0, sticky="ew", pady=(0, 4))
-        ttk.Button(qbar, text="Interpret Result", command=lambda: self.send_quick_prompt("interpret")).pack(side="left", fill="x", expand=True, padx=(0, 2))
+        ttk.Button(qbar, text="Interpret Result", command=self._handle_interpret).pack(side="left", fill="x", expand=True, padx=(0, 2))
         ttk.Button(qbar, text="Suggest Model", command=lambda: self.send_quick_prompt("suggest")).pack(side="left", fill="x", expand=True, padx=2)
         ttk.Button(qbar, text="Clear", width=6, command=self.clear_chat).pack(side="left", padx=(2, 0))
 
+        from ui import theme
+        p = theme.palette()
         self.ai_chat = scrolledtext.ScrolledText(
-            self.tab_ai, height=12, wrap="word", font=("Segoe UI", 9), state="disabled", bg="#ffffff", relief="solid", borderwidth=1
+            self.tab_ai, height=12, wrap="word", font=("Segoe UI", 9), state="disabled", bg=p["field"], fg=p["ink"],
+            relief="solid", borderwidth=1
         )
         self.ai_chat.grid(row=3, column=0, sticky="nsew", pady=(0, 4))
-        self.ai_chat.tag_config("user", foreground="#2459D6", font=("Segoe UI", 9, "bold"))
-        self.ai_chat.tag_config("ai", foreground="#1E8E5A", font=("Segoe UI", 9, "bold"))
-        self.ai_chat.tag_config("sys", foreground="#5A6575", font=("Segoe UI", 8, "italic"))
-        self._append_chat("", "AI Assistant ready. Configure Ollama/Gemini/OpenAI/Claude and ask about your simulation.\n\n--- Privacy & Security Notice (v1.1) ---\n• API Keys: Transmitted via secure headers (e.g. x-goog-api-key, x-api-key, Bearer tokens); never logged in plain URL strings.\n• Secret Masking: Sensitive keys and authorization tokens are automatically redacted (***REDACTED***) in logs and error popups.\n• Research Data Privacy: Active project paths are sanitized to generic (<local>/...) placeholders before being sent to LLM providers.\n• Ollama: models whose name ends in ':cloud' or '-cloud' run on Ollama's servers, so your message and research context leave this computer. Other Ollama models run locally.\n", "sys")
+        self.ai_chat.tag_config("user", foreground=p["accent"], font=("Segoe UI", 9, "bold"))
+        self.ai_chat.tag_config("ai", foreground=p["ok"], font=("Segoe UI", 9, "bold"))
+        self.ai_chat.tag_config("sys", foreground=p["muted"], font=("Segoe UI", 8, "italic"))
+        self._append_chat("", assistant_intro(), "sys")
 
         inp_f = ttk.Frame(self.tab_ai)
         inp_f.grid(row=4, column=0, sticky="ew")
@@ -256,31 +202,15 @@ class UnifiedRightPanel(ttk.Frame):
         self.ai_input.bind("<Return>", self._on_enter)
         self.btn_ai_send = ttk.Button(inp_f, text="Send", width=7, command=self.send_message)
         self.btn_ai_send.grid(row=0, column=1, sticky="ns")
+        self.refresh_ai_status()
 
-        self._on_provider_change(keep_model=True)
+    def refresh_ai_status(self, _settings: dict | None = None) -> None:
+        from ui.inspector.ai_dialogs import status_line
+        self.ai_status_lbl.configure(text=status_line(_settings))
 
-    def _on_provider_change(self, keep_model: bool = False) -> None:
-        info = AI_PROVIDERS.get(self.ai_provider_var.get(), AI_PROVIDERS["Ollama"])
-        self.ai_model_cb["values"] = info["models"]
-        if not keep_model or not self.ai_model_var.get():
-            self.ai_model_var.set(info["default_model"])
-        if not keep_model or not self.ai_url_var.get():
-            self.ai_url_var.set(info["default_url"])
-
-        if info["needs_key"]:
-            self.ai_key_lbl.grid(row=2, column=0, sticky="w", padx=(0, 4), pady=2)
-            self.ai_key_ent.grid(row=2, column=1, sticky="ew", pady=2)
-        else:
-            self.ai_key_lbl.grid_forget()
-            self.ai_key_ent.grid_forget()
-
-        if info["default_url"]:
-            self.ai_url_lbl.grid(row=3, column=0, sticky="w", padx=(0, 4), pady=2)
-            self.ai_url_ent.grid(row=3, column=1, sticky="ew", pady=2)
-        else:
-            self.ai_url_lbl.grid_forget()
-            self.ai_url_ent.grid_forget()
-
+    def open_ai_settings(self):
+        from ui.inspector.ai_dialogs import AISettingsWindow
+        return AISettingsWindow(self, on_saved=self.refresh_ai_status)
 
     def _set_step_controls_enabled(self, enabled: bool) -> None:
         state = "normal" if enabled else "disabled"
@@ -450,132 +380,60 @@ class UnifiedRightPanel(ttk.Frame):
         self.send_message()
         return "break"
 
-    def send_quick_prompt(self, mode: str) -> None:
+    def send_quick_prompt(self, mode: str):
         if mode == "interpret":
             prompt = "Analyze the active structure and latest simulation metrics (EOS B0/V0, RDF peaks, or MD stability) scientifically."
         else:
             prompt = "Recommend the best MLIP family (MACE-MP, OMat24, MATPES r2SCAN, SevenNet, ORB_v2, MatterSim, CHGNet) for this system."
         self.ai_input.delete("1.0", "end")
         self.ai_input.insert("1.0", prompt)
-        self.send_message()
+        return self.send_message()
 
-    def send_message(self) -> None:
+    def ask_ai(self, question: str, context: str | None = None, opener=None):
+        """Show exactly what would be sent for ``question``; it goes out only when the user clicks Send there.
+        Returns that preview window, or None when the assistant is off or not set up (the chat says why)."""
+        from ui.inspector import ai_dialogs
+
         if self.ai_busy:
-            return
-        msg = self.ai_input.get("1.0", "end").strip()
-        if not msg:
-            return
-        prov = self.ai_provider_var.get()
-        info = AI_PROVIDERS.get(prov, AI_PROVIDERS["Ollama"])
-        key = self.ai_key_var.get().strip()
-        if info["needs_key"] and not key:
-            self._append_chat("System", "Please enter an API key or switch to local Ollama.\n\n", "sys")
-            return
-
-        self.ai_input.delete("1.0", "end")
-        self._append_chat("You", msg + "\n\n", "user")
-        self.ai_history.append(("user", msg))
-        self.ai_busy = True
-        self.btn_ai_send.configure(state="disabled")
-
-        raw_ctx = self.context_provider() if (self.ai_ctx_var.get() and self.context_provider) else ""
-        ctx = _sanitize_research_context(raw_ctx) if raw_ctx else ""
-        sys_prompt = "You are a computational materials science and MLIP (MACE/ASE/EOS/MD/RDF) assistant. Be concise and accurate.\n\n" + ctx
-        model = self.ai_model_var.get().strip() or info["default_model"]
-        if prov == "Ollama" and _is_ollama_cloud_model(model) and model not in self._cloud_warned:
-            self._cloud_warned.add(model)
-            self._append_chat(
-                "System",
-                f"'{model}' is an Ollama cloud model: it runs on Ollama's servers, so this message and the "
-                "research context leave your computer. / Bu bir Ollama bulut modelidir; mesaj ve araştırma "
-                "bağlamı bilgisayarınızdan çıkar.\n\n",
-                "sys",
-            )
-        base_url = self.ai_url_var.get().strip() or info["default_url"]
+            return None
+        if self.ai_preview is not None and self.ai_preview.winfo_exists():
+            self.ai_preview.lift()
+            return self.ai_preview
+        if context is None:
+            context = self.context_provider() if (self.ai_ctx_var.get() and self.context_provider) else ""
         hist = list(self.ai_history[-8:])
 
-        def _worker() -> None:
-            try:
-                reply = self._call_backend(prov, model, key, base_url, sys_prompt, hist)
-                self._ai_queue.put(("reply", reply))
-            except Exception as exc:
-                self._ai_queue.put(("error", _redact_secrets(str(exc), key)))
-
-        threading.Thread(target=_worker, daemon=True).start()
-
-    def _call_backend(self, provider: str, model: str, api_key: str, base_url: str, sys_prompt: str, history: list[tuple[str, str]]) -> str:
-        if provider == "Gemini (Google AI)":
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-            contents = [{"role": ("user" if r == "user" else "model"), "parts": [{"text": t}]} for r, t in history]
-            payload = {"systemInstruction": {"parts": [{"text": sys_prompt}]}, "contents": contents}
-            g_headers = {"Content-Type": "application/json"}
-            if api_key:
-                g_headers["x-goog-api-key"] = api_key
-            req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=g_headers, method="POST")
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                return json.loads(resp.read().decode("utf-8"))["candidates"][0]["content"]["parts"][0]["text"]
-
-        if provider == "Ollama":
-            url = base_url.rstrip("/") + "/api/chat"
-            msgs = [{"role": "system", "content": sys_prompt}] + [
-                {"role": ("user" if r == "user" else "assistant"), "content": t} for r, t in history
-            ]
-            payload = {"model": model, "messages": msgs, "stream": False}
-            o_headers = {"Content-Type": "application/json"}
-            if api_key:
-                o_headers["Authorization"] = f"Bearer {api_key}"
-            req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=o_headers, method="POST")
-            with urllib.request.urlopen(req, timeout=90) as resp:
-                return json.loads(resp.read().decode("utf-8"))["message"]["content"]
-
-        if provider == "Anthropic (Claude)":
-            clean_base = (base_url or "https://api.anthropic.com").rstrip("/")
-            url = clean_base if clean_base.endswith("/v1/messages") else (clean_base + ("/messages" if clean_base.endswith("/v1") else "/v1/messages"))
-            c_msgs = [
-                {"role": ("user" if r == "user" else "assistant"), "content": t}
-                for r, t in history if r in ("user", "assistant")
-            ]
-            c_payload = {
-                "model": model,
-                "max_tokens": 2048,
-                "system": sys_prompt,
-                "messages": c_msgs,
-            }
-            c_headers = {
-                "Content-Type": "application/json",
-                "anthropic-version": "2023-06-01",
-            }
-            if api_key:
-                c_headers["x-api-key"] = api_key
-            req = urllib.request.Request(url, data=json.dumps(c_payload).encode("utf-8"), headers=c_headers, method="POST")
-            with urllib.request.urlopen(req, timeout=75) as resp:
-                data_obj = json.loads(resp.read().decode("utf-8"))
-                blocks = data_obj.get("content") or []
-                return "".join(b.get("text", "") for b in blocks if isinstance(b, dict))
-
-        url = base_url.rstrip("/") + "/chat/completions"
-        msgs = [{"role": "system", "content": sys_prompt}] + [
-            {"role": ("user" if r == "user" else "assistant"), "content": t} for r, t in history
-        ]
-        headers = {"Content-Type": "application/json"}
-        if api_key:
-            headers["Authorization"] = f"Bearer {api_key}"
-        req = urllib.request.Request(url, data=json.dumps({"model": model, "messages": msgs}).encode("utf-8"), headers=headers, method="POST")
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            return json.loads(resp.read().decode("utf-8"))["choices"][0]["message"]["content"]
-
-    def _poll_ai_queue(self) -> None:
-        try:
-            while True:
-                kind, data = self._ai_queue.get_nowait()
-                self.ai_busy = False
+        def done() -> None:
+            self.ai_busy = False
+            if self.winfo_exists():
                 self.btn_ai_send.configure(state="normal")
-                if kind == "reply":
-                    self.ai_history.append(("assistant", data))
-                    self._append_chat("AI", data + "\n\n", "ai")
-                else:
-                    self._append_chat("Error", data + "\n\n", "sys")
-        except queue.Empty:
-            pass
-        if self.winfo_exists():
-            self.after(120, self._poll_ai_queue)
+
+        def on_reply(text: str) -> None:
+            done()
+            self.ai_history += [("user", question), ("assistant", text)]
+            self._append_chat("You", question + "\n\n", "user")
+            self._append_chat("AI", text + "\n\n", "ai")
+
+        def on_error(msg: str) -> None:
+            done()
+            self._append_chat("Error", msg + "\n\n", "sys")
+
+        def not_ready(why: str) -> None:
+            self._append_chat("System", why + "\n\n", "sys")
+
+        def on_sent() -> None:
+            self.ai_busy = True
+            self.btn_ai_send.configure(state="disabled")
+
+        dlg = ai_dialogs.ask(self, question, context, hist, on_reply, on_error, not_ready, opener=opener, on_sent=on_sent)
+        self.ai_preview = dlg
+        return dlg
+
+    def send_message(self):
+        msg = self.ai_input.get("1.0", "end").strip()
+        if not msg or self.ai_busy:
+            return None
+        dlg = self.ask_ai(msg)
+        if dlg is not None:
+            self.ai_input.delete("1.0", "end")
+        return dlg

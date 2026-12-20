@@ -228,5 +228,125 @@ check("AL views: selection, DFT, fine-tune and report read the project", "5 sele
       and "5 epochs" in _vl["finetune"] and "Rounds: 1" in _vl["report"])
 check("AL views: Turkish texts", "Havuz: 24" in "\n".join(_views.view_lines(_vs, "pool", "tr")))
 
+# ---- stage 18: AI assistant (off by default, confirm before send, key kept local) and offline Interpret Result ----
+import io as _io, json as _json, urllib.error as _ue
+from services.ai import assistant as _ai, interpret as _ip
+check("AI: off by default; with it off nothing can be built or sent", _ai.load_settings()["provider"] == "off"
+      and _ai.ready(_ai.load_settings()) == (False, "ai_off"))
+_raised = False
+try:
+    _ai.build_request(_ai.load_settings(), "hello")
+except _ai.AIError:
+    _raised = True
+check("AI: build_request refuses while the provider is off", _raised)
+_KEY = "sk-ant-api03-TESTKEY1234567890"
+_s = _ai.save_settings({"provider": "claude", "claude_key": _KEY, "claude_model": "claude-sonnet-5-5"})
+_sf = _ai.settings_file()
+check("AI: settings stored in the user's settings folder, next to the language", _sf.parent == i18n.settings_path().parent
+      and _json.loads(_sf.read_text(encoding="utf-8"))["provider"] == "claude")
+check("AI: the settings file is readable only by the user (where the system allows it)",
+      sys.platform.startswith("win") or (_sf.stat().st_mode & 0o077) == 0)
+_ai.save_settings({"provider": "bogus"})
+check("AI: an unknown provider falls back to off", _ai.load_settings()["provider"] == "off")
+_s = _ai.save_settings({"provider": "claude"})
+_req = _ai.build_request(_s, "Is B0 = 180 GPa plausible?", "Project at C:\\Users\\Serdar\\Desktop\\TiO2\\run1.cif", [("user", "hi"), ("assistant", "hello")])
+check("AI Claude: Messages API, version header, the user's key, the chosen model",
+      _req["url"] == "https://api.anthropic.com/v1/messages" and _req["headers"]["anthropic-version"] == "2023-06-01"
+      and _req["headers"]["x-api-key"] == _KEY and _req["payload"]["model"] == "claude-sonnet-5-5"
+      and [m["role"] for m in _req["payload"]["messages"]] == ["user", "assistant", "user"])
+check("AI Claude: server-side fallbacks on for models that take them, not for others",
+      _req["payload"].get("fallbacks") == "default" and _req["headers"].get("anthropic-beta") == _ai.CLAUDE_FALLBACK_BETA
+      and "fallbacks" not in _ai.build_request(dict(_s, claude_model="claude-haiku-5-5"), "x")["payload"])
+check("AI: local folders are shortened before anything leaves", "<local>/run1.cif" in _req["payload"]["system"]
+      and "Serdar" not in _req["payload"]["system"])
+_pv = _ai.preview_text(_req)
+check("AI preview: shows address, headers and the exact body, with the key masked",
+      _pv.startswith("POST https://api.anthropic.com/v1/messages") and _KEY not in _pv and "x-api-key: ***" in _pv
+      and _json.dumps(_req["payload"], indent=2, ensure_ascii=False) in _pv)
+
+
+class _Resp:
+    def __init__(self, obj):
+        self._b = _json.dumps(obj).encode("utf-8")
+
+    def read(self):
+        return self._b
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+_calls = []
+
+
+def _fake(answer):
+    def op(r, timeout=None):
+        _calls.append((r.full_url, dict(r.header_items()), _json.loads(r.data.decode("utf-8"))))
+        a = answer(len(_calls)) if callable(answer) else answer
+        if isinstance(a, Exception):
+            raise a
+        return _Resp(a)
+    return op
+
+
+_txt = _ai.send(_req, _fake({"content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": "Plausible."}], "stop_reason": "end_turn"}))
+check("AI send (network replaced): posts exactly the previewed body and returns only the text blocks",
+      _txt == "Plausible." and _calls[-1][2] == _req["payload"] and _calls[-1][0] == _req["url"])
+check("AI send: a declined request is reported, not shown as an empty answer",
+      "declined" in _ai.send(_req, _fake({"content": [], "stop_reason": "refusal", "stop_details": {"category": "cyber"}})))
+_n0 = len(_calls)
+_r400 = lambda n: (_ue.HTTPError(_req["url"], 400, "bad", {}, _io.BytesIO(b'{"error":"fallbacks not enabled"}')) if n == _n0 + 1
+                   else {"content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn"})
+check("AI send: without the fallback option on the account, the same request is sent once more without it",
+      _ai.send(_req, _fake(_r400)) == "ok" and "fallbacks" not in _calls[-1][2] and len(_calls) == _n0 + 2)
+_err = ""
+try:
+    _ai.send(_req, _fake(_ue.HTTPError(_req["url"], 401, "no", {}, _io.BytesIO(("invalid x-api-key " + _KEY).encode("utf-8")))))
+except _ai.AIError as _e:
+    _err = str(_e)
+check("AI: errors never contain the key", "401" in _err and _KEY not in _err)
+_sl = _ai.save_settings({"provider": "local", "local_url": "http://localhost:11434/v1", "local_model": "qwen2.5:14b"})
+_lr = _ai.build_request(_sl, "Which model for MOFs?")
+check("AI local: OpenAI-compatible chat/completions with a system message, no key header",
+      _lr["url"] == "http://localhost:11434/v1/chat/completions" and _lr["payload"]["messages"][0]["role"] == "system"
+      and "authorization" not in _lr["headers"])
+check("AI local: answer read from choices[0].message.content",
+      _ai.send(_lr, _fake({"choices": [{"message": {"content": "MACE-MP or ORB."}}]})) == "MACE-MP or ORB.")
+check("AI local: addresses on this computer vs. elsewhere", _ai.is_local_url("http://127.0.0.1:1234/v1")
+      and not _ai.is_local_url("https://ai.uni.edu.tr/v1"))
+_ai.save_settings({"provider": "off"})
+
+
+def _st(name, sid, results=None, params=None, status="ok", error=""):
+    return {"name": name, "steps": [{"id": sid, "status": status, "results": results or {}, "params": params or {}, "error": error}]}
+
+
+_runs = [
+    {"model_variant": "MACE-MP", "structures": [_st("MIL-125", "cell", {"converged": True, "fmax_ev_a": 0.004, "volume_a3": 1000.0, "delta_vol_pct": 1.2}, {"fmax": 0.005})]},
+    {"model_variant": "ORB", "structures": [_st("MIL-125", "cell", {"converged": True, "fmax_ev_a": 0.04, "volume_a3": 1040.0, "delta_vol_pct": 6.5}, {"fmax": 0.05})]},
+    {"model_variant": "CHGNet", "structures": [_st("MIL-125", "opt", status="failed", error="CUDA out of memory")]},
+    {"model_variant": "MACE-MP", "structures": [_st("TiO2", "eos", {"bulk_modulus_gpa": -3.0})]},
+    {"model_variant": "MACE-MP", "structures": [_st("TiO2", "nve", {"energy_drift_ev_atom_ps": 0.01})]},
+]
+_il = _ip.interpret(_runs, "en")
+_j = "\n".join(_il)
+check("Interpret offline: failed jobs with their error come first", _il[1].startswith("✗") and "CUDA out of memory" in _j)
+check("Interpret offline: loose fmax and a large volume change are flagged", "fmax = 0.05" in _j and "+6.5" in _j)
+check("Interpret offline: the volume spread across models is reported", "differs by 3.9 %" in _j and "MACE-MP 1000.00" in _j)
+check("Interpret offline: failed EOS fit and NVE energy drift", "bulk modulus -3" in _j and "energy drift 1.00e-02" in _j)
+check("Interpret offline: models that agree get a check mark",
+      any(l.startswith("✓") and "agrees within" in l for l in _ip.interpret([_runs[0], {"model_variant": "SevenNet", "structures": [_st("MIL-125", "cell", {"converged": True, "fmax_ev_a": 0.004, "volume_a3": 1005.0}, {"fmax": 0.005})]}], "en")))
+check("Interpret offline: no finished calculation, Turkish texts", _ip.interpret([], "en")[0].startswith("No finished")
+      and "denetimi" in _ip.interpret(_runs, "tr")[0])
+_rd = Path(tempfile.mkdtemp())
+(_rd / "job1").mkdir(); (_rd / "job1" / "results.json").write_text(_json.dumps(_runs[0]), encoding="utf-8")
+(_rd / "job2").mkdir(); (_rd / "job2" / "results.json").write_text("{broken", encoding="utf-8")
+check("Interpret offline: reads Runs/*/results.json and skips damaged files", len(_ip.load_runs(_rd)) == 1 and _ip.load_runs(_rd / "none") == [])
+check("AI texts: every new text exists in Turkish and English",
+      all(STRINGS[k].get("tr") and STRINGS[k].get("en") for k in STRINGS if k.startswith("ai_")) and "ai_preview_title" in STRINGS)
+
 print(f"\n{sum(ok for _, ok in results)}/{len(results)} passed")
 sys.exit(0 if all(ok for _, ok in results) else 1)

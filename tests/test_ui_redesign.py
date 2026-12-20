@@ -214,6 +214,63 @@ o, b = card(sw, "x")
 check("cards: a shadow line under and right of every card (card depth)", o.cget("bg") == C["shadow"] and b.master.master is o)
 o.destroy()
 sw.destroy()
+
+# ---- stage 18: Ask AI and Interpret Result ---------------------------------------------------------------------------
+import json, urllib.request
+from services.ai import assistant
+from ui.inspector import ai_dialogs
+net = []
+_real_urlopen = urllib.request.urlopen
+urllib.request.urlopen = lambda *a, **k: net.append(a) or (_ for _ in ()).throw(OSError("network blocked in test"))
+rp.refresh_ai_status(); top.update()
+check("AI tab: off by default, says so, and offers AI Settings", "off" in rp.ai_status_lbl.cget("text").lower()
+      and "AI Settings..." in texts(rp.tab_ai))
+rp.ai_input.insert("1.0", "hello")
+check("AI tab: with the AI off, Send opens nothing and sends nothing", rp.send_message() is None and net == []
+      and "The AI is off" in rp.ai_chat.get("1.0", "end"))
+sw_ai = rp.open_ai_settings(); top.update()
+check("AI Settings: Off is selected, the key field is masked", sw_ai.provider.get() == "off" and sw_ai.key_entry.cget("show") == "•")
+sw_ai.provider.set("local"); sw_ai.local_url.set("https://ai.example.edu/v1"); sw_ai._sync(); top.update()
+check("AI Settings: an address that is not on this computer is flagged", sw_ai.remote_warn.winfo_manager() == "grid")
+sw_ai.provider.set("claude"); sw_ai.claude_key.set("sk-ant-api03-GUIKEY0987654321"); sw_ai._sync()
+sw_ai.save(); top.update()
+check("AI Settings: saving stores the choice and updates the tab", assistant.load_settings()["provider"] == "claude"
+      and "Claude" in rp.ai_status_lbl.cget("text"))
+
+
+class _Resp:
+    def __init__(self, obj): self.b = json.dumps(obj).encode("utf-8")
+    def read(self): return self.b
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+
+
+fake_calls = []
+fake = lambda r, timeout=None: fake_calls.append(json.loads(r.data.decode("utf-8"))) or _Resp(
+    {"content": [{"type": "text", "text": "B0 looks reasonable."}], "stop_reason": "end_turn"})
+dlg = rp.ask_ai("Is B0 = 180 GPa plausible?", context="", opener=fake); top.update()
+check("Ask AI: a window shows exactly what will be sent, the key hidden, and nothing is sent yet",
+      isinstance(dlg, ai_dialogs.SendPreview) and "Is B0 = 180 GPa plausible?" in dlg.preview()
+      and "GUIKEY" not in dlg.preview() and "x-api-key: ***" in dlg.preview() and fake_calls == [] and net == [])
+dlg.destroy(); top.update(); settle(300)
+check("Ask AI: closing the window sends nothing", fake_calls == [] and net == [])
+dlg = rp.ask_ai("Is B0 = 180 GPa plausible?", context="", opener=fake); top.update()
+body = json.loads(dlg.preview().split("\n\n", 1)[1])
+dlg.send(); settle(600); top.update()
+check("Ask AI: Send sends the shown body once and the answer appears in the chat",
+      len(fake_calls) == 1 and fake_calls[0] == body and "B0 looks reasonable." in rp.ai_chat.get("1.0", "end") and not rp.ai_busy)
+assistant.save_settings({"provider": "off"})
+iw_note = app.interpret_selected_result(); top.update()
+iw = app.interpret_window
+check("Interpret Result: offline checks open in their own window with the AI off, without an AI button",
+      iw.winfo_exists() and iw.lines and iw.btn_ask is None and "nothing is sent" in " ".join(texts(iw)) and net == [])
+iw.destroy()
+assistant.save_settings({"provider": "claude"})
+app.interpret_selected_result(); top.update()
+check("Interpret Result: with an AI set up, 'Ask the AI too...' is offered", app.interpret_window.btn_ask is not None)
+app.interpret_window.destroy()
+assistant.save_settings({"provider": "off"})
+urllib.request.urlopen = _real_urlopen
 top.destroy()
 root.destroy()
 bad = [n for n, ok in results if not ok]

@@ -309,6 +309,11 @@ class MaterialsWorkbenchApp:
                         bordercolor=stop_bg, font=(ff, 9, "bold"))
         style.map("Stop.TButton", background=[("disabled", t["bg"]), ("active", stop_dk)],
                   foreground=[("disabled", t["muted"])], bordercolor=[("disabled", t["line"])])
+        # primary blue (Send, Save in the AI windows), same as the start screen
+        style.configure("Accent.TButton", padding=(12, 5), background=t["accent"], foreground="#FFFFFF",
+                        bordercolor=t["accent"], font=(ff, 9, "bold"))
+        style.map("Accent.TButton", background=[("disabled", t["bg"]), ("active", t.get("accent_dk", t["accent"]))],
+                  foreground=[("disabled", t["muted"])])
         style.configure("Treeview", font=(ff, 9), rowheight=26, background=t["surface"],
                         fieldbackground=t["surface"], bordercolor=t["line"])
         style.map("Treeview", background=[("selected", t["sel"])], foreground=[("selected", t["ink"])])
@@ -342,6 +347,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Sync to Obsidian / Markdown", command=self.sync_to_obsidian)
         m_tools.add_separator()
         m_tools.add_command(label="Simulation & Workspace Settings...", command=self.open_simulation_settings_window)
+        m_tools.add_command(label="AI Settings...", command=self.open_ai_settings)
         m_tools.add_command(label="MD / EOS / RDF / MSD Plots...", command=lambda: self.open_plots_window("EOS"))
         m_tools.add_command(label="Workflow Results...", command=self.open_last_workflow_results)
         m_tools.add_command(label="Geometry Comparison Report...", command=self.open_geometry_compare)
@@ -1785,18 +1791,39 @@ class MaterialsWorkbenchApp:
         self.last_ai_note = note
         return note
 
+    def interpret_lines(self) -> list[str]:
+        """Offline checks of this project's finished calculations (no network, works with the AI off)."""
+        from services.ai import interpret
+        runs = interpret.load_runs(self.project.project_dir / "Runs")
+        return interpret.interpret(runs, i18n.get_language())
+
     def interpret_selected_result(self) -> str:
+        """Interpret Result: the offline checks in their own window; "Ask the AI too..." only when an AI is set up,
+        and then through the window that shows exactly what will be sent."""
+        from ui.inspector.ai_dialogs import InterpretWindow
         rid = self.selected_result_id
-        r = self.results.get(rid)
-        summary = r.summary_dict() if r is not None and hasattr(r, "summary_dict") else {"id": rid}
-        note = f"[Finding] [Interpret Result -> {rid}] {summary}"
+        lines = self.interpret_lines()
+        note = f"[Finding] [Interpret Result -> {rid}] " + " | ".join(lines[1:4] or lines)
         self.last_ai_note = note
-        if note not in self._knowledge_entries:
-            self._knowledge_entries.append(note)
-            self.right_panel.set_knowledge_entries(self._knowledge_entries)
-            self._save_persisted_memory()
-        self.right_panel.nb.select(self.right_panel.tab_knowledge)
+
+        def to_notes(_lines) -> None:
+            if note not in self._knowledge_entries:
+                self._knowledge_entries.append(note)
+                self.right_panel.set_knowledge_entries(self._knowledge_entries)
+                self._save_persisted_memory()
+            self.right_panel.nb.select(self.right_panel.tab_knowledge)
+
+        def ask_ai(ls) -> None:
+            self.right_panel.nb.select(self.right_panel.tab_ai)
+            ctx = self._build_ai_context_summary() + "\n\nOffline checks:\n" + "\n".join(ls)
+            self.right_panel.ask_ai("Interpret these MLIP results. What is reliable, what needs a DFT check, and what "
+                                    "should I run next?", context=ctx)
+
+        self.interpret_window = InterpretWindow(self.root, lines, on_ask=ask_ai, on_note=to_notes)
         return note
+
+    def open_ai_settings(self):
+        return self.right_panel.open_ai_settings()
 
     def _selected_family_variant(self) -> tuple[str, str]:
         try:
@@ -2156,7 +2183,7 @@ class MaterialsWorkbenchApp:
         return win, True
 
     def open_simulation_settings_window(self) -> None:
-        win, created = self._focus_or_create_popup("settings", "Simulation & Workspace Settings", "480x320")
+        win, created = self._focus_or_create_popup("settings", "Simulation & Workspace Settings", "480x370")
         if not created:
             return
         frm = ttk.Frame(win, padding=14)
@@ -2186,7 +2213,9 @@ class MaterialsWorkbenchApp:
         )
         _theme_cb.grid(row=3, column=1, sticky="w", pady=6)
         _theme_cb.bind("<<ComboboxSelected>>", _apply_theme_mode)
-        ttk.Button(frm, text="Close", command=win.destroy).grid(row=4, column=1, sticky="e", pady=(18, 0))
+        ttk.Label(frm, text="AI Assistant:").grid(row=4, column=0, sticky="w", pady=6)
+        ttk.Button(frm, text="AI Settings...", command=self.open_ai_settings).grid(row=4, column=1, sticky="w", pady=6)
+        ttk.Button(frm, text="Close", command=win.destroy).grid(row=5, column=1, sticky="e", pady=(18, 0))
 
     def set_theme(self, mode: str) -> None:
         """Light / dark / system for this window and its open child windows; stored for all windows."""
