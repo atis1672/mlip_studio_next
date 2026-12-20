@@ -703,3 +703,56 @@ SHORTCUT_STRINGS = {
                      "Dropped: {s} structure(s) loaded, {v} window(s) opened, {f} file(s) could not be used."),
 }
 STRINGS.update(SHORTCUT_STRINGS)
+
+# Model weights: download progress, offline use (plan stage 29)
+WEIGHT_STRINGS = {
+    "wt_title": _s("Model ağırlıkları (çevrimdışı kullanım)", "Model weights (offline use)"),
+    "wt_intro": _s("Modeller ağırlıklarını ilk kullanımda internetten indirir (MACE, ORB, MatterSim, büyük SevenNet "
+                   "modelleri; CHGNet ve küçük SevenNet modelleri paketle gelir). Burada indirmeyi önceden "
+                   "yapabilir ve hangi modelin internetsiz çalıştığını denetleyebilirsiniz. İndirme, modelin kendi "
+                   "ortamında modeli bir kez CPU'da kurarak yapılır; bir işin indireceği dosyanın aynısı gelir.",
+                   "Models download their weights from the internet the first time they are used (MACE, ORB, "
+                   "MatterSim, the larger SevenNet models; CHGNet and the small SevenNet models come with their "
+                   "package). Here you can download them ahead of time and check which models run without the "
+                   "internet. A download builds the model once on the CPU in its own environment, so it fetches the "
+                   "same file a job would."),
+    "wt_group": _s("Ortam:", "Environment:"),
+    "wt_all": _s("tümü", "all"),
+    "wt_col_model": _s("Model", "Model"),
+    "wt_col_env": _s("Ortam", "Environment"),
+    "wt_col_status": _s("Durum", "Status"),
+    "wt_col_size": _s("Boyut", "Size"),
+    "wt_col_checked": _s("Son kontrol", "Last checked"),
+    "wt_st_ready": _s("Hazır (dosyalar diskte)", "Ready (files on disk)"),
+    "wt_offline_tested": _s(" İnternetsiz denendi: çalıştı.", " Tried without the internet: it ran."),
+    "wt_st_changed": _s("Dosya değişmiş ya da silinmiş", "File changed or removed"),
+    "wt_st_unknown": _s("Denetlenmedi", "Not checked"),
+    "wt_st_needs": _s("İndirilmesi gerekiyor", "Needs a download"),
+    "wt_st_noenv": _s("Ortamı kurulu değil", "Environment not installed"),
+    "wt_st_custom": _s("Kendi dosyanız", "Your own file"),
+    "wt_summary": _s("{n} / {total} model hazır · diskte {size}", "{n} / {total} models ready · {size} on disk"),
+    "wt_hint": _s("Bir ya da birkaç model seçin (Ctrl/Shift ile çoklu seçim).",
+                  "Select one or more models (Ctrl / Shift for several)."),
+    "wt_detail": _s("{name} · ortam {env} · {st}. Dosyalar: {files}", "{name} · environment {env} · {st}. Files: {files}"),
+    "wt_error": _s("Son hata: {e}", "Last error: {e}"),
+    "wt_download_sel": _s("Seçilenleri indir", "Download selected"),
+    "wt_download_missing": _s("Hazır olmayanların hepsini indir", "Download all not ready"),
+    "wt_check_sel": _s("Seçilenler internetsiz çalışıyor mu?", "Do the selected run offline?"),
+    "wt_stop": _s("Durdur", "Stop"),
+    "wt_close": _s("Kapat", "Close"),
+    "wt_nothing": _s("Yapılacak model yok (ortamı kurulu ve lisansı onaylı model seçin).",
+                     "Nothing to do (choose models whose environment is installed and licence accepted)."),
+    "wt_stopping": _s("Durduruluyor…", "Stopping…"),
+    "wt_close_running": _s("İndirme sürüyor. Durdurup kapatılsın mı?", "A download is running. Stop it and close?"),
+    "wt_working_download": _s("{name} hazırlanıyor ({i}/{n})…", "Preparing {name} ({i}/{n})…"),
+    "wt_working_check": _s("{name} internetsiz deneniyor ({i}/{n})…", "Trying {name} without the internet ({i}/{n})…"),
+    "wt_downloading": _s("{name} indiriliyor: {done}{total} MB ({i}/{n})", "Downloading {name}: {done}{total} MB ({i}/{n})"),
+    "wt_done_download": _s("Bitti: {ok}/{n} model hazır, {size} indirildi; {failed} başarısız.",
+                           "Done: {ok}/{n} models ready, {size} downloaded; {failed} failed."),
+    "wt_done_check": _s("Kontrol bitti: {ok} model internetsiz çalışıyor, {need} model indirme istiyor, {failed} başka hata.",
+                        "Check done: {ok} models run offline, {need} need a download, {failed} other errors."),
+    "wt_done_stopped": _s("Durduruldu: {ok}/{n} model tamamlandı.", "Stopped: {ok}/{n} models finished."),
+    "wt_failed_names": _s("Başarısız: {names} (ayrıntı için modeli seçin).", "Failed: {names} (select the model for details)."),
+    "wt_job_downloading": _s("Model ağırlığı indiriliyor: {done}{total} MB{pct}", "Downloading model weights: {done}{total} MB{pct}"),
+}
+STRINGS.update(WEIGHT_STRINGS)

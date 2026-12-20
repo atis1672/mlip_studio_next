@@ -280,5 +280,6 @@ PLAN_UI_PAIRS: list[tuple[str, str]] = [
     ("Run Job", "İşi çalıştır"),
     ("Stop Job...", "İşi durdur..."),
     ("Keyboard Shortcuts...", "Klavye kısayolları..."),
+    ("Model Weights (Offline Use)...", "Model ağırlıkları (çevrimdışı kullanım)..."),
     ("Kinetic Monte Carlo (NEB barriers)...", "Kinetik Monte Carlo (NEB bariyerleri)..."),
 ]

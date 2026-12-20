@@ -384,6 +384,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_separator()
         m_tools.add_command(label="Compute Setup...", command=lambda: self.compute_panel.open_setup_window())
         m_tools.add_command(label="Model Catalogue...", command=lambda: self.compute_panel.open_catalog())
+        m_tools.add_command(label="Model Weights (Offline Use)...", command=self.open_weights_window)
         m_tools.add_command(label="Compatibility Table...", command=lambda: self.compute_panel.open_matrix())
         m_tools.add_separator()
         m_tools.add_command(label="Active Learning Studio", command=self.open_al_workspace)
@@ -1589,6 +1590,12 @@ class MaterialsWorkbenchApp:
                         if j["id"] == self._active_job_id:
                             j["progress"] = int(100 * done / max(1, total))
                             break
+                elif kind == "download":            # stage 29: weights being downloaded before the job starts
+                    done, total = payload
+                    self.run_status_var.set(i18n.t("wt_job_downloading").format(
+                        done=f"{done / 1e6:.1f}", total=(f" / {total / 1e6:.1f}" if total else ""),
+                        pct=(f" ({100 * done / total:.0f}%)" if total else "")))
+                    self._downloaded_in_job = done
                 elif kind == "finished":
                     self._handle_job_finished(payload)
                 elif kind == "stopped":
@@ -1708,6 +1715,13 @@ class MaterialsWorkbenchApp:
                 self.compute_panel.append_log(f"\n[WARN] methods.txt: {exc}\n")
             except Exception:
                 pass
+        # stage 29: the weight files this job read are on disk now, so the model can run offline
+        try:
+            from core.models import weights as _weights
+            spec = next((j.get("spec") for j in self.jobs if str(j.get("id")) == jid), None) or {}
+            _weights.record_from_results(str(spec.get("model_key") or ""), data)
+        except Exception:
+            pass
         model = f"{data.get('model_family', '')}/{data.get('model_variant', '')}"
         dev = str(data.get("device", "cpu"))
         last_rid = None
@@ -2176,6 +2190,17 @@ class MaterialsWorkbenchApp:
             self._refresh_guide()
         else:
             self.guide_panel.grid_remove()
+
+    def open_weights_window(self):
+        """Which models run without the internet; download the others ahead of time (stage 29)."""
+        from ui.workbench.weights_window import WeightsWindow
+        old = self._popup_windows.get("weights")
+        if old is not None and old.winfo_exists():
+            old.lift()
+            return old
+        win = WeightsWindow(self.root, app=self)
+        self._popup_windows["weights"] = win
+        return win
 
     def open_reference_compare(self, ref_path: str = ""):
         """One reference (VASP / Quantum ESPRESSO / any structure) against several models' results, in one report."""

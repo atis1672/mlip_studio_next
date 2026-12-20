@@ -183,6 +183,22 @@ def _build_model(spec):
     d3 = spec.get("d3_dispersion", "none")
     opts = _opts(spec)
 
+    if family == "DOWNLOADTEST":  # test suite only: "downloads" a weight file from a local server, then is EMT
+        dest_dir = Path(os.environ.get("MLIP_WEIGHT_CACHE_DIRS", "").split(os.pathsep)[0] or tempfile.gettempdir())
+        dest = dest_dir / "downloadtest.weights"
+        if not dest.exists():
+            import urllib.request
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            with urllib.request.urlopen(str(opts.get("url"))) as r, open(str(dest) + ".part", "wb") as out:
+                while True:
+                    block = r.read(64 * 1024)
+                    if not block:
+                        break
+                    out.write(block)
+                    time.sleep(float(opts.get("delay", 0.0)))
+            os.replace(str(dest) + ".part", dest)
+        from ase.calculators.emt import EMT
+        return EMT()
     if family == "EMT":  # ASE test potential, used by the test suite only
         from ase.calculators.emt import EMT
 
@@ -447,6 +463,184 @@ class WeightCapture:
                 size = 0
             out.append({"path": p, "name": os.path.basename(p), "size_bytes": size, "sha256": file_sha256(p)})
         return out
+
+
+# ---------------------------------------------------------------------------
+# Model weights: download progress, offline check, pre-download (plan stage 29)
+# ---------------------------------------------------------------------------
+OFFLINE_MARK = "MLIP-offline-check"
+
+
+def weight_cache_dirs():
+    """Folders where the model packages keep downloaded weights (they create them on first use)."""
+    home = Path.home()
+    xdg = Path(os.environ.get("XDG_CACHE_HOME") or (home / ".cache"))
+    dirs = [xdg / "mace", Path(os.environ.get("CACHED_PATH_CACHE_ROOT") or (home / ".cache" / "cached_path")),
+            home / ".local" / "mattersim" / "pretrained_models", home / ".cache" / "sevennet",
+            xdg / "torch" / "hub" / "checkpoints"]
+    try:
+        import importlib.util
+        sp = importlib.util.find_spec("sevenn")
+        if sp is not None and sp.origin:
+            dirs.append(Path(sp.origin).parent / "pretrained_potentials")
+    except Exception:
+        pass
+    extra = os.environ.get("MLIP_WEIGHT_CACHE_DIRS", "")          # tests, or a site-wide cache
+    dirs += [Path(x) for x in extra.split(os.pathsep) if x]
+    return dirs
+
+
+def _tree_bytes(dirs):
+    total = 0
+    for d in dirs:
+        if not d.is_dir():
+            continue
+        for root, _sub, files in os.walk(d):
+            for f in files:
+                try:
+                    total += os.path.getsize(os.path.join(root, f))
+                except OSError:
+                    pass
+    return total
+
+
+class DownloadWatch:
+    """While a model is built, watches the weight caches grow and prints ``[DOWNLOAD] done/total`` (bytes) about once a
+    second, so the window can show "downloading model weights: 34 / 120 MB" instead of a silent wait. The total comes
+    from the Content-Length of the downloads (urllib and requests are watched); it is 0 when no server sent one."""
+
+    def __init__(self, interval=1.0, emit=None):
+        self.interval = interval
+        self.dirs = weight_cache_dirs()
+        self.totals = {}
+        self.downloaded = 0
+        self.started = time.time()
+        self._stop = threading.Event()
+        self._undo = []
+        self._emit = emit or (lambda line: print(line, flush=True))
+
+    def _note_response(self, url, headers):
+        try:
+            n = int(headers.get("Content-Length") or 0)
+        except Exception:
+            n = 0
+        if n > 1_000_000:                       # weight files, not small metadata requests
+            self.totals[str(url)] = n
+
+    def _patch(self):
+        try:
+            import urllib.request as ur
+            orig = ur.urlopen
+
+            def urlopen(url, *a, **k):
+                r = orig(url, *a, **k)
+                self._note_response(getattr(url, "full_url", url), getattr(r, "headers", {}) or {})
+                return r
+            ur.urlopen = urlopen
+            self._undo.append(lambda: setattr(ur, "urlopen", orig))
+        except Exception:
+            pass
+        try:
+            import requests
+            orig_send = requests.Session.send
+
+            def send(sess, request, **k):
+                r = orig_send(sess, request, **k)
+                if getattr(request, "method", "GET") == "GET":
+                    self._note_response(request.url, r.headers)
+                return r
+            requests.Session.send = send
+            self._undo.append(lambda: setattr(requests.Session, "send", orig_send))
+        except Exception:
+            pass
+
+    def _run(self):
+        last = -1
+        while not self._stop.wait(self.interval):
+            done = max(0, _tree_bytes(self.dirs) - self.start_bytes)
+            if done > 0 and done != last:
+                self._emit(f"[DOWNLOAD] {done}/{sum(self.totals.values())}")
+                last = done
+
+    def __enter__(self):
+        self.start_bytes = _tree_bytes(self.dirs)
+        self._patch()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._stop.set()
+        self._thread.join(timeout=5)
+        for u in reversed(self._undo):
+            try:
+                u()
+            except Exception:
+                pass
+        self.downloaded = max(0, _tree_bytes(self.dirs) - self.start_bytes)
+        if self.downloaded:
+            secs = max(0.1, time.time() - self.started)
+            self._emit(f"[DOWNLOAD] {self.downloaded}/{max(self.downloaded, sum(self.totals.values()))}")
+            log(f"[INFO] Model weights downloaded: {self.downloaded / 1e6:.1f} MB in {secs:.0f} s "
+                f"({self.downloaded / 1e6 / secs:.1f} MB/s); later runs use the stored copy.")
+        return False
+
+
+class Offline:
+    """Blocks network connections while a model is built, so a check tells whether its weights are already on disk."""
+
+    def __enter__(self):
+        import socket
+        self._socket = socket
+        self._orig = (socket.socket.connect, socket.socket.connect_ex, socket.create_connection, socket.getaddrinfo)
+
+        def refuse(*_a, **_k):
+            raise OSError(f"{OFFLINE_MARK}: no network during the offline check")
+        socket.socket.connect = refuse
+        socket.socket.connect_ex = refuse
+        socket.create_connection = refuse
+        socket.getaddrinfo = refuse
+        return self
+
+    def __exit__(self, *exc):
+        s = self._socket
+        s.socket.connect, s.socket.connect_ex, s.create_connection, s.getaddrinfo = self._orig
+        return False
+
+
+def fetch_weights(spec, out_path):
+    """``weights_mode`` "download": build the model once on the CPU, which downloads its weights the same way a job
+    would; "check": build it with the network blocked, which tells whether it can run offline. Writes a small JSON."""
+    mode = spec.get("weights_mode", "download")
+    spec = dict(spec, device="cpu", d3_dispersion="none")
+    res = {"mode": mode, "model_key": spec.get("model_key"), "ok": False, "downloaded_bytes": 0, "weights": [],
+           "needs_network": False, "error": ""}
+    t0 = time.time()
+    try:
+        with WeightCapture() as cap, DownloadWatch() as dl:
+            if mode == "check":
+                with Offline():
+                    _build_model(spec)
+            else:
+                _build_model(spec)
+        res.update(ok=True, downloaded_bytes=dl.downloaded, weights=cap.files(spec))
+    except BaseException as exc:            # a package may raise anything when the network is blocked
+        text = f"{type(exc).__name__}: {exc}"
+        chain, e = [text], exc
+        while e is not None and len(chain) < 6:
+            e = e.__cause__ or e.__context__
+            if e is not None:
+                chain.append(f"{type(e).__name__}: {e}")
+        joined = " | ".join(chain)
+        net_words = (OFFLINE_MARK, "URLError", "ConnectionError", "Max retries", "getaddrinfo", "Name or service",
+                     "Temporary failure in name resolution", "NewConnectionError", "timed out")
+        res.update(error=text[:500], needs_network=mode == "check" and any(w in joined for w in net_words))
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+    res["seconds"] = round(time.time() - t0, 2)
+    Path(out_path).write_text(json.dumps(res, indent=2), encoding="utf-8")
+    log(f"[INFO] Weights {mode}: {'ok' if res['ok'] else res['error']}")
+    return res
 
 
 def provenance(spec, capture):
@@ -3388,7 +3582,7 @@ def run_workflow(spec, out_path):
     chain = bool(spec.get("chain", True))
     on_fail = spec.get("on_fail", "stop")
     log(f"[INFO] Model: {spec.get('model_family')} / {spec.get('model_variant')} on {spec.get('device')} ({spec.get('precision')})")
-    with WeightCapture() as cap:
+    with WeightCapture() as cap, DownloadWatch():
         calc = build_calculator(spec)
     ctx = Ctx(spec, calc)
     log("[INFO] Calculator ready.")
@@ -3651,7 +3845,8 @@ def run_job(spec_path: str, out_path: str) -> None:
     print(f"[INFO] Formula: {atoms.get_chemical_formula()} ({len(atoms)} atoms)", flush=True)
     print(f"[INFO] Loading model {spec.get('model_family')} / {spec.get('model_variant')} on {spec.get('device')} ({spec.get('precision')})...", flush=True)
 
-    calc = build_calculator(spec)
+    with DownloadWatch():
+        calc = build_calculator(spec)
     atoms.calc = calc
     print("[INFO] Calculator ready.", flush=True)
 
@@ -3883,7 +4078,9 @@ def run_job(spec_path: str, out_path: str) -> None:
 if __name__ == "__main__":
     try:
         _spec = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-        if _spec.get("steps"):
+        if _spec.get("weights_mode"):
+            fetch_weights(_spec, sys.argv[2])
+        elif _spec.get("steps"):
             run_workflow(_spec, sys.argv[2])
         else:
             run_job(sys.argv[1], sys.argv[2])

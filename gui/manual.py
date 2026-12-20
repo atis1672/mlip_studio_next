@@ -76,6 +76,12 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   bir pencerede açılır, iş klasörü sonuçlarını açar. Referansla kıyas penceresinde
   referans kutusuna bırakılan dosya referans olur; Aktif Öğrenme penceresine
   bırakılanlar havuza eklenir.
+* Model ağırlıkları: modeller ağırlıklarını ilk kullanımda indirir; bu sırada üst
+  şeritte "Model ağırlığı indiriliyor: 34 / 120 MB" görünür. Araçlar > Model
+  ağırlıkları (çevrimdışı kullanım) penceresi hangi modelin dosyalarının diskte
+  olduğunu gösterir; seçilenleri ya da hazır olmayanların hepsini önceden indirir
+  (ör. internetin olmayacağı bir sunum ya da laboratuvar öncesi) ve "internetsiz
+  çalışıyor mu?" düğmesi modeli ağ kapalıyken kurmayı dener.
 
 5. AKTİF ÖĞRENME SEKMESİ VE ALT PENCERELER
 ---------------------------------------------------------------------------------
@@ -488,6 +494,12 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   structure), text and pictures open in a window, a job folder opens its results.
   In the reference comparison window a file dropped on the reference box becomes
   the reference; files dropped on the Active Learning window go into the pool.
+* Model weights: models download their weights the first time they are used;
+  meanwhile the top bar shows "Downloading model weights: 34 / 120 MB". Tools >
+  Model Weights (Offline Use) shows which models have their files on disk,
+  downloads the selected ones or all that are not ready ahead of time (for
+  example before a talk or a lab without internet), and "Do the selected run
+  offline?" tries to build the model with the network blocked.
 
 5. THE ACTIVE LEARNING TAB AND CHILD WINDOWS
 ---------------------------------------------------------------------------------

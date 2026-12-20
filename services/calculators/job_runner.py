@@ -85,6 +85,13 @@ class SimulationJobRunner:
                 )
                 assert self._proc.stdout is not None
                 for line in self._proc.stdout:
+                    if line.startswith("[DOWNLOAD] "):          # model weights being downloaded (stage 29)
+                        try:
+                            a, b = line.split()[1].split("/")
+                            self.msg_queue.put(("download", (int(a), int(b))))
+                        except Exception:
+                            pass
+                        continue
                     if line.startswith("[PROGRESS] "):
                         try:
                             a, b = line.split()[1].split("/")
