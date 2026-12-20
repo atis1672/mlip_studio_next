@@ -338,6 +338,18 @@ Yarıda kalan işleri sürdürme
   varsa, İşler panelinde sağ tık > "Kaldığı yerden sürdür" görünür.
 * Kayıt noktası Runs/<iş>/_resume klasöründedir ve iş bitince silinir.
 
+Yöntem metni (methods.txt)
+* Her iş bitince klasörüne methods.txt yazılır. Başta makaleye yapıştırılmaya
+  hazır İngilizce bir yöntem paragrafı ve numaralı kaynaklar vardır; altında
+  ayrıntılar: model adı ve ailesi, hesap ortamındaki paket sürümleri, okunan
+  model ağırlık dosyası ve SHA-256 özeti, D3 (istendi ama model eklemediyse bu
+  da yazılır), cihaz ve hassasiyet, her adımın tüm ayarları ve süresi.
+* Kaynaklar yalnız denetlenmiş listelerden gelir (model, ASE, D3, program).
+  Paragrafı kendi çalışmanıza göre okuyup düzeltin.
+* Eski işler için İşler panelinde sağ tık > "Yöntem metni (methods.txt)"
+  metni sonuçlardan yeniden yazar ve açar (sürüm ve ağırlık bilgisi o işte
+  kaydedilmediyse bu satırlar boş kalır).
+
 17. YARDIM, GÜNCELLEME VE SORUN BİLDİRME
 ---------------------------------------------------------------------------------
 * Help menüsü: Rehberi göster, Makaleye giden yol, Çalışma alanı yardımı (bu
@@ -715,6 +727,19 @@ Resuming jobs that stopped halfway
   calculation stops and can be resumed later. A stopped or failed job that left
   a resume point shows right-click > "Resume where it stopped" in the Jobs panel.
 * The resume point is in Runs/<job>/_resume and is removed when the job finishes.
+
+Methods text (methods.txt)
+* When a job finishes, methods.txt is written into its folder. It starts with an
+  English methods paragraph, ready to paste into a paper, with numbered
+  references; below it are the details: model name and family, package versions
+  in the model environment, the model weight file that was read and its SHA-256
+  hash, D3 (also when it was asked for but the model did not add it), device
+  and precision, every step's settings and its time.
+* References come only from checked lists (model, ASE, D3, the program). Read
+  the paragraph and adjust it to your own study.
+* For older jobs, right-click > "Methods text (methods.txt)" in the Jobs panel
+  writes the text again from the results and opens it (versions and weight
+  files stay empty if that job did not record them).
 
 17. HELP, UPDATES AND REPORTING PROBLEMS
 ---------------------------------------------------------------------------------

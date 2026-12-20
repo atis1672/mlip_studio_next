@@ -379,6 +379,10 @@ class JobsPanel:
         jid = str(vals[1])
         m.add_command(label=t("jf_m_show"), command=lambda: self._act("show", row))
         m.add_command(label=t("jf_m_folder"), command=lambda: self._act("open_folder", row))
+        has = self.actions.get("has_results")
+        if has is not None:
+            m.add_command(label=t("jf_m_methods"), command=lambda: self._act("methods", row),
+                          state="normal" if has(jid) else "disabled")
         m.add_separator()
         m.add_command(label=t("jf_m_stop"), command=lambda: self._act("stop", row),
                       state="normal" if status in (t("jf_st_running"), t("jf_st_queued")) else "disabled")

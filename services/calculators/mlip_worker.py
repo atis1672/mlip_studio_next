@@ -34,6 +34,7 @@ except ImportError:  # older ASE
     from ase.constraints import ExpCellFilter as CellFilter
 
 LANG = "tr"
+D3_USED = {"damping": "none"}     # what build_calculator really attached (D3 is asked for, but only MACE-MP adds it)
 EV_A2_TO_J_M2 = 16.021766208
 EV_TO_THZ = 241.7989242
 EV_TO_CM1 = 8065.543937
@@ -172,6 +173,7 @@ def build_calculator(spec):
             try:
                 import torch_dftd  # noqa: F401
                 kwargs.update(dispersion=True, damping=d3, dispersion_xc="pbe")
+                D3_USED["damping"] = d3
             except ImportError:
                 print("[WARN] torch-dftd not installed; running without D3.", flush=True)
             return mace_mp(**kwargs)
@@ -181,7 +183,9 @@ def build_calculator(spec):
         if disp:
             try:
                 from ase.calculators.mixing import SumCalculator
-                return SumCalculator([calc, _d3_calculator(device, dtype, d3)])
+                summed = SumCalculator([calc, _d3_calculator(device, dtype, d3)])
+                D3_USED["damping"] = d3
+                return summed
             except ImportError:
                 print("[WARN] torch-dftd not installed; running without D3.", flush=True)
         return calc
@@ -283,6 +287,120 @@ def build_calculator(spec):
         raise ValueError(f"Unknown custom model type: {ctype}")
 
     raise ValueError(f"Unsupported model family: {family}")
+
+
+# ------------------------------------------------------------------------------------------- provenance (stage 26)
+PROVENANCE_PACKAGES = ("ase", "numpy", "scipy", "torch", "mace-torch", "sevenn", "orb-models", "mattersim", "chgnet",
+                       "torch-dftd", "phonopy", "spglib", "icet")
+WEIGHT_EXT = (".model", ".pt", ".pth", ".ckpt", ".safetensors", ".tar")
+
+
+def package_versions():
+    """Versions of the packages installed in this model environment (the ones not installed are left out)."""
+    out = {"python": sys.version.split()[0]}
+    try:
+        from importlib.metadata import version, PackageNotFoundError
+    except ImportError:  # pragma: no cover
+        return out
+    for name in PROVENANCE_PACKAGES:
+        try:
+            out[name] = version(name)
+        except PackageNotFoundError:
+            pass
+        except Exception:
+            pass
+    return out
+
+
+def file_sha256(path, limit=8 * 1024 ** 3):
+    import hashlib
+    h = hashlib.sha256()
+    try:
+        if os.path.getsize(path) > limit:
+            return ""
+        with open(path, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        return h.hexdigest()
+    except OSError:
+        return ""
+
+
+class WeightCapture:
+    """Notes every model-weight file that the model package reads while the calculator is built (torch.load,
+    safetensors), so methods.txt can name the exact file and its SHA-256."""
+
+    def __init__(self):
+        self.paths = []
+        self._undo = []
+
+    def _note(self, f):
+        try:
+            p = os.fspath(f)
+        except TypeError:
+            p = getattr(f, "name", None)
+        if isinstance(p, (str, bytes)):
+            p = os.path.abspath(p if isinstance(p, str) else p.decode())
+            if os.path.isfile(p) and p not in self.paths:
+                self.paths.append(p)
+
+    def __enter__(self):
+        try:
+            import torch
+            orig = torch.load
+
+            def load(f, *a, **k):
+                self._note(f)
+                return orig(f, *a, **k)
+            torch.load = load
+            self._undo.append(lambda: setattr(torch, "load", orig))
+        except Exception:
+            pass
+        try:
+            import safetensors.torch as st
+            orig_st = st.load_file
+
+            def load_file(f, *a, **k):
+                self._note(f)
+                return orig_st(f, *a, **k)
+            st.load_file = load_file
+            self._undo.append(lambda: setattr(st, "load_file", orig_st))
+        except Exception:
+            pass
+        return self
+
+    def __exit__(self, *exc):
+        for u in reversed(self._undo):
+            try:
+                u()
+            except Exception:
+                pass
+        return False
+
+    def files(self, spec):
+        paths = list(self.paths)
+        custom = str((_opts(spec) or {}).get("custom_path", "") or "").strip()
+        if custom and os.path.isfile(custom) and os.path.abspath(custom) not in paths:
+            paths.insert(0, os.path.abspath(custom))
+        out = []
+        for p in paths[:6]:
+            try:
+                size = os.path.getsize(p)
+            except OSError:
+                size = 0
+            out.append({"path": p, "name": os.path.basename(p), "size_bytes": size, "sha256": file_sha256(p)})
+        return out
+
+
+def provenance(spec, capture):
+    import platform
+    return {"packages": package_versions(), "weights": capture.files(spec) if capture is not None else [],
+            "platform": f"{platform.system()} {platform.release()} ({platform.machine()})",
+            "device": spec.get("device"), "precision": spec.get("precision"),
+            "d3_dispersion": D3_USED["damping"], "d3_requested": spec.get("d3_dispersion", "none"),
+            "model_family": spec.get("model_family"),
+            "model_variant": spec.get("model_variant"), "model_name": spec.get("model_name"),
+            "model_options": dict(_opts(spec) or {}), "started": time.strftime("%Y-%m-%d %H:%M:%S")}
 
 
 def build_committee(spec):
@@ -3212,9 +3330,13 @@ def run_workflow(spec, out_path):
     chain = bool(spec.get("chain", True))
     on_fail = spec.get("on_fail", "stop")
     log(f"[INFO] Model: {spec.get('model_family')} / {spec.get('model_variant')} on {spec.get('device')} ({spec.get('precision')})")
-    calc = build_calculator(spec)
+    with WeightCapture() as cap:
+        calc = build_calculator(spec)
     ctx = Ctx(spec, calc)
     log("[INFO] Calculator ready.")
+    prov = provenance(spec, cap)
+    for w in prov["weights"]:
+        log(f"[INFO] Model weights: {w['name']} (SHA-256 {w['sha256'][:16]}…)")
     total = max(1, len(structures) * len(steps))
     done = 0
     abort = False
@@ -3229,7 +3351,7 @@ def run_workflow(spec, out_path):
     saved = []                       # progress.json: one entry per structure started
     out = {"workflow": "Workflow", "model_family": spec.get("model_family"), "model_variant": spec.get("model_variant"),
            "model_key": spec.get("model_key"), "device": spec.get("device"), "lang": LANG, "output_dir": str(out_root),
-           "structures": []}
+           "provenance": prov, "structures": []}
     t_job = time.time()
     for s_i, path in enumerate(structures):
         a0 = read(path)

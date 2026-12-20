@@ -550,6 +550,9 @@ JOB_FILE_STRINGS = {
     "jf_st_skipped": _s("Atlandı", "Skipped"),
     "jf_st_interrupted": _s("Yarıda kaldı", "Interrupted"),
     "jf_m_resume": _s("Kaldığı yerden sürdür", "Resume where it stopped"),
+    "jf_m_methods": _s("Yöntem metni (methods.txt)", "Methods text (methods.txt)"),
+    "mt_none": _s("{j} için sonuç (results.json) yok; yöntem metni iş bitince yazılır.",
+                  "{j} has no results (results.json) yet; the methods text is written when the job finishes."),
     # stage 25: jobs left from the last session
     "rs_title": _s("Yarım kalan işler", "Unfinished jobs"),
     "rs_body": _s("Önceki oturumdan {n} iş bitmeden kaldı:", "{n} job(s) did not finish in the last session:"),

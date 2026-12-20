@@ -1,0 +1,321 @@
+"""methods.txt for a finished Workbench job (plan stage 26).
+
+From the job's results.json (with the worker's "provenance": package versions, model-weight files and their SHA-256)
+and its settings, this writes a ready English methods paragraph with numbered references, then the details a reviewer
+or a later reader needs: model, versions, weight file and hash, D3, device, precision, every step's settings and
+the time it took. References come only from checked lists (active_learning.citations, active_learning.report and
+the D3 papers below); nothing is written from memory. No GUI needed.
+"""
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+# DFT-D3 papers as the Grimme group's DFT-D3 page asks them to be cited (checked on 20 December 2026 on that page,
+# chemie.uni-bonn.de/grimme/de/software/dft-d3, and PubMed 20423165).
+D3_REF = ("Grimme, S., Antony, J., Ehrlich, S. & Krieg, H. A consistent and accurate ab initio parametrization of density "
+          "functional dispersion correction (DFT-D) for the 94 elements H-Pu. J. Chem. Phys. 132, 154104 (2010). "
+          "doi:10.1063/1.3382344")
+D3_BJ_REF = ("Grimme, S., Ehrlich, S. & Goerigk, L. Effect of the damping function in dispersion corrected density "
+             "functional theory. J. Comput. Chem. 32, 1456 (2011). doi:10.1002/jcc.21759")
+
+FAMILY_PACKAGE = {"MACE_MP": "mace-torch", "MACE_OFF23": "mace-torch", "MACE_POLAR": "mace-torch", "MACE_OMOL": "mace-torch",
+                  "MACE_MDP": "mace-torch", "MACE_ANICC": "mace-torch", "SevenNet": "sevenn", "ORB": "orb-models",
+                  "ORB_v2": "orb-models", "MatterSim": "mattersim", "CHGNet": "chgnet"}
+CUSTOM_PACKAGE = {"mace": "mace-torch", "sevenn": "sevenn", "mattersim": "mattersim", "chgnet": "chgnet"}
+OPT_NAMES = {"BFGS": "BFGS", "LBFGS": "L-BFGS", "FIRE": "FIRE", "MDMin": "MDMin", "ODE": "ODE"}
+EOS_NAMES = {"birchmurnaghan": "third-order Birch-Murnaghan", "vinet": "Vinet", "murnaghan": "Murnaghan",
+             "sj": "stabilized jellium"}
+THERMOSTATS = {"langevin": "a Langevin thermostat (friction {friction} fs⁻¹)",
+               "bussi": "the Bussi stochastic velocity-rescaling thermostat (τ = {tdamp_fs} fs)",
+               "nose_hoover": "a Nosé-Hoover thermostat (τ = {tdamp_fs} fs)",
+               "berendsen": "a Berendsen thermostat (τ = {tdamp_fs} fs)",
+               "andersen": "an Andersen thermostat (collision probability {andersen_prob})"}
+BAROSTATS = {"mtk_iso": "an isotropic Martyna-Tobias-Klein barostat", "mtk_aniso": "an anisotropic Martyna-Tobias-Klein barostat",
+             "berendsen_iso": "an isotropic Berendsen barostat", "berendsen_aniso": "an anisotropic Berendsen barostat"}
+NEB_METHODS = {"ci": "climbing-image nudged elastic band (CI-NEB)", "neb": "nudged elastic band (NEB)",
+               "neb_then_ci": "nudged elastic band method, followed by a climbing-image refinement (CI-NEB)"}
+
+
+class _Refs:
+    def __init__(self) -> None:
+        self.items: list[str] = []
+
+    def cite(self, *refs: str) -> str:
+        nums = []
+        for r in refs:
+            if not r:
+                continue
+            if r not in self.items:
+                self.items.append(r)
+            nums.append(self.items.index(r) + 1)
+        return f" [{', '.join(str(n) for n in nums)}]" if nums else ""
+
+
+def _num(v: Any) -> str:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    return f"{x:g}"
+
+
+def _params(step: dict) -> dict:
+    """The step's settings with the program's defaults filled in (what the worker actually used)."""
+    given = {k: v for k, v in (step.get("params") or {}).items() if not str(k).startswith("_")}
+    try:
+        from core.workflow.step_params import params_for
+        defs = params_for(str(step.get("id")), tuple(step.get("analyses") or ()))
+    except Exception:
+        return given
+    vals = {d.name: d.default for d in defs}
+    vals.update(given)
+    kind = str(step.get("kind") or "bulk")
+    shown = {d.name for d in defs if d.visible(vals, kind)}       # settings hidden for this choice were not used
+    return {k: v for k, v in vals.items() if k in shown or k not in {d.name for d in defs}}
+
+
+def model_label(res: dict, spec: dict | None) -> str:
+    prov = res.get("provenance") or {}
+    for v in ((spec or {}).get("model_name"), prov.get("model_name")):
+        if v:
+            return str(v)
+    fam, var = res.get("model_family") or prov.get("model_family") or "", res.get("model_variant") or prov.get("model_variant") or ""
+    return f"{fam} {var}".strip() or "the selected model"
+
+
+def model_package(res: dict) -> str | None:
+    prov = res.get("provenance") or {}
+    fam = str(res.get("model_family") or prov.get("model_family") or "")
+    if fam == "Custom":
+        return CUSTOM_PACKAGE.get(str((prov.get("model_options") or {}).get("custom_type", "mace")))
+    return FAMILY_PACKAGE.get(fam)
+
+
+def _model_refs(res: dict) -> list[str]:
+    prov = res.get("provenance") or {}
+    fam = str(res.get("model_family") or prov.get("model_family") or "")
+    var = str(res.get("model_variant") or prov.get("model_variant") or "")
+    if fam == "Custom":
+        fam = {"mace": "MACE_MP", "sevenn": "SevenNet", "mattersim": "MatterSim", "chgnet": "CHGNet"}.get(
+            str((prov.get("model_options") or {}).get("custom_type", "mace")), "")
+    try:
+        from active_learning.citations import refs_for_member
+        return refs_for_member({"family": fam, "variant": var})
+    except Exception:
+        return []
+
+
+def _ase_ref() -> str:
+    try:
+        from active_learning.report import REFS
+        return next(r for r in REFS if "atomic simulation environment" in r.lower())
+    except Exception:
+        return ""
+
+
+def step_sentence(step: dict, res: dict | None = None) -> str:
+    sid = str(step.get("id"))
+    p = _params(step)
+    r = (step.get("results") or {}) if isinstance(step, dict) else {}
+    opt = OPT_NAMES.get(str(p.get("optimizer", "BFGS")), str(p.get("optimizer", "BFGS")))
+    if sid == "sp":
+        return "Single-point energies, forces and stresses were evaluated for the input structure."
+    if sid == "opt":
+        s = (f"Atomic positions were relaxed with the {opt} optimiser until the largest residual force was below "
+             f"{_num(p.get('fmax'))} eV/Å (at most {_num(p.get('steps'))} steps)")
+        return s + (", with the fixed atoms of the slab held in place." if str(p.get("fix", "auto")) not in ("none", "auto") else ".")
+    if sid == "cell":
+        press = float(p.get("pressure_gpa", 0.0) or 0.0)
+        return (f"Atomic positions and lattice vectors were relaxed together with ASE's unit-cell filter "
+                f"{'at zero external pressure' if press == 0 else f'at an external pressure of {_num(press)} GPa'}, "
+                f"using the {opt} optimiser until the largest residual force was below {_num(p.get('fmax'))} eV/Å "
+                f"(at most {_num(p.get('steps'))} steps).")
+    if sid == "eos":
+        relax = (f", relaxing the atomic positions at each volume to {_num(p.get('fmax'))} eV/Å" if p.get("relax_ions") in (True, "True", "true", 1)
+                 else "")
+        return (f"The equation of state was obtained from {_num(p.get('points'))} energy-volume points within "
+                f"±{_num(p.get('strain_pct'))} % isotropic strain{relax}, fitted with the "
+                f"{EOS_NAMES.get(str(p.get('eos_type')), str(p.get('eos_type')))} equation of state.")
+    if sid == "elastic":
+        relax = (f", relaxing the atomic positions in each strained cell to {_num(p.get('fmax'))} eV/Å"
+                 if p.get("relax_ions") in (True, "True", "true", 1) else "")
+        return (f"Elastic constants were obtained from the stress-strain relation using finite strains of up to "
+                f"±{_num(p.get('strain_pct'))} % ({_num(p.get('points'))} strains per component){relax}.")
+    if sid in ("nvt", "npt", "nve"):
+        steps, dt = float(p.get("steps", 0) or 0), float(p.get("timestep_fs", 1.0) or 1.0)
+        s = (f"Molecular dynamics was run in the {sid.upper()} ensemble"
+             + ("" if sid == "nve" else f" at {_num(p.get('temperature_k'))} K")
+             + f" for {_num(steps)} steps with a {_num(dt)} fs time step ({_num(round(steps * dt / 1000.0, 3))} ps)")
+        if sid == "nvt":
+            th = THERMOSTATS.get(str(p.get("thermostat", "langevin")))
+            if th:
+                s += ", using " + th.format(**{k: _num(v) for k, v in p.items()})
+        if sid == "npt":
+            bs = BAROSTATS.get(str(p.get("barostat", "mtk_iso")), str(p.get("barostat")))
+            s += f", using {bs} at {_num(p.get('pressure_bar'))} bar"
+        if str(p.get("supercell", "1x1x1")) not in ("1x1x1", "", "auto"):
+            s += f" in a {p.get('supercell')} supercell"
+        eq = float(p.get("equil_fraction", 0.5) or 0.0)
+        s += f"; the first {_num(round(eq * 100))} % of the trajectory was discarded as equilibration" if eq > 0 else ""
+        an = list(step.get("analyses") or ())
+        if "msd" in an:
+            s += (f"; the diffusion coefficient was obtained from a linear fit of the mean-square displacement between "
+                  f"{_num(p.get('msd_fit_start_pct'))} % and {_num(p.get('msd_fit_end_pct'))} % of the lag time")
+        if "rdf" in an:
+            s += f"; radial distribution functions were averaged up to {_num(p.get('rdf_rmax'))} Å"
+        return s + "."
+    if sid == "phon":
+        sc = r.get("supercell") or p.get("supercell", "auto")
+        if isinstance(sc, (list, tuple)):
+            sc = "x".join(str(int(x)) for x in sc[:3]) if all(isinstance(x, (int, float)) for x in sc[:3]) else str(sc)
+        sc_txt = (f"a supercell at least {_num(p.get('min_length_a'))} Å long in each direction" if str(sc) == "auto"
+                  else f"a {sc} supercell")
+        return (f"Phonons were computed with the finite-displacement method (displacement {_num(p.get('delta'))} Å) in "
+                f"{sc_txt}; the phonon density of states used a {_num(p.get('dos_mesh'))}³ q-point mesh and thermodynamic "
+                f"functions were evaluated in the harmonic approximation up to {_num(p.get('t_max'))} K.")
+    if sid in ("freq", "ir"):
+        s = (f"Vibrational frequencies were obtained from finite differences (displacement {_num(p.get('delta'))} Å"
+             + (f", {p.get('nfree')}-point stencil" if sid == "freq" else "") + ") in the harmonic approximation")
+        if sid == "freq":
+            s += f"; zero-point energies and thermal corrections refer to {_num(p.get('temperature_k'))} K"
+        return s + "."
+    if sid == "neb":
+        return (f"Minimum-energy paths were obtained with the {NEB_METHODS.get(str(p.get('method')), 'nudged elastic band method')} "
+                f"using {_num(p.get('n_images'))} intermediate images ({p.get('interpolation', 'idpp')} interpolation, spring "
+                f"constant {_num(p.get('k'))} eV/Å²) and the {OPT_NAMES.get(str(p.get('optimizer')), p.get('optimizer'))} "
+                f"optimiser to a residual force below {_num(p.get('fmax'))} eV/Å.")
+    if sid == "ts":
+        return "Transition states were refined with the dimer method."
+    names = {"ads": "Adsorption energies were computed on the relaxed surface sites.",
+             "surf": "Surface energies were computed from relaxed slabs and the bulk reference.",
+             "vac": "Vacancy formation energies were computed in a supercell with relaxed atomic positions.",
+             "mc": "Monte Carlo sampling was performed with the Metropolis algorithm.",
+             "gcmc": "Grand-canonical Monte Carlo sampling was performed for the guest molecules.",
+             "ce": "A cluster expansion was fitted with icet and sampled with Monte Carlo."}
+    return names.get(sid, f"A '{sid}' calculation was carried out.")
+
+
+def _fmt_time(sec: Any) -> str:
+    try:
+        s = int(round(float(sec)))
+    except (TypeError, ValueError):
+        return "–"
+    return f"{s // 3600:d} h {(s % 3600) // 60:02d} min {s % 60:02d} s" if s >= 3600 else f"{s // 60:d} min {s % 60:02d} s"
+
+
+def build(res: dict, spec: dict | None = None, job_id: str = "") -> str:
+    """The text of methods.txt."""
+    prov = res.get("provenance") or {}
+    pk = prov.get("packages") or {}
+    refs = _Refs()
+    model = model_label(res, spec)
+    pkg = model_package(res)
+    pkg_txt = f"{pkg} {pk[pkg]}" if pkg and pk.get(pkg) else (pkg or "")
+    ase_v = pk.get("ase", "")
+    para = [f"All calculations used the {model} machine-learning interatomic potential{refs.cite(*_model_refs(res))}"
+            + (f" ({pkg_txt})" if pkg_txt else "")
+            + f", driven through the Atomic Simulation Environment{(' (ASE ' + ase_v + ')') if ase_v else ' (ASE)'}{refs.cite(_ase_ref())}."]
+    weights = prov.get("weights") or []
+    if weights:
+        w = weights[0]
+        para.append(f"The model parameters were read from the file {w.get('name')} (SHA-256 {str(w.get('sha256', ''))[:16]}…; "
+                    f"the full hash is given below).")
+    d3 = str(prov.get("d3_dispersion") or ("none" if prov else (spec or {}).get("d3_dispersion")) or "none")
+    d3_asked = str(prov.get("d3_requested") or (spec or {}).get("d3_dispersion") or "none")
+    if d3 in ("bj", "zero"):
+        para.append("Dispersion interactions were added with Grimme's DFT-D3 correction with "
+                    + ("Becke-Johnson damping" if d3 == "bj" else "zero damping")
+                    + refs.cite(D3_REF, D3_BJ_REF if d3 == "bj" else "") + ".")
+    seen = []
+    for s in (res.get("structures") or [{}])[0].get("steps") or []:
+        if s.get("status") == "skipped":
+            continue
+        sent = step_sentence(s, res)
+        if sent not in seen:
+            seen.append(sent)
+    para.extend(seen)
+    dev = str(prov.get("device") or res.get("device") or "cpu")
+    prec = str(prov.get("precision") or (spec or {}).get("precision") or "")
+    prec_txt = {"float64": "double (float64)", "float32": "single (float32)"}.get(prec, prec)
+    para.append(f"The calculations ran on {'a GPU' if dev.startswith('cuda') else 'the CPU'}"
+                + (f" in {prec_txt} precision" if prec_txt else "") + f" and took {_fmt_time(res.get('time_s'))} of wall time.")
+    try:
+        from core.version import APP_NAME, __version__, CITATION_TEXT
+        para.append(f"The workflow was set up and run with {APP_NAME} {__version__}{refs.cite(CITATION_TEXT)}.")
+    except Exception:
+        pass
+
+    lines = ["METHODS (ready to paste; check the wording against your own study)", "=" * 66, ""]
+    lines += _wrap(" ".join(para))
+    lines += ["", "References", "-" * 10]
+    lines += [f"[{i}] {r}" for i, r in enumerate(refs.items, 1)]
+    lines += ["", "", "DETAILS", "=" * 66]
+    det = [("Job", job_id or Path(str(res.get("output_dir", ""))).name),
+           ("Written", time.strftime("%Y-%m-%d %H:%M")),
+           ("Model", model),
+           ("Model family / variant", f"{res.get('model_family') or prov.get('model_family') or ''} / "
+                                      f"{res.get('model_variant') or prov.get('model_variant') or ''}"),
+           ("Device / precision", f"{dev} / {prec or '–'}"),
+           ("D3 dispersion", d3 if d3 == d3_asked or d3_asked == "none" else f"{d3} (asked for: {d3_asked}; not added by this model)"),
+           ("Wall time", _fmt_time(res.get("time_s"))),
+           ("Platform", prov.get("platform", "–"))]
+    opts = {k: v for k, v in (prov.get("model_options") or {}).items() if v not in ("", None)}
+    if opts:
+        det.append(("Model options", ", ".join(f"{k}={v}" for k, v in opts.items())))
+    lines += [f"{k:<24}{v}" for k, v in det]
+    lines += ["", "Software versions (model environment)"]
+    lines += [f"  {k:<22}{v}" for k, v in pk.items()] or ["  (not recorded: job run by an older version)"]
+    lines += ["", "Model weight files"]
+    if weights:
+        for w in weights:
+            lines += [f"  {w.get('name')}  ({_size(w.get('size_bytes'))})", f"    path    {w.get('path')}",
+                      f"    SHA-256 {w.get('sha256') or '(file too large to hash)'}"]
+    else:
+        lines += ["  (none recorded: the model ships its weights inside its package, or the job ran with an older version)"]
+    for s_i, st in enumerate(res.get("structures") or []):
+        lines += ["", f"Structure {s_i + 1}: {st.get('name')} ({st.get('formula')}, {st.get('natoms')} atoms, {st.get('kind')})"]
+        for k, step in enumerate(st.get("steps") or [], 1):
+            p = _params(step)
+            lines.append(f"  {k}. {step.get('name') or step.get('id')}  [{step.get('status')}]"
+                         + (f"  {float(step.get('time_s') or 0):.1f} s" if step.get("time_s") else ""))
+            if p:
+                lines.append("     " + ", ".join(f"{a}={_num(b) if isinstance(b, (int, float)) and not isinstance(b, bool) else b}"
+                                                for a, b in p.items()))
+            if step.get("analyses"):
+                lines.append("     analyses: " + ", ".join(step["analyses"]))
+            rr = step.get("results") or {}
+            if rr.get("resumed_from_step"):
+                lines.append(f"     resumed from optimiser step {rr['resumed_from_step']} after an interruption")
+            if step.get("headline"):
+                lines.append(f"     result: {step['headline']}")
+            if step.get("error"):
+                lines.append(f"     note: {step['error']}")
+    return "\n".join(lines) + "\n"
+
+
+def _size(n: Any) -> str:
+    try:
+        n = float(n)
+    except (TypeError, ValueError):
+        return "?"
+    return f"{n / 1024 ** 2:.1f} MB" if n >= 1024 ** 2 else f"{n / 1024:.1f} kB"
+
+
+def _wrap(text: str, width: int = 100) -> list[str]:
+    import textwrap
+    return textwrap.wrap(text, width=width, break_on_hyphens=False, break_long_words=False) or [""]
+
+
+def write(run_dir: str | Path, spec: dict | None = None, job_id: str = "") -> Path | None:
+    """Write <run_dir>/methods.txt from <run_dir>/results.json. Returns the path, or None without results."""
+    run_dir = Path(run_dir)
+    try:
+        res = json.loads((run_dir / "results.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    out = run_dir / "methods.txt"
+    out.write_text(build(res, spec, job_id or run_dir.name), encoding="utf-8")
+    return out

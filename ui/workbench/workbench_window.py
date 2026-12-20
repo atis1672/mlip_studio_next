@@ -679,7 +679,8 @@ class MaterialsWorkbenchApp:
         self.btn_jobs_toggle.pack(side="right", padx=(8, 0))
         self.jobs_panel = JobsPanel(self.root, self._T, {
             "stop": self._jobs_stop, "open_folder": self._jobs_open_folder, "rerun": self._jobs_rerun, "show": self._jobs_show,
-            "resume": self._jobs_resume, "can_resume": self._can_resume})
+            "resume": self._jobs_resume, "can_resume": self._can_resume,
+            "methods": self._jobs_methods, "has_results": self._has_results})
         self._sync_jobs_panel()
         self.root.bind("<Configure>", lambda e: self._fit_jobs_panel() if e.widget is self.root else None, add="+")
 
@@ -1080,6 +1081,20 @@ class MaterialsWorkbenchApp:
         new_id = self._queue_job_from_spec(spec)
         self.status_var.set(i18n.t("jf_rerun_done", j=job_id, n=new_id))
         return new_id
+
+    def _has_results(self, job_id: str) -> bool:
+        return (self._run_dir(job_id) / "results.json").exists()
+
+    def _jobs_methods(self, job_id: str):
+        """Right-click "Methods text": (re)write methods.txt from the job's results and open it."""
+        from core.reports import methods_text
+        spec = next((j.get("spec") for j in self.jobs if str(j.get("id")) == job_id), None)
+        path = methods_text.write(self._run_dir(job_id), spec, job_id)
+        if path is None:
+            messagebox.showinfo(i18n.t("jf_m_methods"), i18n.t("mt_none", j=job_id))
+            return None
+        self._refresh_explorer()
+        return self.open_file_window(str(path))
 
     def _jobs_show(self, job_id: str) -> None:
         """Select the job in the Project Explorer and open its folder there."""
@@ -1673,6 +1688,16 @@ class MaterialsWorkbenchApp:
     def _handle_workflow_finished(self, data: dict[str, Any]) -> None:
         """Register each finished step as a result and open the results window."""
         jid = str(data.get("job_id", self._active_job_id or "JOB"))
+        # stage 26: a ready methods paragraph with versions, weight-file hash and settings, next to results.json
+        try:
+            from core.reports import methods_text
+            spec = next((j.get("spec") for j in self.jobs if str(j.get("id")) == jid), None)
+            methods_text.write(Path(str(data.get("output_dir") or self._run_dir(jid))), spec, jid)
+        except Exception as exc:
+            try:
+                self.compute_panel.append_log(f"\n[WARN] methods.txt: {exc}\n")
+            except Exception:
+                pass
         model = f"{data.get('model_family', '')}/{data.get('model_variant', '')}"
         dev = str(data.get("device", "cpu"))
         last_rid = None
