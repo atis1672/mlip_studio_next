@@ -220,6 +220,9 @@ class ModelLicenseHub:
     def is_accepted(self, license_key: str) -> bool:
         return license_key in self._accepted_licenses
 
+    def accepted(self) -> set[str]:
+        return set(self._accepted_licenses)
+
     def needs_acceptance(self, family: str, variant: str | None = None) -> bool:
         lic = variant_license(family, variant)
         return lic.requires_acceptance and not self.is_accepted(lic.key)

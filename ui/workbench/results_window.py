@@ -865,6 +865,39 @@ RENDERERS: dict[str, Callable] = {"opt": render_opt, "cell": render_opt, "sp": r
                                   "npt": render_md, "mc": render_mc, "gcmc": render_gcmc, "ce": render_ce}
 
 
+EB_NAMES = {"energy_per_atom_ev": ("r_eb_e_atom", "eV"), "pressure_gpa": ("r_eb_p", "GPa"), "v0_a3": ("r_c_v0", "Å³"),
+            "bulk_modulus_gpa": ("r_c_b", "GPa"), "c11_gpa": ("C11", "GPa"), "c12_gpa": ("C12", "GPa"), "c44_gpa": ("C44", "GPa"),
+            "k_hill_gpa": ("K_H", "GPa"), "g_hill_gpa": ("G_H", "GPa"), "young_gpa": ("r_eb_young", "GPa"),
+            "best_e_ads_ev": ("E_ads", "eV"), "gamma_j_m2": ("γ", "J/m²"), "e_vacancy_ev": ("E_f", "eV")}
+
+
+def render_errorbars(p: StepPage, parent: tk.Frame, eb: dict) -> None:
+    """Stage 30: each property with its committee spread, the members' own values, and the out-of-distribution check."""
+    if eb.get("error"):
+        p.note(parent, eb["error"], warn=True)
+        return
+    members = list(eb.get("members") or [])
+    ood = bool(eb.get("out_of_distribution"))
+    p.cards([(t("r_eb_members"), str(len(members)), ", ".join(m.split("/", 1)[-1] or m for m in members), None),
+             (t("r_eb_fspread"), f"{eb.get('force_spread_max_ev_a', 0):.3f} eV/Å", t("r_eb_limit", v="0.15 eV/Å"),
+              C["warn_fg"] if ood else OK_FG),
+             (t("r_eb_espread"), f"{eb.get('energy_spread_mev_atom', 0):.1f} meV/atom", t("r_eb_limit", v="25 meV/atom"),
+              C["warn_fg"] if ood else OK_FG)], parent=parent)
+    rows = []
+    for key, v in (eb.get("values") or {}).items():
+        name, unit = EB_NAMES.get(key, (key, ""))
+        name = t(name) if name.startswith("r_") else name
+        val = v.get("value")
+        rows.append([f"{name} ({unit})" if unit else name, _fmt(val) if val is not None else "—", f"± {v.get('std', 0):g}"]
+                    + [_fmt(v.get("members", {}).get(m)) for m in members])
+    bb = p.box(parent, t("r_b_errorbars"))
+    p.table(bb, "errorbars", [t("r_col_property"), t("r_col_value"), "±"] + [m.split("/", 1)[-1] or m for m in members],
+            rows, [170, 100, 80] + [110] * len(members), 12)
+    p.note(bb, eb.get("note") or "")
+    if ood:
+        p.note(bb, t("r_eb_ood"), warn=True)
+
+
 def render_extras(p: StepPage, parent: tk.Frame, ex: dict) -> None:
     """Model-specific outputs saved with the step (magnetic moments, dipole/charges, uncertainty)."""
     if ex.get("error"):
@@ -1233,6 +1266,10 @@ class WorkflowResultsWindow(tk.Toplevel):
         except Exception as exc:  # a broken page must not break the window
             page.note(page, f"{t('r_no_plot')} ({type(exc).__name__}: {exc})", warn=True)
             render_generic(page, res, r)
+        if res.get("errorbars"):
+            sc = Scroll(page.notebook())
+            page.notebook().add(sc, text=t("r_t_errorbars"))
+            render_errorbars(page, sc.inner, res["errorbars"])
         if ex:
             sc = Scroll(page.notebook())
             page.notebook().add(sc, text=t("r_t_extras"))

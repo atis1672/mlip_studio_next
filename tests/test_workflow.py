@@ -55,7 +55,9 @@ check("MDP: sp ok, opt no", capability("sp", mdp).status == OK and capability("o
 check("OFF23 eos no (molecular)", capability("eos", off, "bulk").status == NO)
 check("orb omol cell no (no stress)", capability("cell", omolorb, "molecule").status == NO)
 check("BTE / ft not in version", capability("bte", mp).status == NO and capability("ft", mp).status == NO)
-check("unc: MACE committee, orb-v3 conf, CHGNet no", capability("unc", mp).key == "cap_unc_committee" and capability("unc", M("ORB:orb-v3-direct-20-omat")).key == "cap_unc_orb" and capability("unc", chg).status == NO)
+check("unc: MACE committee, orb-v3 conf, CHGNet spread of its own models (stage 30), CHGNet r2scan no",
+      capability("unc", mp).key == "cap_unc_committee" and capability("unc", M("ORB:orb-v3-direct-20-omat")).key == "cap_unc_orb"
+      and capability("unc", chg).key == "cap_unc_spread" and capability("unc", M("CHGNet:r2scan")).status == NO)
 
 # planner
 p = build_plan(["phon", "eos", "elastic"], mp, "bulk")

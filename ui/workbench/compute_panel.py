@@ -243,6 +243,19 @@ class ComputeSetupPanel(ttk.Frame):
                 return paths
         return [self.active_structure_path] if self.active_structure_path else []
 
+    @staticmethod
+    def _errbar_members(m, plan) -> list[str]:
+        """Stage 30: with "uncertainty" ticked, other models of the same family give every property an error bar."""
+        if "unc" not in list(getattr(plan, "extras", []) or []):
+            return []
+        from core.models.model_catalog import ModelLicenseHub
+        from core.models.model_registry import spread_members
+        try:
+            accepted = ModelLicenseHub().accepted()
+        except Exception:
+            accepted = set()
+        return spread_members(m, accepted)
+
     def get_job_spec(self) -> dict[str, Any]:
         plan = self.plan
         m = self.model
@@ -278,6 +291,7 @@ class ComputeSetupPanel(ttk.Frame):
                                confidence=m.confidence, committee=m.committee, charge_spin=m.charge_spin,
                                molecular=m.molecular, direct=m.direct),
             "committee_variants": committee_variants(m.variant) if m.committee else [],
+            "errbar_members": self._errbar_members(m, plan),
             "device": self.device,
             "precision": self.precision,
             "d3_dispersion": self.d3 if m.d3 == "optional" else "none",

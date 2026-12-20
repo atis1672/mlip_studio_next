@@ -199,6 +199,10 @@ def _build_model(spec):
             os.replace(str(dest) + ".part", dest)
         from ase.calculators.emt import EMT
         return EMT()
+    if family == "EMT" and str(variant).startswith("scale:"):  # test suite: EMT times a factor (committee tests)
+        from ase.calculators.emt import EMT
+        from ase.calculators.mixing import LinearCombinationCalculator
+        return LinearCombinationCalculator([EMT()], [float(str(variant).split(":", 1)[1])])
     if family == "EMT":  # ASE test potential, used by the test suite only
         from ase.calculators.emt import EMT
 
@@ -956,6 +960,8 @@ class Ctx:
         self.extras = list(spec.get("extras") or [])
         self._committee = None
         self.gas_cache = {}
+        self.gas_geom = {}          # the relaxed reference molecules / solids behind gas_cache (error bars, stage 30)
+        self.eb = ErrBars(self, spec.get("errbar_members") if "unc" in self.extras else [])
         self.reset_structure()
 
     def reset_structure(self):
@@ -978,6 +984,229 @@ class Ctx:
         if self._committee is None:
             self._committee = build_committee(self.spec)
         return self._committee
+
+
+# ---------------------------------------------------------------------------
+# Error bars from a model committee (plan stage 30)
+# ---------------------------------------------------------------------------
+EB_F_WARN = 0.15     # eV/Å: per-atom force spread over the committee above which the structure looks unfamiliar
+EB_E_WARN = 0.025    # eV/atom: energy spread over the committee, same meaning
+EB_STEPS = ("sp", "opt", "cell", "eos", "elastic", "ads", "surf", "vac")
+EB_LABELS = {"energy_per_atom_ev": ("E/atom", "eV"), "pressure_gpa": ("P", "GPa"), "v0_a3": ("V0", "Å³"),
+             "bulk_modulus_gpa": ("B", "GPa"), "c11_gpa": ("C11", "GPa"), "c12_gpa": ("C12", "GPa"),
+             "c44_gpa": ("C44", "GPa"), "k_hill_gpa": ("K_H", "GPa"), "g_hill_gpa": ("G_H", "GPa"),
+             "young_gpa": ("E", "GPa"), "best_e_ads_ev": ("E_ads", "eV"), "gamma_j_m2": ("γ", "J/m²"),
+             "e_vacancy_ev": ("E_f", "eV")}
+
+
+class ErrBars:
+    """Error bars for the step results from a small committee: the main model and other models of the same family
+    (``errbar_members``, chosen by the program). A step notes the geometries its property comes from (``keep``) or the
+    energies its property adds up (``term``: property = sum of coefficient x energy + constants). Afterwards every
+    member evaluates the same geometries, the property is computed again for each, and the spread (sample standard
+    deviation) is the error bar. The geometries are not relaxed again with each member, so the bar is the spread of the
+    models' energy surfaces at these geometries: a lower bound of the model error, not a confidence interval.
+    D3 is left out of all members (it is the same term for each, so it does not change the spread)."""
+
+    def __init__(self, ctx, variants):
+        self.ctx = ctx
+        self.variants = [str(v) for v in (variants or []) if str(v) and str(v) != str(ctx.spec.get("model_variant"))]
+        self.kept, self.terms = {}, {}
+        self._calcs = None
+
+    def active(self):
+        return bool(self.variants)
+
+    @staticmethod
+    def _clean(atoms):
+        a = atoms.copy()
+        a.calc = None
+        a.set_constraint()
+        return a
+
+    def keep(self, sid, key, atoms):
+        if self.active():
+            self.kept.setdefault(sid, {})[key] = self._clean(atoms)
+
+    def term(self, sid, atoms, coef):
+        if self.active() and atoms is not None:
+            self.terms.setdefault(sid, []).append((self._clean(atoms), float(coef)))
+
+    def reset(self, sid):
+        self.kept.pop(sid, None)
+        self.terms.pop(sid, None)
+
+    def calcs(self):
+        """[(label, calculator)]: the main model first (without D3 when it had D3), then the members that load."""
+        if self._calcs is None:
+            spec = self.ctx.spec
+            main = f"{spec.get('model_family')}/{spec.get('model_variant')}"
+            out = []
+            if D3_USED.get("damping", "none") != "none":
+                out.append((main, _build_model(dict(spec, d3_dispersion="none"))))
+            else:
+                out.append((main, self.ctx.calc))
+            for v in self.variants:
+                try:
+                    out.append((f"{spec.get('model_family')}/{v}",
+                                _build_model(dict(spec, model_variant=v, d3_dispersion="none", model_options={}))))
+                    log(f"[INFO] Error bars: committee member {spec.get('model_family')}/{v} ready")
+                except Exception as exc:
+                    log(f"[WARN] Error bars: {spec.get('model_family')}/{v} could not be loaded ({exc}); left out")
+            self._calcs = out
+        return self._calcs
+
+    def evaluate(self, geoms, stress=False):
+        """Energies (n_calc, n_geom), forces [n_calc][n_geom] and, if asked, stresses (n_calc, n_geom, 6)."""
+        calcs = self.calcs()
+        E = np.zeros((len(calcs), len(geoms)))
+        S = np.zeros((len(calcs), len(geoms), 6)) if stress else None
+        F = []
+        for i, (_lab, c) in enumerate(calcs):
+            row = []
+            for j, g in enumerate(geoms):
+                a = g.copy()
+                self.ctx.prep(a)
+                a.calc = c
+                E[i, j] = float(a.get_potential_energy())
+                try:
+                    row.append(np.asarray(a.get_forces(), dtype=float))
+                except Exception:
+                    row.append(np.zeros((len(a), 3)))
+                if stress:
+                    S[i, j] = a.get_stress(voigt=True)
+            F.append(row)
+        return E, F, S
+
+
+def _sd(values):
+    v = np.asarray(values, dtype=float)
+    return float(np.std(v, ddof=1)) if v.size >= 2 else 0.0
+
+
+def _bar(value, members, labels, nd=4):
+    return {"value": value, "std": round(_sd(members), nd), "members": {lab: round(float(x), nd) for lab, x in zip(labels, members)}}
+
+
+def _ood(E, F, geoms, where):
+    """Largest per-atom force spread and energy spread per atom over the committee, and a warning above the limits."""
+    fmax_spread, e_spread = 0.0, 0.0
+    for j, g in enumerate(geoms):
+        fs = np.stack([F[i][j] for i in range(len(F))])                  # (n_calc, n_atoms, 3)
+        if fs.shape[0] >= 2:
+            per_atom = np.sqrt(np.var(fs, axis=0, ddof=1).sum(axis=1))
+            fmax_spread = max(fmax_spread, float(per_atom.max()))
+        e_spread = max(e_spread, _sd(E[:, j]) / max(1, len(g)))
+    warn = None
+    if fmax_spread > EB_F_WARN or e_spread > EB_E_WARN:
+        warn = L(f"{where}: modeller bu yapıda birbirinden ayrışıyor (kuvvet farkı {fmax_spread:.2f} eV/Å, enerji farkı "
+                 f"{1000 * e_spread:.0f} meV/atom). Yapı eğitim verisinin dışında olabilir; sonucu DFT ile doğrulayın.",
+                 f"{where}: the models disagree on this structure (force spread {fmax_spread:.2f} eV/Å, energy spread "
+                 f"{1000 * e_spread:.0f} meV/atom). The structure may lie outside the training data; check the result with DFT.")
+    return round(fmax_spread, 4), round(1000 * e_spread, 2), warn
+
+
+def _elastic_from(C):
+    """Voigt / Reuss / Hill moduli (GPa) from the 6x6 stiffness fit (eV/Å³), the same formulas as step_elastic."""
+    Cg = 0.5 * (C + C.T) / units.GPa
+    out = {"c11_gpa": Cg[0, 0], "c12_gpa": Cg[0, 1], "c44_gpa": Cg[3, 3]}
+    out["k_voigt_gpa"] = (Cg[0, 0] + Cg[1, 1] + Cg[2, 2] + 2 * (Cg[0, 1] + Cg[0, 2] + Cg[1, 2])) / 9.0
+    out["g_voigt_gpa"] = (Cg[0, 0] + Cg[1, 1] + Cg[2, 2] - (Cg[0, 1] + Cg[0, 2] + Cg[1, 2]) + 3 * (Cg[3, 3] + Cg[4, 4] + Cg[5, 5])) / 15.0
+    try:
+        S = np.linalg.inv(Cg)
+        kr = 1.0 / (S[0, 0] + S[1, 1] + S[2, 2] + 2 * (S[0, 1] + S[0, 2] + S[1, 2]))
+        gr = 15.0 / (4 * (S[0, 0] + S[1, 1] + S[2, 2]) - 4 * (S[0, 1] + S[0, 2] + S[1, 2]) + 3 * (S[3, 3] + S[4, 4] + S[5, 5]))
+        kh, gh = (out["k_voigt_gpa"] + kr) / 2, (out["g_voigt_gpa"] + gr) / 2
+        out.update(k_hill_gpa=kh, g_hill_gpa=gh, young_gpa=9 * kh * gh / (3 * kh + gh))
+    except np.linalg.LinAlgError:
+        pass
+    return out
+
+
+def errorbars_for_step(ctx, sid, r, geom):
+    """The error bars of one finished step (``r`` is its return value, ``geom`` the structure it ended on)."""
+    eb = ctx.eb
+    res = r["results"]
+    labels = [lab for lab, _c in eb.calcs()]
+    if len(labels) < 2:
+        return {"error": L("Komitede ikinci model yüklenemedi.", "No second model of the committee could be loaded.")}
+    out = {"members": labels, "values": {}, "note": L(
+        "Aynı geometrilerde model saçılımı (örneklem standart sapması); geometri her modelle yeniden gevşetilmedi, "
+        "bu yüzden gerçek hatanın alt sınırıdır.",
+        "Spread of the models at the same geometries (sample standard deviation); the geometry is not relaxed again "
+        "with each model, so this is a lower bound of the real error.")}
+    warns = []
+    if sid in ("sp", "opt", "cell"):
+        periodic = is_periodic(geom)
+        E, F, S = eb.evaluate([geom], stress=periodic)
+        n = len(geom)
+        out["values"]["energy_per_atom_ev"] = _bar(round(float(E[0, 0]) / n, 6), E[:, 0] / n, labels, 6)
+        if periodic:
+            p = -S[:, 0, :3].mean(axis=1) / units.GPa
+            out["values"]["pressure_gpa"] = _bar(round(float(p[0]), 4), p, labels, 4)
+        fspread, espread, w = _ood(E, F, [geom], L("Son yapı", "Final structure"))
+    elif sid == "eos":
+        from ase.eos import EquationOfState
+        kept = eb.kept.get("eos") or {}
+        geoms = [kept[k] for k in sorted(kept)]
+        E, F, _S = eb.evaluate(geoms)
+        vols = [g.get_volume() for g in geoms]
+        v0s, bs = [], []
+        for i in range(len(labels)):
+            v0, _e0, B = EquationOfState(vols, list(E[i]), eos=str(res.get("eos_type", "birchmurnaghan"))).fit()
+            v0s.append(v0)
+            bs.append(B / units.GPa)
+        out["values"]["v0_a3"] = _bar(res.get("v0_a3"), v0s, labels, 4)
+        out["values"]["bulk_modulus_gpa"] = _bar(res.get("bulk_modulus_gpa"), bs, labels, 3)
+        fspread, espread, w = _ood(E, F, geoms, "EOS")
+    elif sid == "elastic":
+        if res.get("dimension") == "2D":
+            return None
+        kept = eb.kept.get("elastic") or {}
+        keys = sorted(kept)
+        geoms = [kept[k] for k in keys]
+        E, F, S = eb.evaluate(geoms, stress=True)
+        comps = sorted({j for j, _e in keys})
+        per = []
+        for i in range(len(labels)):
+            C = np.zeros((6, 6))
+            for j in comps:
+                idx = [n for n, (jj, _e) in enumerate(keys) if jj == j]
+                strains = [keys[n][1] for n in idx]
+                for k in range(6):
+                    C[k, j] = np.polyfit(strains, S[i, idx, k], 1)[0]
+            per.append(_elastic_from(C))
+        for name in ("c11_gpa", "c12_gpa", "c44_gpa", "k_hill_gpa", "g_hill_gpa", "young_gpa"):
+            if all(name in d for d in per):
+                main = res.get(name) if name in res else None
+                if main is None and name in ("c11_gpa", "c12_gpa", "c44_gpa") and res.get("c_gpa"):
+                    a, b = {"c11_gpa": (0, 0), "c12_gpa": (0, 1), "c44_gpa": (3, 3)}[name]
+                    main = res["c_gpa"][a][b]
+                out["values"][name] = _bar(main, [d[name] for d in per], labels, 2)
+        fspread, espread, w = _ood(E, F, geoms, L("Elastik", "Elastic"))
+    elif sid in ("ads", "surf", "vac"):
+        terms = eb.terms.get(sid) or []
+        if not terms:
+            return None
+        geoms = [g for g, _c in terms]
+        E, F, _S = eb.evaluate(geoms)
+        coef = np.array([c for _g, c in terms])
+        vals = E @ coef                                        # the property for each model, without its constants
+        name, unit_nd = {"ads": ("best_e_ads_ev", 4), "surf": ("gamma_j_m2", 4), "vac": ("e_vacancy_ev", 4)}[sid]
+        out["values"][name] = _bar(res.get(name), vals - vals[0] + float(res.get(name) or 0.0), labels, unit_nd)
+        fspread, espread, w = _ood(E, F, geoms, {"ads": L("Adsorpsiyon", "Adsorption"), "surf": L("Yüzey", "Surface"),
+                                                  "vac": L("Boşluk", "Vacancy")}[sid])
+    else:
+        return None
+    out["force_spread_max_ev_a"] = fspread
+    out["energy_spread_mev_atom"] = espread
+    out["out_of_distribution"] = bool(w)
+    if w:
+        warns.append(w)
+    out["warnings"] = warns
+    out["summary"] = ", ".join(f"{EB_LABELS.get(k, (k, ''))[0]} ±{v['std']:g} {EB_LABELS.get(k, ('', ''))[1]}".rstrip()
+                               for k, v in out["values"].items() if v.get("std") is not None)
+    return out
 
 
 def collect_extras(ctx, atoms):
@@ -1195,6 +1424,7 @@ def step_eos(ctx, atoms, p, kind, vac, d):
             run_optimizer(at, "BFGS", fmax, 200)
         vols.append(float(at.get_volume()))
         ens.append(float(at.get_potential_energy()))
+        ctx.eb.keep("eos", i, at)
         log(f"[EOS {i + 1}/{n}] V = {vols[-1]:.3f} A^3 | E = {ens[-1]:.6f} eV")
     eos_type = str(p.get("eos_type", "birchmurnaghan"))
     eos = EquationOfState(vols, ens, eos=eos_type)
@@ -1253,6 +1483,7 @@ def step_elastic(ctx, atoms, p, kind, vac, d):
             if relax:
                 run_optimizer(at, "BFGS", fmax, 300)
             stresses.append(at.get_stress(voigt=True))
+            ctx.eb.keep("elastic", (j, float(e)), at)
             k += 1
             log(f"[ELASTIC {k}/{total}] strain component {j + 1}, e = {e:+.4f}")
         stresses = np.array(stresses)
@@ -1909,6 +2140,7 @@ def gas_energy(ctx, name):
     e = float(m.get_potential_energy())
     log(f"[REF] {name}(g): E = {e:.5f} eV")
     ctx.gas_cache[name] = e
+    ctx.gas_geom[name] = m.copy()
     return e
 
 
@@ -1918,6 +2150,8 @@ def reference_energy(ctx, ads_name, ads_atoms, p):
     if ads_name in REF_RECIPES:
         recipe = REF_RECIPES[ads_name]
         e = sum(c * gas_energy(ctx, m) for m, c in recipe.items())
+        for m, c in recipe.items():
+            ctx.eb.term("ads", ctx.gas_geom.get(m), -c)
         txt = " ".join(f"{'+' if c > 0 else '-'} {abs(c):g}·E({m})" for m, c in recipe.items()).lstrip("+ ")
         return e, txt
     if ads_name == "file":
@@ -1926,8 +2160,11 @@ def reference_energy(ctx, ads_name, ads_atoms, p):
         m.pbc = True
         ctx.prep(m, neutral=True)
         run_optimizer(m, "BFGS", 0.01, 300)
+        ctx.eb.term("ads", m, -1.0)
         return float(m.get_potential_energy()), L("adsorbat (gaz fazı)", "adsorbate (gas phase)")
-    return gas_energy(ctx, ads_name), f"E({ads_name})"
+    e = gas_energy(ctx, ads_name)
+    ctx.eb.term("ads", ctx.gas_geom.get(ads_name), -1.0)
+    return e, f"E({ads_name})"
 
 
 def make_adsorbate(name, p):
@@ -2106,6 +2343,8 @@ def step_ads(ctx, atoms, p, kind, vac, d):
             best = (eads, conf, k)
     rows_sorted = sorted(rows, key=lambda r: r["e_ads_ev"])
     eb, conf_b, kb = best
+    ctx.eb.term("ads", conf_b, 1.0)
+    ctx.eb.term("ads", slab, -1.0)
     ctx.ads_indices = list(range(len(slab), len(conf_b)))
     res = dict(adsorbate=name, reference=ref_txt, e_slab_ev=round(e_slab, 5), e_ref_ev=round(e_ref, 5),
                sites=rows_sorted, best_site=rows[kb]["site"], best_e_ads_ev=round(eb, 4), n_sites=len(rows),
@@ -2157,6 +2396,8 @@ def step_surf(ctx, atoms, p, kind, vac, d):
     e_slab = float(slab.get_potential_energy())
     area = float(np.linalg.norm(np.cross(slab.cell[0], slab.cell[1])))
     gamma = (e_slab - r * e_bulk) / (2.0 * area)
+    ctx.eb.term("surf", slab, EV_A2_TO_J_M2 / (2.0 * area))
+    ctx.eb.term("surf", bulk_at, -r * EV_A2_TO_J_M2 / (2.0 * area))
     res = dict(gamma_j_m2=round(gamma * EV_A2_TO_J_M2, 4), gamma_ev_a2=round(gamma, 6), e_slab_ev=round(e_slab, 5),
                e_bulk_per_atom_ev=round(e_bulk / len(bulk_at), 6), area_a2=round(area, 4), slab_natoms=len(slab),
                n_bulk_units=round(r, 3))
@@ -2175,11 +2416,13 @@ def elemental_mu(ctx, symbol):
         ctx.prep(m, neutral=True)
         run_optimizer(m, "BFGS", 0.01, 300)
         mu, src = float(m.get_potential_energy()) / 2.0, f"½ E({symbol}₂)"
+        ctx.gas_geom[key] = (m.copy(), 0.5)
     else:
         b = ase_bulk(symbol)
         ctx.prep(b)
         run_optimizer(CellFilter(b), "BFGS", 0.01, 300)
         mu, src = float(b.get_potential_energy()) / len(b), f"E({symbol}, bulk)/atom"
+        ctx.gas_geom[key] = (b.copy(), 1.0 / len(b))
     ctx.gas_cache[key] = (mu, src)
     return mu, src
 
@@ -2207,7 +2450,12 @@ def step_vac(ctx, atoms, p, kind, vac, d):
         mu, src = float(p.get("mu_value", 0.0)), L("kendi değerin", "your value")
     else:
         mu, src = elemental_mu(ctx, sym)
+        g = ctx.gas_geom.get(f"mu_{sym}")
+        if g is not None:
+            ctx.eb.term("vac", g[0], g[1])
     ef = e_def - e_perf + mu
+    ctx.eb.term("vac", defect, 1.0)
+    ctx.eb.term("vac", host, -1.0)
     res = dict(removed_element=sym, removed_index=idx + 1, e_perfect_ev=round(e_perf, 5), e_defect_ev=round(e_def, 5),
                mu_ev=round(mu, 5), mu_source=src, e_vacancy_ev=round(ef, 4), host_natoms=len(host))
     log(f"[VAC] E_f({sym}) = {ef:.3f} eV")
@@ -3710,6 +3958,18 @@ def run_workflow(spec, out_path):
                             branch = r["out_atoms"]
                         else:
                             cur = r["out_atoms"]
+                    if ctx.eb.active() and sid in EB_STEPS:
+                        try:
+                            ebr = errorbars_for_step(ctx, sid, r, r.get("out_atoms") if r.get("out_atoms") is not None else inp)
+                            if ebr:
+                                rec["results"]["errorbars"] = ebr
+                                rec["warnings"] = list(rec["warnings"]) + list(ebr.get("warnings") or [])
+                                log(f"[INFO] Error bars ({L(*nm)}): {ebr.get('summary', '')}")
+                        except Exception as exc:
+                            rec["warnings"] = list(rec["warnings"]) + [L(f"Hata çubukları hesaplanamadı: {exc}",
+                                                                         f"Error bars could not be computed: {exc}")]
+                        finally:
+                            ctx.eb.reset(sid)
                     extra = collect_extras(ctx, r.get("out_atoms") if r.get("out_atoms") is not None else inp)
                     if extra:
                         rec["results"]["extras"] = extra

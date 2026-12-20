@@ -238,6 +238,17 @@ def build(res: dict, spec: dict | None = None, job_id: str = "") -> str:
         if sent not in seen:
             seen.append(sent)
     para.extend(seen)
+    ebs = [(s.get("results") or {}).get("errorbars") for s in (res.get("structures") or [{}])[0].get("steps") or []]
+    ebs = [e for e in ebs if e and e.get("members")]
+    if ebs:
+        others = [m.split("/", 1)[-1] for m in ebs[0]["members"][1:]]
+        para.append("Error bars are the sample standard deviation of the property over a committee of the main model and "
+                    f"{len(others)} other model{'s' if len(others) != 1 else ''} of the same family ({', '.join(others)}), "
+                    "evaluated at the geometries obtained with the main model (without D3); the geometries were not "
+                    "relaxed again with each model, so they are a lower bound of the model error.")
+        if any(e.get("out_of_distribution") for e in ebs):
+            para.append("For at least one structure the committee members disagreed beyond 0.15 eV/Å in force or "
+                        "25 meV/atom in energy, which suggests a configuration outside the training data.")
     dev = str(prov.get("device") or res.get("device") or "cpu")
     prec = str(prov.get("precision") or (spec or {}).get("precision") or "")
     prec_txt = {"float64": "double (float64)", "float32": "single (float32)"}.get(prec, prec)

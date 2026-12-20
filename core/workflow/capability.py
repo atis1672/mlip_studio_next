@@ -53,6 +53,9 @@ def capability(calc_id: str, model: ModelEntry, kind: str = "bulk", custom_type:
             return Capability(OK, "cap_unc_orb")
         if model.committee:
             return Capability(OK, "cap_unc_committee")
+        from core.models.model_registry import spread_members  # noqa: PLC0415
+        if spread_members(model):
+            return Capability(OK, "cap_unc_spread")
         return Capability(NO, "cap_unc_no")
 
     # Dipole/polarizability-only model (MACE-MDP) -----------------------------

@@ -82,6 +82,15 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   olduğunu gösterir; seçilenleri ya da hazır olmayanların hepsini önceden indirir
   (ör. internetin olmayacağı bir sunum ya da laboratuvar öncesi) ve "internetsiz
   çalışıyor mu?" düğmesi modeli ağ kapalıyken kurmayı dener.
+* Hata çubukları: Hesap kurulumunda "Belirsizlik" işaretlenince aynı aileden iki
+  model daha (ör. MACE-MP medium için small ve large; SevenNet, ORB, MatterSim,
+  CHGNet için kendi modelleri) ana modelin bulduğu geometrilerde yeniden hesap
+  yapar. Enerji/atom, basınç, V0, B, C11/C12/C44, K, G, E, adsorpsiyon, yüzey ve
+  boşluk enerjisi "± komite yayılımı" alır (sonuç penceresinde "Hata çubukları"
+  sekmesi). Bu, gerçek hatanın alt sınırıdır (geometri her modelle yeniden
+  gevşetilmez). Modeller bir yapıda çok ayrışırsa (kuvvet farkı > 0,15 eV/Å ya
+  da enerji farkı > 25 meV/atom) "eğitim verisinin dışında olabilir" uyarısı
+  çıkar: sonucu DFT ile doğrulayın ya da Aktif Öğrenme ile modeli iyileştirin.
 
 5. AKTİF ÖĞRENME SEKMESİ VE ALT PENCERELER
 ---------------------------------------------------------------------------------
@@ -500,6 +509,16 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   downloads the selected ones or all that are not ready ahead of time (for
   example before a talk or a lab without internet), and "Do the selected run
   offline?" tries to build the model with the network blocked.
+* Error bars: with "Uncertainty" ticked in Compute Setup, two more models of the
+  same family (for MACE-MP medium: small and large; SevenNet, ORB, MatterSim and
+  CHGNet use their own models) are evaluated at the geometries the main model
+  found. Energy per atom, pressure, V0, B, C11/C12/C44, K, G, E, adsorption,
+  surface and vacancy energies get "± committee spread" (the "Error bars" tab of
+  the results window). This is a lower bound of the real error (the geometry is
+  not relaxed again with each model). When the models disagree strongly on a
+  structure (force spread > 0.15 eV/Å or energy spread > 25 meV/atom) a warning
+  says it may lie outside the training data: check it with DFT or improve the
+  model with Active Learning.
 
 5. THE ACTIVE LEARNING TAB AND CHILD WINDOWS
 ---------------------------------------------------------------------------------

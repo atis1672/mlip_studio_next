@@ -310,3 +310,23 @@ def committee_variants(variant: str) -> list[str]:
     if "omat" in variant:
         return ["small-omat-0", "medium-omat-0", "medium-mpa-0"]
     return ["small", "medium", "large"]
+
+
+def spread_members(entry: ModelEntry | None, accepted: tuple[str, ...] | set[str] = (), limit: int = 2) -> list[str]:
+    """Other variants of the same family for error bars (plan stage 30): same environment, same training level
+    (PBE(+U) with PBE(+U), molecular with molecular), no multi-fidelity models, no built-in D3, and only licences that
+    need no acceptance, are the model's own, or were accepted. MACE-MP prefers its committee checkpoints."""
+    if entry is None or entry.custom or not entry.energy:
+        return []
+    from core.models.model_catalog import LICENSES  # noqa: PLC0415
+
+    def ok(m: ModelEntry) -> bool:
+        lic = LICENSES.get(m.license)
+        return (m.key != entry.key and m.family == entry.family and m.env == entry.env and m.energy
+                and m.molecular == entry.molecular and m.level == entry.level and not m.modals and m.d3 != "builtin"
+                and (lic is None or not lic.requires_acceptance or m.license == entry.license or m.license in accepted))
+
+    pool = [m for m in MODELS if ok(m)]
+    order = committee_variants(entry.variant) if entry.family == "MACE_MP" else []
+    pool.sort(key=lambda m: (order.index(m.variant) if m.variant in order else len(order), MODELS.index(m)))
+    return [m.variant for m in pool[:limit]]

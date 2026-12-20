@@ -77,6 +77,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "cap_dip_no": _s("Yalnızca MACE-POLAR ve MACE-MDP dipol verir.", "Only MACE-POLAR and MACE-MDP give dipoles."),
     "cap_unc_orb": _s("Orb-v3 her atom için kuvvet hatası tahmini verir.", "Orb-v3 gives a per-atom force error estimate."),
     "cap_unc_committee": _s("Üç MACE modeli birlikte (komite) çalıştırılır; enerji ve kuvvet sapması verilir.", "Three MACE models run as a committee; energy and force spread are reported."),
+    "cap_unc_spread": _s("Aynı aileden başka modeller (komite) her özelliğe hata çubuğu verir; modeller ayrışırsa eğitim dışı uyarısı çıkar.",
+                         "Other models of the same family (a committee) give every property an error bar; when they disagree, an out-of-distribution warning is shown."),
     "cap_unc_no": _s("Bu model belirsizlik çıktısı vermez.", "This model gives no uncertainty output."),
     "cap_sp_dipole_only": _s("Bu model yalnızca dipol, yük ve polarizabilite verir.", "This model gives only dipole, charges and polarizability."),
     "cap_no_energy": _s("Bu model enerji ve kuvvet vermez; yalnızca dipol ve polarizabilite hesaplar.", "This model gives no energy or forces; it computes dipole and polarizability only."),
@@ -756,3 +758,22 @@ WEIGHT_STRINGS = {
     "wt_job_downloading": _s("Model ağırlığı indiriliyor: {done}{total} MB{pct}", "Downloading model weights: {done}{total} MB{pct}"),
 }
 STRINGS.update(WEIGHT_STRINGS)
+
+# Error bars from a model committee, out-of-distribution warning (plan stage 30)
+ERRBAR_STRINGS = {
+    "r_t_errorbars": _s("Hata çubukları", "Error bars"),
+    "r_b_errorbars": _s("Özellikler ve komite yayılımı", "Properties and committee spread"),
+    "r_eb_members": _s("Komite", "Committee"),
+    "r_eb_fspread": _s("En büyük kuvvet farkı", "Largest force spread"),
+    "r_eb_espread": _s("Enerji farkı", "Energy spread"),
+    "r_eb_limit": _s("uyarı sınırı {v}", "warning limit {v}"),
+    "r_eb_e_atom": _s("Enerji / atom", "Energy / atom"),
+    "r_eb_p": _s("Basınç", "Pressure"),
+    "r_eb_young": _s("Young modülü", "Young's modulus"),
+    "r_col_property": _s("Özellik", "Property"),
+    "r_eb_ood": _s("Modeller bu yapıda birbirinden ayrışıyor: yapı eğitim verisinin dışında olabilir. Sonucu DFT ile "
+                   "doğrulayın ya da Aktif Öğrenme ile modeli bu yapı türüne göre iyileştirin.",
+                   "The models disagree on this structure: it may lie outside the training data. Check the result "
+                   "with DFT, or improve the model for this kind of structure with Active Learning."),
+}
+STRINGS.update(ERRBAR_STRINGS)
