@@ -33,6 +33,14 @@ UI_STRINGS: dict[str, dict[str, str]] = {
     # ---- child windows (stage 16) ---------------------------------------------------------------------------
     "cw_refresh": _s("Yenile", "Refresh"),
     "cw_to_tab": _s("Sekmeye git", "Go to tab"),
+    # ---- inspector empty state (stage 17) -------------------------------------------------------------------
+    "insp_nothing": _s("Seçili bir şey yok.", "Nothing selected."),
+    "insp_hint": _s("Proje Gezgini'nden bir yapı, iş ya da sonuç seçin; ayrıntıları burada görünür.",
+                    "Pick a structure, job or result in the Project Explorer; its details appear here."),
+    "insp_step1": _s("Bir yapı yükleyin (CIF, xyz, POSCAR)", "Load a structure (CIF, xyz, POSCAR)"),
+    "insp_step2": _s("Hesap kurulumunda model ve hesapları seçin", "Choose a model and calculations in Compute Setup"),
+    "insp_step3": _s("Yeşil Çalıştır'a basın; sonuç burada ve sonuç penceresinde görünür",
+                     "Press the green Run; the result appears here and in the results window"),
 }
 
 # Literal English UI strings (menus) -> Turkish.

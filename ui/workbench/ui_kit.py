@@ -71,11 +71,15 @@ def apply_style(root: tk.Misc) -> None:
 
 
 def card(parent: tk.Misc, title: str | None = None, pad: int = 10, bg: str | None = None) -> tuple[tk.Frame, tk.Frame]:
+    """A card with a 1-px border and a thin shadow line under and right of it (card depth of the sketches).
+    Returns (outer, body): place ``outer``, put the content in ``body``."""
     bgc = bg or C["card"]
-    outer = tk.Frame(parent, bg=bgc, highlightbackground=C["line"], highlightthickness=1)
+    outer = tk.Frame(parent, bg=C.get("shadow", C["line"]))
+    face = tk.Frame(outer, bg=bgc, highlightbackground=C["line"], highlightthickness=1)
+    face.pack(fill="both", expand=True, padx=(0, 2), pady=(0, 2))
     if title:
-        tk.Label(outer, text=title, font=(FONT, 9, "bold"), fg=C["muted"], bg=bgc, anchor="w").pack(fill="x", padx=pad, pady=(pad - 2, 4))
-    body = tk.Frame(outer, bg=bgc)
+        tk.Label(face, text=title, font=(FONT, 9, "bold"), fg=C["muted"], bg=bgc, anchor="w").pack(fill="x", padx=pad, pady=(pad - 2, 4))
+    body = tk.Frame(face, bg=bgc)
     body.pack(fill="both", expand=True, padx=pad, pady=(0 if title else pad, pad))
     return outer, body
 
@@ -96,8 +100,10 @@ def button(parent: tk.Misc, text: str, command=None, primary: bool = False, smal
         return tk.Button(parent, text=text, command=command, bg=C["blue"], fg="#FFFFFF", activebackground=C["blue_dk"],
                          activeforeground="#fff", font=(FONT, 10 if not small else 9, "bold"), relief="flat",
                          padx=14, pady=6 if not small else 3, bd=0, state=state, disabledforeground="#C9D6F5", cursor="hand2")
-    return tk.Button(parent, text=text, command=command, bg=C["card"], fg=C["text"], font=(FONT, 9), relief="solid", bd=1,
-                     highlightthickness=0, padx=10, pady=2 if small else 3, activebackground=C["hover"], state=state, cursor="hand2")
+    # secondary: flat, a soft 1-px line instead of the black system border
+    return tk.Button(parent, text=text, command=command, bg=C["card"], fg=C["text"], font=(FONT, 9), relief="flat", bd=0,
+                     highlightthickness=1, highlightbackground=C["line"], highlightcolor=C["blue"], padx=10,
+                     pady=2 if small else 3, activebackground=C["hover"], state=state, cursor="hand2")
 
 
 def checkbox(parent: tk.Misc, checked: bool, auto: bool = False, disabled: bool = False) -> tk.Canvas:

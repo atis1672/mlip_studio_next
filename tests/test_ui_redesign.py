@@ -19,6 +19,7 @@ def check(name, cond, extra=""):
 
 try:
     import tkinter as tk
+    from tkinter import ttk
     root = tk.Tk()
     root.withdraw()
 except Exception as exc:
@@ -177,6 +178,42 @@ check("3D toolbar: Fit brings the whole structure back (zoom 1)", vw.zoom == 1.0
 vw.canvas.configure(width=300); top.update(); vw.redraw()
 hint = vw.canvas.find_withtag("hint")
 check("3D view: the hint line wraps inside the view", hint and vw.canvas.bbox(hint[0])[2] <= max(140, vw.canvas.winfo_width() - 150) + 20)
+top.destroy()
+
+# ---- stage 17: inspector empty state, green Run / red Stop, Compute Setup cards --------------------------------------
+top = tk.Toplevel(root)
+app = MaterialsWorkbenchApp(top)
+top.update()
+rp = app.right_panel
+check("inspector: with nothing selected a card replaces the empty text box",
+      rp.empty_card is not None and rp.empty_card.winfo_manager() == "grid" and not rp.inspector_text.frame.winfo_manager()
+      and "Nothing selected." in texts(rp.empty_card))
+check("inspector: three steps, the first two are links (load, Compute Setup), the third says to press Run",
+      len(rp.empty_steps) == 3 and rp.empty_steps[0]._step_callback is not None and rp.empty_steps[1]._step_callback is not None
+      and rp.empty_steps[2]._step_callback is None and "Run" in rp.empty_steps[2].cget("text"))
+opened = []
+app.compute_panel.open_setup_window = lambda *a, **k: opened.append(1)
+rp.empty_steps[1]._step_callback(); top.update()
+check("inspector: step 2 opens Compute Setup", opened == [1])
+app.load_sample_structure(); top.update()
+sid = next(iter(app.structures))
+app.selected_kind, app.selected_id = "Structure", sid
+app._refresh_inspector_panel(); top.update()
+check("inspector: a selected structure brings the text box back", rp.inspector_text.frame.winfo_manager() == "grid"
+      and not rp.empty_card.winfo_manager() and "Formula" in rp.inspector_text.get("1.0", "end"))
+st = ttk.Style(top)
+check("Run is green and Stop is red", st.lookup("Run.TButton", "background").lower() == theme.LIGHT["run_bg"].lower()
+      and st.lookup("Stop.TButton", "background").lower() == theme.LIGHT["stop_bg"].lower())
+del app.compute_panel.open_setup_window
+sw = app.compute_panel.open_setup_window(); top.update()
+check("Compute Setup: the 'Training data · level' column is wide enough to read", int(sw.tree.column("data", "width")) >= 170)
+cbs = [w for w in sw.d3_cb.master.grid_slaves() if w.winfo_class() == "TCombobox"]
+check("Compute Setup: Device, Precision and D3 dispersion on one row", len(cbs) == 3 and len({int(w.grid_info()["row"]) for w in cbs}) == 1)
+from ui.workbench.ui_kit import card, C
+o, b = card(sw, "x")
+check("cards: a shadow line under and right of every card (card depth)", o.cget("bg") == C["shadow"] and b.master.master is o)
+o.destroy()
+sw.destroy()
 top.destroy()
 root.destroy()
 bad = [n for n, ok in results if not ok]

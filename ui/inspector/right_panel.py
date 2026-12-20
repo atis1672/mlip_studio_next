@@ -154,6 +154,7 @@ class UnifiedRightPanel(ttk.Frame):
             fg="#1B2430",
         )
         self.inspector_text.grid(row=2, column=0, sticky="nsew", pady=(0, 6))
+        self.empty_card = None            # "Nothing selected." card, built on first use (show_empty_state)
 
         btn_grid = ttk.Frame(self.tab_inspector)
         btn_grid.grid(row=3, column=0, sticky="ew")
@@ -328,7 +329,47 @@ class UnifiedRightPanel(ttk.Frame):
         if notify and self.on_step_selected:
             self.on_step_selected(clamped, step_data)
 
+    def show_empty_state(self, title: str, head: str, hint: str, steps: list) -> tk.Frame:
+        """In place of the text box: "Nothing selected." with a short three-step card. ``steps`` holds (text,
+        callback or None); a step with a callback is a link."""
+        from ui import theme
+        from ui.widgets import soft_card
+
+        p = theme.palette()
+        self.inspector_title_lbl.configure(text=title)
+        if self.empty_card is not None:
+            self.empty_card.destroy()
+        self.empty_card = box = tk.Frame(self.tab_inspector, bg=p["bg"])
+        tk.Label(box, text=head, font=("Segoe UI", 11, "bold"), bg=p["bg"], fg=p["ink"], anchor="w").pack(fill="x", pady=(4, 2))
+        hl = tk.Label(box, text=hint, font=("Segoe UI", 9), bg=p["bg"], fg=p["muted"], anchor="w", justify="left")
+        hl.pack(fill="x", pady=(0, 8))
+        shadow, card = soft_card(box, p, tint="sky", pad=10)
+        shadow.pack(fill="x")
+        self.empty_steps = []
+        for i, (text, cb) in enumerate(steps, 1):
+            row = tk.Frame(card, bg=card.cget("bg"))
+            row.pack(fill="x", pady=3)
+            num = tk.Canvas(row, width=22, height=22, bg=card.cget("bg"), highlightthickness=0)
+            num.create_oval(2, 2, 20, 20, fill=p["accent"], outline=p["accent"])
+            num.create_text(11, 11, text=str(i), fill="#FFFFFF", font=("Segoe UI", 8, "bold"))
+            num.pack(side="left", anchor="n", padx=(0, 8))
+            lbl = tk.Label(row, text=text, font=("Segoe UI", 9, "underline" if cb else "normal"), bg=card.cget("bg"),
+                           fg=p["sky_ink"] if cb else p["ink"], anchor="w", justify="left", cursor="hand2" if cb else "")
+            lbl.pack(side="left", fill="x", expand=True)
+            lbl.bind("<Configure>", lambda e, w=lbl: w.configure(wraplength=max(120, e.width - 4)), add="+")
+            if cb:
+                lbl.bind("<Button-1>", lambda _e, f=cb: f())
+            lbl._step_callback = cb
+            self.empty_steps.append(lbl)
+        box.bind("<Configure>", lambda e: hl.configure(wraplength=max(150, e.width - 4)), add="+")
+        self.inspector_text.grid_remove()
+        box.grid(row=2, column=0, sticky="nsew", pady=(0, 6))
+        return box
+
     def set_inspector_content(self, title: str, text: str) -> None:
+        if self.empty_card is not None:
+            self.empty_card.grid_remove()
+            self.inspector_text.grid()
         self.inspector_title_lbl.configure(text=title)
         self.inspector_text.delete("1.0", "end")
         self.inspector_text.insert("1.0", text)

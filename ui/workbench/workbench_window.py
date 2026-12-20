@@ -298,15 +298,16 @@ class MaterialsWorkbenchApp:
         style.map("TNotebook.Tab", background=[("selected", t["surface"])], foreground=[("selected", t["ink"])])
         style.configure("TButton", padding=(10, 5), background=t["surface"], bordercolor=t["line"], relief="flat")
         style.map("TButton", background=[("active", t["hover"]), ("disabled", t["bg"])], foreground=[("disabled", t["muted"])])
-        # Primary action
-        style.configure("Run.TButton", padding=(12, 5), background=t["accent"], foreground="#FFFFFF",
-                        bordercolor=t["accent"], font=(ff, 9, "bold"))
-        style.map("Run.TButton", background=[("active", t["accent_dk"]), ("disabled", t["bg"])],
+        # Run is green, Stop is red (filled while a job runs, quiet when there is nothing to stop)
+        run_bg, run_dk = t.get("run_bg", "#1E8E5A"), t.get("run_dk", "#176F46")
+        stop_bg, stop_dk = t.get("stop_bg", "#C0392B"), t.get("stop_dk", "#9E2E22")
+        style.configure("Run.TButton", padding=(12, 5), background=run_bg, foreground="#FFFFFF",
+                        bordercolor=run_bg, font=(ff, 9, "bold"))
+        style.map("Run.TButton", background=[("disabled", t["bg"]), ("active", run_dk)],
                   foreground=[("disabled", t["muted"])], bordercolor=[("disabled", t["line"])])
-        # Stop: quiet when idle, red text when a job is running
-        style.configure("Stop.TButton", padding=(12, 5), background=t["surface"], foreground=t["err"],
-                        bordercolor=t["err"], font=(ff, 9, "bold"))
-        style.map("Stop.TButton", background=[("active", "#FBEAE8"), ("disabled", t["bg"])],
+        style.configure("Stop.TButton", padding=(12, 5), background=stop_bg, foreground="#FFFFFF",
+                        bordercolor=stop_bg, font=(ff, 9, "bold"))
+        style.map("Stop.TButton", background=[("disabled", t["bg"]), ("active", stop_dk)],
                   foreground=[("disabled", t["muted"])], bordercolor=[("disabled", t["line"])])
         style.configure("Treeview", font=(ff, 9), rowheight=26, background=t["surface"],
                         fieldbackground=t["surface"], bordercolor=t["line"])
@@ -819,7 +820,10 @@ class MaterialsWorkbenchApp:
 
         if kind == "Structure":
             if not item_id:
-                self.right_panel.set_inspector_content("Inspector", "Nothing selected.\nLoad a structure or pick an item in the Project Explorer.")
+                self.right_panel.show_empty_state("Inspector", i18n.t("insp_nothing"), i18n.t("insp_hint"), [
+                    (i18n.t("insp_step1"), self.browse_structure),
+                    (i18n.t("insp_step2"), lambda: self.compute_panel.open_setup_window()),
+                    (i18n.t("insp_step3"), None)])
                 self.right_panel.set_opt_steps([])
                 return
             s = self.structures.get(item_id)
