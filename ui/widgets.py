@@ -145,6 +145,13 @@ class FlowFrame(tk.Frame):
     Add children with ``add(widget, gap=...)``; they are laid out left to right in the order added."""
 
     def __init__(self, master, gap: int = 3, **kw) -> None:
+        if "bg" not in kw and "background" not in kw:   # Tk's grey default would show around the buttons
+            try:
+                kw["bg"] = ttk.Style(master).lookup("TFrame", "background") or None
+            except tk.TclError:
+                pass
+            if not kw.get("bg"):
+                kw.pop("bg", None)
         super().__init__(master, **kw)
         self.gap = gap
         self.items: list[tuple[tk.Widget, int]] = []

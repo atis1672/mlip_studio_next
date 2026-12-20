@@ -233,6 +233,16 @@ GCMC (deneysel)  : molekül (su, CO₂, CH₄, N₂, H₂, Ar | basınç başın
 * Araçlar > Geometri kıyas raporu: bir referans yapıyı (ör. VASP'ın CONTCAR,
   OUTCAR ya da vasprun.xml dosyası) MLIP sonucuyla karşılaştırır: hücre, RMSD ve
   aynı bağların uzunlukları. Rapor Markdown ve CSV olarak kaydedilir.
+* Araçlar > Modelleri referansla kıyasla: bir referansı (VASP: POSCAR,
+  CONTCAR, OUTCAR, vasprun.xml; Quantum ESPRESSO: pw.x çıktısı .out/.pwo ya da
+  XML; ya da herhangi bir yapı dosyası) projedeki bitmiş işlerin son yapılarıyla
+  tek raporda karşılaştırır. Çok kareli dosyalarda son yapı (vc-relax'ın sonu)
+  alınır. Pencere işleri listeler; atom sayısı referanstan farklı olanların
+  işaretini kaldırır; "Dosya ekle" ile başka yapı dosyaları da eklenir. Tek
+  tıkla Reports/reference_compare_<tarih>/ klasörüne Markdown (özet, bağ ve hücre
+  tabloları), CSV (model başına bir satır) ve grafik (ΔV ve RMSD) yazılır.
+  Atom sırası farklıysa atomlar konumdan eşlenir ve raporda yazılır. Son
+  referans hatırlanır.
 * Araçlar > Kinetik Monte Carlo (NEB bariyerleri): sıçramaları (başlangıç ve
   varış yeri, Ea, ν, yer değiştirme) elle yazın ya da bir Workbench çalışmasının
   results.json dosyasındaki NEB adımlarından alın. Sıcaklık başına difüzyon
@@ -628,6 +638,16 @@ GCMC             : molecule (water, CO₂, CH₄, N₂, H₂,| mean molecule cou
 * Tools > Geometry Comparison Report: compares a reference structure (e.g. a VASP
   CONTCAR, OUTCAR or vasprun.xml) with the MLIP result: cell, RMSD and the lengths
   of the same bonds. The report is saved as Markdown and CSV.
+* Tools > Compare Models with a Reference: compares one reference (VASP: POSCAR,
+  CONTCAR, OUTCAR, vasprun.xml; Quantum ESPRESSO: pw.x output .out/.pwo or XML;
+  or any structure file) with the final structures of the project's finished
+  jobs in one report. Multi-frame files give their last structure (the end of a
+  vc-relax). The window lists the jobs and unticks those whose atom count
+  differs from the reference; "Add files" adds other structure files. One click
+  writes Markdown (summary, bond and cell tables), CSV (one row per model) and a
+  plot (ΔV and RMSD) into Reports/reference_compare_<date>/. If the atom order
+  differs, atoms are paired by position and the report says so. The last
+  reference is remembered.
 * Tools > Kinetic Monte Carlo (NEB barriers): type the hops (from and to site, Ea,
   nu, displacement) or take them from the NEB steps in a Workbench run's
   results.json. Gives the diffusion coefficient D per temperature (with an error

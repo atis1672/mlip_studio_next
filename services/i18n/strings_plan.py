@@ -274,6 +274,7 @@ PLAN_STRINGS: dict[str, dict[str, str]] = {
 
 PLAN_UI_PAIRS: list[tuple[str, str]] = [
     ("Geometry Comparison Report...", "Geometri kıyas raporu..."),
+    ("Compare Models with a Reference...", "Modelleri referansla kıyasla..."),
     ("Report a Problem...", "Sorun bildir..."),
     ("Kinetic Monte Carlo (NEB barriers)...", "Kinetik Monte Carlo (NEB bariyerleri)..."),
 ]

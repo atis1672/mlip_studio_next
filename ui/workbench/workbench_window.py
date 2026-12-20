@@ -371,6 +371,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="MD / EOS / RDF / MSD Plots...", command=lambda: self.open_plots_window("EOS"))
         m_tools.add_command(label="Workflow Results...", command=self.open_last_workflow_results)
         m_tools.add_command(label="Geometry Comparison Report...", command=self.open_geometry_compare)
+        m_tools.add_command(label="Compare Models with a Reference...", command=self.open_reference_compare)
         m_tools.add_command(label="Kinetic Monte Carlo (NEB barriers)...", command=self.open_kmc)
         m_tools.add_separator()
         m_tools.add_command(label="Compute Setup...", command=lambda: self.compute_panel.open_setup_window())
@@ -2166,6 +2167,17 @@ class MaterialsWorkbenchApp:
             self._refresh_guide()
         else:
             self.guide_panel.grid_remove()
+
+    def open_reference_compare(self, ref_path: str = ""):
+        """One reference (VASP / Quantum ESPRESSO / any structure) against several models' results, in one report."""
+        from ui.workbench.reference_compare_dialog import ReferenceCompareDialog
+        old = self._popup_windows.get("refcompare")
+        if old is not None and old.winfo_exists():
+            old.lift()
+            return old
+        win = ReferenceCompareDialog(self.root, self.project.project_dir, ref_path, app=self)
+        self._popup_windows["refcompare"] = win
+        return win
 
     def open_geometry_compare(self) -> None:
         """Reference structure (for example the client's VASP result) vs the MLIP result: cell, RMSD, bonds."""

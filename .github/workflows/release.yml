@@ -73,6 +73,7 @@ jobs:
           xvfb-run -a python tests/test_resume.py
           xvfb-run -a python tests/test_methods_text.py
           python tests/test_d3_all_models.py
+          xvfb-run -a python tests/test_reference_compare.py
 
   windows-installer:
     # Runs on a manual run and on a version tag. Builds the installer and fails before anything is published if the built program is broken.
