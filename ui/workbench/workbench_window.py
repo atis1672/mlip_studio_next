@@ -164,7 +164,7 @@ class MaterialsWorkbenchApp:
         self.lang_var.trace_add("write", lambda *_args: self._on_lang_change())
         self.mode_var = tk.StringVar(value="single_user")
         self.proj_name_var = tk.StringVar(value=self.project.name)
-        self.status_var = tk.StringVar(value=f"Project: {self.project.name} | Ready")
+        self.status_var = tk.StringVar(value=f"Project: {self._project_label()} | Ready")
         self.job_monitor_var = tk.StringVar(value="")
         self.run_status_var = tk.StringVar(value="Job Runner: Ready")
 
@@ -200,6 +200,7 @@ class MaterialsWorkbenchApp:
 
         if _theme.effective() == "dark":
             _theme.recolor_tree(self.root, self._T, old=_theme.LIGHT)
+        self._sync_menubar()
 
         self.root.after(200, self._refresh_guide)
         self.root.after(120, self._poll_job_runner)
@@ -282,6 +283,7 @@ class MaterialsWorkbenchApp:
     def _apply_ttk_theme(self) -> None:
         t = self._T
         ff = "Segoe UI"
+        _theme.install_auto_follow(self.root)    # child windows (Help, Interpret, reports...) follow the dark theme
         style = ttk.Style(self.root)
         try:
             style.theme_use("clam")
@@ -297,7 +299,8 @@ class MaterialsWorkbenchApp:
         style.configure("TNotebook.Tab", padding=(14, 7), font=(ff, 9), background=t["bg"], foreground=t["muted"])
         style.map("TNotebook.Tab", background=[("selected", t["surface"])], foreground=[("selected", t["ink"])])
         style.configure("TButton", padding=(10, 5), background=t["surface"], bordercolor=t["line"], relief="flat")
-        style.map("TButton", background=[("active", t["hover"]), ("disabled", t["bg"])], foreground=[("disabled", t["muted"])])
+        style.map("TButton", background=[("active", t["hover"]), ("disabled", t["bg"])], foreground=[("disabled", t["muted"])],
+                  relief=[("disabled", "solid")], bordercolor=[("disabled", t["line"])])   # disabled: framed, not a bare label
         # Run is green, Stop is red (filled while a job runs, quiet when there is nothing to stop)
         run_bg, run_dk = t.get("run_bg", "#1E8E5A"), t.get("run_dk", "#176F46")
         stop_bg, stop_dk = t.get("stop_bg", "#C0392B"), t.get("stop_dk", "#9E2E22")
@@ -408,6 +411,40 @@ class MaterialsWorkbenchApp:
         menubar.add_cascade(label="Dil / Language", menu=m_lang)
         menubar.add_cascade(label="Help", menu=m_help)
         self.root.configure(menu=menubar)
+        self._menubar = menubar
+        self._themed_menubar = None
+
+    def _use_themed_menubar(self) -> bool:
+        """Windows draws its own (always light) menu bar; in the dark theme a Tk-drawn bar with the same menus is
+        used instead. MLIP_THEMED_MENUBAR=1 turns it on elsewhere too (tests)."""
+        import sys as _sys
+
+        forced = os.environ.get("MLIP_THEMED_MENUBAR") == "1"
+        return _theme.effective() == "dark" and (_sys.platform.startswith("win") or forced)
+
+    def _sync_menubar(self) -> None:
+        """Native menu bar in the light theme, the themed one in the dark theme on Windows."""
+        menubar = getattr(self, "_menubar", None)
+        holder = getattr(self, "_top_bar", None)
+        if menubar is None or holder is None:
+            return
+        try:
+            if self._use_themed_menubar():
+                from ui.widgets import ThemedMenuBar
+
+                if self._themed_menubar is None or not self._themed_menubar.winfo_exists():
+                    self._themed_menubar = ThemedMenuBar(holder, menubar, self._T)
+                else:
+                    self._themed_menubar.refresh(self._T)
+                self.root.configure(menu="")
+                if not self._themed_menubar.winfo_ismapped():
+                    self._themed_menubar.pack(side="top", fill="x", pady=(0, 4), before=self.top_flow)
+            else:
+                if self._themed_menubar is not None and self._themed_menubar.winfo_exists():
+                    self._themed_menubar.pack_forget()
+                self.root.configure(menu=menubar)
+        except Exception:
+            self.root.configure(menu=menubar)
 
     def _build_ui(self) -> None:
         self.root.columnconfigure(0, weight=1)
@@ -416,44 +453,39 @@ class MaterialsWorkbenchApp:
         # 1. Clean Top Action Bar (only high-frequency core controls)
         top_bar = ttk.Frame(self.root, padding=(8, 6))
         top_bar.grid(row=0, column=0, sticky="ew")
+        self._top_bar = top_bar
 
-        ttk.Label(top_bar, text="Project:", font=("Segoe UI", 9, "bold")).pack(side="left", padx=(0, 4))
+        # The top bar wraps onto a second line on a narrow screen instead of pushing buttons out of the window.
+        from ui.widgets import FlowFrame, Tooltip
+        _bg = ttk.Style(self.root).lookup("TFrame", "background") or self._T["bg"]
+        bar = FlowFrame(top_bar, gap=4, bg=_bg)
+        bar.pack(fill="x")
+        self.top_flow = bar
+        bar.add(ttk.Label(bar, text="Project:", font=("Segoe UI", 9, "bold")))
         # The project folder's name (not its whole path); the full path is in the tooltip.
         self.proj_name_var.set(self._project_label())
-        self.proj_entry = ttk.Entry(top_bar, textvariable=self.proj_name_var, width=24, state="readonly")
-        self.proj_entry.pack(side="left", padx=(0, 4))
-        from ui.widgets import Tooltip
+        # a framed label sized to the name, so the name is never cut at either end (a read-only entry scrolled it)
+        self.proj_entry = ttk.Label(bar, textvariable=self.proj_name_var, relief="solid", borderwidth=1, padding=(6, 2))
+        bar.add(self.proj_entry)
         self.proj_tip = Tooltip(self.proj_entry, lambda: str(self.project.project_dir))
-        ttk.Button(top_bar, text="+ New", width=6, command=self.create_new_project).pack(side="left", padx=(0, 4))
-        ttk.Button(top_bar, text="Open Project", command=self.open_project).pack(side="left", padx=(0, 4))
-        ttk.Button(top_bar, text="📂 Load Structure", command=self.browse_structure).pack(side="left", padx=(0, 8))
-
-        ttk.Separator(top_bar, orient="vertical").pack(side="left", fill="y", padx=4, pady=2)
-
+        bar.add(ttk.Button(bar, text="+ New", width=6, command=self.create_new_project))
+        bar.add(ttk.Button(bar, text="Open Project", command=self.open_project))
+        bar.add(ttk.Button(bar, text="📂 Load Structure", command=self.browse_structure), gap=14)
         # Setup on the left, then Run and Stop side by side.
-        ttk.Button(top_bar, text="⚙ Compute Setup", command=lambda: self.compute_panel.open_setup_window()).pack(side="left", padx=(6, 8))
-        self.btn_run_top = ttk.Button(top_bar, text="▶ Run", style="Run.TButton", command=self.run_active_compute_job)
-        self.btn_run_top.pack(side="left", padx=(0, 4))
-
-        self.btn_stop_top = ttk.Button(top_bar, text="⏹ Stop", style="Stop.TButton", command=self.stop_active_compute_job, state="disabled")
-        self.btn_stop_top.pack(side="left", padx=(0, 4))
-
+        bar.add(ttk.Button(bar, text="⚙ Compute Setup", command=lambda: self.compute_panel.open_setup_window()), gap=8)
+        self.btn_run_top = ttk.Button(bar, text="▶ Run", style="Run.TButton", command=self.run_active_compute_job)
+        bar.add(self.btn_run_top)
+        self.btn_stop_top = ttk.Button(bar, text="⏹ Stop", style="Stop.TButton", command=self.stop_active_compute_job, state="disabled")
+        bar.add(self.btn_stop_top)
         # Runs the jobs added with "Add to queue", one after another.
-        self.btn_queue_top = ttk.Button(top_bar, text="⏭ Queue", command=self.run_queued_jobs)
-        self.btn_queue_top.pack(side="left", padx=(0, 8))
-
-        ttk.Label(top_bar, textvariable=self.run_status_var, font=("Segoe UI", 9, "bold"), foreground=self._T["ink"]).pack(side="left")
-
-        ttk.Button(top_bar, text="⚙ Settings", command=self.open_simulation_settings_window).pack(side="right", padx=(4, 0))
-        ttk.Button(top_bar, text="Print", command=self.generate_project_report_pdf).pack(side="right", padx=(4, 0))
+        self.btn_queue_top = ttk.Button(bar, text="⏭ Queue", command=self.run_queued_jobs)
+        bar.add(self.btn_queue_top, gap=8)
+        bar.add(ttk.Label(bar, textvariable=self.run_status_var, font=("Segoe UI", 9, "bold"), foreground=self._T["ink"]), gap=14)
         self.print_format_var = tk.StringVar(value="PDF")
-        ttk.Combobox(
-            top_bar,
-            textvariable=self.print_format_var,
-            values=["PDF", "LaTeX", "Markdown", "JSON"],
-            state="readonly",
-            width=9,
-        ).pack(side="right", padx=(4, 0))
+        bar.add(ttk.Combobox(bar, textvariable=self.print_format_var, values=["PDF", "LaTeX", "Markdown", "JSON"],
+                             state="readonly", width=9))
+        bar.add(ttk.Button(bar, text="Print", command=self.generate_project_report_pdf))
+        bar.add(ttk.Button(bar, text="⚙ Settings", command=self.open_simulation_settings_window))
 
         # 2. Main 3-Pane Split
         self.main_paned = tk.PanedWindow(self.root, orient="horizontal", sashrelief="flat", sashwidth=6, bg=self._T["line"])
@@ -613,10 +645,10 @@ class MaterialsWorkbenchApp:
         ov_frame.columnconfigure(0, weight=1)
         ov_frame.rowconfigure(3, weight=1)
 
-        self._ov_cards_lbl = ttk.Label(ov_frame, text="", font=("Segoe UI", 10, "bold"), foreground="#1e3a8a")
+        self._ov_cards_lbl = ttk.Label(ov_frame, text="", font=("Segoe UI", 10, "bold"))
         self._ov_cards_lbl.grid(row=0, column=0, sticky="ew", pady=(0, 2))
 
-        self._ov_tl_lbl = ttk.Label(ov_frame, text="", font=("Segoe UI", 9), foreground="#475569")
+        self._ov_tl_lbl = ttk.Label(ov_frame, text="", font=("Segoe UI", 9))
         self._ov_tl_lbl.grid(row=1, column=0, sticky="ew", pady=(0, 6))
 
         s_bar = ttk.Frame(ov_frame)
@@ -624,32 +656,32 @@ class MaterialsWorkbenchApp:
         s_bar.columnconfigure(3, weight=1)
         ttk.Label(s_bar, text="Search:", font=("Segoe UI", 9, "bold")).grid(row=0, column=0, padx=(0, 4))
         self._search_var = tk.StringVar(value="")
-        s_ent = ttk.Entry(s_bar, textvariable=self._search_var, width=26)
+        s_ent = ttk.Entry(s_bar, textvariable=self._search_var, width=18)
         s_ent.grid(row=0, column=1, padx=(0, 4))
         s_ent.bind("<Return>", lambda _e: self._run_workbench_search())
         ttk.Button(s_bar, text="Find", command=self._run_workbench_search).grid(row=0, column=2, padx=(0, 8))
-        self._search_res_txt = tk.Text(s_bar, height=2, relief="solid", borderwidth=1, wrap="word", font=("Consolas", 8))
+        self._search_res_txt = tk.Text(s_bar, height=2, width=12, relief="solid", borderwidth=1, wrap="word", font=("Consolas", 8))
         self._search_res_txt.grid(row=0, column=3, sticky="ew")
 
         mid_box = ttk.Frame(ov_frame)
         mid_box.grid(row=3, column=0, sticky="nsew")
-        mid_box.columnconfigure(0, weight=1, minsize=170)
-        mid_box.columnconfigure(1, weight=3, minsize=290)
-        mid_box.columnconfigure(2, weight=2, minsize=210)
+        mid_box.columnconfigure(0, weight=1, minsize=110)
+        mid_box.columnconfigure(1, weight=3, minsize=150)
+        mid_box.columnconfigure(2, weight=2, minsize=130)
         mid_box.rowconfigure(0, weight=1)
 
         rep_box = ttk.Labelframe(mid_box, text="Reports & Recent Results", padding=6)
         rep_box.grid(row=0, column=0, sticky="nsew", padx=(0, 4))
         rep_box.columnconfigure(0, weight=1)
         rep_box.rowconfigure(0, weight=1)
-        self._ov_reports_txt = tk.Text(rep_box, relief="flat", wrap="word", font=("Consolas", 9))
+        self._ov_reports_txt = tk.Text(rep_box, width=12, relief="flat", wrap="word", font=("Consolas", 9))
         self._ov_reports_txt.grid(row=0, column=0, sticky="nsew")
 
         kg_box = ttk.Labelframe(mid_box, text="Research Knowledge Graph", padding=6)
         kg_box.grid(row=0, column=1, sticky="nsew", padx=4)
         kg_box.columnconfigure(0, weight=1)
         kg_box.rowconfigure(0, weight=1)
-        self._ov_kg_txt = tk.Text(kg_box, relief="flat", wrap="word", font=("Segoe UI", 9))
+        self._ov_kg_txt = tk.Text(kg_box, width=16, relief="flat", wrap="word", font=("Segoe UI", 9))
         self._ov_kg_txt.grid(row=0, column=0, sticky="nsew")
         self._ov_kg_txt.tag_configure("kg_link", foreground="#2563eb", underline=True)
         self._ov_kg_txt.tag_bind("kg_link", "<Button-1>", self._on_kg_click)
@@ -668,13 +700,13 @@ class MaterialsWorkbenchApp:
         )
         flt_cb.grid(row=0, column=0, sticky="w", pady=(0, 4))
         flt_cb.bind("<<ComboboxSelected>>", lambda _e: self._refresh_activity_feed())
-        self._ov_feed_txt = tk.Text(feed_box, relief="flat", wrap="word", font=("Consolas", 8))
+        self._ov_feed_txt = tk.Text(feed_box, width=14, relief="flat", wrap="word", font=("Consolas", 8))
         self._ov_feed_txt.grid(row=1, column=0, sticky="nsew")
 
         cmp_box = ttk.Labelframe(ov_frame, text="Comparison Analytics", padding=6)
         cmp_box.grid(row=4, column=0, sticky="ew", pady=(6, 0))
         cmp_box.columnconfigure(0, weight=1)
-        self._ov_cmp_txt = tk.Text(cmp_box, height=2, relief="flat", wrap="word", font=("Consolas", 9))
+        self._ov_cmp_txt = tk.Text(cmp_box, height=2, width=20, relief="flat", wrap="word", font=("Consolas", 9))
         self._ov_cmp_txt.grid(row=0, column=0, sticky="ew")
 
     # ── Event & Navigation Handlers ──────────────────────────────────────────
@@ -735,6 +767,11 @@ class MaterialsWorkbenchApp:
             self.al_workspace.set_language(loc)
         except Exception:
             pass
+        try:
+            i18n.retranslate_widget_tree(self._menubar)   # also when the themed bar shows it (root has no menu then)
+        except Exception:
+            pass
+        self._sync_menubar()
         self._refresh_guide()
 
     def _on_viewer_flags_changed(self, flags: dict[str, bool]) -> None:
@@ -755,7 +792,7 @@ class MaterialsWorkbenchApp:
                 return True
             return query in " ".join([label, *extra]).lower()
         self.tree.delete(*self.tree.get_children())
-        p_node = self.tree.insert("", "end", text=f"Project: {self.project.name}", open=True, values=("Project", self.project.name))
+        p_node = self.tree.insert("", "end", text=f"Project: {self._project_label()}", open=True, values=("Project", self.project.name))
 
         s_node = self.tree.insert(p_node, "end", text="Structures", open=True)
         if self.structures:
@@ -2120,7 +2157,7 @@ class MaterialsWorkbenchApp:
                             col_idx = int(info.get("column", -1))
                             parent = w.master
                             if col_idx == 1 and parent is not None:
-                                parent.grid_columnconfigure(1, weight=3, minsize=260)
+                                parent.grid_columnconfigure(1, weight=3, minsize=150)
                                 w.grid_configure(sticky="nsew", padx=6)
 
                     except Exception:
@@ -2251,6 +2288,14 @@ class MaterialsWorkbenchApp:
             self.viewer_3d.redraw()          # the 3D view takes its background and text colours from the theme
         except Exception:
             pass
+        self._sync_menubar()
+        _theme.update_titlebars(self.root)
+        help_win = self._popup_windows.get("help")
+        if help_win is not None and getattr(help_win, "_help_ctl", None) is not None:
+            try:
+                help_win._help_ctl.style_texts()
+            except Exception:
+                pass
         if hasattr(self, "status_var"):
             self.status_var.set(f"Theme: {_theme.get_mode()} ({_theme.effective()})")
 
@@ -2261,6 +2306,7 @@ class MaterialsWorkbenchApp:
     def _project_label(self) -> str:
         """Short name for the top bar: the project folder's name, middle-shortened when long."""
         name = Path(self.project.project_dir).name or str(self.project.name)
+        name = name.strip().strip("/\\") or name      # a folder name, never a path: no leading slash
         return name if len(name) <= 30 else name[:16] + "…" + name[-12:]
 
     def _on_center_tab_changed(self, _event=None) -> None:

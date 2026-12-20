@@ -71,6 +71,8 @@ class KMCDialog(tk.Toplevel):
             self.tree.heading(c, text=t(f"kmc_col_{c}"))
             self.tree.column(c, width=w, anchor="w")
         self.tree.grid(row=0, column=0, columnspan=2, sticky="nsew")
+        from ui.widgets import EmptyHint
+        self._empty_hint = EmptyHint(self.tree, lambda: t("kmc_empty"))      # what to do when the table is empty
         form = ttk.Frame(box)
         form.grid(row=1, column=0, sticky="w", pady=(6, 0))
         for i, (k, wd) in enumerate((("from", 6), ("to", 6), ("ea", 7), ("nu", 6), ("disp", 18), ("m", 4), ("label", 16))):

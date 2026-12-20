@@ -504,6 +504,8 @@ class ComputeSetupPanel(ttk.Frame):
             self.wf_tree.heading(c, text=t(f"ui_wf_col_{c}"))
             self.wf_tree.column(c, width=w, stretch=c == "input")
         self.wf_tree.tag_configure("auto", foreground=C["blue"])
+        from ui.widgets import EmptyHint
+        self._wf_empty = EmptyHint(self.wf_tree, lambda: t("ui_wf_empty"))
         self.wf_tree.pack(fill="x", pady=(8, 2))
         self.wf_tree.bind("<Double-1>", lambda _e: self._edit_from_tree())
         self.sum_notes = autowrap(label(b, "", 9, color=C["muted"], wrap=480))

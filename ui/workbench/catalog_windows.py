@@ -67,13 +67,13 @@ class CatalogWindow(_Base):
     def _build(self) -> None:
         self.title(t("cat_title"))
         window_header(self, t("cat_title"), t("cat_sub", n=len(MODELS))).pack(fill="x")
-        flt = tk.Frame(self, bg="#FFFFFF", highlightbackground=C["line"], highlightthickness=1)
+        flt = tk.Frame(self, bg=C["card"], highlightbackground=C["line"], highlightthickness=1)
         flt.pack(fill="x", padx=10, pady=(10, 6))
-        inner = tk.Frame(flt, bg="#FFFFFF")
+        inner = tk.Frame(flt, bg=C["card"])
         inner.pack(fill="x", padx=10, pady=8)
         self.q = tk.StringVar()
         label(inner, t("cat_search"), 8, color=C["muted"]).grid(row=0, column=0, sticky="w")
-        tk.Entry(inner, textvariable=self.q, width=24, font=(FONT, 9), relief="solid", bd=1).grid(row=1, column=0, padx=(0, 12), sticky="w")
+        tk.Entry(inner, textvariable=self.q, width=18, font=(FONT, 9), relief="solid", bd=1).grid(row=1, column=0, padx=(0, 12), sticky="w")
         self.q.trace_add("write", lambda *_a: self._fill())
         self.filters = {}
         specs = (
@@ -85,21 +85,21 @@ class CatalogWindow(_Base):
         for i, (key, title, opts) in enumerate(specs):
             label(inner, title, 8, color=C["muted"]).grid(row=0, column=i + 1, sticky="w")
             var = tk.StringVar(value=opts[0][1])
-            cb = ttk.Combobox(inner, textvariable=var, values=[o[1] for o in opts], state="readonly", width=18)
+            cb = ttk.Combobox(inner, textvariable=var, values=[o[1] for o in opts], state="readonly", width=14)
             cb.grid(row=1, column=i + 1, padx=(0, 12), sticky="w")
             cb.bind("<<ComboboxSelected>>", lambda _e: self._fill())
             self.filters[key] = (var, opts)
         self.count = label(inner, "", 9, color=C["muted"])
-        self.count.grid(row=1, column=6, padx=12)
+        self.count.grid(row=2, column=0, columnspan=6, sticky="w", pady=(4, 0))     # own line: never pushed out
 
-        bottom = tk.Frame(self, bg="#FFFFFF", highlightbackground=C["line"], highlightthickness=1)
+        bottom = tk.Frame(self, bg=C["card"], highlightbackground=C["line"], highlightthickness=1)
         bottom.pack(side="bottom", fill="x", padx=10, pady=8)
-        label(bottom, t("cat_add_custom"), 9, bg="#FFFFFF").pack(side="left", padx=(10, 6), pady=8)
+        label(bottom, t("cat_add_custom"), 9, bg=C["card"]).pack(side="left", padx=(10, 6), pady=8)
         labels = {k: v[0] for k, v in CUSTOM_TYPES.items()}
         self.ctype = tk.StringVar(value=labels["mace"])
         ttk.Combobox(bottom, textvariable=self.ctype, values=list(labels.values()), state="readonly", width=16).pack(side="left")
         self.cpath = tk.StringVar()
-        tk.Entry(bottom, textvariable=self.cpath, width=46, font=(FONT, 9), relief="solid", bd=1).pack(side="left", padx=6)
+        tk.Entry(bottom, textvariable=self.cpath, width=26, font=(FONT, 9), relief="solid", bd=1).pack(side="left", padx=6)
 
         def _browse() -> None:
             path = filedialog.askopenfilename(parent=self, filetypes=[("Model", "*.model *.pth *.pt *.ckpt"), ("All", "*.*")])
@@ -116,7 +116,7 @@ class CatalogWindow(_Base):
             self.feedback.configure(text=t("cat_custom_added"))
 
         button(bottom, t("cat_add"), _add, small=True).pack(side="left", padx=6)
-        self.feedback = label(bottom, "", 9, color=C["good_fg"], bg="#FFFFFF")
+        self.feedback = label(bottom, "", 9, color=C["good_fg"], bg=C["card"])
         self.feedback.pack(side="left", padx=6)
 
         mid = tk.Frame(self, bg=C["bg"])
@@ -279,14 +279,14 @@ class MatrixWindow(_Base):
     def _build(self) -> None:
         self.title(t("mx_title"))
         window_header(self, t("mx_title"), t("mx_sub")).pack(fill="x")
-        top = tk.Frame(self, bg="#FFFFFF", highlightbackground=C["line"], highlightthickness=1)
+        top = tk.Frame(self, bg=C["card"], highlightbackground=C["line"], highlightthickness=1)
         top.pack(fill="x", padx=10, pady=(10, 6))
-        inner = tk.Frame(top, bg="#FFFFFF")
+        inner = tk.Frame(top, bg=C["card"])
         inner.pack(fill="x", padx=10, pady=8)
         label(inner, t("ui_structure_kind") + ":", 9).pack(side="left")
         for k in ("bulk", "slab", "molecule"):
             on = k == self.kind
-            b = tk.Label(inner, text=t(f"kind_{k}"), bg=C["sel"] if on else "#FFFFFF", fg=C["text"], font=(FONT, 9, "bold" if on else "normal"),
+            b = tk.Label(inner, text=t(f"kind_{k}"), bg=C["sel"] if on else C["card"], fg=C["text"], font=(FONT, 9, "bold" if on else "normal"),
                          highlightbackground=C["sel_line"] if on else C["line"], highlightthickness=1, padx=10, pady=2, cursor="hand2")
             b.pack(side="left", padx=3)
             b.bind("<Button-1>", lambda _e, kk=k: self._set_kind(kk))
@@ -295,33 +295,33 @@ class MatrixWindow(_Base):
         label(inner, t("mx_hint"), 8, color=C["muted"]).pack(side="right")
         self.status = label(self, "", 9, color=C["text"], bg=C["bg"])
         self.status.pack(side="bottom", fill="x", padx=12, pady=(0, 8))
-        holder = tk.Frame(self, bg="#FFFFFF", highlightbackground=C["line"], highlightthickness=1)
+        holder = tk.Frame(self, bg=C["card"], highlightbackground=C["line"], highlightthickness=1)
         holder.pack(fill="both", expand=True, padx=10, pady=(0, 6))
         holder.rowconfigure(0, weight=1)
         holder.columnconfigure(0, weight=1)
-        cv = tk.Canvas(holder, bg="#FFFFFF", highlightthickness=0)
+        cv = tk.Canvas(holder, bg=C["card"], highlightthickness=0)
         vs = ttk.Scrollbar(holder, orient="vertical", command=cv.yview)
         hs = ttk.Scrollbar(holder, orient="horizontal", command=cv.xview)
         cv.configure(yscrollcommand=vs.set, xscrollcommand=hs.set)
         cv.grid(row=0, column=0, sticky="nsew")
         vs.grid(row=0, column=1, sticky="ns")
         hs.grid(row=1, column=0, sticky="ew")
-        g = tk.Frame(cv, bg="#FFFFFF")
+        g = tk.Frame(cv, bg=C["card"])
         cv.create_window((10, 8), window=g, anchor="nw")
         g.bind("<Configure>", lambda _e: cv.configure(scrollregion=cv.bbox("all")))
         cols = self._columns()
-        tk.Label(g, text=t("ui_wf_col_calc"), font=(FONT, 9, "bold"), bg="#FFFFFF", anchor="w").grid(row=0, column=0, sticky="w")
+        tk.Label(g, text=t("ui_wf_col_calc"), font=(FONT, 9, "bold"), bg=C["card"], anchor="w").grid(row=0, column=0, sticky="w")
         for j, (name, members, key, head) in enumerate(cols):
-            h = tk.Label(g, text=head, font=(FONT, 8, "bold"), bg="#FFFFFF", fg=C["blue"], justify="center", cursor="hand2")
+            h = tk.Label(g, text=head, font=(FONT, 8, "bold"), bg=C["card"], fg=C["blue"], justify="center", cursor="hand2")
             h.grid(row=0, column=j + 1, padx=2, pady=(0, 4), sticky="s")
             h.bind("<Button-1>", lambda _e, kk=key: self._toggle(kk))
         r = 1
         for cat in CATEGORIES:
-            tk.Label(g, text=t(f"cat_{cat}"), font=(FONT, 8, "bold"), bg="#F4F5F7", fg=C["muted"], anchor="w").grid(
+            tk.Label(g, text=t(f"cat_{cat}"), font=(FONT, 8, "bold"), bg=C["bg"], fg=C["muted"], anchor="w").grid(
                 row=r, column=0, columnspan=len(cols) + 1, sticky="ew", pady=(3, 1))
             r += 1
             for calc in [c for c in CALCS if c.category == cat]:
-                tk.Label(g, text=t(f"calc_{calc.id}"), font=(FONT, 9), bg="#FFFFFF", anchor="w").grid(row=r, column=0, sticky="w", padx=(4, 10))
+                tk.Label(g, text=t(f"calc_{calc.id}"), font=(FONT, 9), bg=C["card"], anchor="w").grid(row=r, column=0, sticky="w", padx=(4, 10))
                 for j, (name, members, key, _head) in enumerate(cols):
                     caps = [capability(calc.id, m, self.kind) for m in members]
                     sts = {c.status for c in caps}

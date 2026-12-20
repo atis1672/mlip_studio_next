@@ -34,6 +34,10 @@ PLAN_STRINGS: dict[str, dict[str, str]] = {
     "kmc_remove": _s("Seçileni sil", "Remove selected"),
     "kmc_cubic": _s("Örnek: basit kübik (6 sıçrama)", "Example: simple cubic (6 hops)"),
     "kmc_cubic_lbl": _s("basit kübik örnek", "simple cubic example"),
+    "kmc_empty": _s("Henüz sıçrama yok. “Örnek: basit kübik (6 sıçrama)” ile deneyin ya da "
+                    "“Workbench NEB sonuçlarından al…” ile kendi bariyerlerinizi ekleyin.",
+                    "No hops yet. Try “Example: simple cubic (6 hops)”, or add your own barriers with "
+                    "“Take from Workbench NEB results…”."),
     "kmc_temps": _s("Sıcaklıklar (K, ';' ile)", "Temperatures (K, with ';')"),
     "kmc_walkers": _s("Yürüyücü", "Walkers"),
     "kmc_hops": _s("Sıçrama/yürüyücü", "Hops/walker"),

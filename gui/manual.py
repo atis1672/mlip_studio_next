@@ -3,7 +3,7 @@
 
 MANUAL = {
     "tr": """=================================================================================
- MLIP WORKBENCH — KULLANIM KILAVUZU (v2.1)
+ MLIP WORKBENCH — KULLANIM KILAVUZU (v__VERSION__)
 =================================================================================
 
 1. AMAÇ
@@ -256,8 +256,8 @@ saklanır ve bütün pencerelerde (Workbench, Aktif Öğrenme) ortaktır.
   temizler.
 * Üst satır: "↻ +30°", 3D / XY / XZ / YZ hazır görünüşler, Projeksiyon,
   "Tekrar" (süper hücreyi yalnız göstermek için a × b × c; yapı değişmez; en çok
-  4000 atom gösterilir), "Save PNG" (pencerenin üç katı, 300 dpi; yardım yazıları ve
-  görünüm küpü olmadan, makale için) ve "Save PS".
+  4000 atom gösterilir), "Kaydet" menüsü: PNG (pencerenin üç katı, 300 dpi;
+  yardım yazıları ve görünüm küpü olmadan, makale için) ya da PostScript.
 * Alt satır: Axes (x kırmızı, y yeşil, z mavi), Cell, Selection, Distance, Angle,
   ViewCube, Orientation göstergeleri ve "Fit" (yapı görünümü dolduracak biçimde
   ortalanır, yakınlaştırma sıfırlanır).
@@ -337,7 +337,7 @@ ile doğrulanmalıdır. Isıl iletkenlik (BTE) bu sürümde yoktur; ince ayar bu
 Yazılım "olduğu gibi" sunulur; ayrıntılar Lisanslar sekmesindedir.
 """,
     "en": """=================================================================================
- MLIP WORKBENCH — USER MANUAL (v2.1)
+ MLIP WORKBENCH — USER MANUAL (v__VERSION__)
 =================================================================================
 
 1. PURPOSE
@@ -593,8 +593,8 @@ saved and shared by every window (Workbench, Active Learning).
   A double click on empty space clears the selection.
 * Top row: "↻ +30°", the 3D / XY / XZ / YZ preset views, Projection, "Repeat"
   (shows the supercell a × b × c for display only; the structure is unchanged; at
-  most 4000 atoms are drawn), "Save PNG" (three times the window size, 300 dpi,
-  without help texts and the view cube, for a paper) and "Save PS".
+  most 4000 atoms are drawn) and the "Save" menu: PNG (three times the window
+  size, 300 dpi, without help texts and the view cube, for a paper) or PostScript.
 * Bottom row: Axes (x red, y green, z blue), Cell, Selection, Distance, Angle,
   ViewCube, Orientation and "Fit" (the structure is centred to fill the view and
   the zoom is reset).
@@ -677,3 +677,15 @@ not in this workbench but in the Active Learning program.
 The software is provided "as is"; see the Licences tab for details.
 """,
 }
+
+
+def _with_version(text: str) -> str:
+    """The title line shows the running version (core/version.py), so the manual never names an old release."""
+    try:
+        from core.version import __version__
+    except Exception:  # pragma: no cover - the manual must open even without the package metadata
+        return text.replace(" (v__VERSION__)", "")
+    return text.replace("__VERSION__", __version__)
+
+
+MANUAL = {lang: _with_version(text) for lang, text in MANUAL.items()}

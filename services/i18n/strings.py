@@ -196,6 +196,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "ui_info_title": _s("Hesap bilgisi", "Calculation info"),
     "ui_info_select": _s("Bir hesabın üstüne tıkla; neden yapılabildiği ya da yapılamadığı burada yazar.", "Click a calculation; why it can or cannot be done appears here."),
     "ui_wf_col_n": _s("#", "#"),
+    "ui_wf_empty": _s("Henüz hesap seçilmedi: soldaki hesapları işaretleyin ya da hazır bir iş akışı seçin.",
+                      "No calculations chosen yet: tick calculations on the left, or pick a preset workflow."),
     "ui_wf_col_calc": _s("Hesap", "Calculation"),
     "ui_wf_col_status": _s("Durum", "Status"),
     "ui_wf_col_input": _s("Girdi", "Input"),
@@ -516,7 +518,8 @@ UI_PAIRS: list[tuple[str, str]] = [
     ("FAQ / Troubleshooting...", "SSS / Sorun giderme..."),
     ("Licences...", "Lisanslar..."),
     ("Check for Updates...", "Güncellemeleri denetle..."),
-    ("Save PS", "PS kaydet"),
+    ("Save PS", "PS kaydet"), ("Save PNG (300 dpi)...", "PNG kaydet (300 dpi)..."),
+    ("Save PostScript...", "PostScript kaydet..."),
 ]
 UI_PAIRS += GUIDE_UI_PAIRS
 UI_PAIRS += PLAN_UI_PAIRS

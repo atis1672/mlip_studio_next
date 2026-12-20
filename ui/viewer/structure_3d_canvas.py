@@ -56,21 +56,26 @@ def element_style(sym: str) -> tuple[tuple[int, int, int], float]:
     return tuple(int(round(255 * c)) for c in rgb), 0.35 * rcov + 0.12
 
 
-def bond_cutoff(sym_a: str, sym_b: str) -> float:
+BOND_FACTOR = 1.20                     # bond when closer than this × the sum of covalent radii (1.05 – 1.35)
+BOND_FACTOR_RANGE = (1.05, 1.35)
+
+
+def bond_cutoff(sym_a: str, sym_b: str, factor: float | None = None) -> float:
     def rc(s):
         if HAS_ASE_DATA and s in atomic_numbers:
             return float(covalent_radii[atomic_numbers[s]])
         return _FALLBACK.get(s, ((0, 0, 0), 1.0))[1]
-    return 1.15 * (rc(sym_a) + rc(sym_b))
+    return (BOND_FACTOR if factor is None else factor) * (rc(sym_a) + rc(sym_b))
 
 
-def find_bonds(symbols: list[str], pos: np.ndarray) -> list[tuple[int, int]]:
-    """Pairs closer than 1.15 × the sum of covalent radii (no H–H, no pair closer than 0.4 Å)."""
+def find_bonds(symbols: list[str], pos: np.ndarray, factor: float | None = None) -> list[tuple[int, int]]:
+    """Pairs closer than ``factor`` (default BOND_FACTOR) × the sum of covalent radii (no H–H, no pair closer than
+    0.4 Å). ``pos`` are Cartesian positions that already include the periodic images needed (see _rebuild_display)."""
     n = len(symbols)
     if n < 2:
         return []
     uniq = sorted(set(symbols))
-    maxc = max(bond_cutoff(a, b) for a in uniq for b in uniq)
+    maxc = max(bond_cutoff(a, b, factor) for a in uniq for b in uniq)
     try:
         from scipy.spatial import cKDTree
         pairs = cKDTree(pos).query_pairs(maxc, output_type="ndarray")
@@ -83,7 +88,7 @@ def find_bonds(symbols: list[str], pos: np.ndarray) -> list[tuple[int, int]]:
         pairs = np.array(pairs, dtype=int).reshape(-1, 2)
     if len(pairs) == 0:
         return []
-    cut = {(a, b): bond_cutoff(a, b) for a in uniq for b in uniq}
+    cut = {(a, b): bond_cutoff(a, b, factor) for a in uniq for b in uniq}
     # in an oxide, nitride, halide ... metal–metal contacts are not drawn as bonds (Ti–Ti 3.0 Å in TiO2)
     skip_mm = bool(set(uniq) & _ANIONS)
     d = np.linalg.norm(pos[pairs[:, 0]] - pos[pairs[:, 1]], axis=1)
@@ -176,7 +181,11 @@ class Structure3DViewer(ttk.Frame):
                "ed_redo": "Redone: {a}", "ed_nothing": "Nothing to undo.", "ed_close": "⚠ Too close: {p}",
                "ed_saved": "Saved as a new structure: {f} (the original file is unchanged).",
                "ed_unsaved": "{n} change(s), not saved yet. The original file is unchanged.",
-               "ed_on": "Edit mode: click atoms to select, then use the buttons. Del deletes, Ctrl+Z undoes."},
+               "ed_on": "Edit mode: click atoms to select, then use the buttons. Del deletes, Ctrl+Z undoes.",
+               "nb": "Neighbours", "nb_images": "image atoms", "nb_stubs": "half bonds", "nb_hide": "hidden",
+               "lbl": "Labels", "lbl_off": "off", "lbl_element": "element", "lbl_index": "element + no.",
+               "bond": "Bond ×", "bond_tip": "Bond when closer than this × the sum of the covalent radii (1.05–1.35)",
+               "nb_tip": "Bonds that leave the cell: to faded image atoms, as half bonds, or not drawn"},
         "tr": {"projection": "Projeksiyon", "perspective": "Perspektif", "orthographic": "Ortografik",
                "repeat": "Tekrar", "hint": "Sürükle: döndür  |  Shift+sürükle ya da sağ tuşla sürükle: kaydır  |  "
                                            "Tekerlek: yakınlaştır  |  Atomlara tıkla: mesafe / açı  |  Çift tık: temizle",
@@ -189,7 +198,11 @@ class Structure3DViewer(ttk.Frame):
                "ed_redo": "Yinelendi: {a}", "ed_nothing": "Geri alınacak bir şey yok.", "ed_close": "⚠ Çok yakın: {p}",
                "ed_saved": "Yeni yapı olarak kaydedildi: {f} (asıl dosya değişmedi).",
                "ed_unsaved": "{n} değişiklik, henüz kaydedilmedi. Asıl dosya değişmedi.",
-               "ed_on": "Düzenleme: atomlara tıklayıp seçin, sonra düğmeleri kullanın. Del siler, Ctrl+Z geri alır."},
+               "ed_on": "Düzenleme: atomlara tıklayıp seçin, sonra düğmeleri kullanın. Del siler, Ctrl+Z geri alır.",
+               "nb": "Komşular", "nb_images": "görüntü atomları", "nb_stubs": "yarım bağ", "nb_hide": "gizle",
+               "lbl": "Etiketler", "lbl_off": "kapalı", "lbl_element": "element", "lbl_index": "element + no.",
+               "bond": "Bağ ×", "bond_tip": "Kovalent yarıçaplar toplamının bu katından yakınsa bağ çizilir (1,05–1,35)",
+               "nb_tip": "Hücreden çıkan bağlar: soluk görüntü atomlarına, yarım bağ olarak ya da hiç çizilmez"},
     }
 
     def __init__(self, master: tk.Misc, on_flags_changed: Callable[[dict[str, bool]], None] | None = None,
@@ -231,6 +244,10 @@ class Structure3DViewer(ttk.Frame):
         self.bonds: list[tuple[int, int]] = []                            # pairs of displayed atoms
         self.stubs: list[tuple[int, tuple[float, float, float]]] = []     # half bonds to atoms outside the box
         self.disp_origin: list[int] = []                                  # displayed atom -> atom of the structure
+        self.disp_ghost: list[bool] = []                                  # faded neighbour outside the box
+        self.neighbours: str = "images"       # bonds leaving the box: "images" (faded atoms) / "stubs" / "hide"
+        self.labels: str = "off"              # atom labels: "off" / "element" / "index" (element + number)
+        self.bond_factor: float = BOND_FACTOR
         self.pbc: tuple[bool, bool, bool] = (True, True, True)
         self._fit: tuple | None = None                                    # ((w, h, view), px per Å, world centre)
         self._cube_center: tuple[float, float] | None = None
@@ -240,6 +257,13 @@ class Structure3DViewer(ttk.Frame):
         self._seed_default_anatase()
         self.bind_events()
         self._sync_edit_buttons()
+        try:      # the toolbar's own texts (projection, repeat, neighbours, labels) follow a language change
+            from services.i18n import i18n as _i18n
+            _lis = lambda _lang: self.winfo_exists() and (self._sync_projection_button(), self.redraw())
+            _i18n.add_listener(_lis)
+            self.bind("<Destroy>", lambda e: e.widget is self and _i18n.remove_listener(_lis), add="+")
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------------------------------- controls
     def _build_controls(self) -> None:
@@ -257,6 +281,7 @@ class Structure3DViewer(ttk.Frame):
         row2.pack(fill="x", pady=(4, 0))
         self._rows = (row1, row2)
         ttk.Style(self).configure("Tool.TButton", padding=(8, 3))
+        ttk.Style(self).configure("Tool.TMenubutton", padding=(8, 3))
 
         row1.add(ttk.Button(row1, text="↻ +30°", width=8, style="Tool.TButton", command=self.rotate_step), gap=4)
         for preset, (y, p) in (("3D", (240.0, 22.0)), ("XY", (0.0, 0.0)), ("XZ", (0.0, -90.0)), ("YZ", (270.0, -90.0))):
@@ -279,8 +304,13 @@ class Structure3DViewer(ttk.Frame):
                 ttk.Label(rep, text="×").pack(side="left")
             self._rep_vars.append(v)
         row1.add(rep, gap=6)
-        row1.add(ttk.Button(row1, text="Save PNG", style="Tool.TButton", command=self.save_png_dialog), gap=2)
-        row1.add(ttk.Button(row1, text="Save PS", style="Tool.TButton", command=self.save_postscript_or_info), gap=6)
+        # one "Save" menu instead of two buttons keeps the first row short
+        self._save_mb = ttk.Menubutton(row1, text="Save", style="Tool.TMenubutton")
+        self._save_menu = tk.Menu(self._save_mb, tearoff=0)
+        self._save_menu.add_command(label="Save PNG (300 dpi)...", command=self.save_png_dialog)
+        self._save_menu.add_command(label="Save PostScript...", command=self.save_postscript_or_info)
+        self._save_mb.configure(menu=self._save_menu)
+        row1.add(self._save_mb, gap=6)
         self._edit_btn = ttk.Button(row1, text="✎ Edit", style="Tool.TButton", command=self.toggle_edit_mode)
         row1.add(self._edit_btn)
 
@@ -291,7 +321,33 @@ class Structure3DViewer(ttk.Frame):
             self._flag_buttons[key] = btn
         self._fit_btn = tk.Button(row2, text="Fit", font=("Segoe UI", 8, "bold"), relief="groove", padx=9, pady=2,
                                   bg="#FFFFFF", fg="#1B2430", activebackground="#DDE2E9", command=self.fit_view)
-        row2.add(self._fit_btn, gap=4)
+        row2.add(self._fit_btn, gap=12)
+        # neighbours outside the cell, atom labels, bond length factor (kept in ~/.mlip_studio/viewer.json)
+        self._view_opts_load()
+        self._nb_lbl = ttk.Label(row2, text="")
+        row2.add(self._nb_lbl, gap=3)
+        self._nb_cb = ttk.Combobox(row2, state="readonly", width=15)
+        self._nb_cb.bind("<<ComboboxSelected>>", lambda _e: self.set_neighbours(self.NEIGHBOURS[self._nb_cb.current()]))
+        row2.add(self._nb_cb, gap=10)
+        self._lbl_lbl = ttk.Label(row2, text="")
+        row2.add(self._lbl_lbl, gap=3)
+        self._lbl_cb = ttk.Combobox(row2, state="readonly", width=12)
+        self._lbl_cb.bind("<<ComboboxSelected>>", lambda _e: self.set_labels(self.LABELS[self._lbl_cb.current()]))
+        row2.add(self._lbl_cb, gap=10)
+        self._bond_lbl = ttk.Label(row2, text="")
+        row2.add(self._bond_lbl, gap=3)
+        self._bond_var = tk.StringVar(master=self, value=f"{self.bond_factor:.2f}")
+        self._bond_sb = ttk.Spinbox(row2, from_=BOND_FACTOR_RANGE[0], to=BOND_FACTOR_RANGE[1], increment=0.05, width=5,
+                                    format="%.2f", textvariable=self._bond_var, command=self._on_bond_box)
+        self._bond_sb.bind("<Return>", lambda _e: self._on_bond_box())
+        self._bond_sb.bind("<FocusOut>", lambda _e: self._on_bond_box())
+        row2.add(self._bond_sb)
+        try:
+            from ui.widgets import Tooltip
+            Tooltip(self._bond_sb, lambda: self._txt("bond_tip"))
+            Tooltip(self._nb_cb, lambda: self._txt("nb_tip"))
+        except Exception:
+            pass
 
         # edit bar (shown in edit mode): element, delete, change, add atom / water, undo, redo, save as new
         self.edit_bar = ttk.Frame(bar)
@@ -490,7 +546,8 @@ class Structure3DViewer(ttk.Frame):
         self._limited = False
         if not periodic or n0 == 0:
             self.disp_symbols, self.disp_pos, self.disp_origin = syms0, pos0, list(range(n0))
-            self.bonds, self.stubs = find_bonds(syms0, pos0), []
+            self.bonds, self.stubs = find_bonds(syms0, pos0, self.bond_factor), []
+            self.disp_ghost = [False] * n0
         else:
             cell = np.array(self.cell_vecs, dtype=float)
             pbc = tuple(bool(x) for x in self.pbc)
@@ -528,14 +585,27 @@ class Structure3DViewer(ttk.Frame):
             near_idx = np.nonzero(near & ~inside)[0]
             cand_pos = np.vstack([self.disp_pos, allp[near_idx]])
             cand_sym = self.disp_symbols + [syms0[o] for o in allo[near_idx]]
+            # Neighbours are found among the wrapped atoms and their periodic images (the cell matrix, not the
+            # unwrapped file coordinates), so a bond across the cell face is found like any other.
             nd = len(self.disp_pos)
-            pairs = find_bonds(cand_sym, cand_pos)
+            pairs = find_bonds(cand_sym, cand_pos, self.bond_factor)
             self.bonds = [(i, j) for i, j in pairs if i < nd and j < nd]
             self.stubs = []
-            for i, j in pairs:
-                if (i < nd) != (j < nd):
-                    a_, g = (i, j) if i < nd else (j, i)
+            self.disp_ghost = [False] * nd
+            out_pairs = [((i, j) if i < nd else (j, i)) for i, j in pairs if (i < nd) != (j < nd)]
+            if self.neighbours == "stubs":
+                for a_, g in out_pairs:
                     self.stubs.append((a_, tuple(float(v) for v in cand_pos[g])))
+            elif self.neighbours == "images" and out_pairs:
+                # VESTA-style: the bonded neighbours just outside the box are drawn as faded image atoms, so every
+                # bond ends on an atom (the image of an atom of the structure, picked and measured like the others)
+                extra = sorted({g for _a, g in out_pairs})
+                where = {g: nd + m for m, g in enumerate(extra)}
+                self.disp_pos = np.vstack([self.disp_pos, cand_pos[extra]])
+                self.disp_origin = self.disp_origin + [int(allo[near_idx[g - nd]]) for g in extra]
+                self.disp_symbols = self.disp_symbols + [cand_sym[g] for g in extra]
+                self.disp_ghost = self.disp_ghost + [True] * len(extra)
+                self.bonds += [(a_, where[g]) for a_, g in out_pairs]
         if not keep_selection:
             self.selected_indices = []
         else:
@@ -917,6 +987,84 @@ class Structure3DViewer(ttk.Frame):
         lbl = getattr(self, "_rep_lbl", None)
         if lbl is not None:
             lbl.configure(text=self._txt("repeat") + ":")
+        if getattr(self, "_nb_cb", None) is not None:
+            self._nb_lbl.configure(text=self._txt("nb") + ":")
+            self._nb_cb.configure(values=[self._txt("nb_" + m) for m in self.NEIGHBOURS])
+            self._nb_cb.current(self.NEIGHBOURS.index(self.neighbours))
+            self._lbl_lbl.configure(text=self._txt("lbl") + ":")
+            self._lbl_cb.configure(values=[self._txt("lbl_" + m) for m in self.LABELS])
+            self._lbl_cb.current(self.LABELS.index(self.labels))
+            self._bond_lbl.configure(text=self._txt("bond"))
+
+    NEIGHBOURS = ("images", "stubs", "hide")
+    LABELS = ("off", "element", "index")
+
+    def _view_opts_load(self) -> None:
+        try:
+            data = json.loads(self._SETTINGS_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            data = {}
+        if data.get("neighbours") in self.NEIGHBOURS:
+            self.neighbours = data["neighbours"]
+        if data.get("labels") in self.LABELS:
+            self.labels = data["labels"]
+        try:
+            f = float(data.get("bond_factor", self.bond_factor))
+            if BOND_FACTOR_RANGE[0] - 1e-9 <= f <= BOND_FACTOR_RANGE[1] + 1e-9:
+                self.bond_factor = f
+        except (TypeError, ValueError):
+            pass
+
+    def _view_opts_save(self) -> None:
+        try:
+            self._SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                data = json.loads(self._SETTINGS_FILE.read_text(encoding="utf-8"))
+                if not isinstance(data, dict):
+                    data = {}
+            except Exception:
+                data = {}
+            data.update(neighbours=self.neighbours, labels=self.labels, bond_factor=round(self.bond_factor, 3))
+            self._SETTINGS_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+    def set_neighbours(self, mode: str) -> None:
+        """Bonds that leave the cell: "images" (faded image atoms), "stubs" (half bonds) or "hide"."""
+        if mode not in self.NEIGHBOURS:
+            return
+        self.neighbours = mode
+        self._view_opts_save()
+        self._rebuild_display(keep_selection=False)
+        self._sync_projection_button()
+        self.redraw()
+
+    def set_labels(self, mode: str) -> None:
+        """Atom labels: "off", "element" (Ti, O ...) or "index" (Ti1, O5 ...)."""
+        if mode not in self.LABELS:
+            return
+        self.labels = mode
+        self._view_opts_save()
+        self._sync_projection_button()
+        self.redraw()
+
+    def set_bond_factor(self, factor: float) -> None:
+        f = min(max(float(factor), BOND_FACTOR_RANGE[0]), BOND_FACTOR_RANGE[1])
+        self.bond_factor = f
+        self._view_opts_save()
+        if getattr(self, "_bond_var", None) is not None and self._bond_var.get() != f"{f:.2f}":
+            self._bond_var.set(f"{f:.2f}")
+        self._rebuild_display(keep_selection=True)
+        self.redraw()
+
+    def _on_bond_box(self) -> None:
+        try:
+            f = float(str(self._bond_var.get()).replace(",", "."))
+        except ValueError:
+            self._bond_var.set(f"{self.bond_factor:.2f}")
+            return
+        if abs(f - self.bond_factor) > 1e-6:
+            self.set_bond_factor(f)
 
     def _on_context_menu(self, event) -> None:
         menu = tk.Menu(self.canvas, tearoff=0)
@@ -980,6 +1128,20 @@ class Structure3DViewer(ttk.Frame):
         world_c = c0 + R.T @ mid
         ext_x, ext_y = max(hi[0] - lo[0], 1.0) + 2.0, max(hi[1] - lo[1], 1.0) + 2.0     # + about one ball each side
         base = 0.94 * min((w - 40) / ext_x, (h - 46 - 70) / ext_y)
+        # Check with the real projection (perspective makes near balls bigger and further out) and the balls' own
+        # radii: shrink until no ball touches the edge of the view (margin 12 px; the title lines on top).
+        if len(self.disp_pos):
+            ball = np.array([element_style(s_)[1] for s_ in self.disp_symbols])
+            cx, cy = w * 0.5, (h + 46.0) * 0.5                 # as after Fit: zoom 1, no pan
+            for _ in range(4):
+                px = base
+                sx, sy, _z, k = self._project_many(self.disp_pos, world_c, cx, cy, px)
+                r = ball * px * k
+                over = max(float(np.max(np.abs(sx - cx) + r)) / max(1.0, 0.5 * w - 12.0),
+                           float(np.max(np.abs(sy - cy) + r)) / max(1.0, 0.5 * (h - 46.0) - 12.0))
+                if over <= 1.0:
+                    break
+                base /= over * 1.02
         return float(max(base, 2.0)), tuple(float(x) for x in world_c)
 
     def _colors(self) -> dict:
@@ -1036,30 +1198,64 @@ class Structure3DViewer(ttk.Frame):
             zr = float(z.max() - z.min()) if n > 1 else 0.0
             fog = np.round((0.30 * (z.max() - z) / zr if zr > 1e-6 else np.zeros(n)) / 0.06) * 0.06
             bg_rgb = _rgb(col["bg"])
-            stub_by: dict[int, list[int]] = {}
-            if self.stubs:
-                spos = np.array([0.5 * (self.disp_pos[i] + np.array(g)) for i, g in self.stubs])
-                ssx, ssy, _sz, _sk = self._project_many(spos, c0, cx, cy, px_per_a)
-                for m_, (i, _g) in enumerate(self.stubs):
-                    stub_by.setdefault(i, []).append(m_)
-            rad = np.array([styles[s][1] for s in self.disp_symbols]) * px_per_a * k
+            ghost = self.disp_ghost if len(self.disp_ghost) == n else [False] * n
+            ball_a = np.array([styles[s][1] for s in self.disp_symbols])                 # ball radius in Å
+            ball_a = np.where(np.array(ghost, dtype=bool), 0.85 * ball_a, ball_a)     # image atoms a little smaller
+            rad = ball_a * px_per_a * k
             rad = np.clip(rad, 2.5 * S, 90.0 * S)
-            halves: dict[int, list[int]] = {}
-            for i, j in self.bonds:
-                halves.setdefault(i, []).append(j)
-                halves.setdefault(j, []).append(i)
             bond_w = float(np.clip(0.16 * px_per_a, 1.2 * S, 9.0 * S))
             tube = n <= 1500
-            for i in np.argsort(z, kind="stable").tolist():
-                rgb = _mix(styles[self.disp_symbols[i]][0], bg_rgb, float(fog[i]))
-                ends = [(0.5 * (sx[i] + sx[j]), 0.5 * (sy[i] + sy[j])) for j in halves.get(i, ())]
-                ends += [(ssx[m_], ssy[m_]) for m_ in stub_by.get(i, ())]
-                for mx, my in ends:
-                    items.append(("line", sx[i], sy[i], mx, my, _hex(_shade(rgb, 0.70)), bond_w, None, None))
+            # Each bond is split where the two balls' visible parts are equal (not at the midpoint, so a small O next
+            # to a large Ti still shows a grey half), and each half is depth-sorted with the balls on its own.
+            segs: list[tuple[int, np.ndarray]] = []          # (atom, 3D split point)
+            for a_, b_ in self.bonds:
+                pa, pb = self.disp_pos[a_], self.disp_pos[b_]
+                d = float(np.linalg.norm(pb - pa))
+                if d < 1e-6:
+                    continue
+                gap = max(0.0, d - ball_a[a_] - ball_a[b_])
+                t = (ball_a[a_] + 0.5 * gap) / d
+                cut = pa + (pb - pa) * t
+                segs += [(a_, cut), (b_, cut)]
+            for a_, g in self.stubs:                         # half bonds (mode "stubs"): to the bond's middle
+                segs.append((a_, 0.5 * (self.disp_pos[a_] + np.array(g))))
+            if segs:
+                cuts = np.array([c for _a, c in segs])
+                mids = np.array([0.5 * (self.disp_pos[a_] + c) for a_, c in segs])
+                csx, csy, _cz, _ck = self._project_many(cuts, c0, cx, cy, px_per_a)
+                _mx, _my, mz, _mk = self._project_many(mids, c0, cx, cy, px_per_a)
+            draw: list[tuple[float, int, int]] = [(float(z[i]), 1, i) for i in range(n)]       # (depth, kind, index)
+            draw += [(float(mz[m_]), 0, m_) for m_ in range(len(segs))]
+            draw.sort(key=lambda e: (e[0], e[1]))           # back to front; at equal depth the bond before its ball
+
+            def _rgb_of(i):
+                c_ = _mix(styles[self.disp_symbols[i]][0], bg_rgb, float(fog[i]))
+                return _mix(c_, bg_rgb, 0.60) if ghost[i] else c_
+
+            labels = self.labels
+            for _d, kind, idx in draw:
+                if kind == 0:
+                    a_, _c = segs[idx]
+                    x0, y0, x1, y1 = float(sx[a_]), float(sy[a_]), float(csx[idx]), float(csy[idx])
+                    L = math.hypot(x1 - x0, y1 - y0)
+                    if L < 0.5:
+                        continue
+                    if float(mz[idx]) > float(z[a_]):        # the half comes towards the viewer: start at the ball's rim
+                        f = min(0.98, float(rad[a_]) / L)
+                        x0, y0 = x0 + (x1 - x0) * f, y0 + (y1 - y0) * f
+                    rgb = _rgb_of(a_)
+                    items.append(("line", x0, y0, x1, y1, _hex(_shade(rgb, 0.70)), bond_w, None, None))
                     if tube and bond_w >= 3 * S:
-                        items.append(("line", sx[i], sy[i], mx, my, _hex(_mix(rgb, (255, 255, 255), 0.30)),
-                                      bond_w * 0.38, None, None))
+                        items.append(("line", x0, y0, x1, y1, _hex(_mix(rgb, (255, 255, 255), 0.30)), bond_w * 0.38, None, None))
+                    continue
+                i = idx
+                rgb = _rgb_of(i)
                 items.append(("sphere", float(sx[i]), float(sy[i]), float(rad[i]), rgb, i))
+                if labels != "off" and not ghost[i] and rad[i] >= 9 * S:
+                    txt = self.disp_symbols[i] + (str(self.disp_origin[i] + 1) if labels == "index" and i < len(self.disp_origin) else "")
+                    lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]
+                    fs = float(np.clip(rad[i] * (0.62 if len(txt) <= 2 else 0.46), 6 * S, 18 * S))
+                    items.append(("text", float(sx[i]), float(sy[i]), txt, "#111111" if lum > 150 else "#FFFFFF", fs, "center"))
                 if self.flags.get("Selection", True) and i in sel:
                     items.append(("ring", float(sx[i]), float(sy[i]), float(rad[i]) + 4 * S, col["sel"], 2.2 * S))
                     items.append(("text", float(sx[i]), float(sy[i] - rad[i] - 10 * S),

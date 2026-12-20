@@ -35,25 +35,28 @@ class ComparisonChartWorkspace(ttk.Frame):
         bar = ttk.Frame(self, padding=(2, 2))
         bar.grid(row=0, column=0, sticky="ew", pady=(0, 4))
 
-        ttk.Label(bar, text="Left:").pack(side="left", padx=(0, 3))
-        self.left_cb = ttk.Combobox(bar, width=12, state="readonly")
+        row = ttk.Frame(bar)        # controls on one line, the summary on its own line below (never squeezed out)
+        row.pack(fill="x")
+        ttk.Label(row, text="Left:").pack(side="left", padx=(0, 3))
+        self.left_cb = ttk.Combobox(row, width=12, state="readonly")
         self.left_cb.pack(side="left", padx=(0, 8))
 
-        ttk.Label(bar, text="Right:").pack(side="left", padx=(0, 3))
-        self.right_cb = ttk.Combobox(bar, width=12, state="readonly")
+        ttk.Label(row, text="Right:").pack(side="left", padx=(0, 3))
+        self.right_cb = ttk.Combobox(row, width=12, state="readonly")
         self.right_cb.pack(side="left", padx=(0, 8))
 
         ttk.Checkbutton(
-            bar,
+            row,
             text="Overlay Mode",
             variable=self.overlay_var,
             command=self.redraw,
         ).pack(side="left", padx=(0, 8))
 
-        ttk.Button(bar, text="Compare", command=self._trigger_compare).pack(side="left", padx=(0, 8))
+        ttk.Button(row, text="Compare", command=self._trigger_compare).pack(side="left", padx=(0, 8))
 
-        self.summary_lbl = ttk.Label(bar, text="Ready", font=("Segoe UI", 9, "bold"), foreground="#1d4ed8")
-        self.summary_lbl.pack(side="left", padx=(6, 0))
+        from ui import theme as _th
+        self.summary_lbl = ttk.Label(bar, text="Ready", font=("Segoe UI", 9, "bold"), foreground=_th.palette()["accent"])
+        self.summary_lbl.pack(anchor="w", padx=(2, 0), pady=(2, 0))
 
         self.delta_banner = tk.Label(
             self,

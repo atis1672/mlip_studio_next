@@ -113,6 +113,8 @@ def apply_ttk(root, pal: dict | None = None) -> None:
     import tkinter as tk
     from tkinter import ttk
 
+    install_auto_follow(root)
+
     p = pal or palette()
     st = ttk.Style(root)
     try:
@@ -137,7 +139,8 @@ def apply_ttk(root, pal: dict | None = None) -> None:
     st.configure("TNotebook.Tab", padding=(12, 6), font=(FONT, 9), background=p["bg"], foreground=p["muted"])
     st.map("TNotebook.Tab", background=[("selected", p["surface"])], foreground=[("selected", p["ink"])])
     st.configure("TButton", padding=(10, 5), background=p["surface"], foreground=p["ink"], bordercolor=p["line"], relief="flat")
-    st.map("TButton", background=[("active", p["hover"]), ("disabled", p["bg"])], foreground=[("disabled", p["muted"])])
+    st.map("TButton", background=[("active", p["hover"]), ("disabled", p["bg"])], foreground=[("disabled", p["muted"])],
+                  relief=[("disabled", "solid")], bordercolor=[("disabled", p["line"])])   # disabled: framed, not a bare label
     st.configure("Accent.TButton", padding=(12, 5), background=p["accent"], foreground="#FFFFFF", bordercolor=p["accent"],
                  font=(FONT, 9, "bold"))
     st.map("Accent.TButton", background=[("active", p["accent_dk"]), ("disabled", p["bg"])], foreground=[("disabled", p["muted"])])
@@ -244,6 +247,87 @@ def recolor_tree(root, pal: dict | None = None, old: dict | None = None) -> None
                 w.configure(bg=p["surface"], fg=p["ink"])
         except Exception:
             pass
+
+
+def follow(win) -> None:
+    """Give a window built with Tk's light default colours (plain frames, white text boxes, black text) the dark
+    palette when the dark theme is on. Colours that already belong to the dark palette, and widgets marked with
+    ``keep``, stay as they are. Does nothing in the light theme."""
+    try:
+        if effective() != "dark" or not win.winfo_exists():
+            return
+    except Exception:
+        return
+    recolor_tree(win, palette(), old=LIGHT)
+
+
+def set_titlebar_dark(win, dark: bool | None = None) -> bool:
+    """Windows 10/11: a dark (or light again) title bar for ``win`` through DwmSetWindowAttribute
+    (DWMWA_USE_IMMERSIVE_DARK_MODE = 20, 19 on older Windows 10 builds). Does nothing elsewhere; never raises.
+    Returns True when Windows accepted the change."""
+    if not sys.platform.startswith("win"):
+        return False
+    try:
+        import ctypes
+
+        if dark is None:
+            dark = effective() == "dark"
+        win.update_idletasks()
+        hwnd = ctypes.windll.user32.GetParent(win.winfo_id()) or win.winfo_id()
+        val = ctypes.c_int(1 if dark else 0)
+        ok = False
+        for attr in (20, 19):
+            if ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(val), ctypes.sizeof(val)) == 0:
+                ok = True
+                break
+        if ok:   # repaint the frame now (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE)
+            ctypes.windll.user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0020 | 0x0010)
+        return ok
+    except Exception:
+        return False
+
+
+def update_titlebars(root) -> None:
+    """Title bars of ``root`` and every open child window after a theme change (Windows only)."""
+    if not sys.platform.startswith("win"):
+        return
+    stack = [root]
+    while stack:
+        w = stack.pop()
+        try:
+            if w.winfo_class() in ("Tk", "Toplevel"):
+                set_titlebar_dark(w)
+            stack.extend(w.winfo_children())
+        except Exception:
+            pass
+
+
+def install_auto_follow(root) -> None:
+    """Every child window (Help, Interpret, reports, ...) follows the theme when it first appears, and once more a
+    moment later for content its builder adds after the window is shown. Safe to call more than once."""
+    try:
+        if int(root.tk.call("info", "exists", "::mlip_theme_follow")):     # once per Tk interpreter
+            return
+        root.tk.call("set", "::mlip_theme_follow", 1)
+
+        def _on_map(event):
+            w = event.widget
+            if getattr(w, "_theme_followed", False):
+                return
+            try:
+                w._theme_followed = True
+                set_titlebar_dark(w)            # dark title bar on Windows (no-op elsewhere and in light mode)
+                if w.winfo_class() == "Tk":
+                    return
+                follow(w)
+                w.after(150, lambda: follow(w))
+            except Exception:
+                pass
+
+        root.bind_class("Toplevel", "<Map>", _on_map, add="+")
+        root.bind_class("Tk", "<Map>", _on_map, add="+")
+    except Exception:
+        pass
 
 
 def apply(root, mode: str | None = None, old: dict | None = None) -> dict:

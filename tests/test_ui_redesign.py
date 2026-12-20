@@ -190,9 +190,39 @@ vw.set_atoms(anat, name="anatase"); top.update()
 imgs = [i for i in vw.canvas.find_all() if vw.canvas.type(i) == "image"]
 check("3D: every atom is a shaded ball picture (not a flat disc)", s3d.HAS_PIL and len(imgs) == len(vw.disp_pos))
 check("3D: atoms on the cell faces, edges and corners are shown on every side (whole-looking cell)",
-      len(vw.disp_pos) > 12 and vw.disp_origin[:12] == list(range(12)) and sum(1 for o in vw.disp_origin if o == 0) == 8)
-check("3D: Ti–O bonds found, and half bonds to neighbours outside the cell", len(vw.bonds) > 20 and len(vw.stubs) > 0
-      and all({vw.disp_symbols[i], vw.disp_symbols[j]} == {"Ti", "O"} for i, j in vw.bonds))
+      len(vw.disp_pos) > 12 and vw.disp_origin[:12] == list(range(12))
+      and sum(1 for o, g in zip(vw.disp_origin, vw.disp_ghost) if o == 0 and not g) == 8)
+check("3D: Ti–O bonds found; bonds leaving the cell end on faded image atoms, no half bonds (default)",
+      len(vw.bonds) > 20 and not vw.stubs and any(vw.disp_ghost) and vw.neighbours == "images"
+      and all({vw.disp_symbols[i], vw.disp_symbols[j]} == {"Ti", "O"} for i, j in vw.bonds)
+      and all(i < len(vw.disp_pos) and j < len(vw.disp_pos) for i, j in vw.bonds)
+      and not any(vw.disp_ghost[i] and vw.disp_ghost[j] for i, j in vw.bonds))
+# a bond across the cell face is found with the periodic images (wrapped coordinates), not the file coordinates
+across = Atoms("TiO", positions=[(0.2, 2.5, 2.5), (3.4, 2.5, 2.5)], cell=[5.0, 5.0, 5.0], pbc=True)
+vw.set_atoms(across, name="across"); top.update()
+check("3D: Ti–O 1.8 Å across the cell face is bonded (3.2 Å apart in the file), and to an atom, not a stub",
+      len(vw.bonds) >= 1 and not vw.stubs and min(np.linalg.norm(vw.disp_pos[i] - vw.disp_pos[j]) for i, j in vw.bonds) < 1.85)
+vw.set_neighbours("stubs"); top.update()
+check("3D: 'half bonds' mode draws the same bond as a half bond", len(vw.stubs) >= 1 and not any(vw.disp_ghost))
+vw.set_neighbours("hide"); top.update()
+check("3D: 'hidden' mode draws neither image atoms nor half bonds", not vw.stubs and not any(vw.disp_ghost))
+vw.set_neighbours("images"); vw.set_atoms(anat, name="anatase"); top.update()
+n_def = len(vw.bonds); vw.set_bond_factor(1.05); n_lo = len(vw.bonds); vw.set_bond_factor(1.35); n_hi = len(vw.bonds)
+vw.set_bond_factor(1.20); top.update()
+check("3D: the bond factor setting changes which pairs are bonded (1.05 ≤ 1.20 ≤ 1.35)", n_lo <= n_def <= n_hi and vw.bond_factor == 1.20)
+vw.set_labels("element"); top.update()
+lab = [vw.canvas.itemcget(i, "text") for i in vw.canvas.find_all() if vw.canvas.type(i) == "text"]
+check("3D: element labels on the atoms", lab.count("Ti") >= 4)
+vw.set_labels("index"); top.update()
+lab = [vw.canvas.itemcget(i, "text") for i in vw.canvas.find_all() if vw.canvas.type(i) == "text"]
+check("3D: element + number labels", "Ti1" in lab or any(t_.startswith("Ti") and t_[2:].isdigit() for t_ in lab))
+vw.set_labels("off"); top.update()
+for proj in ("perspective", "orthographic"):
+    vw.set_projection(proj); vw.fit_view(); top.update()
+    W_, H_ = vw.canvas.winfo_width(), vw.canvas.winfo_height()
+    sph = [it for it in vw._build_scene(W_, H_)[0] if it[0] == "sphere"]
+    check(f"3D: after Fit ({proj}) no ball touches the edge of the view",
+          sph and all(it[1] - it[3] >= 0 and it[1] + it[3] <= W_ and it[2] - it[3] >= 46 and it[2] + it[3] <= H_ for it in sph))
 ti = [i for i, s in enumerate(vw.disp_symbols) if s == "Ti"][0]
 nb = sorted((np.linalg.norm(vw.disp_pos[j] - vw.disp_pos[ti]), j) for j in range(len(vw.disp_pos)) if vw.disp_symbols[j] == "O")[:2]
 vw.selected_indices = []
@@ -222,9 +252,9 @@ check("3D: Fit centres and resets the zoom", vw.zoom == 1.0 and vw.pan == [0.0, 
 xs = [h[0] for h in vw._atom_hits]; ys = [h[1] for h in vw._atom_hits]
 W, H = vw.canvas.winfo_width(), vw.canvas.winfo_height()
 check("3D: the structure fills most of the view after Fit", (max(ys) - min(ys)) > 0.55 * H or (max(xs) - min(xs)) > 0.55 * W)
-n1 = len(vw.disp_pos)
+n1 = vw.disp_ghost.count(False)
 vw.set_repeat(2, 2, 1); top.update()
-check("3D: supercell repeat 2×2×1 for display (the structure itself is unchanged)", len(vw.disp_pos) > 2.5 * n1 and len(vw.coords) == 12
+check("3D: supercell repeat 2×2×1 for display (the structure itself is unchanged)", vw.disp_ghost.count(False) > 2.5 * n1 and len(vw.coords) == 12
       and vw._rep_vars[0].get() == "2")
 vw.set_repeat(1, 1, 1)
 mol = Atoms("OH2", positions=[(0, 0, 0), (0.76, 0.59, 0), (-0.76, 0.59, 0)])
@@ -387,6 +417,93 @@ check("Interpret Result: with an AI set up, 'Ask the AI too...' is offered", app
 app.interpret_window.destroy()
 assistant.save_settings({"provider": "off"})
 urllib.request.urlopen = _real_urlopen
+
+# ---- stage 23: nothing is cut off at a small window size; dark theme reaches every window --------------------------
+sys.path.insert(0, str(ROOT / "tests"))
+from ui_audit import audit, light_patches
+from ui.widgets import FlowFrame, ScrollFrame, ThemedMenuBar
+
+theme.set_mode("light"); app.set_theme("light")
+top.geometry("1024x600+0+0"); settle(600)
+if not app.structures:
+    app.load_sample_structure(); settle()
+bad23 = {}
+for tab in app.center_tabs.tabs():
+    app.center_tabs.select(tab); settle(400)
+    probs = audit(top)
+    if probs:
+        bad23[app.center_tabs.tab(tab, "text")] = probs
+for tab in app.right_panel.nb.tabs():
+    app.right_panel.nb.select(tab); settle()
+    probs = audit(top)
+    if probs:
+        bad23[app.right_panel.nb.tab(tab, "text")] = probs
+check("1024x600: no widget of the Workbench, its centre tabs or its right-hand tabs is cut off", not bad23, str(bad23)[:400])
+app.center_tabs.select(app.al_workspace); settle(400)
+al = app.al_workspace.al
+if al is not None:
+    reach = []
+    for t2 in list(al.tabs) + [al.mc_tab]:
+        al.nb.select(t2); settle(250)
+        kids = [w for w in t2.body.winfo_children() if w.winfo_manager()]
+        last = max(kids, key=lambda w: w.winfo_y() + w.winfo_height()) if kids else None
+        if last is not None:
+            t2.see(last); settle(150)
+            top_y = t2.canvas.canvasy(0)
+            inside = last.winfo_y() + 2 >= top_y and last.winfo_y() + min(last.winfo_height(), 20) <= top_y + t2.canvas.winfo_height() + 2
+            reach.append((al.nb.tab(t2, "text"), isinstance(t2, ScrollFrame) and inside,
+                          last.winfo_y(), last.winfo_height(), int(top_y), t2.canvas.winfo_height()))
+    check("Active Learning: every tab scrolls, and the last row of each tab can be brought into view",
+          reach and all(r[1] for r in reach), str(reach))
+    check("Active Learning: the progress bar stays in the window at 1024x600", al.prog.winfo_ismapped())
+app.center_tabs.select(app.center_tabs.tabs()[0]); settle()
+
+# a row of buttons lays itself out again when a button's text gets longer (language switch)
+ff = FlowFrame(top); ff.place(x=0, y=0, width=300)
+b1 = ff.add(ttk.Button(ff, text="A")); b2 = ff.add(ttk.Button(ff, text="B")); settle(200)
+b1.configure(text="A much longer label"); settle(300)
+check("FlowFrame: a button that gets a longer text does not overlap the next one",
+      b2.winfo_x() >= b1.winfo_x() + b1.winfo_reqwidth() or b2.winfo_y() > b1.winfo_y())
+ff.destroy()
+
+check("Top bar: the project name has no leading slash and is not cut (a framed label, sized to the name)",
+      not app.proj_name_var.get().startswith(("/", "\\")) and app.proj_entry.winfo_class() == "TLabel")
+check("3D toolbar: PNG and PostScript are one Save menu", app.viewer_3d._save_menu.index("end") == 1)
+
+# Help in the dark theme: dark pages, Next with an empty search box goes to the next section, version from core
+from core import version as _ver
+app.set_theme("dark"); settle()
+app.open_help_window(); settle(400)
+hw = app._popup_windows.get("help"); ctl = hw._help_ctl
+st = ctl._texts["guide"]
+check("Help: the pages follow the dark theme", st.cget("bg").lower() == theme.DARK["surface"].lower() and not light_patches(hw),
+      str(light_patches(hw))[:300])
+check("Help: the manual's title shows the running version", f"(v{_ver.__version__})" in st.get("1.0", "4.0"))
+ctl.q.set(""); before = st.index("@0,0"); ctl.btn_next.invoke(); settle(200)
+first = st.index("@0,0"); ctl.btn_next.invoke(); settle(200)
+check("Help: Next with an empty search box jumps from section to section",
+      first != before or st.index("@0,0") != first, f"{before} {first} {st.index('@0,0')}")
+ctl.q.set("model"); settle(); i0 = ctl._hit_i; ctl.btn_next.invoke(); settle()
+check("Help: Next moves to the next match", ctl._hit_i == (i0 + 1) % max(1, len(ctl._hits)) and len(ctl._hits) > 1)
+hw.destroy(); app._popup_windows.pop("help", None)
+
+# a child window built with Tk's light defaults follows the dark theme by itself
+tw = tk.Toplevel(top); tk.Text(tw, height=3).pack(); tk.Frame(tw, height=20).pack(fill="x"); settle(500)
+check("Dark theme: a new child window gets dark backgrounds without its own code", not light_patches(tw), str(light_patches(tw)))
+tw.destroy()
+
+# the dark menu bar used on Windows (forced here): same menus, translated with the window
+os.environ["MLIP_THEMED_MENUBAR"] = "1"
+app._sync_menubar(); settle()
+mb = app._themed_menubar
+check("Dark theme: a themed menu bar shows the same menus and replaces the native one",
+      isinstance(mb, ThemedMenuBar) and mb.winfo_ismapped() and top.cget("menu") == ""
+      and [l.cget("text") for l, _m in mb.items] == [app._menubar.entrycget(i, "label") for i in range(app._menubar.index("end") + 1)
+                                                         if app._menubar.type(i) == "cascade"])
+app.set_theme("light"); settle()
+check("Light theme: the native menu bar comes back", top.cget("menu") != "" and not mb.winfo_ismapped())
+os.environ.pop("MLIP_THEMED_MENUBAR", None)
+
 top.destroy()
 root.destroy()
 bad = [n for n, ok in results if not ok]

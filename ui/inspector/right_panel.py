@@ -83,21 +83,20 @@ class UnifiedRightPanel(ttk.Frame):
         )
         self.inspector_title_lbl.grid(row=0, column=0, sticky="w", pady=(0, 4))
 
+        from ui.widgets import FlowFrame
+        from ui import theme as _th
         self.opt_step_bar = ttk.Frame(self.tab_inspector)
         self.opt_step_bar.grid(row=1, column=0, sticky="ew", pady=(0, 4))
-        self.opt_step_bar.columnconfigure(2, weight=1)
-
-        self.btn_step_first = ttk.Button(self.opt_step_bar, text="|<", width=3, command=lambda: self._select_step_index(0))
-        self.btn_step_prev = ttk.Button(self.opt_step_bar, text="< Prev", width=7, command=lambda: self._select_step_index(self._opt_step_idx - 1))
+        steps = FlowFrame(self.opt_step_bar, gap=2, bg=_th.palette()["bg"])      # wraps on a narrow panel
+        steps.pack(fill="x")
+        self.btn_step_first = ttk.Button(steps, text="|<", width=3, command=lambda: self._select_step_index(0))
+        self.btn_step_prev = ttk.Button(steps, text="<", width=3, command=lambda: self._select_step_index(self._opt_step_idx - 1))
+        self.btn_step_next = ttk.Button(steps, text=">", width=3, command=lambda: self._select_step_index(self._opt_step_idx + 1))
+        self.btn_step_last = ttk.Button(steps, text=">|", width=3, command=lambda: self._select_step_index(len(self._opt_steps) - 1))
+        for b in (self.btn_step_first, self.btn_step_prev, self.btn_step_next, self.btn_step_last):
+            steps.add(b)
         self.opt_step_lbl = ttk.Label(self.opt_step_bar, text="Opt Steps: -", font=("Consolas", 8))
-        self.btn_step_next = ttk.Button(self.opt_step_bar, text="Next >", width=7, command=lambda: self._select_step_index(self._opt_step_idx + 1))
-        self.btn_step_last = ttk.Button(self.opt_step_bar, text=">|", width=3, command=lambda: self._select_step_index(len(self._opt_steps) - 1))
-
-        self.btn_step_first.grid(row=0, column=0, padx=(0, 2))
-        self.btn_step_prev.grid(row=0, column=1, padx=(0, 4))
-        self.opt_step_lbl.grid(row=0, column=2, sticky="w")
-        self.btn_step_next.grid(row=0, column=3, padx=(4, 2))
-        self.btn_step_last.grid(row=0, column=4)
+        self.opt_step_lbl.pack(anchor="w", pady=(2, 0))                     # own line: never squeezed out
         self._set_step_controls_enabled(False)
 
         self.inspector_text = scrolledtext.ScrolledText(
@@ -139,10 +138,10 @@ class UnifiedRightPanel(ttk.Frame):
             width=12,
         ).pack(side="left", padx=(0, 4))
         self.ke_entry_var = tk.StringVar()
-        ent = ttk.Entry(row_add, textvariable=self.ke_entry_var)
+        ttk.Button(row_add, text="Add", width=5, command=self._submit_knowledge).pack(side="right")
+        ent = ttk.Entry(row_add, textvariable=self.ke_entry_var, width=6)
         ent.pack(side="left", fill="x", expand=True, padx=(0, 4))
         ent.bind("<Return>", lambda _e: self._submit_knowledge())
-        ttk.Button(row_add, text="Add", width=6, command=self._submit_knowledge).pack(side="left")
 
         ttk.Label(self.tab_knowledge, text="Knowledge Entries:", font=("Segoe UI", 9, "bold")).grid(row=1, column=0, sticky="w")
         self.ke_list_txt = scrolledtext.ScrolledText(
@@ -176,11 +175,13 @@ class UnifiedRightPanel(ttk.Frame):
             row=1, column=0, columnspan=2, sticky="w", pady=(2, 0)
         )
 
-        qbar = ttk.Frame(self.tab_ai)
+        from ui.widgets import FlowFrame
+        from ui import theme as _theme
+        qbar = FlowFrame(self.tab_ai, gap=4, bg=_theme.palette()["bg"])
         qbar.grid(row=1, column=0, sticky="ew", pady=(0, 4))
-        ttk.Button(qbar, text="Interpret Result", command=self._handle_interpret).pack(side="left", fill="x", expand=True, padx=(0, 2))
-        ttk.Button(qbar, text="Suggest Model", command=lambda: self.send_quick_prompt("suggest")).pack(side="left", fill="x", expand=True, padx=2)
-        ttk.Button(qbar, text="Clear", width=6, command=self.clear_chat).pack(side="left", padx=(2, 0))
+        qbar.add(ttk.Button(qbar, text="Interpret Result", command=self._handle_interpret))
+        qbar.add(ttk.Button(qbar, text="Suggest Model", command=lambda: self.send_quick_prompt("suggest")))
+        qbar.add(ttk.Button(qbar, text="Clear", width=6, command=self.clear_chat))
 
         from ui import theme
         p = theme.palette()

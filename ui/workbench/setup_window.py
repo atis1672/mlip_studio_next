@@ -103,7 +103,7 @@ class SetupWindow(tk.Toplevel):
         tf.columnconfigure(0, weight=1)
         tf.rowconfigure(0, weight=1)
         cols = ("data", "force", "lic")
-        self.tree = ttk.Treeview(tf, columns=cols, show="tree headings", selectmode="browse", style="Kit.Treeview")
+        self.tree = ttk.Treeview(tf, columns=cols, show="tree headings", selectmode="browse", style="Kit.Treeview", height=6)
         self.tree.heading("#0", text=t("ui_col_model"))
         self.tree.heading("data", text=t("ui_col_data"))
         self.tree.heading("force", text=t("ui_col_force"))
@@ -119,7 +119,7 @@ class SetupWindow(tk.Toplevel):
         self.tree.configure(yscrollcommand=vsb.set)
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._on_tree_select())
         opts = tk.Frame(b, bg=C["card"])
-        opts.pack(fill="x")
+        opts.pack(fill="x", side="bottom", before=tf)          # bottom-anchored: a short window shrinks the table, not these
         self.device_var = tk.StringVar(value=self.panel.device)
         self.precision_var = tk.StringVar(value=self.panel.precision)
         self.d3_var = tk.StringVar(value=self.panel.d3)
@@ -133,7 +133,7 @@ class SetupWindow(tk.Toplevel):
             if attr == "d3":
                 self.d3_cb = cb
         self.extra_box = tk.Frame(b, bg=C["card"])
-        self.extra_box.pack(fill="x", pady=(6, 0))
+        self.extra_box.pack(fill="x", pady=(6, 0), side="bottom", before=opts)
 
         # centre: calculations
         center = tk.Frame(wrap, bg=C["bg"])
@@ -448,7 +448,7 @@ class SetupWindow(tk.Toplevel):
                            highlightthickness=1)
             row.pack(fill="x")
             cv = tk.Canvas(row, width=26, height=26, bg=bg, highlightthickness=0)
-            cv.create_oval(2, 2, 24, 24, fill=C["blue"] if not s.auto else "#FFFFFF", outline=C["blue"])
+            cv.create_oval(2, 2, 24, 24, fill=C["blue"] if not s.auto else C["card"], outline=C["blue"])
             cv.create_text(13, 13, text=str(i + 1), fill="#FFFFFF" if not s.auto else C["blue"], font=(FONT, 9, "bold"))
             cv.pack(side="left", padx=(8, 6), pady=4, anchor="n")
             has_settings = CALC_BY_ID[s.id].has_settings or bool(s.analyses)

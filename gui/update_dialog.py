@@ -382,7 +382,7 @@ class ReportDialog(tk.Toplevel):
             "The program sends nothing by itself. Read the text below and delete lines you do not want to share; your home "
             "folder, user and computer names and e-mail addresses are already removed. “Open a GitHub issue” opens the form "
             "filled with this text; you press “Submit” there with a GitHub account.")).pack(anchor="w", pady=(0, 6))
-        self.text = scrolledtext.ScrolledText(f, wrap="word", relief="solid", borderwidth=1, font=(pu.mono_font(), 9))
+        self.text = scrolledtext.ScrolledText(f, height=8, wrap="word", relief="solid", borderwidth=1, font=(pu.mono_font(), 9))
         self.text.pack(fill="both", expand=True)
         self.text.insert("1.0", er.build_report(error_text, where, log_text, lang))
         self.status = tk.StringVar(value="")

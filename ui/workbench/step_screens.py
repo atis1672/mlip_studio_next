@@ -223,7 +223,7 @@ class StepScreen(tk.Toplevel):
         sub = t("ss_sub", n=(pos + 1) if pos is not None else "–",
                 input=t(self.step.input_key, **self.step.input_kw) if self.step is not None else t("input_loaded"))
         window_header(self, t("ss_title", calc=t(f"calc_{self.cid}")), sub).pack(fill="x")
-        foot = tk.Frame(self, bg="#FFFFFF", highlightbackground=C["line"], highlightthickness=1)
+        foot = tk.Frame(self, bg=C["card"], highlightbackground=C["line"], highlightthickness=1)
         foot.pack(fill="x", side="bottom")
         button(foot, t("ui_defaults"), self._defaults, small=True).pack(side="left", padx=10, pady=8)
         self.btn_ok = button(foot, t("ui_ok"), self._ok, primary=True, small=True)
@@ -545,9 +545,16 @@ class StepScreen(tk.Toplevel):
 
         for ch in self.preview_box.winfo_children():
             ch.destroy()
-        fig = Figure(figsize=(w, h), dpi=90)
+        fig = Figure(figsize=(w, h), dpi=90, facecolor=C["card"])
         ax = fig.add_subplot(111)
+        ax.set_facecolor(C["card"])                    # the preview follows the light / dark theme
+        for sp in ax.spines.values():
+            sp.set_color(C["line"])
+        ax.tick_params(colors=C["muted"])
+        for txt in (ax.xaxis.label, ax.yaxis.label, ax.title):
+            txt.set_color(C["text"])
         cv = FigureCanvasTkAgg(fig, master=self.preview_box)
+        cv.get_tk_widget().configure(bg=C["card"])
         cv.get_tk_widget().pack(fill="x")
         return fig, ax, cv
 
@@ -892,7 +899,7 @@ class MDScreen(StepScreen):
         seg.pack(fill="x", pady=(0, 8))
         for cid in ("nve", "nvt", "npt"):
             on = cid == self.cid
-            tk.Label(seg, text=cid.upper(), bg=C["blue"] if on else "#FFFFFF", fg="#FFFFFF" if on else C["muted"],
+            tk.Label(seg, text=cid.upper(), bg=C["blue"] if on else C["card"], fg="#FFFFFF" if on else C["muted"],
                      font=(FONT, 10, "bold"), padx=22, pady=4, highlightbackground=C["line"], highlightthickness=1).pack(side="left")
         label(seg, "  " + t(f"ss_md_{self.cid}_desc"), 9, color=C["muted"], bg=C["bg"]).pack(side="left")
         super().build_sections()

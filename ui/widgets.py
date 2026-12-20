@@ -6,6 +6,7 @@ sharp at any scaling.
 from __future__ import annotations
 
 import tkinter as tk
+from tkinter import ttk
 
 
 class Tooltip:
@@ -152,8 +153,17 @@ class FlowFrame(tk.Frame):
 
     def add(self, widget, gap: int | None = None):
         self.items.append((widget, self.gap if gap is None else gap))
+        # a child whose text changes (language switch) changes size: lay the row out again
+        widget.bind("<Configure>", lambda _e: self.after_idle(self._relayout_if_needed), add="+")
         self.relayout()
         return widget
+
+    def _relayout_if_needed(self) -> None:
+        try:
+            if self.winfo_exists():
+                self.relayout(getattr(self, "_used_width", None))
+        except tk.TclError:
+            pass
 
     def _on_configure(self, event) -> None:
         if event.width != self._width:
@@ -165,6 +175,7 @@ class FlowFrame(tk.Frame):
 
     def relayout(self, width: int | None = None) -> None:
         width = width or self.winfo_width()
+        self._used_width = width
         if width <= 1:                       # not mapped yet: one row (the next <Configure> lays it out for real)
             width = 10 ** 6
         x = y = row_h = 0
@@ -178,3 +189,258 @@ class FlowFrame(tk.Frame):
         total = y + row_h
         if int(self.cget("height") or 0) != total:
             self.configure(height=total)
+
+
+# ------------------------------------------------------------------------------------- scrolling panels (stage 22b)
+_NO_WHEEL = {"Text", "Treeview", "Listbox", "TCombobox", "Spinbox", "TSpinbox", "Scale", "TScale"}
+
+
+def _wheel_steps(event) -> int:
+    num = getattr(event, "num", 0)
+    if num == 4:
+        return -3
+    if num == 5:
+        return 3
+    d = getattr(event, "delta", 0) or 0
+    return int(-d / 120) or (-1 if d > 0 else 1)
+
+
+def _on_wheel(event):
+    """One wheel handler for the whole program: it scrolls the panel under the pointer, and leaves alone the widgets
+    that scroll themselves (text boxes, tables, lists) and drawing canvases (the 3D view zooms with the wheel)."""
+    try:
+        w = event.widget.winfo_containing(event.x_root, event.y_root) if hasattr(event.widget, "winfo_containing") else None
+    except (tk.TclError, KeyError):
+        w = None
+    w = w or event.widget
+    while w is not None:
+        owner = getattr(w, "_scrollframe", None)
+        if owner is not None:
+            done = owner.wheel(_wheel_steps(event))
+            if done:
+                return done
+            w = getattr(owner, "master", None)       # a panel with nothing to scroll passes the wheel to the one around it
+            continue
+        try:
+            cls = w.winfo_class()
+        except tk.TclError:
+            return None
+        if cls in _NO_WHEEL or cls == "Canvas":
+            return None
+        w = getattr(w, "master", None)
+    return None
+
+
+def install_wheel(widget) -> None:
+    """Bind the shared wheel handler once per Tk interpreter."""
+    root = widget._root()
+    if getattr(root, "_scroll_wheel_installed", False):
+        return
+    root._scroll_wheel_installed = True
+    for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+        root.bind_all(seq, _on_wheel, add="+")
+
+
+class ScrollFrame(ttk.Frame):
+    """A panel that scrolls vertically when its content is taller than the space it gets, so nothing at the bottom
+    is ever cut off. Put children in ``.body``. When there is room the body fills the whole height (widgets packed
+    with expand=True still grow); the scrollbar shows only when it is needed; the mouse wheel scrolls the panel
+    under the pointer."""
+
+    def __init__(self, master, padding=0, **kw) -> None:
+        super().__init__(master, **kw)
+        bg = ttk.Style(self).lookup("TFrame", "background") or "#F4F5F7"
+        self.canvas = tk.Canvas(self, highlightthickness=0, bd=0, bg=bg)
+        self.canvas._scrollframe = self
+        self.vsb = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.body = ttk.Frame(self.canvas, padding=padding)
+        self.body._scrollframe_body = self
+        self._win = self.canvas.create_window((0, 0), window=self.body, anchor="nw")
+        self.canvas.configure(yscrollcommand=self.vsb.set)
+        self.canvas.grid(row=0, column=0, sticky="nsew")
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(0, weight=1)
+        self._last = None
+        self._vsb_on = False
+        self.canvas.bind("<Configure>", lambda _e: self.update_layout(), add="+")
+        self.body.bind("<Configure>", lambda _e: self.update_layout(), add="+")
+        install_wheel(self)
+        self.after(300, self._poll)
+
+    def needs_scroll(self) -> bool:
+        return self.body.winfo_reqheight() > max(1, self.canvas.winfo_height()) + 1
+
+    def update_layout(self) -> None:
+        cw, ch = self.canvas.winfo_width(), self.canvas.winfo_height()
+        if cw <= 1 or ch <= 1:
+            return
+        req = self.body.winfo_reqheight()
+        h = max(ch, req)
+        state = (cw, h)
+        if state != self._last:
+            self._last = state
+            self.canvas.itemconfigure(self._win, width=cw, height=h)
+            self.canvas.configure(scrollregion=(0, 0, cw, h))
+        on = req > ch + 1
+        if on != self._vsb_on:
+            self._vsb_on = on
+            if on:
+                self.vsb.grid(row=0, column=1, sticky="ns")
+            else:
+                self.vsb.grid_remove()
+                self.canvas.yview_moveto(0)
+
+    def _poll(self) -> None:
+        """Content can grow without any <Configure> (a label gets longer text): look again now and then."""
+        try:
+            if not self.winfo_exists():
+                return
+            if self.winfo_ismapped():
+                self.update_layout()
+            self.after(400, self._poll)
+        except tk.TclError:
+            pass
+
+    def wheel(self, steps: int):
+        if self.needs_scroll():
+            self.canvas.yview_scroll(steps, "units")
+            return "break"
+        return None
+
+    def see(self, widget) -> None:
+        """Scroll so that ``widget`` (inside the body) is in view."""
+        self.update_idletasks()
+        self.update_layout()
+        y = widget.winfo_rooty() - self.body.winfo_rooty()
+        h = max(1, self.body.winfo_height())
+        top = self.canvas.canvasy(0)
+        ch = self.canvas.winfo_height()
+        if y < top or y + widget.winfo_height() > top + ch:
+            self.canvas.yview_moveto(max(0.0, min(1.0, (y - 10) / h)))
+
+
+class ThemedMenuBar(tk.Frame):
+    """A menu bar drawn with Tk widgets, for the dark theme on Windows (the native menu bar cannot be recoloured
+    there). It shows the cascades of an existing ``tk.Menu`` menu bar and opens the same drop-down menus, so every
+    command, check mark and radio button stays one object. Keyboard: Alt + the underlined (or first) letter opens a
+    menu, F10 opens the first one, Left / Right in an open menu moves to the neighbouring menu."""
+
+    def __init__(self, master, menubar: tk.Menu, pal: dict) -> None:
+        super().__init__(master, bg=pal["surface"], highlightthickness=0, bd=0)
+        self.menubar = menubar
+        self.pal = dict(pal)
+        self.items: list[tuple[tk.Label, tk.Menu]] = []
+        self._keys: list[str] = []
+        self.refresh()
+
+    def _entries(self) -> list[tuple[str, int, tk.Menu]]:
+        out = []
+        end = self.menubar.index("end")
+        for i in range(0 if end is None else end + 1):
+            try:
+                if self.menubar.type(i) != "cascade":
+                    continue
+                label = str(self.menubar.entrycget(i, "label"))
+                under = int(self.menubar.entrycget(i, "underline") or -1)
+                out.append((label, under, self.menubar.nametowidget(self.menubar.entrycget(i, "menu"))))
+            except (tk.TclError, ValueError):
+                continue
+        return out
+
+    def refresh(self, pal: dict | None = None) -> None:
+        """Rebuild the labels (after a language change, which renames the menu bar's cascades)."""
+        if pal:
+            self.pal = dict(pal)
+        p = self.pal
+        self.configure(bg=p["surface"])
+        for lbl, _m in self.items:
+            lbl.destroy()
+        self.items = []
+        top = self.winfo_toplevel()
+        for key in self._keys:
+            try:
+                top.unbind(key)
+            except tk.TclError:
+                pass
+        self._keys = []
+        for idx, (label, under, menu) in enumerate(self._entries()):
+            lbl = tk.Label(self, text=label, bg=p["surface"], fg=p["ink"], padx=9, pady=3,
+                           underline=under if under >= 0 else -1)
+            lbl.pack(side="left")
+            lbl.bind("<Enter>", lambda _e, w=lbl: w.configure(bg=p["hover"]))
+            lbl.bind("<Leave>", lambda _e, w=lbl: w.configure(bg=p["surface"]))
+            lbl.bind("<Button-1>", lambda _e, k=idx: self.open(k))
+            self.items.append((lbl, menu))
+            letter = (label[under] if 0 <= under < len(label) else label[:1]).lower()
+            if letter.isalpha():
+                for seq in (f"<Alt-KeyPress-{letter}>", f"<Alt-KeyPress-{letter.upper()}>"):
+                    try:
+                        top.bind(seq, lambda _e, k=idx: (self.open(k), "break")[1])
+                        self._keys.append(seq)
+                    except tk.TclError:
+                        pass
+        try:
+            top.bind("<F10>", lambda _e: (self.open(0), "break")[1])
+            self._keys.append("<F10>")
+        except tk.TclError:
+            pass
+
+    def open(self, k: int) -> None:
+        if not self.items:
+            return
+        k %= len(self.items)
+        lbl, menu = self.items[k]
+        x, y = lbl.winfo_rootx(), lbl.winfo_rooty() + lbl.winfo_height()
+        # Left / Right inside the open menu move to the neighbouring menu, as in a native menu bar
+        has_cascade = any(menu.type(i) == "cascade" for i in range(0 if menu.index("end") is None else menu.index("end") + 1))
+        if not has_cascade:          # in a menu with sub-menus the arrows keep their own job (open / close a sub-menu)
+            menu.bind("<Left>", lambda _e: self._move(menu, k - 1), add="")
+            menu.bind("<Right>", lambda _e: self._move(menu, k + 1), add="")
+        try:
+            menu.tk_popup(x, y, 0)
+        finally:
+            try:
+                menu.grab_release()
+            except tk.TclError:
+                pass
+
+    def _move(self, menu: tk.Menu, k: int) -> str:
+        try:
+            menu.unpost()
+        except tk.TclError:
+            pass
+        self.after(1, lambda: self.open(k))
+        return "break"
+
+
+class EmptyHint:
+    """A one-line hint shown in the middle of an empty table (Treeview) and hidden as soon as it has rows, e.g.
+    'No hops yet: use "Example: simple cubic" or "Take from Workbench NEB results…"'. ``text`` may be a function
+    (so it follows the language)."""
+
+    def __init__(self, tree, text, interval: int = 400) -> None:
+        self.tree, self.text, self.interval = tree, text, interval
+        self.label = tk.Label(tree, justify="center", wraplength=420, font=("Segoe UI", 9, "italic"), bd=0)
+        self._job = None
+        self._tick()
+
+    def _tick(self) -> None:
+        try:
+            if not self.tree.winfo_exists():
+                return
+            empty = not self.tree.get_children("")
+            if empty:
+                st = ttk.Style(self.tree)
+                style = str(self.tree.cget("style") or "Treeview")
+                bg = st.lookup(style, "fieldbackground") or st.lookup("Treeview", "fieldbackground") or "#FFFFFF"
+                from ui import theme
+                self.label.configure(text=self.text() if callable(self.text) else str(self.text), bg=bg,
+                                     fg=theme.palette()["muted"],
+                                     wraplength=max(160, self.tree.winfo_width() - 40))
+                if not self.label.winfo_ismapped():
+                    self.label.place(relx=0.5, rely=0.55, anchor="center")
+            elif self.label.winfo_ismapped():
+                self.label.place_forget()
+            self._job = self.tree.after(self.interval, self._tick)
+        except tk.TclError:
+            pass

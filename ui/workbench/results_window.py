@@ -184,7 +184,7 @@ class StepPage(tk.Frame):
             tk.Label(r, text=v, font=(FONT, 9, "bold"), bg=C["card"], anchor="e", wraplength=420, justify="right").pack(side="right")
 
     def note(self, parent: tk.Misc, text: str, warn: bool = False) -> None:
-        hint(parent, text, C["warn_fg"] if warn else C["muted"], C["warn_bg"] if warn else "#F4F5F7", wrap=760).pack(fill="x", pady=(6, 0))
+        hint(parent, text, C["warn_fg"] if warn else C["muted"], C["warn_bg"] if warn else C["bg"], wrap=760).pack(fill="x", pady=(6, 0))
 
 
 # --------------------------------------------------------------------------- renderers
@@ -970,13 +970,13 @@ class WorkflowResultsWindow(tk.Toplevel):
         head = window_header(self, t("r_title"), sub)
         head.pack(fill="x")
         button(head, t("r_open_folder"), lambda: open_folder(str(d.get("output_dir", ""))), small=True).pack(side="right", padx=10)
-        self.msg = tk.Label(head, text="", font=(FONT, 9), bg="#FFFFFF", fg=OK_FG)
+        self.msg = tk.Label(head, text="", font=(FONT, 9), bg=C["card"], fg=OK_FG)
         self.msg.pack(side="right", padx=6)
         body = tk.Frame(self, bg=C["bg"])
         body.pack(fill="both", expand=True)
         body.columnconfigure(1, weight=1)
         body.rowconfigure(0, weight=1)
-        left = tk.Frame(body, bg="#FFFFFF", highlightbackground=C["line"], highlightthickness=1)
+        left = tk.Frame(body, bg=C["card"], highlightbackground=C["line"], highlightthickness=1)
         left.grid(row=0, column=0, sticky="ns", padx=(10, 6), pady=10)
         cols = ("status", "time")
         self.tree = ttk.Treeview(left, columns=cols, show="tree headings", selectmode="browse", style="Kit.Treeview")
@@ -1012,7 +1012,7 @@ class WorkflowResultsWindow(tk.Toplevel):
         self.page_head.grid(row=0, column=0, sticky="ew")
         self.page_holder = tk.Frame(self.right, bg=C["bg"])
         self.page_holder.grid(row=1, column=0, sticky="nsew")
-        foot = tk.Frame(self.right, bg="#FFFFFF", highlightbackground=C["line"], highlightthickness=1)
+        foot = tk.Frame(self.right, bg=C["card"], highlightbackground=C["line"], highlightthickness=1)
         foot.grid(row=2, column=0, sticky="ew", pady=(8, 0))
         self.btn_load = button(foot, t("r_load_structure"), self._load, small=True)
         self.btn_load.pack(side="left", padx=(10, 0), pady=8)

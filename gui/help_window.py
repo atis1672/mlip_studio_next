@@ -153,6 +153,13 @@ class HelpWindow:
         self.entry.pack(side="left", padx=(0, 6))
         self.btn_next = ttk.Button(bar, width=10, command=self._next_hit)
         self.btn_next.pack(side="left", padx=(0, 4))
+        try:
+            from ui.widgets import Tooltip
+
+            Tooltip(self.btn_next, lambda: self._L("Sonraki eşleşme (F3). Arama kutusu boşken sonraki bölüme geçer.",
+                                                   "Next match (F3). With an empty search box it jumps to the next section."))
+        except Exception:
+            pass
         self.btn_clear = ttk.Button(bar, width=8, command=lambda: self.q.set(""))
         self.btn_clear.pack(side="left", padx=(0, 10))
         self.hit_lbl = tk.StringVar()
@@ -173,19 +180,34 @@ class HelpWindow:
             if key != "about":
                 st = scrolledtext.ScrolledText(fr, wrap="word", font=(self.mono, 10), padx=12, pady=10, relief="flat", borderwidth=0)
                 st.pack(fill="both", expand=True)
-                st.tag_configure("hit", background="#FBEFD2", foreground="#000000")
-                st.tag_configure("cur", background="#F5C542", foreground="#000000")
-                st.tag_configure("h1", font=(self.mono, 11, "bold"), foreground="#1D4AB3")
-                st.tag_configure("h2", font=(self.mono, 10, "bold"), foreground="#1B2430")
-                st.tag_configure("code", background="#EEF1F5")
                 self._texts[key] = st
+        self.style_texts()
         self._build_about(self.frames["about"])
+        self.style_texts()
         self.nb.bind("<<NotebookTabChanged>>", lambda _e: self._on_tab())
         self.q.trace_add("write", lambda *_: self._search())
         self.entry.bind("<Return>", lambda _e: self._next_hit())
         self.win.bind("<F3>", lambda _e: self._next_hit())
         self._apply_labels()
         self.entry.focus_set()
+
+    def style_texts(self) -> None:
+        """Text colours from the light / dark theme (the pages, search marks, headings, code lines)."""
+        from ui import theme
+
+        p = theme.palette()
+        dark = theme.effective() == "dark"
+        for st in list(self._texts.values()) + [getattr(self, "notes", None), getattr(self, "sys_txt", None)]:
+            if st is None:
+                continue
+            st.configure(bg=p["surface"], fg=p["ink"], insertbackground=p["ink"], selectbackground=p["sel"],
+                         selectforeground=p["ink"])
+            st.tag_configure("hit", background=p["amber_bg"] if dark else "#FBEFD2", foreground=p["ink"])
+            st.tag_configure("cur", background="#F5C542", foreground="#000000")
+            st.tag_configure("h1", font=(self.mono, 11, "bold"), foreground=p["accent"] if dark else p["accent_dk"])
+            st.tag_configure("h2", font=(self.mono, 10, "bold"), foreground=p["ink"])
+            st.tag_configure("code", background=p["hover"])
+            st.tag_raise("cur")
 
     def _build_about(self, fr: ttk.Frame) -> None:
         body = ttk.Frame(fr, padding=14)
@@ -286,7 +308,8 @@ class HelpWindow:
         st = self._texts.get(key)
         if st is None:
             return
-        text = self._doc_text(key)
+        # characters outside Unicode's basic plane (emoji such as U+1F4BE) crash Tk 8.6's text search: leave them out
+        text = "".join(ch for ch in self._doc_text(key) if ord(ch) <= 0xFFFF)
         sig = f"{self.lang}:{len(text)}"
         if self._rendered.get(key) == sig:
             return
@@ -361,7 +384,13 @@ class HelpWindow:
     def _next_hit(self) -> None:
         key = self._current_key()
         st = self._texts.get(key)
-        if st is None or not self._hits:
+        if st is None:
+            return
+        if not self.q.get().strip():
+            self._next_section(st)
+            return
+        if not self._hits:
+            self.hit_lbl.set(self._L("eşleşme yok", "no match"))
             return
         st.tag_remove("cur", "1.0", "end")
         self._hit_i = (self._hit_i + 1) % len(self._hits)
@@ -369,6 +398,22 @@ class HelpWindow:
         st.tag_add("cur", pos, f"{pos}+{len(self.q.get().strip())}c")
         st.see(pos)
         self.hit_lbl.set(self._L(f"{self._hit_i + 1} / {len(self._hits)}", f"{self._hit_i + 1} / {len(self._hits)}"))
+
+    def _next_section(self, st) -> None:
+        """Next with an empty search box: jump to the next heading of the page (and back to the top after the last)."""
+        heads = [str(r) for tag in ("h1", "h2") for r in list(st.tag_ranges(tag))[0::2]]
+        heads.sort(key=lambda ix: tuple(int(x) for x in ix.split(".")))
+        if not heads:
+            self.hit_lbl.set(self._L("Önce aranacak sözcüğü yazın", "Type a word to search first"))
+            return
+        top = st.index("@0,0")
+        after = [h for h in heads if st.compare(h, ">", top)]
+        target = after[0] if after else heads[0]
+        st.see("end")                      # scroll so that the heading lands at the top of the view
+        st.see(target)
+        st.yview(target)
+        i = heads.index(target)
+        self.hit_lbl.set(self._L(f"Bölüm {i + 1} / {len(heads)}", f"Section {i + 1} / {len(heads)}"))
 
     # ── updates ────────────────────────────────────────────────────────────
     def check_updates(self) -> None:

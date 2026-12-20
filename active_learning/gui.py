@@ -83,7 +83,7 @@ TXT = {
         "op_none": "Bu klasörde henüz proje yok. Önce \"Yeni proje\" ile bir proje oluşturun; daha önce başka yerde açtığınız bir projeyi \"Başka klasör…\" ile açabilirsiniz.",
         "op_notproj": "Seçtiğiniz klasörde proje bulunamadı (proje klasöründe project.json dosyası olur).",
         "m_copy": "Kopyala", "m_all": "Tümünü seç", "m_copyall": "Tümünü kopyala", "m_clear": "Temizle", "m_save": "Dosyaya kaydet…",
-        "copied": "Panoya kopyalandı.", "m_row": "Satırı kopyala", "m_rows": "Tüm tabloyu kopyala", "help": "Yardım", "help_missing": "Kılavuz dosyası (ACTIVE_LEARNING.md) bulunamadı. Çevrimiçi: ",
+        "copied": "Panoya kopyalandı.", "m_row": "Satırı kopyala", "m_rows": "Tüm tabloyu kopyala", "sel_empty": "Henüz aday yok: önce yapı havuzunu ve modelleri hazırlayın, sonra seçimi çalıştırın.", "help": "Yardım", "help_missing": "Kılavuz dosyası (ACTIVE_LEARNING.md) bulunamadı. Çevrimiçi: ",
     },
     "en": {
         "title": "MLIP Active Learning Studio", "new": "New project", "open": "Open project", "demo": "Try the example (no CASTEP needed)",
@@ -131,7 +131,7 @@ TXT = {
         "op_none": "There are no projects in this folder yet. Create one with \"New project\"; a project you made elsewhere can be opened with \"Other folder…\".",
         "op_notproj": "No project was found in the folder you chose (a project folder holds a project.json file).",
         "m_copy": "Copy", "m_all": "Select all", "m_copyall": "Copy all", "m_clear": "Clear", "m_save": "Save to file…",
-        "copied": "Copied to clipboard.", "m_row": "Copy row", "m_rows": "Copy whole table", "help": "Help", "help_missing": "The guide file (ACTIVE_LEARNING.md) was not found. Online: ",
+        "copied": "Copied to clipboard.", "m_row": "Copy row", "m_rows": "Copy whole table", "sel_empty": "No candidates yet: prepare the structure pool and the models, then run the selection.", "help": "Help", "help_missing": "The guide file (ACTIVE_LEARNING.md) was not found. Online: ",
     },
 }
 # Theme switch (shared with the start screen and the Workbench, ui/theme.py)
@@ -179,12 +179,19 @@ class App:
 
     # ------------------------------------------------------------------ layout
     def _build(self):
-        r = self.host if self.embedded else self.root
+        # The whole window scrolls when it is too short for its header and the tabs (a small screen, or the Workbench
+        # tab under the Workbench's own bars), so the tabs are never squeezed to nothing; each tab scrolls as well.
+        from ui.widgets import ScrollFrame
+        self.outer = ScrollFrame(self.host if self.embedded else self.root, padding=0)
+        self.outer.pack(fill="both", expand=True)
+        r = self.outer.body
         top = ttk.Frame(r, padding=6); top.pack(fill="x")
-        self.btn_new = ttk.Button(top, command=self.new_project); self.btn_new.pack(side="left")
-        self.btn_open = ttk.Button(top, command=self.open_project); self.btn_open.pack(side="left", padx=4)
-        self.btn_demo = ttk.Button(top, command=self.demo_project); self.btn_demo.pack(side="left")
-        self.btn_help = ttk.Button(top, command=self.open_help); self.btn_help.pack(side="left", padx=4)
+        from ui.widgets import FlowFrame
+        btns = FlowFrame(top, gap=4, bg=_theme.palette()["bg"])           # wraps onto a second line when narrow
+        self.btn_new = btns.add(ttk.Button(btns, command=self.new_project))
+        self.btn_open = btns.add(ttk.Button(btns, command=self.open_project))
+        self.btn_demo = btns.add(ttk.Button(btns, command=self.demo_project))
+        self.btn_help = btns.add(ttk.Button(btns, command=self.open_help))
         self.lang_var = tk.StringVar(value=self.lang.upper())
         lang_cb = ttk.Combobox(top, textvariable=self.lang_var, values=["TR", "EN"], width=4, state="readonly")
         self.lang_var.trace_add("write", lambda *_: self._set_lang())
@@ -193,6 +200,7 @@ class App:
             lang_cb.pack(side="right")
             self.theme_cb.pack(side="right", padx=(0, 6))
         self.theme_cb.bind("<<ComboboxSelected>>", lambda _e: self.set_theme(_theme.MODES[self.theme_cb.current()]))
+        btns.pack(side="left", fill="x", expand=True)
         self.state_lbl = ttk.Label(r, padding=(8, 0), justify="left"); self.state_lbl.pack(fill="x")
         self._autowrap(self.state_lbl, r, margin=24)
         self.stepper = ttk.Frame(r, padding=6); self.stepper.pack(fill="x")
@@ -205,16 +213,19 @@ class App:
         box.bind("<Configure>", lambda e: self.now_lbl.config(wraplength=max(200, e.width - 260)))
         self.go_btn = ttk.Button(box, command=self.do_next); self.go_btn.pack(side="right")
         self.cancel_btn = ttk.Button(box, command=self.cancel.set); self.cancel_btn.pack(side="right", padx=6)
+        # the progress bar sits at the bottom and is packed before the notebook, so a short window never pushes it out
+        self.prog = ttk.Progressbar(r, mode="indeterminate"); self.prog.pack(side="bottom", fill="x", padx=8, pady=(0, 6))
         self.nb = ttk.Notebook(r); self.nb.pack(fill="both", expand=True, padx=8, pady=4)
-        self.tabs = [ttk.Frame(self.nb, padding=8) for _ in range(6)]
+        # every tab scrolls when its content is taller than the window (nothing at the bottom is cut off)
+        from ui.widgets import ScrollFrame
+        self.tabs = [ScrollFrame(self.nb, padding=8) for _ in range(6)]
         for t in self.tabs:
             self.nb.add(t, text="")
-        self._tab_pool(self.tabs[0]); self._tab_models(self.tabs[1]); self._tab_select(self.tabs[2])
-        self._tab_dft(self.tabs[3]); self._tab_tune(self.tabs[4]); self._tab_log(self.tabs[5])
-        self.mc_tab = ttk.Frame(self.nb, padding=8)          # shown after "Models"; the other tabs keep their list positions
+        self._tab_pool(self.tabs[0].body); self._tab_models(self.tabs[1].body); self._tab_select(self.tabs[2].body)
+        self._tab_dft(self.tabs[3].body); self._tab_tune(self.tabs[4].body); self._tab_log(self.tabs[5].body)
+        self.mc_tab = ScrollFrame(self.nb, padding=8)        # shown after "Models"; the other tabs keep their list positions
         self.nb.insert(2, self.mc_tab, text="")
-        self._tab_mc(self.mc_tab)
-        self.prog = ttk.Progressbar(r, mode="indeterminate"); self.prog.pack(fill="x", padx=8, pady=(0, 6))
+        self._tab_mc(self.mc_tab.body)
 
     def _tab_pool(self, f):
         self.b_add = ttk.Button(f, command=self.add_files); self.b_add.pack(anchor="w")
@@ -292,6 +303,8 @@ class App:
         self.meth.current(0)
         wrap = ttk.Frame(f); wrap.pack(fill="both", expand=True, pady=6)
         self.tree = ttk.Treeview(wrap, show="headings", height=14, columns=("id", "st", "u", "why"))
+        from ui.widgets import EmptyHint
+        self._sel_empty = EmptyHint(self.tree, lambda: self.T("sel_empty"))
         for c, w, st, mw in (("id", 95, False, 90), ("st", 105, False, 100), ("u", 110, False, 105), ("why", 420, True, 200)):
             self.tree.column(c, width=w, anchor="w", stretch=st, minwidth=mw)
         ys = ttk.Scrollbar(wrap, orient="vertical", command=self.tree.yview)
