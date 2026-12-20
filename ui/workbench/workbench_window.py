@@ -206,6 +206,13 @@ class MaterialsWorkbenchApp:
         self.root.after(120, self._poll_job_runner)
         self.root.after(500, self._tick_job_timer)
         self.root.after(4000, self._startup_update_check)
+        # stage 25: queued / interrupted jobs of the last session; closing while a job runs asks first
+        self._job_state_ready = False
+        self.root.after(300, self._check_unfinished_jobs)
+        try:
+            self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+        except tk.TclError:
+            pass
 
     @staticmethod
     def _default_models() -> dict[str, dict[str, object]]:
@@ -671,7 +678,8 @@ class MaterialsWorkbenchApp:
         self.btn_jobs_toggle = ttk.Button(job_mon, width=3, command=self.toggle_jobs_panel)
         self.btn_jobs_toggle.pack(side="right", padx=(8, 0))
         self.jobs_panel = JobsPanel(self.root, self._T, {
-            "stop": self._jobs_stop, "open_folder": self._jobs_open_folder, "rerun": self._jobs_rerun, "show": self._jobs_show})
+            "stop": self._jobs_stop, "open_folder": self._jobs_open_folder, "rerun": self._jobs_rerun, "show": self._jobs_show,
+            "resume": self._jobs_resume, "can_resume": self._can_resume})
         self._sync_jobs_panel()
         self.root.bind("<Configure>", lambda e: self._fit_jobs_panel() if e.widget is self.root else None, add="+")
 
@@ -1346,6 +1354,10 @@ class MaterialsWorkbenchApp:
     def _next_job_id(self, workflow: str) -> str:
         prefix = {"EOS": "JOB_EOS", "MD": "JOB_MD", "RDF": "JOB_RDF", "MSD": "JOB_MSD", "Workflow": "JOB_WF"}.get(workflow, "JOB_OPT")
         existing = {j["id"] for j in self.jobs}
+        try:   # results folders of earlier sessions too: a new job must never write into an old job's folder
+            existing |= {d.name for d in (Path(self.project.project_dir) / "Runs").iterdir() if d.is_dir()}
+        except OSError:
+            pass
         idx = 1
         while f"{prefix}_{idx:03d}" in existing:
             idx += 1
@@ -1755,7 +1767,86 @@ class MaterialsWorkbenchApp:
             except Exception as exc:
                 messagebox.showerror(i18n.t("r_title"), str(exc))
 
+    def _save_job_state(self) -> None:
+        if getattr(self, "_job_state_ready", False):
+            from ui.workbench import job_state
+            job_state.save(self.project.project_dir, self.jobs)
+
+    def _check_unfinished_jobs(self) -> None:
+        """At start: jobs that were queued or cut off when the Workbench last closed. One question: resume now,
+        keep them in the queue, or drop them."""
+        from ui.workbench import job_state
+        proj = self.project.project_dir
+        try:
+            pend = job_state.pending(proj, known={str(j.get("id")) for j in self.jobs})
+            if not pend:
+                return
+            choice = job_state.ask(self.root, pend)
+            if choice == "drop":
+                job_state.clear(proj)
+                return
+            for j in pend:
+                self.jobs.append(job_state.restore(j))
+            self._refresh_explorer()
+            if choice == "resume" and not self.job_runner.is_running():
+                for j in self.jobs:
+                    if j.get("status") == "Queued":
+                        sp = j.get("spec") or {}
+                        if not self._confirm_license(str(sp.get("model_family", "")), str(sp.get("model_variant", ""))):
+                            self._skip_queued(j, i18n.t("rq_skip_license"))
+                self._queue_run = True
+                self._start_next_queued()
+            else:
+                self.status_var.set(i18n.t("rs_kept", n=len(pend)))
+        finally:
+            self._job_state_ready = True
+            self._refresh_job_monitor()
+
+    def _can_resume(self, job_id: str) -> bool:
+        from ui.workbench import job_state
+        job = next((j for j in self.jobs if str(j.get("id")) == job_id), None)
+        return (job is not None and job.get("status") in ("Stopped", "Failed", "Interrupted")
+                and job_state.resumable(self.project.project_dir, job_id))
+
+    def _jobs_resume(self, job_id: str) -> None:
+        """Right-click "Resume where it stopped": the same job, same id and folder, with the worker's resume on."""
+        if not self._can_resume(job_id):
+            return
+        job = next(j for j in self.jobs if str(j.get("id")) == job_id)
+        job["spec"] = dict(job.get("spec") or {}, resume=True)
+        job["status"] = "Queued"
+        if self.job_runner.is_running():
+            self.status_var.set(i18n.t("rs_busy", j=job_id))
+            self._refresh_job_monitor()
+            return
+        sp = job["spec"]
+        if not self._confirm_license(str(sp.get("model_family", "")), str(sp.get("model_variant", ""))):
+            return
+        self._start_job(job)
+
+    def _on_close(self) -> None:
+        """Closing the window while a job runs stops it (it can be resumed next time); the job list is kept."""
+        running = next((j for j in self.jobs if j.get("status") == "Running"), None)
+        if running is not None and self.job_runner.is_running():
+            if not messagebox.askyesno(i18n.t("rs_close_title"), i18n.t("rs_close_body", j=running["id"]), parent=self.root):
+                return
+            self._job_state_ready = True
+            self._save_job_state()          # saved as running: the next start offers to resume it
+            self._job_state_ready = False   # what the stop changes from here on is not saved over it
+            try:
+                self.job_runner.stop()
+            except Exception:
+                pass
+        else:
+            self._save_job_state()
+        try:
+            self._save_persisted_memory()
+        except Exception:
+            pass
+        self.root.destroy()
+
     def _refresh_job_monitor(self) -> None:
+        self._save_job_state()
         running = next((j for j in self.jobs if j["status"] == "Running"), None)
         queued_cnt = sum(1 for j in self.jobs if j["status"] == "Queued")
         failed_cnt = sum(1 for j in self.jobs if j["status"] == "Failed")

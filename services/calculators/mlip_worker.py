@@ -14,7 +14,9 @@ import json
 import math
 import os
 import sys
+import shutil
 import tempfile
+import threading
 import time
 import traceback
 from pathlib import Path
@@ -453,6 +455,74 @@ def max_force(atoms):
     return float(np.sqrt((f ** 2).sum(axis=1)).max()) if len(f) else 0.0
 
 
+# ---------------------------------------------------------------------------------------------- resume (stage 25)
+# A workflow writes <output_dir>/_resume/: progress.json (the steps finished so far, per structure), the structure
+# that the next step starts from (sNN_cur.extxyz, sNN_branch.extxyz) and a heartbeat. A geometry / cell
+# relaxation also keeps <step folder>/_checkpoint.extxyz every few steps. A job started again with "resume": true
+# keeps the finished steps and starts the interrupted relaxation from its last checkpoint. The folder is removed
+# when the whole job has finished.
+RESUME_DIR = "_resume"
+CHECKPOINT = "_checkpoint.extxyz"
+CHECKPOINT_EVERY = 5          # optimiser steps
+CHECKPOINT_SECONDS = 30.0     # ...or this long, whichever comes first
+
+
+def _replace_text(path, text):
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(str(tmp), str(path))
+
+
+def write_atoms_atomic(atoms, path, **info):
+    """Write a structure so that a crash in the middle never leaves half a file behind."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    a = atoms.copy()
+    a.calc = None
+    a.info.update(info)
+    tmp = path.with_name(path.name + ".tmp.extxyz")
+    write(str(tmp), a, format="extxyz")
+    os.replace(str(tmp), str(path))
+
+
+def read_checkpoint(path):
+    """(atoms, optimiser step) of a relaxation checkpoint, or (None, 0)."""
+    try:
+        a = read(str(path), format="extxyz")
+        a = a[-1] if isinstance(a, list) else a
+        return a, int(a.info.get("opt_step", 0) or 0)
+    except Exception:
+        return None, 0
+
+
+class Heartbeat(threading.Thread):
+    """Writes the time every few seconds, so the program can tell a job that is still running from one that died."""
+
+    def __init__(self, folder, every=15.0):
+        super().__init__(daemon=True)
+        self.path = Path(folder) / "heartbeat.json"
+        self.every = every
+        self.done = threading.Event()
+
+    def stop(self):
+        self.done.set()
+
+    def beat(self):
+        if self.done.is_set():
+            return
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            _replace_text(self.path, json.dumps({"time": time.time(), "pid": os.getpid()}))
+        except Exception:
+            pass
+
+    def run(self):
+        while not self.done.is_set():
+            self.beat()
+            self.done.wait(self.every)
+
+
 def cell_mask_for_slab(axis):
     pairs = [(0, 0), (1, 1), (2, 2), (1, 2), (0, 2), (0, 1)]
     return [0 if axis in p else 1 for p in pairs]
@@ -674,21 +744,46 @@ def step_opt(ctx, atoms, p, kind, vac, d, cell=False):
         if kind == "slab":
             warnings.append(L("Hücre yalnızca düzlem içinde gevşetildi.", "Cell relaxed in-plane only."))
     frames = []
+    start_step = int(p.get("_resume_step", 0) or 0)       # > 0: this relaxation goes on from a checkpoint
+    ck_path = Path(d) / CHECKPOINT
+    ck = {"n": 0, "t": time.time()}
+    stop_after = int((ctx.spec or {}).get("test_interrupt_after_opt_steps", 0) or 0)   # test hook: die mid-run
 
     def _rec():
         if len(frames) < 400:
             frames.append({
-                "step": len(frames), "energy_ev": round(float(atoms.get_potential_energy()), 6),
+                "step": start_step + len(frames), "energy_ev": round(float(atoms.get_potential_energy()), 6),
                 "fmax_ev_a": round(max_force(atoms), 5),
                 "volume_a3": round(float(atoms.get_volume()), 4) if is_periodic(atoms) else 0.0,
                 "positions": atoms.get_positions().round(5).tolist(), "cell": atoms.get_cell().round(5).tolist(),
             })
+        ck["n"] += 1
+        if ck["n"] % CHECKPOINT_EVERY == 0 or time.time() - ck["t"] >= CHECKPOINT_SECONDS:
+            try:
+                write_atoms_atomic(atoms, ck_path, opt_step=start_step + ck["n"])
+                ck["t"] = time.time()
+            except Exception:
+                pass
+        if stop_after and start_step == 0 and ck["n"] >= stop_after:
+            log("[TEST] interrupted on purpose")
+            sys.stdout.flush()
+            os._exit(9)
 
     name = str(p.get("optimizer", "BFGS"))
     fmax = float(p.get("fmax", 0.02))
     steps = int(float(p.get("steps", 500)))
-    log(f"[OPT] {name}, fmax={fmax}, steps<={steps}, cell={'yes' if cell else 'no'}, fixed atoms={len(fixed)}")
-    conv, n = run_optimizer(target, name, fmax, steps, logfile="-", callback=_rec)
+    budget = max(1, steps - start_step)
+    if start_step:
+        warnings.append(L(f"Yarıda kalan gevşetme {start_step}. adımdan sürdürüldü.",
+                          f"The interrupted relaxation was resumed from step {start_step}."))
+    log(f"[OPT] {name}, fmax={fmax}, steps<={budget}, cell={'yes' if cell else 'no'}, fixed atoms={len(fixed)}"
+        + (f", resumed from step {start_step}" if start_step else ""))
+    conv, n = run_optimizer(target, name, fmax, budget, logfile="-", callback=_rec)
+    n += start_step
+    try:
+        ck_path.unlink()
+    except OSError:
+        pass
     if not conv:
         warnings.append(L(f"{steps} adımda yakınsamadı.", f"Did not converge in {steps} steps."))
     e1 = float(atoms.get_potential_energy())
@@ -696,6 +791,8 @@ def step_opt(ctx, atoms, p, kind, vac, d, cell=False):
     res = dict(initial_energy_ev=round(e0, 6), final_energy_ev=round(e1, 6), delta_e_ev=round(e1 - e0, 6),
                energy_per_atom_ev=round(e1 / len(atoms), 6), fmax_ev_a=round(max_force(atoms), 5), steps=n,
                converged=conv, n_fixed=len(fixed), opt_steps=frames)
+    if start_step:
+        res["resumed_from_step"] = start_step
     if is_periodic(atoms):
         res.update(volume_a3=round(v1, 4), delta_vol_pct=round((v1 - v0) / v0 * 100.0, 3) if v0 > 0 else 0.0,
                    cell_lengths_a=np.round(atoms.cell.lengths(), 5).tolist(),
@@ -3121,6 +3218,15 @@ def run_workflow(spec, out_path):
     total = max(1, len(structures) * len(steps))
     done = 0
     abort = False
+    res_dir = out_root / RESUME_DIR
+    prior = load_progress(res_dir, structures, steps) if spec.get("resume") else None
+    if spec.get("resume"):
+        log("[RESUME] " + (f"{sum(len(x['srec']['steps']) for x in prior['structures'])} finished step(s) kept"
+                           if prior else "nothing saved to resume from; starting from the beginning"))
+    hb = Heartbeat(res_dir)
+    hb.beat()
+    hb.start()
+    saved = []                       # progress.json: one entry per structure started
     out = {"workflow": "Workflow", "model_family": spec.get("model_family"), "model_variant": spec.get("model_variant"),
            "model_key": spec.get("model_key"), "device": spec.get("device"), "lang": LANG, "output_dir": str(out_root),
            "structures": []}
@@ -3143,7 +3249,46 @@ def run_workflow(spec, out_path):
         branch = None  # adsorption configuration or transition state, used by freq/IR/TS
         broken = False
         branch_broken = False
+        old_s = prior["structures"][s_i] if prior and s_i < len(prior["structures"]) else None
+        if old_s and old_s.get("complete"):
+            srec = old_s["srec"]
+            log(f"[RESUME] structure {s_i + 1}: all steps were finished before, kept")
+            for _st in steps:
+                done += 1
+                log(f"[PROGRESS] {done}/{total}")
+            out["structures"].append(srec)
+            saved.append(old_s)
+            save_progress(res_dir, saved, abort)
+            continue
+        start_k = 0
+        if old_s:
+            srec = old_s["srec"]
+            start_k = len(srec["steps"])
+            stt = old_s.get("state") or {}
+            broken, branch_broken = bool(stt.get("broken")), bool(stt.get("branch_broken"))
+            abort = abort or bool(prior.get("abort"))
+            ctx.ads_indices = stt.get("ads_indices")
+            if stt.get("neb_tangent") is not None:
+                ctx.neb_tangent = np.array(stt["neb_tangent"], dtype=float)
+            for nm_, var in (("cur", "cur"), ("branch", "branch")):
+                f_ = res_dir / f"s{s_i:02d}_{nm_}.extxyz"
+                if f_.exists():
+                    try:
+                        a_ = read(str(f_), format="extxyz")
+                        a_ = a_[-1] if isinstance(a_, list) else a_
+                        if var == "cur":
+                            cur = a_
+                        else:
+                            branch = a_
+                    except Exception:
+                        pass
+            log(f"[RESUME] structure {s_i + 1}: {start_k} of {len(steps)} step(s) kept")
+        saved.append({"srec": srec, "complete": False, "state": {}})
         for k, st in enumerate(steps):
+            if k < start_k:
+                done += 1
+                log(f"[PROGRESS] {done}/{total}")
+                continue
             sid = st["id"]
             nm = STEP_NAMES.get(sid, (sid, sid))
             rec = {"id": sid, "name": L(*nm), "auto": bool(st.get("auto")), "status": "ok", "files": [], "kind": "",
@@ -3170,9 +3315,19 @@ def run_workflow(spec, out_path):
                 d = sdir / f"{k + 1:02d}_{sid}"
                 if sid in ("nvt", "nve", "npt") and chain and cur.get_momenta().any():
                     inp.set_momenta(cur.get_momenta())
+                params = dict(st.get("params") or {})
+                if old_s and k == start_k and sid in ("opt", "cell"):
+                    ck_atoms, ck_step = read_checkpoint(d / CHECKPOINT)
+                    if ck_atoms is not None and len(ck_atoms) == len(inp):
+                        inp.set_cell(ck_atoms.get_cell())
+                        inp.set_positions(ck_atoms.get_positions())
+                        params["_resume_step"] = ck_step
+                        log(f"[RESUME] {L(*nm)}: going on from optimiser step {ck_step}")
+                elif old_s and k == start_k:
+                    log(f"[RESUME] {L(*nm)}: this step starts again from its beginning")
                 t0 = time.time()
                 try:
-                    r = STEP_FUNCS[sid](ctx, inp, st.get("params") or {}, kind_i, vac_i, d, *((tuple(st.get("analyses") or ()),) if sid in ("nve", "nvt", "npt") else ()))
+                    r = STEP_FUNCS[sid](ctx, inp, params, kind_i, vac_i, d, *((tuple(st.get("analyses") or ()),) if sid in ("nve", "nvt", "npt") else ()))
                     rec["results"] = r["results"]
                     rec["files"] = r.get("files", [])
                     rec["warnings"] = r.get("warnings", [])
@@ -3201,6 +3356,18 @@ def run_workflow(spec, out_path):
             done += 1
             log(f"[PROGRESS] {done}/{total}")
             srec["steps"].append(rec)
+            # what a later "resume" needs: the finished steps, the structures the next step starts from, the flags
+            try:
+                write_atoms_atomic(cur, res_dir / f"s{s_i:02d}_cur.extxyz")
+                if branch is not None:
+                    write_atoms_atomic(branch, res_dir / f"s{s_i:02d}_branch.extxyz")
+            except Exception:
+                pass
+            tang = getattr(ctx, "neb_tangent", None)
+            saved[-1]["state"] = {"broken": broken, "branch_broken": branch_broken,
+                                  "ads_indices": list(ctx.ads_indices) if ctx.ads_indices is not None else None,
+                                  "neb_tangent": np.asarray(tang).tolist() if tang is not None else None}
+            save_progress(res_dir, saved, abort)
         try:
             final = save_structure(cur, sdir, "final_structure", poscar=True)
             srec["final_structure"] = final[0]
@@ -3208,6 +3375,8 @@ def run_workflow(spec, out_path):
         except Exception:
             pass
         out["structures"].append(srec)
+        saved[-1]["complete"] = True
+        save_progress(res_dir, saved, abort)
     out["time_s"] = round(time.time() - t_job, 1)
     counts = {"ok": 0, "failed": 0, "skipped": 0}
     for s in out["structures"]:
@@ -3217,9 +3386,38 @@ def run_workflow(spec, out_path):
     write_summary(out, out_root)
     Path(out_path).write_text(json.dumps(to_jsonable(out), indent=1), encoding="utf-8")
     (out_root / "results.json").write_text(json.dumps(to_jsonable(out), indent=1), encoding="utf-8")
+    hb.stop()
+    shutil.rmtree(res_dir, ignore_errors=True)        # finished: nothing left to resume
     log(f"[DONE] {counts['ok']} ok, {counts['failed']} failed, {counts['skipped']} skipped -> {out_root}")
     if counts["ok"] == 0 and counts["failed"] > 0:
         sys.exit(2)
+
+
+def save_progress(res_dir, saved, abort):
+    try:
+        Path(res_dir).mkdir(parents=True, exist_ok=True)
+        _replace_text(Path(res_dir) / "progress.json",
+                      json.dumps(to_jsonable({"version": 1, "abort": bool(abort), "structures": saved}), indent=1))
+    except Exception as exc:
+        log(f"[WARN] could not save the resume point: {exc}")
+
+
+def load_progress(res_dir, structures, steps):
+    """The saved progress of this job, or None when there is none or it belongs to other structures or steps."""
+    try:
+        data = json.loads((Path(res_dir) / "progress.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    ids = [st["id"] for st in steps]
+    olds = data.get("structures") or []
+    if not olds or len(olds) > len(structures):
+        return None
+    for s_i, o in enumerate(olds):
+        recs = (o.get("srec") or {}).get("steps") or []
+        if str((o.get("srec") or {}).get("path")) != str(structures[s_i]) or [r.get("id") for r in recs] != ids[:len(recs)]:
+            log("[RESUME] the saved progress is for other structures or steps; starting from the beginning")
+            return None
+    return data
 
 
 def write_summary(out, root):

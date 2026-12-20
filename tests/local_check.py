@@ -37,7 +37,7 @@ def run(label, cmd, timeout=900):
 
 for name in ("test_workflow.py", "test_release.py", "test_active_learning.py", "test_stats.py", "test_physics.py", "test_selection_dopt.py", "test_mc.py", "test_dft_runner.py", "test_comfort_pack.py", "test_geometry_compare.py", "test_worker_e2e.py",
              "test_dft_external.py", "test_dmol3.py", "test_sevenn_finetune.py", "test_qe.py", "test_gcmc.py", "test_update_report.py", "test_mc_extras.py", "test_kmc.py", "test_ce.py", "test_orb_compile.py",
-             "test_multi_model_queue.py", "test_queue_runner.py", "test_start_guide.py", "test_ui_redesign.py", "test_job_files.py", "test_watch_list.py"):
+             "test_multi_model_queue.py", "test_queue_runner.py", "test_start_guide.py", "test_ui_redesign.py", "test_job_files.py", "test_watch_list.py", "test_resume.py"):
     run(f"unit tests: {name}", [sys.executable, str(ROOT / "tests" / name)])
 run("whole demo round without a window (--selftest)", [sys.executable, str(ROOT / "launch_active_learning.py"), "--selftest"])
 run("whole demo round through the window (--guitest)", [sys.executable, str(ROOT / "launch_active_learning.py"), "--guitest"])

@@ -317,12 +317,26 @@ MLIP_DEMO_DATA=1 ile gösterilir.
   tamamı tablonun altında yazar; Ctrl+C görünen satırları kopyalar. Gezgin ile
   panel arasındaki çizgi sürüklenerek boyları değiştirilebilir.
 * İş İzleyici'deki ▾ / ▸ düğmesi alttaki İşler panelini açar ve kapatır
-  (yüksekliği 800 pikselden az ekranlarda kapalı başlar). Sütunlar: Açıklama,
+  (pencere 700 pikselden kısayken kendiliğinden kapanır). Sütunlar: Açıklama,
   İş no, Model, Durum, İlerleme, Başlangıç, Sonuç klasörü. Çift tıklama işin
   dosyalarını gezginde gösterir. Sağ tık menüsü: Dosyalarını göster, Klasörü aç,
   Durdur (çalışan işi durdurur; kuyruktaki işi kuyruktan çıkarır, önce sorar),
   Yeniden çalıştır (aynı ayarlarla kuyruğa yeni bir iş ekler; ⏭ Kuyruk ile
   çalıştırılır).
+
+Yarıda kalan işleri sürdürme
+* Kuyruktaki ve çalışan işler projede saklanır (Jobs/queue_state.json). Program
+  kapanır ya da çökerse, bir dahaki açılışta bir pencere bu işleri listeler:
+  "Şimdi sürdür", "Kuyrukta beklet" (sonra ⏭ Kuyruk ile çalıştırılır) ya da
+  "Bırak".
+* Sürdürülen iş aynı iş numarası ve klasörle çalışır. Bitmiş adımlar korunur,
+  yeniden hesaplanmaz. Yarıda kalan geometri ya da hücre gevşetmesi son
+  kaydedilen adımdan sürer (her 5 adımda ya da 30 saniyede bir kaydedilir);
+  öteki adımlar (MD, fonon, EOS, NEB...) baştan başlar.
+* Hesap çalışırken pencereyi kapatmak önce sorar; kapatılırsa hesap durur ve
+  sonra sürdürülebilir. Durdurulan ya da hata veren bir işin kayıt noktası
+  varsa, İşler panelinde sağ tık > "Kaldığı yerden sürdür" görünür.
+* Kayıt noktası Runs/<iş>/_resume klasöründedir ve iş bitince silinir.
 
 17. YARDIM, GÜNCELLEME VE SORUN BİLDİRME
 ---------------------------------------------------------------------------------
@@ -681,12 +695,26 @@ Job folders, Properties and the Jobs panel
   under the mouse is written below the table; Ctrl+C copies the rows shown. Drag
   the line between the explorer and the pane to change their heights.
 * The ▾ / ▸ button in the Job Monitor opens and closes the Jobs panel at the
-  bottom (closed at start on screens less than 800 pixels high). Columns:
+  bottom (it folds away by itself while the window is less than 700 pixels high). Columns:
   Description, Job id, Model, Status, Progress, Start time, Results folder.
   Double-click shows the job's files in the explorer. Right-click menu: Show its
   files, Open folder, Stop (stops the running job; takes a queued job out of the
   queue; asks first), Run again (adds a new job with the same settings to the
   queue; run it with ⏭ Queue).
+
+Resuming jobs that stopped halfway
+* Queued and running jobs are kept in the project (Jobs/queue_state.json). If
+  the program is closed or crashes, a window lists them at the next start:
+  "Resume now", "Keep in the queue" (run them later with ⏭ Queue) or "Drop
+  them".
+* A resumed job runs under the same job id and folder. Finished steps are kept,
+  not calculated again. An interrupted geometry or cell relaxation goes on from
+  its last saved step (saved every 5 steps or 30 seconds); other steps (MD,
+  phonons, EOS, NEB...) start again from their beginning.
+* Closing the window while a calculation runs asks first; if you close it, the
+  calculation stops and can be resumed later. A stopped or failed job that left
+  a resume point shows right-click > "Resume where it stopped" in the Jobs panel.
+* The resume point is in Runs/<job>/_resume and is removed when the job finishes.
 
 17. HELP, UPDATES AND REPORTING PROBLEMS
 ---------------------------------------------------------------------------------

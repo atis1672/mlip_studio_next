@@ -322,7 +322,7 @@ class JobsPanel:
         self.table.grid(row=0, column=0, sticky="nsew")
         ys.grid(row=0, column=1, sticky="ns")
         for st, key in (("Completed", "ok"), ("Failed", "err"), ("Running", "accent"), ("Queued", "muted"), ("Stopped", "warn"),
-                        ("Skipped", "warn")):
+                        ("Skipped", "warn"), ("Interrupted", "warn")):
             self.table.tag_configure(f"st_{st}", foreground=pal.get(key, "#000000"))
         self.table.bind("<Button-3>", self._menu)
         self.table.bind("<Button-2>", self._menu)
@@ -382,6 +382,9 @@ class JobsPanel:
         m.add_separator()
         m.add_command(label=t("jf_m_stop"), command=lambda: self._act("stop", row),
                       state="normal" if status in (t("jf_st_running"), t("jf_st_queued")) else "disabled")
+        can = self.actions.get("can_resume")
+        if can is not None and can(jid):
+            m.add_command(label=t("jf_m_resume"), command=lambda: self._act("resume", row))
         m.add_command(label=t("jf_m_rerun"), command=lambda: self._act("rerun", row),
                       state="disabled" if status == t("jf_st_running") else "normal")
         try:

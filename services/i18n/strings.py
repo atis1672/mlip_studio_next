@@ -548,6 +548,29 @@ JOB_FILE_STRINGS = {
     "jf_st_stopped": _s("Durduruldu", "Stopped"),
     "jf_st_unknown": _s("Bilinmiyor", "Unknown"),
     "jf_st_skipped": _s("Atlandı", "Skipped"),
+    "jf_st_interrupted": _s("Yarıda kaldı", "Interrupted"),
+    "jf_m_resume": _s("Kaldığı yerden sürdür", "Resume where it stopped"),
+    # stage 25: jobs left from the last session
+    "rs_title": _s("Yarım kalan işler", "Unfinished jobs"),
+    "rs_body": _s("Önceki oturumdan {n} iş bitmeden kaldı:", "{n} job(s) did not finish in the last session:"),
+    "rs_note": _s("Bitmiş adımlar korunur. Yarıda kalan geometri ya da hücre gevşetmesi son kaydedilen adımdan sürer; "
+                  "öteki adımlar (MD, fonon, EOS...) baştan başlar.",
+                  "Finished steps are kept. An interrupted geometry or cell relaxation goes on from its last saved step; "
+                  "other steps (MD, phonons, EOS...) start again from their beginning."),
+    "rs_resume": _s("Şimdi sürdür", "Resume now"),
+    "rs_keep": _s("Kuyrukta beklet", "Keep in the queue"),
+    "rs_drop": _s("Bırak", "Drop them"),
+    "rs_interrupted": _s("yarıda kaldı", "interrupted"),
+    "rs_interrupted_steps": _s("yarıda kaldı ({done}/{total} adım bitmişti)", "interrupted ({done} of {total} steps done)"),
+    "rs_queued": _s("kuyruktaydı", "was queued"),
+    "rs_kept": _s("{n} iş kuyrukta; ⏭ Kuyruk ile çalıştırın.", "{n} job(s) in the queue; run them with ⏭ Queue."),
+    "rs_busy": _s("Bir hesap çalışıyor; {j} kuyruğa alındı ve sırası gelince sürdürülecek.",
+                  "A calculation is running; {j} is queued and resumes when its turn comes."),
+    "rs_close_title": _s("Hesap çalışıyor", "A calculation is running"),
+    "rs_close_body": _s("{j} hâlâ çalışıyor. Pencere kapanırsa hesap durdurulur; bir dahaki açılışta kaldığı yerden "
+                        "sürdürebilirsiniz. Kapatılsın mı?",
+                        "{j} is still running. Closing the window stops it; you can resume it where it stopped the next "
+                        "time you open the Workbench. Close now?"),
     "jf_stop_confirm": _s("{j} durdurulsun mu? Çalışan bir hesap kaldığı yerden sürdürülemez; kuyruktaki bir iş kuyruktan çıkar.",
                           "Stop {j}? A running calculation cannot be resumed from here; a queued job leaves the queue."),
     "jf_m_show": _s("Dosyalarını göster", "Show its files"),
