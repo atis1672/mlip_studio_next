@@ -150,33 +150,33 @@ if shutil.which("git"):
     env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
 
     def g(cwd, *a):
-        return subprocess.run(["git", *a], cwd=str(cwd), env=env, capture_output=True, text=True, check=True).stdout
+        return subprocess.run(["git", *a], cwd=str(cwd), env=env, capture_output=True, text=True, check=True, encoding="utf-8", errors="replace").stdout
 
     gt = tmp / "git"; gt.mkdir()
     g(gt, "init", "-q", "--bare", "-b", "main", "remote.git")
     g(gt, "clone", "-q", "remote.git", "dev")
     dev, copy_ = gt / "dev", gt / "copy"
-    (dev / "app.py").write_text("v1\n"); (dev / "installer").mkdir(); (dev / "installer" / "requirements").mkdir()
-    (dev / "installer" / "requirements" / "base.txt").write_text("ase\n")
+    (dev / "app.py").write_text("v1\n", encoding="utf-8"); (dev / "installer").mkdir(); (dev / "installer" / "requirements").mkdir()
+    (dev / "installer" / "requirements" / "base.txt").write_text("ase\n", encoding="utf-8")
     g(dev, "add", "-A"); g(dev, "commit", "-qm", "first"); g(dev, "push", "-q", "-u", "origin", "HEAD:main")
     g(gt, "clone", "-q", "-b", "main", "remote.git", "copy")
     st = up.git_status(copy_)
     check("git copy: up to date right after cloning", st.ok and st.behind == 0 and st.branch == "main", st)
-    (dev / "app.py").write_text("v2\n"); g(dev, "commit", "-qam", "Fix the energy unit"); g(dev, "push", "-q")
+    (dev / "app.py").write_text("v2\n", encoding="utf-8"); g(dev, "commit", "-qam", "Fix the energy unit"); g(dev, "push", "-q")
     st = up.git_status(copy_)
     check("git copy: a new commit on GitHub is seen with its subject", st.ok and st.behind == 1 and st.log == ["Fix the energy unit"], st)
     r = up.git_update(copy_)
     check("git copy: updated by fast-forward, no reinstall needed", r["ok"] and r["message"] == "updated" and r["n"] == 1 and not r["reinstall"]
-          and (copy_ / "app.py").read_text() == "v2\n", r)
-    (dev / "installer" / "requirements" / "base.txt").write_text("ase\nnumpy\n"); g(dev, "commit", "-qam", "new package"); g(dev, "push", "-q")
+          and (copy_ / "app.py").read_text(encoding="utf-8") == "v2\n", r)
+    (dev / "installer" / "requirements" / "base.txt").write_text("ase\nnumpy\n", encoding="utf-8"); g(dev, "commit", "-qam", "new package"); g(dev, "push", "-q")
     r = up.git_update(copy_)
     check("git copy: a change of the package lists asks to run the installer again", r["ok"] and r["reinstall"], r)
-    (dev / "app.py").write_text("v3\n"); g(dev, "commit", "-qam", "v3"); g(dev, "push", "-q")
-    (copy_ / "app.py").write_text("my local edit\n")
+    (dev / "app.py").write_text("v3\n", encoding="utf-8"); g(dev, "commit", "-qam", "v3"); g(dev, "push", "-q")
+    (copy_ / "app.py").write_text("my local edit\n", encoding="utf-8")
     r = up.git_update(copy_)
-    check("git copy: refused over local changes, the edit is kept", not r["ok"] and r["message"] == "dirty" and (copy_ / "app.py").read_text() == "my local edit\n", r)
+    check("git copy: refused over local changes, the edit is kept", not r["ok"] and r["message"] == "dirty" and (copy_ / "app.py").read_text(encoding="utf-8") == "my local edit\n", r)
     g(copy_, "checkout", "--", "app.py")
-    (copy_ / "mine.txt").write_text("x"); g(copy_, "add", "mine.txt"); g(copy_, "commit", "-qm", "local commit")
+    (copy_ / "mine.txt").write_text("x", encoding="utf-8"); g(copy_, "add", "mine.txt"); g(copy_, "commit", "-qm", "local commit")
     r = up.git_update(copy_)
     check("git copy: refused while it has commits that are not on GitHub", not r["ok"] and r["message"] == "ahead", r)
     g(copy_, "checkout", "-q", "-b", "side")

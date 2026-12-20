@@ -261,6 +261,44 @@ if root is not None:
     check("guide panel: hidden state is kept", guide_visible(tmp) is False and guide_visible(tmp / "none") is True)
     root2.destroy()   # the start window's own root was closed by its "Calculate a structure" button
 
+    # ---- stage 14: cards, recent work rows, settings (shared theme) --------------------------------------------
+    from ui import start_window as sw
+    from ui import theme
+    i18n.set_language("en", persist=False)
+    orig = (start_menu.last_workbench_project, start_menu.last_al_project)
+    start_menu.last_workbench_project = lambda: {"name": "MIL125_Ti", "path": str(tmp / "wbproj")}
+    start_menu.last_al_project = lambda: {"name": "TiO2 Ovac", "path": str(tmp / "alproj"), "round": 2}
+    root3 = tk.Tk(); root3.withdraw()
+    w3 = sw.StartWindow(root3)
+    root3.update_idletasks()
+    tx3 = texts(root3)
+    check("start cards: four cards, two with the window they open",
+          sorted(w3.cards) == ["al", "example", "paper", "wb"] and "MLIP Workbench" in tx3 and "MLIP Active Learning Studio" in tx3)
+    check("start cards: each card has its icon", all(any(isinstance(c, tk.Canvas) for c in w3.cards[k].winfo_children()) for k in w3.cards))
+    check("recent work: one row per window, with name and round", len(w3.recent_rows) == 2
+          and "Workbench: MIL125_Ti" in tx3 and "Active Learning: TiO2 Ovac (round 2)" in tx3)
+    check("recent work: the full folder is in the tooltip", str(tmp / "wbproj") in w3.recent_rows[0].tooltip.current_text())
+    calls = []
+    w3._launch_al = lambda project=None, demo=False: calls.append((project, demo))
+    w3.cards["paper"]._command  # every card keeps its action
+    w3.recent_rows[1]._command()
+    check("recent work: the Active Learning row opens that project", calls == [(str(tmp / "alproj"), False)])
+    sw_set = w3.open_settings()
+    root3.update_idletasks()
+    check("settings: language and theme in one small window", any("Light" == x for x in texts(sw_set)) and any("Dark" == x for x in texts(sw_set)))
+    w3.set_theme("dark")
+    root3.update_idletasks()
+    check("settings: dark theme is stored for all windows and the screen is rebuilt in it",
+          theme.get_mode() == "dark" and w3.body.cget("bg") == theme.DARK["bg"])
+    w3.set_theme("light")
+    check("settings: back to light", theme.get_mode() == "light" and w3.body.cget("bg") == theme.LIGHT["bg"])
+    check("recent work: the rows take Enter from the keyboard", all(r.bind("<Return>") for r in w3.recent_rows)
+          and all(w3.cards[k].bind("<Return>") for k in w3.cards))
+    w3.recent_rows[0]._command()
+    check("recent work: the Workbench row opens that project in the Workbench",
+          w3.result == {"action": "workbench", "project": str(tmp / "wbproj")})
+    start_menu.last_workbench_project, start_menu.last_al_project = orig
+
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} checks passed")
 sys.exit(1 if failed else 0)

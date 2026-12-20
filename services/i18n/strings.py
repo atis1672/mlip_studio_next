@@ -437,6 +437,9 @@ STRINGS.update(GUIDE_STRINGS)
 from services.i18n.strings_plan import PLAN_STRINGS, PLAN_UI_PAIRS  # noqa: E402  (development plan windows)
 
 STRINGS.update(PLAN_STRINGS)
+from services.i18n.strings_ui import UI_STRINGS, UI_UI_PAIRS  # noqa: E402  (interface redesign, stages 14-18)
+
+STRINGS.update(UI_STRINGS)
 
 UI_PAIRS: list[tuple[str, str]] = [
     # window titles
@@ -517,3 +520,4 @@ UI_PAIRS: list[tuple[str, str]] = [
 ]
 UI_PAIRS += GUIDE_UI_PAIRS
 UI_PAIRS += PLAN_UI_PAIRS
+UI_PAIRS += UI_UI_PAIRS

@@ -24,6 +24,7 @@ from active_learning.engine import ALSession, SessionError
 from active_learning.labeled import load_labeled, split_roles
 from active_learning.mc import MCParams, mc_lines
 from active_learning.lang import save_language, shared_language
+from ui import theme as _theme
 from active_learning.finetune import DemoFineTuner, FineTuneConfig, MaceFineTuner
 from active_learning.pool import load_structures, rattle_variants, strain_variants
 from active_learning.profile import DFTProfile
@@ -133,6 +134,9 @@ TXT = {
         "copied": "Copied to clipboard.", "m_row": "Copy row", "m_rows": "Copy whole table", "help": "Help", "help_missing": "The guide file (ACTIVE_LEARNING.md) was not found. Online: ",
     },
 }
+# Theme switch (shared with the start screen and the Workbench, ui/theme.py)
+TXT["tr"].update({"theme": "Tema", "th_light": "Açık", "th_dark": "Koyu", "th_system": "Sistem"})
+TXT["en"].update({"theme": "Theme", "th_light": "Light", "th_dark": "Dark", "th_system": "System"})
 PRESETS = [("MACE-MP medium", {"label": "MACE-MP-medium", "family": "MACE_MP", "variant": "medium"}),
            ("MACE-MP small", {"label": "MACE-MP-small", "family": "MACE_MP", "variant": "small"}),
            ("SevenNet 7net-0", {"label": "SevenNet-7net-0", "family": "SevenNet", "variant": "7net-0"}),
@@ -153,7 +157,11 @@ class App:
         root.title(TXT[self.lang]["title"])
         from core.app_icon import apply_app_icon; apply_app_icon(root)
         root.geometry("940x760"); root.minsize(640, 520)
+        self.pal = _theme.palette()
+        _theme.apply_ttk(root, self.pal)
         self._build()
+        if _theme.effective() == "dark":
+            _theme.recolor_tree(root, self.pal, old=_theme.LIGHT)
         root.report_callback_exception = self._on_callback_error
         root.after(150, self._poll)
         self._refresh()
@@ -172,6 +180,9 @@ class App:
         self.lang_var = tk.StringVar(value=self.lang.upper())
         ttk.Combobox(top, textvariable=self.lang_var, values=["TR", "EN"], width=4, state="readonly").pack(side="right")
         self.lang_var.trace_add("write", lambda *_: self._set_lang())
+        self.theme_cb = ttk.Combobox(top, width=8, state="readonly")
+        self.theme_cb.pack(side="right", padx=(0, 6))
+        self.theme_cb.bind("<<ComboboxSelected>>", lambda _e: self.set_theme(_theme.MODES[self.theme_cb.current()]))
         self.state_lbl = ttk.Label(r, padding=(8, 0), justify="left"); self.state_lbl.pack(fill="x")
         self._autowrap(self.state_lbl, r, margin=24)
         self.stepper = ttk.Frame(r, padding=6); self.stepper.pack(fill="x")
@@ -280,7 +291,8 @@ class App:
         self.tree.pack(side="left", fill="both", expand=True)
         self.sel_summary = ttk.Label(f, justify="left"); self.sel_summary.pack(fill="x", pady=(0, 4))
         self._autowrap(self.sel_summary, f)
-        self.detail = tk.Text(f, height=3, wrap="word", relief="flat", background="#f4f4f4", font="TkDefaultFont")
+        self.detail = tk.Text(f, height=3, wrap="word", relief="flat", background=self.pal["surface"], foreground=self.pal["ink"],
+                              font="TkDefaultFont")
         self.detail.pack(fill="x")
         self.detail.bind("<Key>", lambda e: None if (e.state & 0x4) else "break")
         self.tree.bind("<<TreeviewSelect>>", self._show_detail)
@@ -582,6 +594,15 @@ class App:
             m.tk_popup(e.x_root, e.y_root)
         txt.bind("<Button-3>", menu)
 
+    def set_theme(self, mode):
+        """Light / dark / system, stored for all windows (start screen, Workbench, this one)."""
+        old = self.pal
+        _theme.set_mode(mode)
+        self.pal = _theme.palette()
+        _theme.apply_ttk(self.root, self.pal)
+        _theme.recolor_tree(self.root, self.pal, old=old)
+        self._refresh()
+
     def _set_lang(self):
         self.lang = self.lang_var.get().lower()
         save_language(self.lang)
@@ -591,6 +612,11 @@ class App:
 
     def _refresh(self):
         T = self.T
+        try:
+            self.theme_cb.config(values=[T(f"th_{m}") for m in _theme.MODES])
+            self.theme_cb.current(_theme.MODES.index(_theme.get_mode()))
+        except Exception:
+            pass
         pname = ""
         if self.session:
             try:
@@ -690,7 +716,9 @@ class App:
 
     def _mark(self, idx):
         for k, l in enumerate(self.step_lbls):
-            l.config(bg="#2d7ff9" if k == idx else ("#cfe3cf" if 0 <= idx and k < idx else "#eeeeee"), fg="white" if k == idx else "black")
+            p = self.pal
+            l.config(bg=p["accent"] if k == idx else (p["teal_bg"] if 0 <= idx and k < idx else p["surface"]),
+                     fg="#FFFFFF" if k == idx else (p["ink"] if 0 <= idx and k < idx else p["muted"]))
 
     # ------------------------------------------------------------------ threads
     def run_bg(self, fn, done=None):

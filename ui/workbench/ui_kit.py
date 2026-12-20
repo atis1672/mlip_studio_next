@@ -9,13 +9,26 @@ from services.i18n.i18n import t
 
 FONT = "Segoe UI" if sys.platform.startswith("win") else "DejaVu Sans"
 MONO = "Consolas" if sys.platform.startswith("win") else "DejaVu Sans Mono"
-C = dict(
-    bg="#F4F5F7", card="#FFFFFF", line="#D9DEE5", text="#1B2430", muted="#5A6575",
-    blue="#2459D6", blue_dk="#1D4AB3", ok_bg="#DDF1E7", ok_fg="#14663F", warn_bg="#FBEFD2", warn_fg="#7A5200",
-    no_bg="#ECEEF2", no_fg="#4A5565", part_bg="#F3E8FF", part_fg="#6B21A8", green="#1E8E5A",
-    sel="#E3EBFB", sel_line="#2459D6", head="#1B2430", red="#C0392B", good_bg="#DDF1E7", good_fg="#14663F",
-    hint_bg="#EEF3FD",
-)
+_LIGHT_STATUS = dict(ok_bg="#DDF1E7", ok_fg="#14663F", warn_bg="#FBEFD2", warn_fg="#7A5200", no_bg="#ECEEF2", no_fg="#4A5565",
+                     part_bg="#F3E8FF", part_fg="#6B21A8", good_bg="#DDF1E7", good_fg="#14663F")
+_DARK_STATUS = dict(ok_bg="#1F3A2C", ok_fg="#6FD49B", warn_bg="#3A2F1C", warn_fg="#E8B45A", no_bg="#30343C", no_fg="#A8B0BC",
+                    part_bg="#33264A", part_fg="#C9A2F0", good_bg="#1F3A2C", good_fg="#6FD49B")
+C: dict = {}
+
+
+def refresh_palette() -> dict:
+    """Fill ``C`` from the shared theme (ui/theme.py); windows built afterwards use the new colours."""
+    from ui import theme
+
+    p = theme.palette()
+    C.update(bg=p["bg"], card=p["surface"], line=p["line"], text=p["ink"], muted=p["muted"], blue=p["accent"],
+             blue_dk=p["accent_dk"], green=p["ok"], sel=p["sel"], sel_line=p["accent"], head=p["ink"], red=p["err"],
+             hint_bg=p["hint"], field=p["field"], hover=p["hover"], shadow=p["shadow"])
+    C.update(_DARK_STATUS if theme.effective() == "dark" else _LIGHT_STATUS)
+    return C
+
+
+refresh_palette()
 
 
 def upper(text: str) -> str:
@@ -83,8 +96,8 @@ def button(parent: tk.Misc, text: str, command=None, primary: bool = False, smal
         return tk.Button(parent, text=text, command=command, bg=C["blue"], fg="#FFFFFF", activebackground=C["blue_dk"],
                          activeforeground="#fff", font=(FONT, 10 if not small else 9, "bold"), relief="flat",
                          padx=14, pady=6 if not small else 3, bd=0, state=state, disabledforeground="#C9D6F5", cursor="hand2")
-    return tk.Button(parent, text=text, command=command, bg="#FFFFFF", fg=C["text"], font=(FONT, 9), relief="solid", bd=1,
-                     highlightthickness=0, padx=10, pady=2 if small else 3, activebackground="#EEF1F5", state=state, cursor="hand2")
+    return tk.Button(parent, text=text, command=command, bg=C["card"], fg=C["text"], font=(FONT, 9), relief="solid", bd=1,
+                     highlightthickness=0, padx=10, pady=2 if small else 3, activebackground=C["hover"], state=state, cursor="hand2")
 
 
 def checkbox(parent: tk.Misc, checked: bool, auto: bool = False, disabled: bool = False) -> tk.Canvas:
@@ -97,7 +110,7 @@ def checkbox(parent: tk.Misc, checked: bool, auto: bool = False, disabled: bool 
         c.create_rectangle(1, 1, 15, 15, fill=C["sel"], outline=C["blue"], dash=(2, 2))
         c.create_line(4, 8, 7, 11, 12, 4, fill=C["blue"], width=2)
     else:
-        c.create_rectangle(1, 1, 15, 15, fill="#F1F2F4" if disabled else "#FFFFFF", outline="#9CA3AF")
+        c.create_rectangle(1, 1, 15, 15, fill=C["hover"] if disabled else C["field"], outline="#9CA3AF")
     return c
 
 
@@ -111,7 +124,7 @@ def bind_click(widget: tk.Misc, callback) -> None:
 def calc_tile(parent: tk.Misc, name: str, status: str, checked: bool = False, auto: bool = False, focus: bool = False,
               on_click=None) -> tk.Frame:
     sel = checked or auto
-    bg = C["sel"] if sel and status != "no" else ("#FAFBFC" if status == "no" else C["card"])
+    bg = C["sel"] if sel and status != "no" else (C["bg"] if status == "no" else C["card"])
     line = C["sel_line"] if sel and status != "no" else C["line"]
     f = tk.Frame(parent, bg=bg, highlightbackground=("#F59E0B" if focus else line), highlightthickness=2 if focus else 1,
                  cursor="hand2")
@@ -147,10 +160,10 @@ def stat_card(parent: tk.Misc, title: str, value: str, sub: str = "", color: str
 
 
 def window_header(parent: tk.Misc, title: str, sub: str = "") -> tk.Frame:
-    f = tk.Frame(parent, bg="#FFFFFF", highlightbackground=C["line"], highlightthickness=1)
-    tk.Label(f, text=title, font=(FONT, 12, "bold"), bg="#FFFFFF", fg=C["text"]).pack(side="left", padx=14, pady=8)
+    f = tk.Frame(parent, bg=C["card"], highlightbackground=C["line"], highlightthickness=1)
+    tk.Label(f, text=title, font=(FONT, 12, "bold"), bg=C["card"], fg=C["text"]).pack(side="left", padx=14, pady=8)
     if sub:
-        tk.Label(f, text=sub, font=(FONT, 9), bg="#FFFFFF", fg=C["muted"]).pack(side="left", padx=4)
+        tk.Label(f, text=sub, font=(FONT, 9), bg=C["card"], fg=C["muted"]).pack(side="left", padx=4)
     return f
 
 

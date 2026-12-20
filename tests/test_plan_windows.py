@@ -39,7 +39,7 @@ spec = {"structure_path": str(tmp / "CuH2O.cif"), "output_dir": str(tmp / "run")
                                           "uncertainty_model": "custom", "uncertainty_custom": "EMT/b", "uncertainty_every": 2}}]}
 (tmp / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
 p = subprocess.run([sys.executable, "-u", str(ROOT / "services/calculators/mlip_worker.py"), str(tmp / "spec.json"), str(tmp / "out.json")],
-                   capture_output=True, text=True, timeout=900)
+                   capture_output=True, text=True, timeout=900, encoding="utf-8", errors="replace")
 data = json.loads((tmp / "out.json").read_text(encoding="utf-8"))
 step = data["structures"][0]["steps"][0]
 check("worker: MC with a water molecule ran", step["status"] == "ok" and step["results"]["n_water"] == 1
@@ -98,7 +98,7 @@ spec_pt = dict(spec, structure_path=str(tmp / "Cu32.cif"), output_dir=str(tmp / 
                                               "swap_every": 4, "rdf": True, "rdf_rmax": 3.5}}])
 (tmp / "spec_pt.json").write_text(json.dumps(spec_pt), encoding="utf-8")
 p = subprocess.run([sys.executable, "-u", str(ROOT / "services/calculators/mlip_worker.py"), str(tmp / "spec_pt.json"), str(tmp / "out_pt.json")],
-                   capture_output=True, text=True, timeout=900)
+                   capture_output=True, text=True, timeout=900, encoding="utf-8", errors="replace")
 data_pt = json.loads((tmp / "out_pt.json").read_text(encoding="utf-8"))
 st_pt = data_pt["structures"][0]["steps"][0]
 check("worker: MC with parallel tempering ran", st_pt["status"] == "ok" and len(st_pt["results"]["tempering"]["replicas"]) == 3,
@@ -145,7 +145,7 @@ spec_g = {"structure_path": str(tmp / "slit.cif"), "output_dir": str(tmp / "run_
                                             "seed": 5, "uncertainty_model": "custom", "uncertainty_custom": "EMT/b", "uncertainty_every": 2}}]}
 (tmp / "spec_g.json").write_text(json.dumps(spec_g), encoding="utf-8")
 p = subprocess.run([sys.executable, "-u", str(ROOT / "services/calculators/mlip_worker.py"), str(tmp / "spec_g.json"), str(tmp / "out_g.json")],
-                   capture_output=True, text=True, timeout=900)
+                   capture_output=True, text=True, timeout=900, encoding="utf-8", errors="replace")
 data_g = json.loads((tmp / "out_g.json").read_text(encoding="utf-8"))
 check("worker: GCMC job ran", data_g["structures"][0]["steps"][0]["status"] == "ok", p.stdout[-400:])
 win = WorkflowResultsWindow(root, data_g, on_paper_project=lambda parent: str(al.root)); root.update()

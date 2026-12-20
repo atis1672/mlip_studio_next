@@ -35,10 +35,10 @@ PY = sys.executable
 # a launcher without spaces that starts the fake script
 if sys.platform.startswith("win"):
     launch = tmp / "launch.bat"
-    launch.write_text(f'@echo off\r\n"{PY}" "{fake}" %*\r\n')
+    launch.write_text(f'@echo off\r\n"{PY}" "{fake}" %*\r\n', encoding="utf-8")
 else:
     launch = tmp / "launch.sh"
-    launch.write_text(f'#!/bin/sh\nexec "{PY}" "{fake}" "$@"\n')
+    launch.write_text(f'#!/bin/sh\nexec "{PY}" "{fake}" "$@"\n', encoding="utf-8")
     os.chmod(launch, 0o755)
 
 cmd = R.build_command("/a b/RunCASTEP.bat", "s000001", 8)

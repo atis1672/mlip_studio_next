@@ -84,7 +84,7 @@ spec = {"structure_path": str(tmp / "IS.extxyz"), "output_dir": str(tmp / "run")
                                            "steps": 150, "optimizer": "FIRE", "ts_freq_check": False}}]}
 (tmp / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
 p = subprocess.run([sys.executable, "-u", str(ROOT / "services/calculators/mlip_worker.py"), str(tmp / "spec.json"), str(tmp / "out.json")],
-                   capture_output=True, text=True, timeout=900)
+                   capture_output=True, text=True, timeout=900, encoding="utf-8", errors="replace")
 rj = tmp / "run" / "results.json"
 check("worker: NEB step ran and wrote results.json", rj.exists(), p.stdout[-400:] + p.stderr[-400:])
 if rj.exists():

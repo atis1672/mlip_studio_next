@@ -1,7 +1,8 @@
 """Start screen: the one door to MLIP Workbench and MLIP Active Learning Studio.
 
-Four choices (try the example, calculate a structure, improve a model with DFT, path to a paper) and "Continue"
-buttons for the last project of each window. The data behind it lives in core/start_menu.py (tested without a
+Four choice cards (try the example, calculate a structure, improve a model with DFT, path to a paper), each with an
+icon and the window it opens, and "Continue recent work" rows for the last project of each window. Settings holds the
+language and the light / dark / system theme, which the Workbench and Active Learning windows share (ui/theme.py). The data behind it lives in core/start_menu.py (tested without a
 display); the texts are start_* keys in services/i18n/strings_guide.py.
 
 ``run_start_screen()`` returns what the Workbench launcher should do next:
@@ -15,6 +16,7 @@ from tkinter import messagebox, ttk
 
 from core import start_menu
 from services.i18n import i18n
+from ui import theme, widgets
 
 t = i18n.t
 
@@ -44,6 +46,11 @@ def show_paper_path(parent) -> tk.Toplevel:
     return win
 
 
+# Card look of each choice: icon, tint and the window it opens (badge).
+CARDS = (("example", "lattice", "teal", None), ("wb", "structure", "indigo", "MLIP Workbench"),
+         ("al", "cycle", "sky", "MLIP Active Learning Studio"), ("paper", "flow", "amber", None))
+
+
 class StartWindow:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
@@ -55,50 +62,117 @@ class StartWindow:
         except Exception:
             pass
         root.resizable(False, False)
-        style = ttk.Style(root)
-        style.configure("Start.TButton", font=("TkDefaultFont", 11, "bold"), padding=(12, 8))
+        self.pal = theme.palette()
+        theme.apply_ttk(root, self.pal)
         self.lang_var = tk.StringVar(value=i18n.get_language().upper())
-        self.body: ttk.Frame | None = None
+        self.body: tk.Frame | None = None
+        self.cards: dict[str, tk.Frame] = {}
+        self.recent_rows: list[tk.Frame] = []
+        self.settings_win: tk.Toplevel | None = None
         self._build()
         self.lang_var.trace_add("write", lambda *_: self._set_lang())
         root.bind("<Escape>", lambda e: root.destroy())
 
     # ----------------------------------------------------------------------------------- layout
+    def _label(self, parent, text, size=9, bold=False, fg=None, wrap=0):
+        return tk.Label(parent, text=text, font=(theme.FONT, size, "bold" if bold else "normal"), fg=fg or self.pal["ink"],
+                        bg=parent.cget("bg"), anchor="w", justify="left", wraplength=wrap)
+
     def _build(self) -> None:
+        p = self.pal
         if self.body is not None:
             self.body.destroy()
         self.root.title(t("start_title"))
-        self.body = body = ttk.Frame(self.root, padding=18)
+        self.root.configure(bg=p["bg"])
+        self.body = body = tk.Frame(self.root, bg=p["bg"], padx=20, pady=16)
         body.pack(fill="both", expand=True)
+        self.cards, self.recent_rows = {}, []
 
-        head = ttk.Frame(body)
+        head = tk.Frame(body, bg=p["bg"])
         head.pack(fill="x")
-        ttk.Label(head, text=t("start_title"), font=("TkDefaultFont", 16, "bold")).pack(side="left")
+        self._label(head, t("start_title"), 16, True).pack(side="left")
         ttk.Combobox(head, textvariable=self.lang_var, values=["TR", "EN"], width=4, state="readonly").pack(side="right")
-        ttk.Label(head, text=t("start_lang") + ":").pack(side="right", padx=4)
-        ttk.Label(body, text=t("start_tagline"), wraplength=520, justify="left").pack(anchor="w", pady=(6, 12))
+        self._label(head, t("start_lang") + ":", fg=p["muted"]).pack(side="right", padx=4)
+        self._label(body, t("start_tagline"), wrap=560, fg=p["muted"]).pack(anchor="w", pady=(6, 12))
 
-        for key, cmd in (("example", self.try_example), ("wb", self.open_workbench), ("al", self.open_active_learning),
-                         ("paper", self.paper_path)):
-            card = ttk.Frame(body, padding=(0, 4))
-            card.pack(fill="x")
-            ttk.Button(card, text=t(f"start_{key}"), style="Start.TButton", command=cmd).pack(fill="x")
-            ttk.Label(card, text=t(f"start_{key}_d"), wraplength=520, justify="left", foreground="#555").pack(anchor="w", padx=4, pady=(2, 6))
+        actions = {"example": self.try_example, "wb": self.open_workbench, "al": self.open_active_learning,
+                   "paper": self.paper_path}
+        for key, kind, tint, badge in CARDS:
+            self.cards[key] = self._card(body, key, kind, tint, badge, actions[key])
 
-        box = ttk.LabelFrame(body, text=t("start_continue"), padding=8)
-        box.pack(fill="x", pady=(8, 0))
+        # Continue recent work
+        shadow, box = widgets.soft_card(body, p, pad=10)
+        shadow.pack(fill="x", pady=(10, 0))
+        self._label(box, t("start_continue"), 9, True, fg=p["muted"]).pack(anchor="w", pady=(0, 4))
         wb = self._safe(start_menu.last_workbench_project)
         al = self._safe(start_menu.last_al_project)
         if not wb and not al:
-            ttk.Label(box, text=t("start_none")).pack(anchor="w")
+            self._label(box, t("start_none"), fg=p["muted"]).pack(anchor="w")
         if wb:
-            ttk.Button(box, text=t("start_cont_wb", n=wb["name"]),
-                       command=lambda p=wb["path"]: self._finish({"action": "workbench", "project": p})).pack(fill="x", pady=2)
+            self._recent_row(box, "folder", t("start_cont_wb", n=wb["name"]), wb["path"],
+                             lambda p_=wb["path"]: self._finish({"action": "workbench", "project": p_}))
         if al:
-            ttk.Button(box, text=t("start_cont_al", n=al["name"], r=al.get("round", 0)),
-                       command=lambda p=al["path"]: self._launch_al(project=p)).pack(fill="x", pady=2)
+            self._recent_row(box, "loop", t("start_cont_al", n=al["name"], r=al.get("round", 0)), al["path"],
+                             lambda p_=al["path"]: self._launch_al(project=p_))
 
-        ttk.Button(body, text=t("start_close"), command=self.root.destroy).pack(anchor="e", pady=(12, 0))
+        foot = tk.Frame(body, bg=p["bg"])
+        foot.pack(fill="x", pady=(12, 0))
+        self.btn_settings = tk.Button(foot, text="⚙ " + t("start_settings"), command=self.open_settings, relief="flat", bd=0,
+                                      bg=p["bg"], fg=p["muted"], activebackground=p["hover"], activeforeground=p["ink"],
+                                      font=(theme.FONT, 9), cursor="hand2")
+        self.btn_settings.pack(side="left")
+        ttk.Button(foot, text=t("start_close"), command=self.root.destroy).pack(side="right")
+
+    def _card(self, parent, key, kind, tint, badge, command) -> tk.Frame:
+        p = self.pal
+        shadow, card = widgets.soft_card(parent, p, tint=tint, pad=10)
+        shadow.pack(fill="x", pady=4)
+        bg = card.cget("bg")
+        widgets.icon(card, kind, p[f"{tint}_ink"], bg, 52).pack(side="left", padx=(0, 12))
+        txt = tk.Frame(card, bg=bg)
+        txt.pack(side="left", fill="x", expand=True)
+        row = tk.Frame(txt, bg=bg)
+        row.pack(fill="x")
+        self._label(row, t(f"start_{key}"), 12, True).pack(side="left")
+        if badge:
+            theme.keep(tk.Label(row, text=badge, bg=p["badge_bg"], fg=p["badge_ink"], font=(theme.FONT, 8, "bold"),
+                                padx=6, pady=1)).pack(side="right")
+        self._label(txt, t(f"start_{key}_d"), 9, fg=p["muted"], wrap=470).pack(anchor="w", pady=(2, 0))
+        line = p[f"{tint}_line"]
+        card.configure(cursor="hand2", takefocus=1)
+        card._command = command
+
+        def enter(_e=None):
+            card.configure(highlightbackground=p["accent"], highlightthickness=2, padx=9, pady=9)
+
+        def leave(_e=None):
+            if self.root.focus_get() is not card:
+                card.configure(highlightbackground=line, highlightthickness=1, padx=10, pady=10)
+        widgets.bind_all(card, "<Button-1>", lambda _e: command())
+        widgets.bind_all(card, "<Enter>", enter)
+        widgets.bind_all(card, "<Leave>", leave)
+        card.bind("<FocusIn>", enter)
+        card.bind("<FocusOut>", lambda _e: card.configure(highlightbackground=line, highlightthickness=1, padx=10, pady=10))
+        card.bind("<Return>", lambda _e: command())
+        card.bind("<space>", lambda _e: command())
+        return card
+
+    def _recent_row(self, parent, kind, text, path, command) -> None:
+        p = self.pal
+        row = tk.Frame(parent, bg=p["field"], highlightbackground=p["line"], highlightthickness=1, cursor="hand2",
+                       takefocus=1, padx=6, pady=3)
+        row.pack(fill="x", pady=2)
+        widgets.icon(row, kind, p["muted"], p["field"], 18).pack(side="left", padx=(0, 6))
+        lbl = self._label(row, text)
+        lbl.pack(side="left", fill="x", expand=True)
+        row._command = command
+        widgets.bind_all(row, "<Button-1>", lambda _e: command())
+        row.bind("<Return>", lambda _e: command())
+        widgets.bind_all(row, "<Enter>", lambda _e: row.configure(highlightbackground=p["accent"]))
+        widgets.bind_all(row, "<Leave>", lambda _e: row.configure(highlightbackground=p["line"]))
+        row.tooltip = widgets.Tooltip(row, t("start_cont_tip", p=path))
+        widgets.Tooltip(lbl, t("start_cont_tip", p=path))
+        self.recent_rows.append(row)
 
     @staticmethod
     def _safe(fn):
@@ -109,6 +183,46 @@ class StartWindow:
 
     def _set_lang(self) -> None:
         i18n.set_language(self.lang_var.get().lower())
+        self._build()
+
+    # ---------------------------------------------------------------------------------- settings
+    def open_settings(self) -> tk.Toplevel:
+        """Language and theme, shared with the Workbench and Active Learning windows."""
+        if self.settings_win is not None and self.settings_win.winfo_exists():
+            self.settings_win.lift()
+            return self.settings_win
+        p = self.pal
+        self.settings_win = win = tk.Toplevel(self.root, bg=p["bg"])
+        win.title(t("start_settings"))
+        win.transient(self.root)
+        win.resizable(False, False)
+        frm = tk.Frame(win, bg=p["bg"], padx=16, pady=14)
+        frm.pack(fill="both", expand=True)
+        self._label(frm, t("start_lang") + ":").grid(row=0, column=0, sticky="w", pady=4)
+        ttk.Combobox(frm, textvariable=self.lang_var, values=["TR", "EN"], width=5, state="readonly").grid(row=0, column=1, sticky="w", padx=8)
+        self._label(frm, t("start_theme") + ":").grid(row=1, column=0, sticky="nw", pady=4)
+        self.theme_var = tk.StringVar(value=theme.get_mode())
+        box = tk.Frame(frm, bg=p["bg"])
+        box.grid(row=1, column=1, sticky="w", padx=8)
+        for mode in theme.MODES:
+            ttk.Radiobutton(box, text=t(f"theme_{mode}"), value=mode, variable=self.theme_var,
+                            command=lambda: self.set_theme(self.theme_var.get())).pack(anchor="w")
+        self._label(frm, t("start_settings_note"), fg=p["muted"], wrap=300).grid(row=2, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        ttk.Button(frm, text=t("start_close"), command=win.destroy).grid(row=3, column=1, sticky="e", pady=(12, 0))
+        win.bind("<Escape>", lambda e: win.destroy())
+        try:
+            win.update_idletasks()
+            win.geometry(f"+{self.root.winfo_rootx() + 60}+{self.root.winfo_rooty() + 80}")
+        except tk.TclError:
+            pass
+        return win
+
+    def set_theme(self, mode: str) -> None:
+        theme.set_mode(mode)
+        self.pal = theme.palette()
+        theme.apply_ttk(self.root, self.pal)
+        if self.settings_win is not None and self.settings_win.winfo_exists():
+            self.settings_win.destroy()
         self._build()
 
     # ---------------------------------------------------------------------------------- actions

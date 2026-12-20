@@ -51,6 +51,14 @@ def _buttons(w):
     return out
 check("rejection box: 'Open the Workbench' button for the atom limit", "Workbench'i aç" in _buttons(box))
 box.destroy()
+# shared theme (stage 14): the switch in the top bar stores the choice for every window
+from ui import theme
+check("theme switch: shows the stored choice", app.theme_cb.get() in ("Açık", "Light"))
+app.set_theme("dark"); root.update()
+check("theme switch: dark is stored and applied", theme.get_mode() == "dark" and app.pal["bg"] == theme.DARK["bg"]
+      and app.detail.cget("background").lower() == theme.DARK["surface"].lower())
+app.set_theme("light"); root.update()
+check("theme switch: back to light", theme.get_mode() == "light" and app.detail.cget("background").lower() == theme.LIGHT["surface"].lower())
 check("no box when nothing was rejected", app.show_rejections({"added": [1], "rejected": [], "rejected_details": [], "duplicates": 0}) is None)
 app.lang_var.set("EN"); root.update()
 check("language switch", app.lang == "en" and app.now_lbl.cget("text") != "")

@@ -227,7 +227,7 @@ _wd = Path(tempfile.mkdtemp(prefix="al_stale_"))
 (_wd / "logs").mkdir()
 for _f in ("r001_s1.model", "r001_s1_compiled.model", "checkpoints/r001_s1_run-1_epoch-39.pt", "checkpoints/r001_s1_run-1.model", "logs/r001_s1_run-1.log",
            "r001_s10.model", "checkpoints/r001_s2_run-2_epoch-38.pt", "unrelated.txt"):
-    (_wd / _f).write_text("x")
+    (_wd / _f).write_text("x", encoding="utf-8")
 _moved = archive_stale_outputs(_wd, "r001_s1")
 check("stale outputs of the same run name are moved", len(_moved) == 5 and not (_wd / "r001_s1.model").exists() and not (_wd / "checkpoints" / "r001_s1_run-1_epoch-39.pt").exists())
 check("other seeds, longer names and unrelated files stay", (_wd / "r001_s10.model").exists() and (_wd / "checkpoints" / "r001_s2_run-2_epoch-38.pt").exists() and (_wd / "unrelated.txt").exists())

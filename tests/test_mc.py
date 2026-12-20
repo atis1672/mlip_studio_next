@@ -126,7 +126,7 @@ _write(str(_d / "start.extxyz"), [_start], format="extxyz")
 _spec = {"structures": str(_d / "start.extxyz"), "members": [{"family": "Demo", "label": "demo", "options": _lj}],
          "temperature_k": 80.0, "n_equil": 100, "n_prod": 300, "thin": 10, "step": 0.08, "p_all": 0.1, "adapt": True, "seed": 7}
 alw.task_mc(_spec, str(_d / "al.json"))
-_al = _json.loads((_d / "al.json").read_text())["chains"][0]
+_al = _json.loads((_d / "al.json").read_text(encoding="utf-8"))["chains"][0]
 _a = _start.copy()
 _wb = mw.mc_chain(_a, alw.demo_calculator(_lj), 80.0, 100, 300, 10, 0.08, 0.1, True, 7)
 check("Workbench chain = Active Learning chain (same seed and settings, same energy trace)",

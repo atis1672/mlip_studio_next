@@ -75,7 +75,7 @@ class FakeBox:
 
 
 struct = Path(tempfile.mkdtemp()) / "mil125.cif"
-struct.write_text("data_x\n")
+struct.write_text("data_x\n", encoding="utf-8")
 
 
 def make_app(n_jobs=3, answer=True):

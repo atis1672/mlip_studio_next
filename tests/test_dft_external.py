@@ -233,18 +233,18 @@ check("command line 'goon' does the same", cli.main(["goon", str(W2.project.root
 H2 = session("cli")
 to_round(H2)
 p2 = H2.prepare_castep(DFTProfile(), n_valid=0)
-env = dict(os.environ); env.pop("DISPLAY", None)
+env = dict(os.environ, PYTHONIOENCODING="utf-8"); env.pop("DISPLAY", None)   # the child writes UTF-8, read as UTF-8 below
 cp = subprocess.run([sys.executable, "-c", "import sys; sys.argv=['x']; import active_learning.cli as c; "
                      f"rc=c.main(['pack', {str(H2.project.root)!r}]); print('TK', 'tkinter' in sys.modules); sys.exit(rc)"],
-                    cwd=str(ROOT), capture_output=True, text=True, env=env, timeout=300)
+                    cwd=str(ROOT), capture_output=True, text=True, env=env, timeout=300, encoding="utf-8", errors="replace")
 check("cli pack: runs without a display and without tkinter", cp.returncode == 0 and "TK False" in cp.stdout and '"n_jobs": 4' in cp.stdout, cp.stdout + cp.stderr)
-cp = subprocess.run([sys.executable, "-m", "active_learning.cli", "status", str(H2.project.root)], cwd=str(ROOT), capture_output=True, text=True, env=env, timeout=300)
+cp = subprocess.run([sys.executable, "-m", "active_learning.cli", "status", str(H2.project.root)], cwd=str(ROOT), capture_output=True, text=True, env=env, timeout=300, encoding="utf-8", errors="replace")
 check("cli status: shows the waiting round", cp.returncode == 0 and '"waiting": true' in cp.stdout and '"n_total": 4' in cp.stdout, cp.stdout + cp.stderr)
 res_dir = Path(tempfile.mkdtemp())
 by2 = H2.pool_by_id()
 for i in p2["ids"]:
     demo.write_fake_castep(by2[i], res_dir / i, i)
-cp = subprocess.run([sys.executable, "-m", "active_learning.cli", "import", str(H2.project.root), str(res_dir)], cwd=str(ROOT), capture_output=True, text=True, env=env, timeout=300)
+cp = subprocess.run([sys.executable, "-m", "active_learning.cli", "import", str(H2.project.root), str(res_dir)], cwd=str(ROOT), capture_output=True, text=True, env=env, timeout=300, encoding="utf-8", errors="replace")
 H2b = ALSession(ALProject.open(H2.project.root), H2.backend, H2.tuner)
 check("cli import: all results in, round labelled", cp.returncode == 0 and H2b.project.current()["stage"] == "labeled", cp.stdout[-500:] + cp.stderr[-500:])
 

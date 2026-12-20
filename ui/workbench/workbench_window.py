@@ -32,6 +32,7 @@ from services.connectors.connectors import ConnectorHub
 from services.exporters.clipboard_pdf_exporter import export_report_pdf, format_for_clipboard
 from services.i18n import i18n
 from services.i18n.translator import Translator
+from ui import theme as _theme
 from ui.inspector.right_panel import UnifiedRightPanel
 from ui.viewer.comparison_canvas import ComparisonChartWorkspace
 from ui.viewer.structure_3d_canvas import Structure3DViewer
@@ -167,6 +168,10 @@ class MaterialsWorkbenchApp:
         self.job_monitor_var = tk.StringVar(value="")
         self.run_status_var = tk.StringVar(value="Job Runner: Ready")
 
+        # Shared light / dark theme (ui/theme.py): same choice as the start screen and Active Learning window.
+        # _T is filled in place, so the guide panel, which keeps a reference, follows a later change.
+        self._T = dict(MaterialsWorkbenchApp._T)
+        self._T.update(_theme.palette())
         self._apply_ttk_theme()
         self._build_menu()
         self._build_ui()
@@ -192,6 +197,9 @@ class MaterialsWorkbenchApp:
                 i18n.retranslate_widget_tree(self.root)
             except Exception:
                 pass
+
+        if _theme.effective() == "dark":
+            _theme.recolor_tree(self.root, self._T, old=_theme.LIGHT)
 
         self.root.after(200, self._refresh_guide)
         self.root.after(120, self._poll_job_runner)
@@ -308,8 +316,12 @@ class MaterialsWorkbenchApp:
         style.configure("TScrollbar", background="#C3CBD6", troughcolor=t["bg"], bordercolor=t["line"], arrowcolor=t["muted"],
                         lightcolor="#C3CBD6", darkcolor="#C3CBD6")
         style.map("TScrollbar", background=[("active", "#A9B4C3")])
-        style.configure("TCombobox", fieldbackground=t["surface"], background=t["surface"], arrowcolor=t["muted"], bordercolor=t["line"])
-        style.configure("TEntry", fieldbackground=t["surface"], bordercolor=t["line"])
+        style.configure("TCombobox", fieldbackground=t["surface"], background=t["surface"], foreground=t["ink"],
+                        arrowcolor=t["muted"], bordercolor=t["line"])
+        style.map("TCombobox", fieldbackground=[("readonly", t["surface"])], foreground=[("readonly", t["ink"])],
+                  selectbackground=[("readonly", t["surface"])], selectforeground=[("readonly", t["ink"])])
+        style.configure("TEntry", fieldbackground=t["surface"], foreground=t["ink"], bordercolor=t["line"], insertcolor=t["ink"])
+        style.map("TEntry", fieldbackground=[("readonly", t["bg"])], foreground=[("readonly", t["ink"])])
 
     def _build_menu(self) -> None:
         menubar = tk.Menu(self.root)
@@ -2114,145 +2126,45 @@ class MaterialsWorkbenchApp:
         ttk.Label(frm, text="Active CUDA:").grid(row=2, column=0, sticky="w", pady=6)
         ttk.Label(frm, text="Available" if HAS_CUDA else "Not available (using CPU)").grid(row=2, column=1, sticky="w", pady=6)
 
-        if not hasattr(self, "theme_var"):
-            import tkinter as _tk_theme
-            self.theme_var = _tk_theme.StringVar(master=getattr(self, "root", win), value="System")
-
-        def _resolve_effective_mode(choice: str) -> str:
-            c = (choice or "System").strip().lower()
-            if "dark" in c or "koyu" in c:
-                return "dark"
-            if "light" in c or "\u00e7\u0131k" in c or "acik" in c:
-                return "light"
-            try:
-                import winreg as _winreg
-                with _winreg.OpenKey(_winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as _k:
-                    val, _ = _winreg.QueryValueEx(_k, "AppsUseLightTheme")
-                    return "light" if int(val) == 1 else "dark"
-            except Exception:
-                return "dark"
-
-        def _apply_theme_menu_bars(root_win, menu_bg, menu_fg, sel_bg, sel_fg) -> None:
-            import tkinter as _tk_m
-            seen = set()
-            stack = [root_win]
-            while stack:
-                w = stack.pop()
-                if id(w) in seen:
-                    continue
-                seen.add(id(w))
-                try:
-                    stack.extend(w.winfo_children())
-                except Exception:
-                    pass
-                if isinstance(w, _tk_m.Menu):
-                    try:
-                        w.configure(bg=menu_bg, fg=menu_fg, activebackground=sel_bg, activeforeground=sel_fg)
-                    except Exception:
-                        pass
-                    try:
-                        end_idx = w.index("end")
-                        if end_idx is not None:
-                            for idx in range(int(end_idx) + 1):
-                                try:
-                                    w.entryconfigure(idx, background=menu_bg, foreground=menu_fg, activebackground=sel_bg, activeforeground=sel_fg)
-                                except Exception:
-                                    pass
-                    except Exception:
-                        pass
-                elif isinstance(w, _tk_m.Menubutton):
-                    try:
-                        w.configure(bg=menu_bg, fg=menu_fg, activebackground=sel_bg, activeforeground=sel_fg)
-                    except Exception:
-                        pass
+        tr = i18n.get_language() == "tr"
+        labels = {"dark": "Koyu" if tr else "Dark Mode", "system": "Sistem" if tr else "System",
+                  "light": "A\u00e7\u0131k" if tr else "Light Mode"}
+        self.theme_var = tk.StringVar(master=self.root, value=labels[_theme.get_mode()])
 
         def _apply_theme_mode(*_args) -> None:
-            import tkinter as _tk_theme
-            _tk_root = getattr(self, "root", self)
-            eff = _resolve_effective_mode(self.theme_var.get())
-            bg = "#1e222a" if eff == "dark" else "#f4f6f9"
-            fg = "#e6edf3" if eff == "dark" else "#1f2328"
-            surf = "#262b35" if eff == "dark" else "#ffffff"
-            sel_bg = "#2b4c7e" if eff == "dark" else "#cfe2ff"
-            sel_fg = "#ffffff" if eff == "dark" else "#0f172a"
-            try:
-                st = ttk.Style(_tk_root)
-                if "clam" in st.theme_names():
-                    st.theme_use("clam")
-                st.configure(".", background=bg, foreground=fg, fieldbackground=surf)
-                st.configure("TFrame", background=bg)
-                st.configure("TPanedwindow", background=bg)
-                st.configure("TLabel", background=bg, foreground=fg)
-                st.configure("TButton", background=surf, foreground=fg)
-                st.map("TButton", background=[("active", sel_bg)], foreground=[("active", sel_fg)])
-                st.configure("TCombobox", fieldbackground=surf, background=surf, foreground=fg)
-                st.map("TCombobox", fieldbackground=[("readonly", surf)], foreground=[("readonly", fg)])
-                st.configure("TNotebook", background=bg, tabmargins=[2, 4, 2, 0])
-                st.configure("TNotebook.Tab", background=surf, foreground=fg, padding=[8, 3])
-                st.map("TNotebook.Tab", background=[("selected", bg)], foreground=[("selected", fg)])
-                st.configure("Treeview", background=surf, foreground=fg, fieldbackground=surf)
-                st.map("Treeview", background=[("selected", sel_bg)], foreground=[("selected", sel_fg)])
-            except Exception:
-                pass
-            roots = [_tk_root]
-            for _attr in ("_popups", "_open_popups", "_popup_windows"):
-                _d = getattr(self, _attr, None)
-                if isinstance(_d, dict):
-                    roots.extend([v for v in _d.values() if isinstance(v, _tk_theme.Toplevel)])
-            for _w in _tk_root.winfo_children():
-                if isinstance(_w, _tk_theme.Toplevel):
-                    roots.append(_w)
-            for _r in roots:
-                try:
-                    _r.configure(bg=bg)
-                except Exception:
-                    pass
-                _stack = list(_r.winfo_children())
-                while _stack:
-                    _ch = _stack.pop()
-                    _stack.extend(_ch.winfo_children())
-                    if isinstance(_ch, (_tk_theme.Text, _tk_theme.Listbox)):
-                        try:
-                            _ch.configure(bg=surf, fg=fg, insertbackground=fg)
-                        except Exception:
-                            pass
-                    elif isinstance(_ch, (_tk_theme.Frame, _tk_theme.LabelFrame, _tk_theme.PanedWindow)):
-                        try:
-                            _ch.configure(bg=bg)
-                        except Exception:
-                            pass
-                    elif isinstance(_ch, _tk_theme.Label):
-                        try:
-                            _ch.configure(bg=bg, fg=fg)
-                        except Exception:
-                            pass
-                    elif isinstance(_ch, _tk_theme.Button):
-                        try:
-                            _ch.configure(bg=surf, fg=fg)
-                        except Exception:
-                            pass
-            _apply_theme_menu_bars(_tk_root, surf, fg, sel_bg, sel_fg)
-            try:
-                if 'ttk.Label(top_bar, textvariable' in locals() or hasattr(self, 'ttk.Label(top_bar, textvariable'):
-                    _jr_lbl = locals().get('ttk.Label(top_bar, textvariable') or getattr(self, 'ttk.Label(top_bar, textvariable', None)
-                    if _jr_lbl is not None:
-                        _jr_lbl.configure(bg=bg, fg="#f8fafc" if eff == "dark" else "#0f172a")
-            except Exception:
-                pass
-            if hasattr(self, "status_var"):
-                self.status_var.set(f"Theme: {self.theme_var.get()} ({eff})")
+            self.set_theme(_theme.mode_from_label(self.theme_var.get()))
 
         ttk.Label(frm, text="Theme:").grid(row=3, column=0, sticky="w", pady=6)
         _theme_cb = ttk.Combobox(
             frm,
             textvariable=self.theme_var,
-            values=(["Koyu", "Sistem", "A\u00e7\u0131k"] if i18n.get_language() == "tr" else ["Dark Mode", "System", "Light Mode"]),
+            values=[labels["dark"], labels["system"], labels["light"]],
             state="readonly",
             width=20,
         )
         _theme_cb.grid(row=3, column=1, sticky="w", pady=6)
         _theme_cb.bind("<<ComboboxSelected>>", _apply_theme_mode)
         ttk.Button(frm, text="Close", command=win.destroy).grid(row=4, column=1, sticky="e", pady=(18, 0))
+
+    def set_theme(self, mode: str) -> None:
+        """Light / dark / system for this window and its open child windows; stored for all windows."""
+        old = dict(self._T)
+        _theme.set_mode(mode)
+        new = _theme.palette()
+        self._T.update(new)
+        self._apply_ttk_theme()
+        _theme.recolor_tree(self.root, new, old=old)
+        try:
+            from ui.workbench import ui_kit as _kit
+            _kit.refresh_palette()
+        except Exception:
+            pass
+        try:
+            self.guide_panel.refresh()
+        except Exception:
+            pass
+        if hasattr(self, "status_var"):
+            self.status_var.set(f"Theme: {_theme.get_mode()} ({_theme.effective()})")
 
     def open_plots_window(self, kind: str = "EOS") -> None:
         self.center_tabs.select(self.comp_workspace)

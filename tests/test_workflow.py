@@ -152,5 +152,50 @@ _keys = ("ui_np_name", "ui_np_where", "ui_np_change", "ui_np_create", "ui_np_can
 check("project windows: every text exists in Turkish and English", all(k in STRINGS and STRINGS[k].get("tr") and STRINGS[k].get("en") for k in _keys))
 check("project windows: placeholders match in both languages", all(("{p}" in STRINGS[k]["tr"]) == ("{p}" in STRINGS[k]["en"]) and ("{n}" in STRINGS[k]["tr"]) == ("{n}" in STRINGS[k]["en"]) and ("{msg}" in STRINGS[k]["tr"]) == ("{msg}" in STRINGS[k]["en"]) for k in _keys))
 
+# ---- stage 14: text files are read and written as UTF-8 (Windows cp1254 without PYTHONUTF8=1) -------------------
+import ast as _ast
+
+
+def _needs_encoding(call):
+    if any(k.arg == "encoding" for k in call.keywords):
+        return False
+    f = call.func
+    name = f.attr if isinstance(f, _ast.Attribute) else (f.id if isinstance(f, _ast.Name) else "")
+    if name in ("read_text", "write_text"):
+        return True
+    if name == "open" and isinstance(f, _ast.Name):
+        mode = call.args[1] if len(call.args) > 1 else next((k.value for k in call.keywords if k.arg == "mode"), None)
+        m = mode.value if isinstance(mode, _ast.Constant) else "r"
+        return isinstance(m, str) and "b" not in m
+    return name in ("run", "check_output", "Popen") and any(
+        k.arg in ("text", "universal_newlines") and isinstance(k.value, _ast.Constant) and k.value.value for k in call.keywords)
+
+
+_bad = []
+for _f in sorted((PROJ / "tests").glob("*.py")) + [PROJ / "ui" / "theme.py", PROJ / "ui" / "start_window.py"]:
+    for _n in _ast.walk(_ast.parse(_f.read_text(encoding="utf-8"))):
+        if isinstance(_n, _ast.Call) and _needs_encoding(_n):
+            _bad.append(f"{_f.name}:{_n.lineno}")
+check("encoding: every text read/write and text subprocess in the tests names encoding=utf-8" + (f" {_bad[:5]}" if _bad else ""), not _bad)
+
+# ---- stage 14: shared theme (start screen, Workbench, Active Learning) --------------------------------------------
+from ui import theme as _theme
+check("theme: light by default", _theme.get_mode() == "light" and _theme.effective() == "light")
+check("theme: light and dark palettes have the same keys", set(_theme.LIGHT) == set(_theme.DARK))
+_theme.set_mode("dark")
+check("theme: the choice is stored next to the language", _theme.get_mode() == "dark" and '"theme": "dark"' in i18n.settings_path().read_text(encoding="utf-8")
+      and _theme.palette()["bg"] == _theme.DARK["bg"])
+_theme.set_mode("nonsense")
+check("theme: an unknown choice is ignored", _theme.get_mode() == "dark")
+_theme.set_mode("system")
+check("theme: system follows Windows, light elsewhere", _theme.effective() in ("light", "dark") and (sys.platform.startswith("win") or _theme.effective() == "light"))
+check("theme: window labels map to modes (both languages, old labels)",
+      [_theme.mode_from_label(x) for x in ("Koyu", "Dark Mode", "Açık", "Light Mode", "Sistem", "System")] == ["dark", "dark", "light", "light", "system", "system"])
+_theme.set_mode("light")
+_bgm, _fgm = _theme._swap_maps(_theme.LIGHT, _theme.DARK)
+check("theme: dark swap keeps white button text (only background whites change)", "#ffffff" in _bgm and "#ffffff" not in _fgm)
+check("theme: every new interface text exists in Turkish and English",
+      all(STRINGS[k].get("tr") and STRINGS[k].get("en") for k in ("start_settings", "start_theme", "start_settings_note", "theme_light", "theme_dark", "theme_system", "start_cont_tip")))
+
 print(f"\n{sum(ok for _, ok in results)}/{len(results)} passed")
 sys.exit(0 if all(ok for _, ok in results) else 1)
