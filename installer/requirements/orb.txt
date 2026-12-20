@@ -1,9 +1,14 @@
 # MLIP Active Learning Studio - orb environment. Windows x64, Python 3.12. Generated with uv pip compile on 2026-12-05.
 # torch is installed first from https://download.pytorch.org/whl/cpu (CPU build); the other pins come from PyPI.
+# torch-dftd (D3 dispersion, MIT) is pinned here too, so D3 works for this model as for MACE-MP (stage 26b).
 anyio==4.16.0
     # via httpx
 ase==3.30.0
-    # via orb-models
+    # via
+    #   orb-models
+    #   torch-dftd
+bibtexparser==2.1.0
+    # via pymatgen-core
 boto3==1.44.19
     # via cached-path
 botocore==1.44.19
@@ -23,6 +28,8 @@ charset-normalizer==3.5.3
     # via requests
 click==8.5.1
     # via huggingface-hub
+cloudpickle==3.1.3
+    # via joblib
 colorama==0.4.6
     # via tqdm
 contourpy==1.4.0
@@ -86,39 +93,63 @@ jmespath==1.1.0
     # via
     #   boto3
     #   botocore
+joblib==1.6.0
+    # via pymatgen-core
 kiwisolver==1.5.1
     # via matplotlib
+lxml==6.2.1
+    # via pymatgen-core
 markdown-it-py==4.3.0
     # via rich
 markupsafe==3.0.4
     # via jinja2
 matplotlib==3.11.2
-    # via ase
+    # via
+    #   ase
+    #   pymatgen-core
 mdurl==0.1.2
     # via markdown-it-py
+monty==2026.10.21
+    # via pymatgen-core
 mpmath==1.3.0
     # via sympy
+narwhals==2.31.0
+    # via plotly
 networkx==3.7
-    # via torch
+    # via
+    #   pymatgen-core
+    #   torch
 numpy==2.5.5
     # via
     #   ase
     #   contourpy
     #   matplotlib
+    #   monty
     #   orb-models
+    #   pandas
+    #   pymatgen-core
     #   scipy
     #   spglib
 opentelemetry-api==1.46.1
     # via google-api-core
 orb-models==0.5.5
     # via -r /tmp/in_orb.txt
+orjson==3.13.0
+    # via pymatgen-core
 packaging==26.4
     # via
     #   cached-path
     #   huggingface-hub
     #   matplotlib
+    #   plotly
+palettable==3.3.3
+    # via pymatgen-core
+pandas==3.1.2
+    # via pymatgen-core
 pillow==13.0.0
     # via matplotlib
+plotly==7.2.0
+    # via pymatgen-core
 proto-plus==1.29.0
     # via google-api-core
 protobuf==7.36.2
@@ -134,12 +165,19 @@ pycparser==3.12
     # via cffi
 pygments==2.21.0
     # via rich
+pylatexenc==2.11
+    # via bibtexparser
+pymatgen==2026.10.24
+    # via torch-dftd
+pymatgen-core==2026.12.15
+    # via pymatgen
 pyparsing==3.3.3
     # via matplotlib
 python-dateutil==2.9.0.post0
     # via
     #   botocore
     #   matplotlib
+    #   pandas
 pyyaml==6.0.4
     # via huggingface-hub
 requests==2.34.2
@@ -147,30 +185,43 @@ requests==2.34.2
     #   cached-path
     #   google-api-core
     #   google-cloud-storage
+    #   pymatgen-core
 rich==13.9.4
     # via cached-path
+ruamel-yaml==0.19.1
+    # via monty
 s3transfer==0.19.3
     # via boto3
 scipy==1.18.1
     # via
     #   ase
     #   orb-models
+    #   pymatgen-core
 setuptools==84.2.1
     # via torch
 six==1.17.0
     # via python-dateutil
 spglib==2.8.0
-    # via -r /tmp/in_orb.txt
+    # via
+    #   -r /tmp/in_orb.txt
+    #   pymatgen-core
 sympy==1.14.0
-    # via torch
+    # via
+    #   pymatgen-core
+    #   torch
+tabulate==0.10.0
+    # via pymatgen-core
 torch==2.15.0
     # via
     #   -r /tmp/in_orb.txt
     #   orb-models
+torch-dftd==0.5.3
+    # via -r /tmp/in_orb.txt
 tqdm==4.70.1
     # via
     #   huggingface-hub
     #   orb-models
+    #   pymatgen-core
 typing-extensions==4.16.0
     # via
     #   anyio
@@ -178,6 +229,10 @@ typing-extensions==4.16.0
     #   opentelemetry-api
     #   spglib
     #   torch
+tzdata==2026.6
+    # via pandas
+uncertainties==3.2.3
+    # via pymatgen-core
 urllib3==2.8.0
     # via
     #   botocore

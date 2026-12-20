@@ -1,5 +1,6 @@
 # MLIP Active Learning Studio - sevenn environment. Windows x64, Python 3.12. Generated with uv pip compile on 2026-12-05.
 # torch is installed first from https://download.pytorch.org/whl/cpu (CPU build); the other pins come from PyPI.
+# torch-dftd (D3 dispersion, MIT) is pinned here too, so D3 works for this model as for MACE-MP (stage 26b).
 aiohappyeyeballs==2.7.1
     # via aiohttp
 aiohttp==3.14.5
@@ -10,8 +11,11 @@ ase==3.30.0
     # via
     #   matscipy
     #   sevenn
+    #   torch-dftd
 attrs==26.1.0
     # via aiohttp
+bibtexparser==2.1.0
+    # via pymatgen-core
 braceexpand==0.1.7
     # via sevenn
 certifi==2026.11.20
@@ -49,15 +53,23 @@ jinja2==3.1.6
     #   torch
     #   torch-geometric
 joblib==1.6.0
-    # via scikit-learn
+    # via
+    #   pymatgen-core
+    #   scikit-learn
 kiwisolver==1.5.1
     # via matplotlib
+lxml==6.2.1
+    # via pymatgen-core
 markupsafe==3.0.4
     # via jinja2
 matplotlib==3.11.2
-    # via ase
+    # via
+    #   ase
+    #   pymatgen-core
 matscipy==1.3.1
     # via sevenn
+monty==2026.10.21
+    # via pymatgen-core
 mpmath==1.3.0
     # via sympy
 multidict==7.2.1
@@ -65,9 +77,13 @@ multidict==7.2.1
     #   aiohttp
     #   yarl
 narwhals==2.30.0
-    # via scikit-learn
+    # via
+    #   plotly
+    #   scikit-learn
 networkx==3.7
-    # via torch
+    # via
+    #   pymatgen-core
+    #   torch
 ninja==1.13.2
     # via sevenn
 numpy==2.5.5
@@ -76,7 +92,9 @@ numpy==2.5.5
     #   contourpy
     #   matplotlib
     #   matscipy
+    #   monty
     #   pandas
+    #   pymatgen-core
     #   scikit-learn
     #   scipy
     #   sevenn
@@ -86,21 +104,36 @@ opt-einsum==3.4.0
     # via opt-einsum-fx
 opt-einsum-fx==0.1.4
     # via e3nn
+orjson==3.13.0
+    # via pymatgen-core
 packaging==26.4
     # via
     #   matplotlib
     #   matscipy
     #   opt-einsum-fx
+    #   plotly
+palettable==3.3.3
+    # via pymatgen-core
 pandas==3.1.2
-    # via sevenn
+    # via
+    #   pymatgen-core
+    #   sevenn
 pillow==13.0.0
     # via matplotlib
+plotly==7.2.0
+    # via pymatgen-core
 propcache==0.5.4
     # via
     #   aiohttp
     #   yarl
 psutil==7.2.2
     # via torch-geometric
+pylatexenc==2.11
+    # via bibtexparser
+pymatgen==2026.10.24
+    # via torch-dftd
+pymatgen-core==2026.12.15
+    # via pymatgen
 pyparsing==3.3.3
     # via
     #   matplotlib
@@ -113,8 +146,11 @@ pyyaml==6.0.4
     # via sevenn
 requests==2.34.2
     # via
+    #   pymatgen-core
     #   sevenn
     #   torch-geometric
+ruamel-yaml==0.19.1
+    # via monty
 scikit-learn==1.9.1
     # via sevenn
 scipy==1.18.1
@@ -122,6 +158,7 @@ scipy==1.18.1
     #   ase
     #   e3nn
     #   matscipy
+    #   pymatgen-core
     #   scikit-learn
 setuptools==84.2.1
     # via
@@ -130,11 +167,16 @@ setuptools==84.2.1
 sevenn==0.13.0
     # via -r /tmp/in_sevenn.txt
 spglib==2.8.0
-    # via -r /tmp/in_sevenn.txt
+    # via
+    #   -r /tmp/in_sevenn.txt
+    #   pymatgen-core
 sympy==1.14.0
     # via
     #   e3nn
+    #   pymatgen-core
     #   torch
+tabulate==0.10.0
+    # via pymatgen-core
 threadpoolctl==3.8.0
     # via scikit-learn
 torch==2.15.0
@@ -142,10 +184,13 @@ torch==2.15.0
     #   -r /tmp/in_sevenn.txt
     #   e3nn
     #   opt-einsum-fx
+torch-dftd==0.5.3
+    # via -r /tmp/in_sevenn.txt
 torch-geometric==2.8.1
     # via sevenn
 tqdm==4.70.1
     # via
+    #   pymatgen-core
     #   sevenn
     #   torch-geometric
 typing-extensions==4.16.0
@@ -158,6 +203,8 @@ tzdata==2026.6
     # via
     #   pandas
     #   python-dateutil
+uncertainties==3.2.3
+    # via pymatgen-core
 urllib3==2.8.0
     # via requests
 xxhash==4.1.0

@@ -51,7 +51,7 @@ check("the paragraph gives the settings that were used, with the program's defau
       and "±2 % isotropic strain" in para and "Birch-Murnaghan" in para, para[:600])
 check("MD: ensemble, temperature, steps, time step, thermostat and the MSD fit window",
       "NVT ensemble at 500 K for 30 steps with a 1 fs time step" in para and "Bussi" in para and "between 20 % and 80 %" in para)
-check("no D3 sentence when the model did not add D3", "DFT-D3" not in para and "not added by this model" in txt)
+check("no D3 sentence when the model did not add D3", "DFT-D3" not in para and "not added:" in txt)
 check("only settings that were used are listed (no Langevin friction for a Bussi thermostat)",
       "thermostat=bussi" in txt and "friction=" not in txt and "tdamp_fs=100" in txt)
 check("numbered references: ASE from the checked list and the program's own citation",

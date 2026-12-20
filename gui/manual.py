@@ -61,6 +61,12 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 * Hesap kurulumunda "Eğitim verisi · düzey" sütunu, Aygıt / Hassasiyet / D3
   dispersiyonu tek satırda, hazır ayar düğmeleri ve her hesap için Var / Dikkat /
   Yok rozetleri vardır.
+* D3 dispersiyonu PBE verisiyle eğitilmiş tüm modellere eklenebilir: MACE-MP,
+  SevenNet, ORB, MatterSim, CHGNet ve özel model. Hepsinde aynı Grimme D3 (PBE
+  parametreleri, torch-dftd) kullanılır; çok modelli karşılaştırma bu yüzden eşit
+  koşullarda yapılır. Eğitim verisi PBE olmayan ya da dağılımı zaten içeren
+  modellerde (ORB d3 ve omol, CHGNet r2scan, SevenNet'in molekül kanalları) D3
+  eklenmez; nedeni iş günlüğüne ve methods.txt dosyasına yazılır.
 
 5. AKTİF ÖĞRENME SEKMESİ VE ALT PENCERELER
 ---------------------------------------------------------------------------------
@@ -447,6 +453,12 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
 * Compute Setup has a "Training data · level" column, Device / Precision / D3
   dispersion on one row, preset buttons and Yes / Caution / No badges for every
   calculation.
+* D3 dispersion can be added to every model trained on PBE data: MACE-MP,
+  SevenNet, ORB, MatterSim, CHGNet and a custom model. All use the same Grimme D3
+  (PBE parameters, torch-dftd), so a multi-model comparison runs under equal
+  conditions. Models whose training data are not PBE or already hold dispersion
+  (ORB d3 and omol, CHGNet r2scan, SevenNet's molecular fidelities) get no D3; the
+  reason is written to the job log and to methods.txt.
 
 5. THE ACTIVE LEARNING TAB AND CHILD WINDOWS
 ---------------------------------------------------------------------------------

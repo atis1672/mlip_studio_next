@@ -242,6 +242,25 @@ MODELS: tuple[ModelEntry, ...] = (
                scope_en="Depends on training data", license="Custom", custom=True),
 )
 
+
+
+def _d3_choice(m: ModelEntry) -> ModelEntry:
+    """D3 can be added to every model trained on PBE(+U) data (stage 26b): MACE-MP did it before; SevenNet, ORB,
+    MatterSim and CHGNet get the same torch-dftd D3 (PBE parameters), added on top of the model by the worker. Not for
+    models whose training data already hold dispersion (ORB -d3-, the ωB97M-D3(BJ) / ωB97M-V molecular models), nor for
+    r2SCAN models (the PBE D3 parameters do not fit them). A custom model file may: the user knows its functional."""
+    from dataclasses import replace
+    if m.d3 != "none" or m.molecular:
+        return m
+    lvl = m.level.lower()
+    if m.family in ("SevenNet", "ORB", "MatterSim", "CHGNet") and (lvl.startswith("pbe") or lvl == "by fidelity"):
+        return replace(m, d3="optional")
+    if m.family == "Custom":
+        return replace(m, d3="optional")
+    return m
+
+
+MODELS = tuple(_d3_choice(m) for m in MODELS)
 _BY_KEY = {m.key: m for m in MODELS}
 
 # Old (family, variant) pairs used by v1.2 job specs and the license tests.

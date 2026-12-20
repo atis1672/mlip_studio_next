@@ -34,7 +34,7 @@ except ImportError:  # older ASE
     from ase.constraints import ExpCellFilter as CellFilter
 
 LANG = "tr"
-D3_USED = {"damping": "none"}     # what build_calculator really attached (D3 is asked for, but only MACE-MP adds it)
+D3_USED = {"damping": "none", "reason": ""}     # what build_calculator really attached (MACE-MP adds it itself, add_d3 for the others)
 EV_A2_TO_J_M2 = 16.021766208
 EV_TO_THZ = 241.7989242
 EV_TO_CM1 = 8065.543937
@@ -120,7 +120,62 @@ class _TestPotential(_AseCalculator):
         self.results = {"energy": e, "free_energy": e, "forces": f}
 
 
+# D3 on top of models other than MACE-MP (stage 26b): the same torch-dftd D3 with PBE parameters as the MACE-MP path,
+# added as a SumCalculator, for models trained on PBE(+U) data only.
+D3_FAMILIES = {"SevenNet", "ORB", "ORB_v2", "MatterSim", "CHGNet", "Custom"}
+D3_PBE_MODALS = {"mpa", "omat24", "matpes_pbe", "oc22"}
+D3_MULTI_FIDELITY = ("7net-mf-0", "7net-mf-ompa", "7net-omni")
+
+
+def d3_blocker(spec):
+    """Why D3 must not be added to this model (None: it may). The reasons go into the log and methods.txt."""
+    fam = str(spec.get("model_family") or "")
+    var = str(spec.get("model_variant") or "").lower()
+    if fam not in D3_FAMILIES:
+        return L("bu model ailesine D3 eklenmez", "D3 is not added to this model family")
+    if fam in ("ORB", "ORB_v2") and "-d3-" in var:
+        return L("bu ORB modelinde D3 zaten var", "this ORB model already contains D3")
+    if fam in ("ORB", "ORB_v2") and "omol" in var:
+        return L("eğitim verisi (ωB97M-V) dağılımı zaten içeriyor", "its training data (ωB97M-V) already hold dispersion")
+    if fam == "CHGNet" and var == "r2scan":
+        return L("r2SCAN modeline PBE D3 parametreleri uymaz", "PBE D3 parameters do not fit an r2SCAN model")
+    if fam == "SevenNet" and var.startswith(D3_MULTI_FIDELITY):
+        _model, modal = sevenn_model_arg(spec.get("model_variant"), _opts(spec))
+        modal = str(modal or "").strip().lower()
+        if modal not in D3_PBE_MODALS:
+            return L(f"'{modal or 'auto'}' bir PBE kanalı değil", f"modal '{modal or 'auto'}' is not a PBE fidelity")
+    return None
+
+
+def add_d3(calc, spec, make=None):
+    """``calc`` plus D3 when the job asks for it and the model may take it; D3 is never added twice."""
+    d3 = spec.get("d3_dispersion", "none")
+    if d3 not in ("bj", "zero") or D3_USED["damping"] != "none":
+        return calc
+    if str(spec.get("model_family") or "MACE_MP") == "MACE_MP":
+        return calc                      # the MACE-MP path adds D3 itself and records why when it cannot
+    why = d3_blocker(spec)
+    if why:
+        log(f"[WARN] D3 ({d3}) not added: {why}")
+        D3_USED["reason"] = why
+        return calc
+    try:
+        from ase.calculators.mixing import SumCalculator
+        d3calc = (make or _d3_calculator)(spec.get("device", "cpu"), spec.get("precision", "float64"), d3)
+    except ImportError:
+        log("[WARN] torch-dftd is not installed in this model environment; running without D3.")
+        D3_USED["reason"] = L("torch-dftd bu ortamda kurulu değil", "torch-dftd is not installed in this environment")
+        return calc
+    D3_USED["damping"] = d3
+    log(f"[INFO] D3 ({'Becke-Johnson' if d3 == 'bj' else 'zero'} damping, PBE parameters) added on top of the model.")
+    return SumCalculator([calc, d3calc])
+
+
 def build_calculator(spec):
+    return add_d3(_build_model(spec), spec)
+
+
+def _build_model(spec):
     family = spec.get("model_family", "MACE_MP")
     variant = spec.get("model_variant", "medium-0b2")
     device = spec.get("device", "cpu")
@@ -176,6 +231,7 @@ def build_calculator(spec):
                 D3_USED["damping"] = d3
             except ImportError:
                 print("[WARN] torch-dftd not installed; running without D3.", flush=True)
+                D3_USED["reason"] = L("torch-dftd bu ortamda kurulu değil", "torch-dftd is not installed in this environment")
             return mace_mp(**kwargs)
         calc = mace_mp(**kwargs)
         if head:
@@ -188,6 +244,7 @@ def build_calculator(spec):
                 return summed
             except ImportError:
                 print("[WARN] torch-dftd not installed; running without D3.", flush=True)
+                D3_USED["reason"] = L("torch-dftd bu ortamda kurulu değil", "torch-dftd is not installed in this environment")
         return calc
 
     if family == "SevenNet":
@@ -398,6 +455,7 @@ def provenance(spec, capture):
             "platform": f"{platform.system()} {platform.release()} ({platform.machine()})",
             "device": spec.get("device"), "precision": spec.get("precision"),
             "d3_dispersion": D3_USED["damping"], "d3_requested": spec.get("d3_dispersion", "none"),
+            "d3_note": D3_USED.get("reason", ""),
             "model_family": spec.get("model_family"),
             "model_variant": spec.get("model_variant"), "model_name": spec.get("model_name"),
             "model_options": dict(_opts(spec) or {}), "started": time.strftime("%Y-%m-%d %H:%M:%S")}

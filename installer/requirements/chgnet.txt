@@ -1,7 +1,10 @@
 # MLIP Active Learning Studio - chgnet environment. Windows x64, Python 3.12. Generated with uv pip compile on 2026-12-05.
 # torch is installed first from https://download.pytorch.org/whl/cpu (CPU build); the other pins come from PyPI.
+# torch-dftd (D3 dispersion, MIT) is pinned here too, so D3 works for this model as for MACE-MP (stage 26b).
 ase==3.30.0
-    # via chgnet
+    # via
+    #   chgnet
+    #   torch-dftd
 bibtexparser==2.1.0
     # via pymatgen-core
 certifi==2026.11.20
@@ -82,7 +85,9 @@ plotly==7.2.0
 pylatexenc==2.11
     # via bibtexparser
 pymatgen==2026.10.24
-    # via chgnet
+    # via
+    #   chgnet
+    #   torch-dftd
 pymatgen-core==2026.12.3
     # via pymatgen
 pyparsing==3.3.3
@@ -115,6 +120,8 @@ torch==2.15.0
     # via
     #   -r /tmp/in_chgnet.txt
     #   chgnet
+torch-dftd==0.5.3
+    # via -r /tmp/in_chgnet.txt
 tqdm==4.70.1
     # via pymatgen-core
 typing-extensions==4.16.0

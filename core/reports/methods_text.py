@@ -228,7 +228,8 @@ def build(res: dict, spec: dict | None = None, job_id: str = "") -> str:
     if d3 in ("bj", "zero"):
         para.append("Dispersion interactions were added with Grimme's DFT-D3 correction with "
                     + ("Becke-Johnson damping" if d3 == "bj" else "zero damping")
-                    + refs.cite(D3_REF, D3_BJ_REF if d3 == "bj" else "") + ".")
+                    + refs.cite(D3_REF, D3_BJ_REF if d3 == "bj" else "")
+                    + " (PBE parameters, torch-dftd" + (f" {pk['torch-dftd']}" if pk.get("torch-dftd") else "") + ").")
     seen = []
     for s in (res.get("structures") or [{}])[0].get("steps") or []:
         if s.get("status") == "skipped":
@@ -259,7 +260,8 @@ def build(res: dict, spec: dict | None = None, job_id: str = "") -> str:
            ("Model family / variant", f"{res.get('model_family') or prov.get('model_family') or ''} / "
                                       f"{res.get('model_variant') or prov.get('model_variant') or ''}"),
            ("Device / precision", f"{dev} / {prec or '–'}"),
-           ("D3 dispersion", d3 if d3 == d3_asked or d3_asked == "none" else f"{d3} (asked for: {d3_asked}; not added by this model)"),
+           ("D3 dispersion", d3 if d3 == d3_asked or d3_asked == "none" else
+            f"{d3} (asked for: {d3_asked}; not added: {prov.get('d3_note') or 'not supported by this model'})"),
            ("Wall time", _fmt_time(res.get("time_s"))),
            ("Platform", prov.get("platform", "–"))]
     opts = {k: v for k, v in (prov.get("model_options") or {}).items() if v not in ("", None)}

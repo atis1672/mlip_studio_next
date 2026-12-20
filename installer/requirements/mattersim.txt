@@ -1,5 +1,6 @@
 # MLIP Active Learning Studio - mattersim environment. Windows x64, Python 3.12. Generated with uv pip compile on 2026-12-05.
 # torch is installed first from https://download.pytorch.org/whl/cpu (CPU build); the other pins come from PyPI.
+# torch-dftd (D3 dispersion, MIT) is pinned here too, so D3 works for this model as for MACE-MP (stage 26b).
 aiohappyeyeballs==2.7.1
     # via aiohttp
 aiohttp==3.14.5
@@ -19,7 +20,9 @@ anyio==4.16.0
 arro3-core==0.9.1
     # via deltalake
 ase==3.30.0
-    # via mattersim
+    # via
+    #   mattersim
+    #   torch-dftd
 atomate2==0.1.8
     # via mattersim
 attrs==26.1.0
@@ -394,6 +397,7 @@ pymatgen==2026.10.24
     #   emmet-core
     #   mattersim
     #   mp-api
+    #   torch-dftd
 pymatgen-core==2026.12.3
     # via
     #   atomate2
@@ -516,6 +520,8 @@ torch==2.15.0
     #   torchaudio
     #   torchmetrics
     #   torchvision
+torch-dftd==0.5.3
+    # via -r /tmp/in_mattersim.txt
 torch-ema==0.3
     # via mattersim
 torch-geometric==2.8.1
