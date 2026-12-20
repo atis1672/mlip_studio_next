@@ -1,5 +1,6 @@
 # MLIP Active Learning Studio - gui environment. Windows x64, Python 3.12. Generated with uv pip compile on 2026-12-05.
 # torch is installed first from https://download.pytorch.org/whl/cpu (CPU build); the other pins come from PyPI.
+# tkinterdnd2 (MIT; ships the tkdnd library for Windows) lets files be dropped onto the windows (stage 28).
 ase==3.30.0
     # via -r /tmp/in_gui.txt
 contourpy==1.4.0
@@ -31,5 +32,7 @@ python-dateutil==4.0.0
     # via matplotlib
 scipy==1.18.1
     # via ase
+tkinterdnd2==0.7.0
+    # via -r /tmp/in_gui.txt
 tzdata==2026.6
     # via python-dateutil

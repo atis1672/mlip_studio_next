@@ -656,3 +656,50 @@ JOB_FILE_STRINGS = {
     "jf_p_modified": _s("Değişme", "Modified"),
 }
 STRINGS.update(JOB_FILE_STRINGS)
+
+# Keyboard shortcuts and dropped files (plan stage 28)
+SHORTCUT_STRINGS = {
+    "sc_title": _s("Klavye kısayolları ve sürükle-bırak", "Keyboard shortcuts and drag and drop"),
+    "sc_col_key": _s("Kısayol / nereye", "Shortcut / where"),
+    "sc_col_what": _s("Ne yapar", "What it does"),
+    "sc_open": _s("Yapı yükle (CIF, XYZ, POSCAR, VASP / QE çıktısı...)",
+                  "Load a structure (CIF, XYZ, POSCAR, VASP / QE output...)"),
+    "sc_save": _s("Kaydedilmemişleri kaydet: 3B'de düzenlenen yapı (yeni dosya olarak), proje notu, proje belleği",
+                  "Save what is not saved yet: the structure edited in 3D (as a new file), the project note and memory"),
+    "sc_run": _s("Kurulan hesabı çalıştır (Çalıştır düğmesi gibi; kontrol listesi yine sorulur)",
+                 "Run the calculation set up (like the Run button; the checklist is still shown)"),
+    "sc_stop": _s("Çalışan işi durdur (önce sorar; bitmiş adımlar korunur)",
+                  "Stop the running job (asks first; finished steps are kept)"),
+    "sc_help": _s("Yardım", "Help"),
+    "sc_list": _s("Bu liste", "This list"),
+    "sc_drop_main": _s("Ana pencereye bırak", "Drop on the main window"),
+    "sc_drop_main_what": _s("Yapı dosyaları ve VASP / QE / CASTEP çıktıları yapı olarak yüklenir (çıktının son yapısı); "
+                            "metin ve resim dosyaları bir pencerede açılır; iş klasörü sonuçlarını açar; yapı klasörü "
+                            "içindeki yapıları yükler (en çok 20).",
+                            "Structure files and VASP / QE / CASTEP outputs load as structures (the output's final "
+                            "structure); text and picture files open in a window; a job folder opens its results; a "
+                            "folder of structures loads them (at most 20)."),
+    "sc_drop_ref": _s("Referansla kıyas penceresine bırak", "Drop on the reference comparison window"),
+    "sc_drop_ref_what": _s("Referans kutusuna bırakılan dosya referans olur; pencerenin başka yerine bırakılanlar "
+                           "kıyaslanacaklara eklenir (referans boşken ilk dosya referans olur).",
+                           "A file dropped on the reference box becomes the reference; files dropped elsewhere on the "
+                           "window are added to compare (while there is no reference, the first one becomes it)."),
+    "sc_drop_al": _s("Aktif Öğrenme penceresine bırak", "Drop on the Active Learning window"),
+    "sc_drop_al_what": _s("Dosyalar havuza eklenir (Dosya ekle düğmesi gibi).",
+                          "The files are added to the pool (like the Add files button)."),
+    "sc_no_dnd": _s("Sürükle-bırak bu kurulumda yok (tkinterdnd2 kurulu değil). Install.bat'i yeniden çalıştırınca gelir; "
+                    "kısayollar yine çalışır.",
+                    "Drag and drop is not available in this installation (tkinterdnd2 is not installed). Running "
+                    "Install.bat again adds it; the shortcuts work anyway."),
+    "sc_close": _s("Kapat", "Close"),
+    "sc_saved": _s("Kaydedildi: {items}", "Saved: {items}"),
+    "sc_nothing_running": _s("Çalışan iş yok.", "No job is running."),
+    "sc_stop_title": _s("İşi durdur", "Stop the job"),
+    "sc_stop_confirm": _s("Çalışan iş ({job}) durdurulsun mu?\n\nBitmiş adımlar korunur; işler panelinden "
+                          "\"Kaldığı yerden sürdür\" ile devam edebilirsiniz.",
+                          "Stop the running job ({job})?\n\nFinished steps are kept; you can continue it with "
+                          "\"Resume where it stopped\" in the Jobs panel."),
+    "sc_dropped": _s("Bırakılanlar: {s} yapı yüklendi, {v} pencere açıldı, {f} dosya kullanılamadı.",
+                     "Dropped: {s} structure(s) loaded, {v} window(s) opened, {f} file(s) could not be used."),
+}
+STRINGS.update(SHORTCUT_STRINGS)

@@ -51,6 +51,9 @@ class ReferenceCompareDialog(tk.Toplevel):
         except Exception:
             pass
         self._fill_candidates()
+        from ui import dnd                   # stage 28: files dropped on the reference box / on the window
+        dnd.register(self, self.on_drop)
+        dnd.register(self.ref_entry, self.drop_reference)
         if self.ref_var.get():
             self.after(50, self.read_reference)
 
@@ -65,7 +68,8 @@ class ReferenceCompareDialog(tk.Toplevel):
         intro.grid(row=0, column=0, columnspan=3, sticky="ew", pady=(0, 8))
         frm.bind("<Configure>", lambda e: intro.configure(wraplength=max(300, e.width - 30)), add="+")
         ttk.Label(frm, text=t("rc_ref")).grid(row=1, column=0, sticky="w")
-        PathEntry(frm, textvariable=self.ref_var).grid(row=1, column=1, sticky="ew", padx=6)
+        self.ref_entry = PathEntry(frm, textvariable=self.ref_var)
+        self.ref_entry.grid(row=1, column=1, sticky="ew", padx=6)
         ttk.Button(frm, text=t("gc_browse"), command=self.browse_reference).grid(row=1, column=2, sticky="e")
         ttk.Label(frm, textvariable=self.ref_info, style="Muted.TLabel").grid(row=2, column=1, columnspan=2, sticky="w", pady=(2, 8))
 
@@ -145,6 +149,23 @@ class ReferenceCompareDialog(tk.Toplevel):
         if p:
             self.ref_var.set(p)
             self.read_reference()
+
+    def drop_reference(self, paths) -> None:
+        """Files dropped on the reference box: the first is the reference, the rest are added to compare."""
+        paths = list(paths or ())
+        if not paths:
+            return
+        self.ref_var.set(paths[0])
+        self.read_reference()
+        if len(paths) > 1:
+            self.add_files(paths[1:])
+
+    def on_drop(self, paths) -> None:
+        """Files dropped elsewhere on the window are added to compare (the first is the reference while there is none)."""
+        if not self.ref_var.get().strip():
+            self.drop_reference(paths)
+        else:
+            self.add_files(list(paths or ()))
 
     def read_reference(self):
         from core.reports.reference_compare import read_reference, reference_kind

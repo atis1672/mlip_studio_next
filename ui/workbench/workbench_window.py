@@ -173,6 +173,9 @@ class MaterialsWorkbenchApp:
         self._T = dict(MaterialsWorkbenchApp._T)
         self._T.update(_theme.palette())
         self._apply_ttk_theme()
+        # stage 28: Ctrl+O / Ctrl+S / F5 / Esc / F1 and dropped files (the menus show the same keys)
+        from ui.workbench.shortcuts import Shortcuts
+        self.shortcuts = Shortcuts(self)
         self._build_menu()
         self._build_ui()
         self._load_persisted_memory()
@@ -209,6 +212,7 @@ class MaterialsWorkbenchApp:
         # stage 25: queued / interrupted jobs of the last session; closing while a job runs asks first
         self._job_state_ready = False
         self.root.after(300, self._check_unfinished_jobs)
+        self.shortcuts.install()
         try:
             self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         except tk.TclError:
@@ -355,7 +359,8 @@ class MaterialsWorkbenchApp:
         m_file = tk.Menu(menubar, tearoff=0)
         m_file.add_command(label="New Project", command=self.create_new_project)
         m_file.add_command(label="Open Project...", command=self.open_project)
-        m_file.add_command(label="Load Structure (CIF/XYZ/POSCAR)...", command=self.browse_structure)
+        m_file.add_command(label="Load Structure (CIF/XYZ/POSCAR)...", command=self.browse_structure, accelerator="Ctrl+O")
+        m_file.add_command(label="Save", command=lambda: self.shortcuts.do_save(), accelerator="Ctrl+S")
         m_file.add_separator()
         m_file.add_command(label="Save Notebook Note", command=self.save_notebook_note)
         m_file.add_command(label="Print Report...", command=self.generate_project_report_pdf)
@@ -363,6 +368,9 @@ class MaterialsWorkbenchApp:
         m_file.add_command(label="Exit", command=self.root.destroy)
 
         m_tools = tk.Menu(menubar, tearoff=0)
+        m_tools.add_command(label="Run Job", command=lambda: self.shortcuts.do_run(), accelerator="F5")
+        m_tools.add_command(label="Stop Job...", command=lambda: self.shortcuts.do_stop(), accelerator="Esc")
+        m_tools.add_separator()
         m_tools.add_command(label="Copy Context to Clipboard", command=self.copy_inspector_to_clipboard)
         m_tools.add_command(label="Sync to Obsidian / Markdown", command=self.sync_to_obsidian)
         m_tools.add_separator()
@@ -411,7 +419,8 @@ class MaterialsWorkbenchApp:
         m_help.add_command(label="Show Guide", command=lambda: self.set_guide_visible(True))
         m_help.add_command(label="Path to a Paper...", command=self.open_paper_path)
         m_help.add_separator()
-        m_help.add_command(label="Workbench Help...", command=self.open_help_window)
+        m_help.add_command(label="Workbench Help...", command=self.open_help_window, accelerator="F1")
+        m_help.add_command(label="Keyboard Shortcuts...", command=lambda: self.shortcuts.do_list(), accelerator="Ctrl+/")
         m_help.add_command(label="Physics & Mathematics Background...", command=lambda: self.open_help_window("physics"))
         m_help.add_command(label="Installation Guide...", command=lambda: self.open_help_window("install"))
         m_help.add_command(label="FAQ / Troubleshooting...", command=lambda: self.open_help_window("faq"))

@@ -184,6 +184,8 @@ class App:
         from ui.widgets import ScrollFrame
         self.outer = ScrollFrame(self.host if self.embedded else self.root, padding=0)
         self.outer.pack(fill="both", expand=True)
+        from ui import dnd                       # stage 28: files dropped on the window go into the pool
+        dnd.register(self.outer, lambda paths: self.add_files([p for p in paths if Path(p).is_file()]))
         r = self.outer.body
         top = ttk.Frame(r, padding=6); top.pack(fill="x")
         from ui.widgets import FlowFrame
@@ -921,10 +923,12 @@ class App:
         return True
 
     # ------------------------------------------------------------------ actions
-    def add_files(self):
+    def add_files(self, paths=None):
+        """Structure files into the pool: from the file dialog, or ``paths`` (files dropped on the window, stage 28)."""
         if not self._need():
             return
-        paths = filedialog.askopenfilenames(title=self.T("add_files"), initialdir=getattr(self, "_last_dir", None) or None)
+        if paths is None:
+            paths = filedialog.askopenfilenames(title=self.T("add_files"), initialdir=getattr(self, "_last_dir", None) or None)
         if not paths:
             return
         self._last_dir = str(Path(paths[0]).parent)

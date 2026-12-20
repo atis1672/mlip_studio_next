@@ -67,6 +67,15 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   koşullarda yapılır. Eğitim verisi PBE olmayan ya da dağılımı zaten içeren
   modellerde (ORB d3 ve omol, CHGNet r2scan, SevenNet'in molekül kanalları) D3
   eklenmez; nedeni iş günlüğüne ve methods.txt dosyasına yazılır.
+* Klavye kısayolları (ana pencerede): Ctrl+O yapı yükle; Ctrl+S kaydedilmemişleri
+  kaydet (3B'de düzenlenen yapı yeni dosya olarak, proje notu, proje belleği);
+  F5 kurulan hesabı çalıştır; Esc çalışan işi durdur (önce sorar, bitmiş adımlar
+  korunur); F1 Yardım; Ctrl+/ kısayol listesi (Yardım > Klavye kısayolları).
+* Sürükle-bırak: Gezgin'den ana pencereye bırakılan yapı dosyaları ve VASP / QE /
+  CASTEP çıktıları yapı olarak yüklenir (çıktının son yapısı), metin ve resimler
+  bir pencerede açılır, iş klasörü sonuçlarını açar. Referansla kıyas penceresinde
+  referans kutusuna bırakılan dosya referans olur; Aktif Öğrenme penceresine
+  bırakılanlar havuza eklenir.
 
 5. AKTİF ÖĞRENME SEKMESİ VE ALT PENCERELER
 ---------------------------------------------------------------------------------
@@ -469,6 +478,16 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   conditions. Models whose training data are not PBE or already hold dispersion
   (ORB d3 and omol, CHGNet r2scan, SevenNet's molecular fidelities) get no D3; the
   reason is written to the job log and to methods.txt.
+* Keyboard shortcuts (in the main window): Ctrl+O load a structure; Ctrl+S save
+  what is not saved yet (the structure edited in 3D as a new file, the project
+  note and memory); F5 run the calculation set up; Esc stop the running job (asks
+  first, finished steps are kept); F1 Help; Ctrl+/ the list of shortcuts
+  (Help > Keyboard Shortcuts).
+* Drag and drop: structure files and VASP / QE / CASTEP outputs dropped from
+  Explorer onto the main window load as structures (the output's final
+  structure), text and pictures open in a window, a job folder opens its results.
+  In the reference comparison window a file dropped on the reference box becomes
+  the reference; files dropped on the Active Learning window go into the pool.
 
 5. THE ACTIVE LEARNING TAB AND CHILD WINDOWS
 ---------------------------------------------------------------------------------

@@ -34,6 +34,7 @@ MLIP Active Learning Studio itself is MIT-licensed. It does **not** bundle any o
 | NumPy, SciPy | BSD-3-Clause |
 | Matplotlib | Matplotlib licence (PSF-based) |
 | e3nn | MIT |
+| tkinterdnd2 (with the tkdnd library) | MIT (tkdnd: Tcl/Tk-style BSD-like licence) |
 
 Full pinned dependency lists: `installer/requirements/*.txt`.
 

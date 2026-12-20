@@ -14,7 +14,7 @@ ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 sys.path.insert(0, ROOT)
 from core.version import __version__  # noqa: E402
 
-hidden = ["tkinter", "matplotlib.backends.backend_tkagg", "PIL._tkinter_finder", "certifi"]
+hidden = ["tkinter", "matplotlib.backends.backend_tkagg", "PIL._tkinter_finder", "certifi", "tkinterdnd2"]
 for pkg in ("core", "services", "ui", "gui", "active_learning"):
     hidden += collect_submodules(pkg)
 # ASE loads its file-format readers by name while the program runs (ase.io.extxyz, ase.io.cif, ...), so PyInstaller cannot see them:
@@ -35,6 +35,11 @@ datas.append((os.path.join(ROOT, "active_learning", "al_worker.py"), "active_lea
 datas += [d for d in collect_data_files("ase")
           if not any(part in ("test", "tests") for part in d[1].replace("\\", "/").split("/"))]
 datas += collect_data_files("certifi")
+# files dropped onto the windows (stage 28): the tkdnd library ships inside tkinterdnd2 (MIT); left out if not installed
+try:
+    datas += collect_data_files("tkinterdnd2")
+except Exception:
+    pass
 
 icon = os.path.join(SPECPATH, "icon.ico") if sys.platform.startswith("win") else None
 if icon and not os.path.exists(icon):
