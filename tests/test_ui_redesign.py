@@ -456,6 +456,35 @@ if al is not None:
     check("Active Learning: every tab scrolls, and the last row of each tab can be brought into view",
           reach and all(r[1] for r in reach), str(reach))
     check("Active Learning: the progress bar stays in the window at 1024x600", al.prog.winfo_ismapped())
+    # stage 23b: fine-tune actions grouped, steps that are not reached yet look locked, long paths shortened
+    check("Fine-tune: 'Run fine-tuning' is the green main button; the four outputs sit in a two-column group",
+          str(al.b_tune.cget("style")) == "Run.TButton"
+          and {(int(b.grid_info()["row"]), int(b.grid_info()["column"])) for b in (al.b_fin, al.b_rep, al.b_paper, al.b_wb)}
+          == {(0, 0), (0, 1), (1, 0), (1, 1)} and all(b.master is al.out_box for b in (al.b_fin, al.b_rep, al.b_paper, al.b_wb)))
+    al._mark(-1); top.update()
+    check("AL steps: with no project open every step looks locked (flat, dimmed, outlined)",
+          all(l.cget("relief") == "flat" and int(l.cget("highlightthickness")) == 1 for l in al.step_lbls))
+    al._mark(2); top.update()
+    check("AL steps: done steps carry a tick, the current one is filled, later ones look locked",
+          al.step_lbls[0].cget("text").startswith("✓") and al.step_lbls[2].cget("relief") == "raised"
+          and al.step_lbls[4].cget("relief") == "flat")
+    al._refresh()
+    from ui.widgets import PathEntry, shorten_middle
+    import tkinter.font as tkfont
+    long_p = r"C:\Users\Serdar\AppData\Local\Programs\BIOVIA\MaterialsStudio2017\etc\CASTEP\bin\RunCASTEP.bat"
+    short = shorten_middle(long_p, tkfont.nametofont("TkTextFont"), 200)
+    check("Path fields: a long path is cut in the middle, keeping the drive and the file name",
+          short.startswith("C:\\") and short.endswith("RunCASTEP.bat") and "…" in short
+          and tkfont.nametofont("TkTextFont").measure(short) <= 200)
+    pv = tk.StringVar(value=long_p)
+    pe = PathEntry(top, textvariable=pv, width=20); pe.place(x=0, y=0, width=220); top.update(); settle(100)
+    shown = pe.get()
+    pe.focus_force(); pe._edit(); top.update()
+    full_on_edit = pe.get() == long_p
+    pe._done(); top.update()
+    check("Path fields: shortened while not edited, whole while edited, the value itself never cut",
+          "…" in shown and full_on_edit and pv.get() == long_p)
+    pe.destroy()
 app.center_tabs.select(app.center_tabs.tabs()[0]); settle()
 
 # a row of buttons lays itself out again when a button's text gets longer (language switch)

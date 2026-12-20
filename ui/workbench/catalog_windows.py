@@ -99,7 +99,8 @@ class CatalogWindow(_Base):
         self.ctype = tk.StringVar(value=labels["mace"])
         ttk.Combobox(bottom, textvariable=self.ctype, values=list(labels.values()), state="readonly", width=16).pack(side="left")
         self.cpath = tk.StringVar()
-        tk.Entry(bottom, textvariable=self.cpath, width=26, font=(FONT, 9), relief="solid", bd=1).pack(side="left", padx=6)
+        from ui.widgets import PathEntry
+        PathEntry(bottom, textvariable=self.cpath, width=26).pack(side="left", padx=6)     # middle "…" + full path in a tooltip
 
         def _browse() -> None:
             path = filedialog.askopenfilename(parent=self, filetypes=[("Model", "*.model *.pth *.pt *.ckpt"), ("All", "*.*")])

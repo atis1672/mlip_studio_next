@@ -444,3 +444,71 @@ class EmptyHint:
             self._job = self.tree.after(self.interval, self._tick)
         except tk.TclError:
             pass
+
+
+def shorten_middle(text: str, font, width_px: int) -> str:
+    """``text`` cut in the middle with "…" so that it fits ``width_px`` pixels in ``font`` (a tkinter.font.Font)."""
+    if width_px <= 0 or font.measure(text) <= width_px:
+        return text
+    lo, hi = 0, len(text)
+    best = "…"
+    while lo <= hi:
+        keep = (lo + hi) // 2
+        head = (keep + 1) // 2
+        cand = text[:head] + "…" + (text[len(text) - (keep - head):] if keep - head > 0 else "")
+        if font.measure(cand) <= width_px:
+            best, lo = cand, keep + 1
+        else:
+            hi = keep - 1
+    return best
+
+
+class PathEntry(ttk.Entry):
+    """An entry for a file or folder path: while it is not being edited it shows the path shortened in the middle
+    (C:\\Users\\…\\castep.bat), so both the drive and the file name stay visible; a click shows the whole path to edit,
+    and the tooltip always shows it. The value lives in ``textvariable`` as usual."""
+
+    def __init__(self, master, textvariable: tk.StringVar, **kw) -> None:
+        import tkinter.font as tkfont
+
+        self.real = textvariable
+        self.shown = tk.StringVar(master=master)
+        super().__init__(master, textvariable=self.shown, **kw)
+        try:
+            self._font = tkfont.nametofont(str(self.cget("font")) or "TkTextFont")
+        except tk.TclError:
+            self._font = tkfont.nametofont("TkTextFont")
+        self._editing = False
+        self.bind("<FocusIn>", self._edit, add="+")
+        self.bind("<FocusOut>", self._done, add="+")
+        self.bind("<Configure>", lambda _e: self._update(), add="+")
+        self._trace = self.real.trace_add("write", lambda *_a: self._update())
+        self.bind("<Destroy>", lambda e: e.widget is self and self._untrace(), add="+")
+        Tooltip(self, lambda: self.real.get())
+        self._update()
+
+    def _untrace(self) -> None:
+        try:
+            self.real.trace_remove("write", self._trace)
+        except (tk.TclError, ValueError):
+            pass
+
+    def _edit(self, _e=None) -> None:
+        self._editing = True
+        self.configure(textvariable=self.real)
+        self.icursor("end")
+        self.xview_moveto(1.0)
+
+    def _done(self, _e=None) -> None:
+        self._editing = False
+        self.configure(textvariable=self.shown)
+        self._update()
+
+    def _update(self) -> None:
+        if self._editing:
+            return
+        try:
+            w = self.winfo_width() - 12
+            self.shown.set(shorten_middle(self.real.get(), self._font, w if w > 20 else 10 ** 6))
+        except tk.TclError:
+            pass

@@ -144,14 +144,27 @@ def apply_ttk(root, pal: dict | None = None) -> None:
     st.configure("Accent.TButton", padding=(12, 5), background=p["accent"], foreground="#FFFFFF", bordercolor=p["accent"],
                  font=(FONT, 9, "bold"))
     st.map("Accent.TButton", background=[("active", p["accent_dk"]), ("disabled", p["bg"])], foreground=[("disabled", p["muted"])])
+    st.configure("Run.TButton", padding=(12, 5), background=p["run_bg"], foreground="#FFFFFF", bordercolor=p["run_bg"],
+                 font=(FONT, 9, "bold"))
+    st.map("Run.TButton", background=[("disabled", p["bg"]), ("active", p["run_dk"])], foreground=[("disabled", p["muted"])],
+           relief=[("disabled", "solid")], bordercolor=[("disabled", p["line"])])
     st.configure("Treeview", font=(FONT, 9), rowheight=26, background=p["surface"], foreground=p["ink"],
-                 fieldbackground=p["surface"], bordercolor=p["line"])
+                 fieldbackground=p["surface"], bordercolor=p["line"], lightcolor=p["line"], darkcolor=p["line"])
     st.map("Treeview", background=[("selected", p["sel"])], foreground=[("selected", p["ink"])])
-    st.configure("Treeview.Heading", background=p["bg"], foreground=p["ink"], font=(FONT, 9, "bold"))
+    st.configure("Treeview.Heading", background=p["bg"], foreground=p["ink"], font=(FONT, 9, "bold"),
+                 bordercolor=p["line"], lightcolor=p["bg"], darkcolor=p["line"])      # no light frame around headings
     st.configure("Horizontal.TProgressbar", troughcolor=p["line"], background=p["accent"], bordercolor=p["line"],
                  lightcolor=p["accent"], darkcolor=p["accent"])
     st.configure("TScrollbar", background=p["line"], troughcolor=p["bg"], bordercolor=p["line"], arrowcolor=p["muted"],
                  lightcolor=p["line"], darkcolor=p["line"])
+    # clam paints a scrollbar with nothing to scroll ("disabled") in its own light grey: keep the theme's colours
+    st.map("TScrollbar", background=[("disabled", p["bg"]), ("active", p["hover"] if effective() == "dark" else p["shadow"])],
+           lightcolor=[("disabled", p["bg"])], darkcolor=[("disabled", p["bg"])], arrowcolor=[("disabled", p["line"])])
+    # check boxes and radio buttons: the box itself follows the theme too (clam draws it white)
+    st.configure("TCheckbutton", indicatorbackground=p["field"], indicatorforeground=p["ink"])
+    st.configure("TRadiobutton", indicatorbackground=p["field"], indicatorforeground=p["ink"])
+    st.map("TCheckbutton", indicatorbackground=[("disabled", p["bg"]), ("pressed", p["hover"])])
+    st.map("TRadiobutton", indicatorbackground=[("disabled", p["bg"]), ("pressed", p["hover"])])
     st.configure("TCombobox", fieldbackground=p["field"], background=p["surface"], foreground=p["ink"], arrowcolor=p["muted"],
                  bordercolor=p["line"])
     st.map("TCombobox", fieldbackground=[("readonly", p["field"])], foreground=[("readonly", p["ink"])],
@@ -159,6 +172,8 @@ def apply_ttk(root, pal: dict | None = None) -> None:
     st.configure("TEntry", fieldbackground=p["field"], foreground=p["ink"], bordercolor=p["line"], insertcolor=p["ink"])
     st.map("TEntry", fieldbackground=[("readonly", p["bg"])], foreground=[("readonly", p["ink"])])
     st.configure("TSpinbox", fieldbackground=p["field"], foreground=p["ink"], bordercolor=p["line"], arrowcolor=p["muted"])
+    for name in ("TEntry", "TCombobox", "TSpinbox"):      # clam's inner bevel is white: use the theme's line colour
+        st.configure(name, lightcolor=p["line"], darkcolor=p["line"])
 
 
 def keep(widget):

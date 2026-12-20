@@ -73,7 +73,7 @@ TXT = {
         "welcome": "Hoş geldiniz.\n\n1. İlk kez mi kullanıyorsunuz? Üstteki \"Örnekle dene\" düğmesine basın. CASTEP gerekmez; tüm döngüyü birkaç dakikada gösterir.\n2. Kendi çalışmanız için \"Yeni proje\": bir ad yazın, sonra Havuz sekmesinden yapı dosyalarınızı (CIF, xyz, MD kareleri) ekleyin.\n3. Önceki çalışmanıza devam etmek için \"Proje aç\" ve listeden projeyi seçin.\n\nHer adımda \"Şu an ne yapmalıyım?\" kutusu bir sonraki işi söyler; \"Yap\" düğmesi onu çalıştırır.",
         "mc_tab": "Monte Carlo", "mc_info": "Seçilen modelle yapıların atomlarını rastgele oynatır (Metropolis kuralı) ve ortaya çıkan yapıları havuza aday olarak ekler. Hangilerinin DFT'ye gideceğine Seçim adımı karar verir. Komiteden ÖNCE çalıştırın. Zincir modele güvenir: model yanlışsa yanlış bölgeleri tarar.",
         "mc_nstart": "Başlangıç yapısı sayısı (havuzun ilk N yapısı)", "mc_model": "Model", "mc_temp": "Sıcaklık (K)", "mc_eq": "Denge adımı (atılır)", "mc_prod": "Üretim adımı",
-        "mc_thin": "Her kaç adımda bir kare alınsın", "mc_step": "Başlangıç adım genişliği (Å)", "mc_run": "Monte Carlo'yu çalıştır", "ft_model": "ince ayarlanacak model", "ft_sevenn_note": "SevenNet-0, SevenNet'in kendi ayarlarıyla: yalnız naive, stres ağırlığı kutusu kullanılmaz, öğrenme oranı 0,01 bırakılırsa 0,004", "ft_method": "yöntem", "ft_epochs": "epoch sayısı", "ft_stress": "stres ağırlığı", "ft_lr": "öğrenme oranı",
+        "mc_thin": "Her kaç adımda bir kare alınsın", "mc_step": "Başlangıç adım genişliği (Å)", "mc_run": "Monte Carlo'yu çalıştır", "ft_model": "ince ayarlanacak model", "ft_sevenn_note": "SevenNet-0, SevenNet'in kendi ayarlarıyla: yalnız naive, stres ağırlığı kutusu kullanılmaz, öğrenme oranı 0,01 bırakılırsa 0,004", "ft_method": "yöntem", "ft_epochs": "epoch sayısı", "ft_stress": "stres ağırlığı", "ft_lr": "öğrenme oranı", "ft_outputs": "Turun çıktıları",
         "mc_cost": "Enerji hesabı sayısı: başlangıç yapısı × (denge + üretim). Gerçek modelde dakikalar sürebilir; önce küçük sayılarla deneyin.",
         "mc_stage": "Monte Carlo yalnızca bir tur başlamadan önce (komite çalışmadan) kullanılabilir. Turu bitirip yeni tura geçince tekrar açılır.",
         "mc_bad": "Ayarlardan biri geçersiz: sayıları ve sınırları (sıcaklık > 0, üretim adımı ≥ seyreltme) kontrol edin.", "mc_added": "Monte Carlo: {a} aday havuza eklendi, {d} kopya, {r} reddedildi.",
@@ -121,7 +121,7 @@ TXT = {
         "welcome": "Welcome.\n\n1. First time? Press \"Try the example\" above. No CASTEP needed; it shows the whole loop in a few minutes.\n2. For your own work press \"New project\": type a name, then add your structure files (CIF, xyz, MD frames) on the Pool tab.\n3. To continue earlier work press \"Open project\" and pick the project from the list.\n\nAt every step the \"What should I do now?\" box names the next job and \"Do it\" runs it.",
         "mc_tab": "Monte Carlo", "mc_info": "Moves the atoms of the chosen structures at random with the selected model (Metropolis rule) and adds the resulting structures to the pool as candidates. The Selection step decides which go to DFT. Run it BEFORE the committee. The chain trusts the model: where it is wrong, the chain visits wrong regions.",
         "mc_nstart": "Start structures (first N of the pool)", "mc_model": "Model", "mc_temp": "Temperature (K)", "mc_eq": "Equilibration steps (discarded)", "mc_prod": "Production steps",
-        "mc_thin": "Keep one snapshot every N steps", "mc_step": "Starting step width (A)", "mc_run": "Run Monte Carlo", "ft_model": "model to fine-tune", "ft_sevenn_note": "SevenNet-0 with SevenNet's own settings: naive only, the stress-weight box is not used, a learning rate left at 0.01 becomes 0.004", "ft_method": "method", "ft_epochs": "epochs", "ft_stress": "stress weight", "ft_lr": "learning rate",
+        "mc_thin": "Keep one snapshot every N steps", "mc_step": "Starting step width (Å)", "mc_run": "Run Monte Carlo", "ft_model": "model to fine-tune", "ft_sevenn_note": "SevenNet-0 with SevenNet's own settings: naive only, the stress-weight box is not used, a learning rate left at 0.01 becomes 0.004", "ft_method": "method", "ft_epochs": "epochs", "ft_stress": "stress weight", "ft_lr": "learning rate", "ft_outputs": "Results of the round",
         "mc_cost": "Energy evaluations: start structures × (equilibration + production). With a real model this can take minutes; try small numbers first.",
         "mc_stage": "Monte Carlo can only be used before a round starts (before the committee has run). It opens again when you close the round and start the next one.",
         "mc_bad": "One of the settings is not valid: check the numbers and limits (temperature > 0, production steps ≥ thinning).", "mc_added": "Monte Carlo: {a} candidates added to the pool, {d} duplicates, {r} rejected.",
@@ -344,7 +344,8 @@ class App:
         self.qe_erho = tk.StringVar(value=str(d.qe_ecutrho_ry)); ttk.Entry(qr, textvariable=self.qe_erho, width=8).pack(side="left")
         qp = ttk.Frame(self.qe_frame); qp.pack(fill="x", pady=2)
         self.l_qe_pp = ttk.Label(qp, width=22); self.l_qe_pp.pack(side="left")
-        self.qe_ppdir = tk.StringVar(value=""); ttk.Entry(qp, textvariable=self.qe_ppdir, width=50).pack(side="left")
+        from ui.widgets import PathEntry
+        self.qe_ppdir = tk.StringVar(value=""); PathEntry(qp, textvariable=self.qe_ppdir, width=40).pack(side="left", fill="x", expand=True)
         self.b_qe_pp = ttk.Button(qp, command=self._pick_qe_pseudo); self.b_qe_pp.pack(side="left", padx=4)
         self._qe_note_shown = False      # the advice goes to the Log once: a third row here makes the DFT tab taller than the window
         row = ttk.Frame(f); row.pack(fill="x", pady=4)
@@ -367,7 +368,8 @@ class App:
         self.dft_cores = tk.IntVar(value=int(st.get("castep_cores") or max(1, (os.cpu_count() or 2) // 2)))
         r1 = ttk.Frame(self.run_box); r1.pack(fill="x")
         self.l_script = ttk.Label(r1); self.l_script.pack(side="left")
-        ttk.Entry(r1, textvariable=self.dft_script).pack(side="left", fill="x", expand=True, padx=6)
+        from ui.widgets import PathEntry
+        PathEntry(r1, textvariable=self.dft_script).pack(side="left", fill="x", expand=True, padx=6)   # middle "…" + tooltip
         self.b_browse = ttk.Button(r1, command=self.browse_castep); self.b_browse.pack(side="left")
         self.b_auto = ttk.Button(r1, command=self.auto_castep); self.b_auto.pack(side="left", padx=4)
         r2 = ttk.Frame(self.run_box); r2.pack(fill="x", pady=4)
@@ -495,14 +497,16 @@ class App:
         row2 = ttk.Frame(f); row2.pack(fill="x", pady=(4, 0))
         self.l_ft_lr = ttk.Label(row2, text=self.T("ft_lr")); self.l_ft_lr.pack(side="left")
         self.lr_v = tk.StringVar(value="0.01"); ttk.Combobox(row2, textvariable=self.lr_v, values=["0.01", "0.003", "0.001", "0.0003"], width=7, state="readonly").pack(side="left", padx=6)
-        self.b_tune = ttk.Button(f, command=self.fine_tune); self.b_tune.pack(anchor="w", pady=6)
-        self.b_fin = ttk.Button(f, command=self.finish_round); self.b_fin.pack(anchor="w")
-        self.b_rep = ttk.Button(f, command=self.write_report); self.b_rep.pack(anchor="w", pady=6)
-        prow = ttk.Frame(f); prow.pack(anchor="w")
-        self.b_paper = ttk.Button(prow, command=self.make_paper_package); self.b_paper.pack(side="left")
+        # the main action on its own (green), then what comes out of the round in a two-column group
+        self.b_tune = ttk.Button(f, command=self.fine_tune, style="Run.TButton"); self.b_tune.pack(anchor="w", pady=(10, 8))
+        self.out_box = ttk.LabelFrame(f, padding=8); self.out_box.pack(fill="x", pady=(0, 4))
+        self.out_box.columnconfigure(0, weight=1, uniform="out"); self.out_box.columnconfigure(1, weight=1, uniform="out")
+        self.b_fin = ttk.Button(self.out_box, command=self.finish_round); self.b_fin.grid(row=0, column=0, sticky="ew", padx=(0, 4), pady=2)
+        self.b_rep = ttk.Button(self.out_box, command=self.write_report); self.b_rep.grid(row=0, column=1, sticky="ew", padx=(4, 0), pady=2)
+        self.b_paper = ttk.Button(self.out_box, command=self.make_paper_package); self.b_paper.grid(row=1, column=0, sticky="ew", padx=(0, 4), pady=2)
+        self.b_wb = ttk.Button(self.out_box, command=self.use_in_workbench); self.b_wb.grid(row=1, column=1, sticky="ew", padx=(4, 0), pady=2)
         self.paper_figs = tk.BooleanVar(value=True)
-        self.c_paper_figs = ttk.Checkbutton(prow, variable=self.paper_figs); self.c_paper_figs.pack(side="left", padx=8)
-        self.b_wb = ttk.Button(f, command=self.use_in_workbench); self.b_wb.pack(anchor="w", pady=(6, 0))
+        self.c_paper_figs = ttk.Checkbutton(self.out_box, variable=self.paper_figs); self.c_paper_figs.grid(row=2, column=0, columnspan=2, sticky="w", pady=(2, 0))
         self.tune_lbl = ttk.Label(f, wraplength=600, justify="left"); self.tune_lbl.pack(anchor="w", pady=6)
         self._autowrap(self.tune_lbl, f)
 
@@ -659,6 +663,7 @@ class App:
                      (self.b_load, "load"), (self.b_logcopy, "m_copyall"), (self.b_logclear, "m_clear"), (self.b_folder, "folder"), (self.b_tune, "tune"), (self.b_fin, "finish"), (self.b_rep, "report"), (self.b_paper, "paper"), (self.c_paper_figs, "paper_figs"), (self.b_wb, "use_wb")):
             b.config(text=T(k))
         self.now_box.config(text=T("now"))
+        self.out_box.config(text=T("ft_outputs"))
         code_now = self.dft_code_var.get()
         vasp = code_now in ("VASP", "DMol3", "QE")       # codes this program does not run itself
         self.b_prep.config(text=T({"VASP": "prep_vasp", "DMol3": "prep_dmol", "QE": "prep_qe"}.get(code_now, "prep")))
@@ -744,10 +749,18 @@ class App:
             pass
 
     def _mark(self, idx):
+        """Steps: done (tick, tinted), current (filled), not reached yet or no project open (flat, dimmed, outlined)."""
+        names = self.T("steps")
         for k, l in enumerate(self.step_lbls):
             p = self.pal
-            l.config(bg=p["accent"] if k == idx else (p["teal_bg"] if 0 <= idx and k < idx else p["surface"]),
-                     fg="#FFFFFF" if k == idx else (p["ink"] if 0 <= idx and k < idx else p["muted"]))
+            name = names[k] if k < len(names) else l.cget("text")
+            if k == idx:
+                l.config(text=name, bg=p["accent"], fg="#FFFFFF", relief="raised", highlightthickness=0, cursor="hand2")
+            elif 0 <= idx and k < idx:
+                l.config(text="✓ " + name, bg=p["teal_bg"], fg=p["ink"], relief="groove", highlightthickness=0, cursor="hand2")
+            else:
+                l.config(text=name, bg=p["bg"], fg=p["muted"], relief="flat", highlightthickness=1,
+                         highlightbackground=p["line"], highlightcolor=p["line"], cursor="arrow")
 
     # ------------------------------------------------------------------ threads
     def run_bg(self, fn, done=None):

@@ -322,9 +322,16 @@ class MaterialsWorkbenchApp:
         style.map("Treeview", background=[("selected", t["sel"])], foreground=[("selected", t["ink"])])
         style.configure("Horizontal.TProgressbar", troughcolor=t["line"], background=t["accent"], bordercolor=t["line"],
                         lightcolor=t["accent"], darkcolor=t["accent"])
-        style.configure("TScrollbar", background="#C3CBD6", troughcolor=t["bg"], bordercolor=t["line"], arrowcolor=t["muted"],
-                        lightcolor="#C3CBD6", darkcolor="#C3CBD6")
-        style.map("TScrollbar", background=[("active", "#A9B4C3")])
+        dark = _theme.effective() == "dark"
+        thumb, thumb_on = (t["line"], t["hover"]) if dark else ("#C3CBD6", "#A9B4C3")
+        style.configure("TScrollbar", background=thumb, troughcolor=t["bg"], bordercolor=t["line"], arrowcolor=t["muted"],
+                        lightcolor=thumb, darkcolor=thumb)
+        style.map("TScrollbar", background=[("disabled", t["bg"]), ("active", thumb_on)],
+                  lightcolor=[("disabled", t["bg"])], darkcolor=[("disabled", t["bg"])], arrowcolor=[("disabled", t["line"])])
+        for name in ("TEntry", "TCombobox", "TSpinbox"):      # clam's inner bevel is white: use the theme's line colour
+            style.configure(name, lightcolor=t["line"], darkcolor=t["line"])
+        style.configure("TCheckbutton", indicatorbackground=t["surface"], indicatorforeground=t["ink"])
+        style.configure("TRadiobutton", indicatorbackground=t["surface"], indicatorforeground=t["ink"])
         style.configure("TCombobox", fieldbackground=t["surface"], background=t["surface"], foreground=t["ink"],
                         arrowcolor=t["muted"], bordercolor=t["line"])
         style.map("TCombobox", fieldbackground=[("readonly", t["surface"])], foreground=[("readonly", t["ink"])],
