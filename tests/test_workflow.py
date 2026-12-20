@@ -348,5 +348,22 @@ check("Interpret offline: reads Runs/*/results.json and skips damaged files", le
 check("AI texts: every new text exists in Turkish and English",
       all(STRINGS[k].get("tr") and STRINGS[k].get("en") for k in STRINGS if k.startswith("ai_")) and "ai_preview_title" in STRINGS)
 
+# ---- stage 19: the Help manual follows the new screens --------------------------------------------------------------
+import re as _re
+from gui.manual import MANUAL as _MAN
+_need = {"tr": ("BAŞLANGIÇ EKRANI", "Şu an ne yapmalıyım?", "Seçili bir şey yok.", "★ Aktif Öğrenme çalışma alanı (AL)",
+                "Basamakla", "Gönderilecek metin", "Yerel / kurum sunucusu", "Sonucu yorumla", "ai_settings.json", "Fit", "KAPALI"),
+         "en": ("START SCREEN", "What should I do now?", "Nothing selected.", "★ Active Learning Workspace (AL)",
+                "Cascade", "What will be sent", "Local or institutional server", "Interpret Result", "ai_settings.json", "Fit", "OFF")}
+for _lg in ("tr", "en"):
+    _m = _MAN[_lg]
+    _nums = [int(x) for x in _re.findall(r"^(\d+)\. \S.*\n-{20,}", _m, flags=_re.M)]
+    check(f"help manual {_lg}: describes the new screens (start, strip, inspector, AL tab, windows, AI, Interpret)",
+          all(k in _m for k in _need[_lg]))
+    check(f"help manual {_lg}: sections numbered 1..n without gaps", _nums == list(range(1, len(_nums) + 1)) and len(_nums) >= 18)
+    check(f"help manual {_lg}: no removed AI providers", "Gemini" not in _m and "OpenAI / Compatible" not in _m)
+check("help: the English manual has no Turkish letters", not _re.search("[çğışöüÇĞİŞÖÜ]", _MAN["en"].replace("Türkçe", "")))
+check("README: AI assistant described as off by default with a preview", "off by default" in (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8"))
+
 print(f"\n{sum(ok for _, ok in results)}/{len(results)} passed")
 sys.exit(0 if all(ok for _, ok in results) else 1)

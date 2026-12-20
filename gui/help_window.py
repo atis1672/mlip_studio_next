@@ -52,8 +52,9 @@ _LICENSE_SUMMARY = {
 * Kendi model dosyanızın lisansı, temel model ve eğitim verisine bağlıdır.
 * ASE (LGPL-2.1+), PyTorch (BSD-3), NumPy / SciPy (BSD-3), Matplotlib (PSF tabanlı),
   pymatgen, e3nn (MIT) vb. kendi lisanslarıyla kullanılır. Ayrıntılar aşağıda.
-* İsteğe bağlı yapay zekâ asistanı, kendi API anahtarınızla ilgili sağlayıcıya
-  bağlanır; sağlayıcının koşulları geçerlidir.
+* İsteğe bağlı yapay zekâ yardımcısı varsayılan olarak kapalıdır. Açılırsa
+  Claude'a (Anthropic API, kendi anahtarınızla) ya da seçtiğiniz yerel / kurum
+  sunucusuna bağlanır; Claude'da Anthropic'in koşulları geçerlidir.
 * Bilimsel kullanımda atıf: Help > Hakkında sekmesindeki "Atıf metnini kopyala".
 * UYARI: Yazılım "OLDUĞU GİBİ" sunulur, hiçbir garanti verilmez. Sonuçlar DFT
   ya da deneyle doğrulanmalıdır.
@@ -75,8 +76,9 @@ _LICENSE_SUMMARY = {
 * The licence of your own model file depends on the base model and training data.
 * ASE (LGPL-2.1+), PyTorch (BSD-3), NumPy / SciPy (BSD-3), Matplotlib (PSF-based),
   pymatgen, e3nn (MIT) etc. are used under their own licences. Details below.
-* The optional AI assistant connects to the chosen provider with your own API key;
-  the provider's terms apply.
+* The optional AI assistant is off by default. When switched on it connects to
+  Claude (Anthropic API, your own key) or to a local or institutional server you
+  choose; with Claude, Anthropic's terms apply.
 * To cite in scientific work: "Copy citation" on the Help > About tab.
 * DISCLAIMER: the software is provided "AS IS" without warranty of any kind. Verify
   results against DFT or experiment.

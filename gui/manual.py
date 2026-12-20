@@ -14,19 +14,111 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 
 2. HIZLI BAŞLANGIÇ
 ---------------------------------------------------------------------------------
-1) Dosya > Yapı yükle ile bir yapı açın (CIF, XYZ/extxyz, POSCAR, PDB...).
-2) Üst çubuktaki "⚙ Hesap kurulumu" düğmesiyle (ya da Araçlar menüsünden) kurulum
+1) "MLIP Start" kısayolu başlangıç ekranını açar. "Bir yapıyı hesapla" kartı
+   Workbench'i açar; "Örnekle dene" hiçbir kurulum gerektirmeden örneği gösterir.
+2) Dosya > Yapı yükle ile bir yapı açın (CIF, XYZ/extxyz, POSCAR, PDB...). Boş
+   projede İnceleyici'deki üç adımlı kart ve "Şu an ne yapmalıyım?" kutusu yolu
+   gösterir.
+3) Üst çubuktaki "⚙ Hesap kurulumu" düğmesiyle (ya da Araçlar menüsünden) kurulum
    penceresini açın. Pencere üç sütundur: solda model ailesi ve model, ortada
    hesaplar, sağda seçili model, iş akışı ve Başlat.
-3) Bir ya da daha fazla hesabı işaretleyin veya hazır bir iş akışı seçin.
-4) İş akışındaki bir adımın "Ayarlar…" düğmesi o hesabın kendi giriş ekranını açar.
-5) "İş akışını başlat"a basın; kontrol listesini okuyup onaylayın.
+4) Bir ya da daha fazla hesabı işaretleyin veya hazır bir iş akışı seçin. Bir
+   adımın "Ayarlar…" düğmesi o hesabın kendi giriş ekranını açar.
+5) Yeşil "▶ Çalıştır" düğmesine (ya da kurulumda "İş akışını başlat") basın;
+   kontrol listesini okuyup onaylayın. Çalışan işi kırmızı "⏹ Durdur" durdurur.
 6) Bitince sonuç penceresi açılır: her hesap türünün kendi sayfası vardır.
+   "Sonucu yorumla" biten hesapları bu bilgisayarda denetler.
 "Hesap kurulumu" sekmesinde seçimin özeti, çalışma günlüğü ve ilerleme görünür.
-"MLIP Start" kısayolu başlangıç ekranını açar: oradan iki pencereye, örnek
-çalışmaya ve "Makaleye giden yol" rehberine geçilir.
 
-3. MODELLER
+3. BAŞLANGIÇ EKRANI
+---------------------------------------------------------------------------------
+* Dört kart: Örnekle dene · Bir yapıyı hesapla (MLIP Workbench) · Modeli DFT ile
+  iyileştir (MLIP Active Learning Studio) · Makaleye giden yol. Kartın her yeri
+  tıklanır; klavyede Tab ile kartlar arasında gezilir, Enter açar.
+* "Son çalışmaya devam": son Workbench projesi ve son Aktif Öğrenme projesi (tur
+  numarasıyla). Satırın üstünde durunca tam klasör yolu görünür.
+* Alttaki "Ayarlar": dil (Türkçe / English) ve tema (Açık / Koyu / Sistem). Seçim
+  bütün pencerelerde ortaktır; "Sistem" Windows'un uygulama temasını izler.
+
+4. WORKBENCH EKRANI
+---------------------------------------------------------------------------------
+* Üst çubuk: projenin klasör adı (tam yol ipucunda), "⚙ Hesap kurulumu", yeşil
+  "▶ Çalıştır", kırmızı "⏹ Durdur" (çalışan iş yokken sönük), "⏭ Kuyruk" (sıradaki
+  işleri art arda çalıştırır) ve "⚙ Ayarlar".
+* Adım şeridi: 1 Yapı yükle · 2 Gevşet · 3 Kısa MD · 4 Aktif Öğrenme'ye gönder ·
+  5 Makale hesapları. Her adım tıklanır ve ilgili yere götürür.
+* "Şu an ne yapmalıyım?" kutusu boş projede açıktır ve sıradaki işi "Yap"
+  düğmesiyle yapar. Yapı yüklenince şeridin sonunda tek satıra iner
+  ("Ne yapmalıyım? ▸ · Yap"); açıp kapatma tercihi hatırlanır. "Rehberi gizle"
+  ile kapanır, Yardım > Rehberi göster ile geri gelir.
+* Solda Proje gezgini (yapılar, işler, sonuçlar). Ortada 3B görünüm, "Hesap
+  kurulumu" sekmesi ve "★ Aktif Öğrenme çalışma alanı (AL)" sekmesi. Sağda
+  İnceleyici, Bilgi ve Yapay zekâ yardımcısı sekmeleri.
+* İnceleyici: hiçbir şey seçili değilken "Seçili bir şey yok." ve üç adımlı kart
+  (1 yapı yükle, 2 Hesap kurulumunda model ve hesap seç, 3 yeşil Çalıştır'a bas;
+  ilk ikisi tıklanır). Gezginde bir şey seçince ayrıntıları gelir. Altındaki
+  düğmeler: Sonucu yorumla, Bunu yapay zekâya sor, Lisans kontrolü, Bağlamı kopyala.
+* Hesap kurulumunda "Eğitim verisi · düzey" sütunu, Aygıt / Hassasiyet / D3
+  dispersiyonu tek satırda, hazır ayar düğmeleri ve her hesap için Var / Dikkat /
+  Yok rozetleri vardır.
+
+5. AKTİF ÖĞRENME SEKMESİ VE ALT PENCERELER
+---------------------------------------------------------------------------------
+* Aktif Öğrenme, Workbench'in ortasında bir sekmedir (aynı pencere, ayrı program
+  değil). Adım şeridindeki "4 Aktif Öğrenme'ye gönder", Araçlar > Aktif Öğrenme
+  Stüdyosu ve Pencere > Aktif Öğrenme çalışma alanı hep bu sekmeyi açar;
+  Workbench'ten gönderilen yapılar da burada açılır.
+* Sekme ilk gösterildiğinde kurulur; dil ve tema Workbench'ten gelir. Aktif
+  Öğrenme işi sürerken proje değiştirilemez.
+* Ayrı pencerede çalışmak için: Araçlar > Aktif Öğrenme (ayrı pencerede).
+* Pencere > Aktif Öğrenme görünümleri: Havuz, Model, Belirsizlik, Seçim, DFT,
+  İnce ayar, Rapor ve Kayıt görünümleri ayrı pencerelerde açılır. Salt okunurdur,
+  birkaç saniyede bir yenilenir; "Sekmeye git" ilgili sekmeye döner.
+* Pencere > Aktif Öğrenme pencereleri (basamaklı): sekmeyi ve dört ana görünümü
+  Workbench'in üstüne basamaklı açar.
+* Pencere > Basamakla, Yatay döşe, Dikey döşe, Tümünü kapat: Workbench'in açık
+  bütün alt pencerelerini (sonuç, ayar, görünüm) düzenler. Hiçbir pencere ekran
+  dışına taşmaz; Proje gezgini ve 3B görünüm yerinde kalır.
+
+6. YAPAY ZEKÂ YARDIMCISI VE SONUCU YORUMLA
+---------------------------------------------------------------------------------
+* Yapay zekâ varsayılan olarak KAPALIDIR; kapalıyken hiçbir yere bir şey
+  gönderilmez.
+* Yapay zekâ ayarları: Araçlar > Yapay zekâ ayarları, Ayarlar penceresi ya da
+  Yapay zekâ yardımcısı sekmesindeki düğme. Üç seçenek:
+    Kapalı (varsayılan)
+    Claude: Anthropic API, kendi API anahtarınızla. Model kutusuna başka bir
+            model adı yazılabilir.
+    Yerel / kurum sunucusu: OpenAI uyumlu bir sunucu (Ollama, LM Studio ya da
+            kurumunuzun sunucusu); adres, model adı ve isteğe bağlı anahtar.
+* Her sorudan önce "Gönderilecek metin" penceresi isteğin tamamını gösterir:
+  adres, başlıklar ve gövde (anahtar gizli). İstek yalnız "Gönder"e basınca
+  gider; pencereyi kapatmak hiçbir şey göndermez.
+* Gidecek bağlam: "Etkin proje ve sonuç bağlamını ekle" işaretliyse proje adı,
+  etkin yapı ve İnceleyici özeti eklenir; yerel klasör yolları <local>/dosya
+  biçiminde kısaltılır. İşaret kaldırılırsa yalnız soru gider.
+* Anahtar yalnız bu bilgisayarda, ~/.mlip_studio/ai_settings.json dosyasında
+  (mümkünse yalnız sizin okuyabileceğiniz biçimde) saklanır; kayıtlara, hata
+  iletilerine ve önizlemeye yazılmaz. "Anahtarı sil" düğmesi siler.
+* Gizlilik: verinin kurum dışına çıkmaması gerekiyorsa "Yerel / kurum sunucusu"
+  seçin. Adres bu bilgisayarda değilse ayarlar penceresi ve önizleme bunu açıkça
+  yazar. Claude seçildiğinde soru ve bağlam Anthropic'e gider ve sağlayıcının
+  koşulları geçerlidir.
+* Sonucu yorumla (İnceleyici ya da Yapay zekâ sekmesi): projedeki biten hesapları
+  (Runs/*/results.json) bu bilgisayarda, yapay zekâ olmadan denetler:
+    ✗ başarısız işler ve hataları
+    ⚠ yakınsamayan gevşetme; makale geometrisi için gevşek fmax (> 0,01 eV/Å;
+      MOF gibi yumuşak çatılarda 0,005 önerilir); hücre gevşetmede %5'ten büyük
+      hacim değişimi; aynı yapıda modeller arası %2'den büyük hacim farkı;
+      alışılmadık B' (2–8 dışı); NVE'de 1e-3 eV/atom/ps üstü enerji kayması
+    ✗ pozitif olmayan hacim modülü (EOS uydurması başarısız)
+    ✓ sorunsuz hesaplar ve uyuşan modeller
+  "Bilgi notlarına ekle" sonucu not defterine yazar. Yapay zekâ açıksa "Yapay
+  zekâya da sor..." aynı önizleme penceresinden geçer.
+* Yapay zekâ yanıtı bir öneridir; yayına girecek sayıları DFT ya da deneyle
+  kontrol edin.
+
+7. MODELLER
 ---------------------------------------------------------------------------------
 * Kurulu paketlerdeki 55 hazır model: MACE 25, SevenNet 9, ORB 15, MatterSim 2,
   CHGNet 3. Tabloda eğitim verisi, DFT düzeyi, kuvvet türü ve lisans görünür.
@@ -44,7 +136,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 * ASL lisanslı modeller yalnızca akademik, ticari olmayan kullanım içindir;
   ilk kullanımda lisans onayı istenir.
 
-4. HESAPLARIN UYGUNLUĞU (Var / Dikkat / Yok)
+8. HESAPLARIN UYGUNLUĞU (Var / Dikkat / Yok)
 ---------------------------------------------------------------------------------
 * Yapı türü otomatik algılanır: kristal, yüzey / 2B katman (bir eksende vakum),
   molekül. Gerekirse "Yapı türü" listesinden değiştirilir.
@@ -53,7 +145,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   düzlem içinde gevşetilir; doğrudan kuvvetli modelle elastik).
 * Bir hesabın üstüne tıklayınca nedeni "Hesap bilgisi" kutusunda yazar.
 
-5. İŞ AKIŞI
+9. İŞ AKIŞI
 ---------------------------------------------------------------------------------
 * Sıra programca kurulur: hücre → optimizasyon → tek nokta → EOS → elastik →
   fonon → adsorpsiyon → yüzey → boşluk → NEB → TS → frekans → IR → NPT → NVT → NVE.
@@ -69,7 +161,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   adım o yapıda atlanır ve raporda yazılır.
 * Hata politikası: "Dur" ya da "Atla, bağımsız adımlarla devam et".
 
-6. HESAPLAR: GİRDİLER VE ÇIKTILAR
+10. HESAPLAR: GİRDİLER VE ÇIKTILAR
 ---------------------------------------------------------------------------------
 Tek nokta        : -                                 | E, E/atom, fmax, gerilme, basınç
 Optimizasyon     : optimizer, fmax, adım, sabit atom | optimize yapı (CIF/XYZ/POSCAR), yakınsama
@@ -105,7 +197,7 @@ GCMC (deneysel)  : molekül (su, CO₂, CH₄, N₂, H₂, Ar | basınç başın
                    (kPa, ';' ile), en kısa mesafe,   | oranları, izosterik ısı, yoğunluk haritası
                    yerleştirme bölgesi, ikinci model | (.cube), gcmc_frames.extxyz, eşik üstü kareler
 
-7. GİRİŞ EKRANLARI
+11. GİRİŞ EKRANLARI
 ---------------------------------------------------------------------------------
 * Her hesabın kendi ekranı vardır: solda numaralı bölümler, sağda özet (hesap
   sayısı, atom sayısı, süre) ve uyarılar; bazılarında önizleme.
@@ -117,7 +209,7 @@ GCMC (deneysel)  : molekül (su, CO₂, CH₄, N₂, H₂, Ar | basınç başın
 * MD: topluluk (NVE / NVT / NPT), toplam süre (ps), kare sayısı, MSD / RDF ayarları.
 * Elastik: hesap sayısı ve gerinim düzeyleri; yüzeyde 2B notu.
 
-8. SONUÇLAR
+12. SONUÇLAR
 ---------------------------------------------------------------------------------
 * Her adım ayrı bir klasöre yazılır (Runs/JOB_WF_xxx/...). summary.md ve
   results.json iş klasöründedir.
@@ -142,36 +234,43 @@ GCMC (deneysel)  : molekül (su, CO₂, CH₄, N₂, H₂, Ar | basınç başın
   verir; CSV, grafik ve rapor kaydedilir. Seyreltik sınır (tek parçacık); ν
   hesaplanmaz, varsayılan 10 THz.
 
-9. DİL
+13. DİL VE TEMA
 ---------------------------------------------------------------------------------
-Üst menüde "Dil / Language" > Türkçe / English. Seçim saklanır.
+Üst menüde "Dil / Language" > Türkçe / English. Tema (Açık / Koyu / Sistem)
+Ayarlar penceresinden ya da başlangıç ekranındaki "Ayarlar"dan seçilir. İkisi de
+saklanır ve bütün pencerelerde (Workbench, Aktif Öğrenme) ortaktır.
 
-10. 3B GÖRÜNÜM
+14. 3B GÖRÜNÜM
 ---------------------------------------------------------------------------------
 * Fareyle sürükle: döndür. Tekerlek: yakınlaştır / uzaklaştır. Atoma tıkla:
   seçim; "Distance" ve "Angle" açıkken iki ya da üç atom seçince mesafe / açı yazılır.
 * Sağ tık (macOS'ta orta tuş ya da Ctrl+tık): Projeksiyon menüsü. Ortografik
   (varsayılan) paralel izdüşümdür, uzunlukları karşılaştırmak için uygundur;
   Perspektif derinlik hissi verir. Seçim ~/.mlip_studio/viewer.json'da saklanır.
-* Üst satır: "↻ +30°" döndürür; 3D / XY / XZ / YZ hazır görünüşlerdir;
-  "Save PS" görüntüyü PostScript (.ps) olarak kaydeder.
+* Üst satır: "↻ +30°" döndürür; 3D / XY / XZ / YZ hazır görünüşlerdir; "Fit"
+  yapının tamamını yeniden gösterir; "Save PS" görüntüyü PostScript (.ps) olarak
+  kaydeder.
 * Alt satır: Axes (eksenler), Cell (hücre), Selection, Distance, Angle,
   ViewCube, Orientation göstergelerini açar / kapatır.
+* Dar pencerede düğmeler kesilmez, alt satıra geçer; görünümdeki başlık ve ipucu
+  satırı sarılır.
 
-11. PROJE KLASÖRLERİ VE DOSYALAR
+15. PROJE KLASÖRLERİ VE DOSYALAR
 ---------------------------------------------------------------------------------
 Bir proje klasörü şunları içerir: Structures (yapılar), Jobs (iş kayıtları), Runs
 (her hesabın çıktısı: summary.md, results.json, yapı ve yörünge dosyaları), Results,
 Reports (PDF / TeX / Markdown raporlar), Models, Notes (not defteri), Exports,
 project.json, project_memory.json ve workbench_memory.json. Dil ve ayarlar
-~/.mlip_studio/settings.json, lisans onayları accepted_licenses.json dosyasındadır.
+~/.mlip_studio/settings.json, lisans onayları accepted_licenses.json, yapay zekâ
+ayarları ai_settings.json, rehber tercihi guide_settings.json dosyasındadır.
 Program varsayılan olarak boş bir projeyle açılır; örnek veriler yalnızca
 MLIP_DEMO_DATA=1 ile gösterilir.
 
-12. YARDIM, GÜNCELLEME VE SORUN BİLDİRME
+16. YARDIM, GÜNCELLEME VE SORUN BİLDİRME
 ---------------------------------------------------------------------------------
-* Help menüsü: Çalışma alanı yardımı (bu kılavuz), Fizik ve matematik altyapısı,
-  Kurulum rehberi, SSS / Sorun giderme, Lisanslar ve Hakkında.
+* Help menüsü: Rehberi göster, Makaleye giden yol, Çalışma alanı yardımı (bu
+  kılavuz), Fizik ve matematik altyapısı, Kurulum rehberi, SSS / Sorun giderme,
+  Lisanslar ve Hakkında.
 * Help > Güncellemeleri denetle: GitHub'daki en yeni sürümü sorar; yeni sürüm varsa
   indirme / sürüm sayfası düğmesi çıkar. Hiçbir şey kendiliğinden indirilmez.
   Açılışta denetim "Hakkında" sekmesindeki kutuyla açılır (varsayılan kapalı).
@@ -179,10 +278,12 @@ MLIP_DEMO_DATA=1 ile gösterilir.
   install_log.txt dosyasını ekleyin.
 * Bilimsel çalışmada atıf için "Atıf metnini kopyala" düğmesini kullanın.
 
-13. MLIP ACTIVE LEARNING STUDIO (AKTİF ÖĞRENME PROGRAMI)
----------------------------------------------------------------------------------Aynı kurulumla gelen ikinci programdır: potansiyeli en az DFT hesabıyla geliştirmek
-için hangi yapıların DFT ile hesaplanacağını seçer. Açmak için Araçlar >
-MLIP Active Learning Studio... ya da Başlat menüsündeki kısayol.
+17. MLIP ACTIVE LEARNING STUDIO (AKTİF ÖĞRENME PROGRAMI)
+---------------------------------------------------------------------------------
+Potansiyeli en az DFT hesabıyla geliştirmek için hangi yapıların DFT ile
+hesaplanacağını seçer. Workbench'te ortadaki "★ Aktif Öğrenme çalışma alanı (AL)"
+sekmesinde açılır (bölüm 5); ayrı pencere için Araçlar > Aktif Öğrenme (ayrı
+pencerede) ya da başlangıç ekranındaki "Modeli DFT ile iyileştir" kartı.
 * Akış: havuz -> komite belirsizliği -> seçim (her satırda gerekçe) -> DFT girdileri
   -> DFT hesabı -> çıktıları yükleme -> ince ayar -> yeni tur.
 * DFT kodu projede tektir: CASTEP ("Yap" düğmesi kurulu CASTEP'i çalıştırır ya da
@@ -195,7 +296,7 @@ MLIP Active Learning Studio... ya da Başlat menüsündeki kısayol.
   birkaç dakikada gösterir. Ayrıntılar için o programdaki "Yardım" düğmesine basın.
 * İnce ayar MACE ve SevenNet-0 içindir ve yalnızca Active Learning programındadır.
 
-14. UYARI
+18. UYARI
 ---------------------------------------------------------------------------------
 MLIP sonuçları, özellikle reaksiyon bariyerleri ve adsorpsiyon enerjileri, DFT
 ile doğrulanmalıdır. Isıl iletkenlik (BTE) bu sürümde yoktur; ince ayar bu
@@ -214,19 +315,112 @@ and your own model file. Calculations run with ASE.
 
 2. QUICK START
 ---------------------------------------------------------------------------------
-1) File > Load Structure (CIF, XYZ/extxyz, POSCAR, PDB...).
-2) Open the setup window with "⚙ Compute Setup" in the top bar (or from Tools).
+1) The "MLIP Start" shortcut opens the start screen. The "Calculate a structure"
+   card opens the Workbench; "Try the example" shows the example without any setup.
+2) File > Load Structure (CIF, XYZ/extxyz, POSCAR, PDB...). In an empty project the
+   three-step card in the Inspector and the "What should I do now?" box show the way.
+3) Open the setup window with "⚙ Compute Setup" in the top bar (or from Tools).
    It has three columns: model family and model on the left, calculations in the
    middle, selected model, workflow and Start on the right.
-3) Tick one or more calculations, or choose a preset workflow.
-4) A step's "Settings…" button opens that calculation's own input screen.
-5) Press "Start workflow"; read and confirm the pre-run check.
+4) Tick one or more calculations, or choose a preset workflow. A step's
+   "Settings…" button opens that calculation's own input screen.
+5) Press the green "▶ Run" (or "Start workflow" in the setup); read and confirm
+   the pre-run check. The red "⏹ Stop" stops a running job.
 6) A results window opens when done: every calculation type has its own page.
+   "Interpret Result" checks the finished calculations on this computer.
 The "Compute setup" tab shows the selection summary, the run log and progress.
-The "MLIP Start" shortcut opens the start screen: from there you reach both
-windows, the example and the "Path to a paper" guide.
 
-3. MODELS
+3. START SCREEN
+---------------------------------------------------------------------------------
+* Four cards: Try the example · Calculate a structure (MLIP Workbench) · Improve a
+  model with DFT (MLIP Active Learning Studio) · Path to a paper. The whole card
+  can be clicked; Tab moves between the cards, Enter opens one.
+* "Continue recent work": the last Workbench project and the last Active Learning
+  project (with its round). Hovering over a row shows the full folder.
+* "Settings" at the bottom: language (Türkçe / English) and theme (Light / Dark /
+  System). The choice is shared by every window; "System" follows the Windows
+  app theme.
+
+4. THE WORKBENCH WINDOW
+---------------------------------------------------------------------------------
+* Top bar: the project's folder name (full path in a tooltip), "⚙ Compute Setup",
+  the green "▶ Run", the red "⏹ Stop" (quiet when nothing runs), "⏭ Queue" (runs
+  the queued jobs one after another) and "⚙ Settings".
+* Step strip: 1 Load structure · 2 Relax · 3 Short MD · 4 Send to Active Learning ·
+  5 Paper calculations. Every step can be clicked and takes you to the right place.
+* The "What should I do now?" box is open in an empty project and does the next
+  job with "Do it". With a structure loaded it collapses into one line at the end
+  of the strip ("What should I do now? ▸ · Do it"); open or closed is remembered.
+  "Hide guide" closes it; Help > Show Guide brings it back.
+* Left: the Project Explorer (structures, jobs, results). Centre: the 3D view, the
+  "Compute setup" tab and the "★ Active Learning Workspace (AL)" tab. Right: the
+  Inspector, Knowledge and AI Assistant tabs.
+* Inspector: with nothing selected it shows "Nothing selected." and a three-step
+  card (1 load a structure, 2 choose a model and calculations in Compute Setup,
+  3 press the green Run; the first two are links). Selecting something in the
+  explorer shows its details. Buttons below: Interpret Result, Ask AI About This,
+  License Check, Copy Context.
+* Compute Setup has a "Training data · level" column, Device / Precision / D3
+  dispersion on one row, preset buttons and Yes / Caution / No badges for every
+  calculation.
+
+5. THE ACTIVE LEARNING TAB AND CHILD WINDOWS
+---------------------------------------------------------------------------------
+* Active Learning is a tab in the middle of the Workbench (the same window, not a
+  separate program). "4 Send to Active Learning" on the step strip, Tools > Active
+  Learning Studio and Window > Active Learning Workspace all open this tab;
+  structures sent from the Workbench open here too.
+* The tab is built when first shown; language and theme come from the Workbench.
+  The project cannot be switched while Active Learning is working.
+* To work in a separate window: Tools > Active Learning in Its Own Window.
+* Window > Active Learning Views: the Pool, Models, Uncertainty, Selection, DFT,
+  Fine-tune, Report and Log views open in their own windows. They are read-only,
+  refresh every few seconds, and "Go to tab" returns to the matching tab.
+* Window > Active Learning Cascade opens the tab and the four main views cascaded
+  over the Workbench.
+* Window > Cascade, Tile Horizontally, Tile Vertically, Close All arrange every
+  open child window of the Workbench (results, settings, views). No window goes
+  off the screen; the Project Explorer and the 3D view stay in place.
+
+6. AI ASSISTANT AND INTERPRET RESULT
+---------------------------------------------------------------------------------
+* The AI is OFF by default; while it is off nothing is sent anywhere.
+* AI Settings: Tools > AI Settings, the Settings window, or the button on the AI
+  Assistant tab. Three choices:
+    Off (default)
+    Claude: the Anthropic API with your own API key. Another model id can be
+            typed in the model box.
+    Local or institutional server: any OpenAI-compatible server (Ollama, LM Studio
+            or your institution's server); address, model name, optional key.
+* Before every question the "What will be sent" window shows the whole request:
+  address, headers and body (the key hidden). It goes only when you press "Send";
+  closing the window sends nothing.
+* Context that goes with it: with "Include active project & result context" ticked,
+  the project name, the active structure and the Inspector summary are added; local
+  folder paths are shortened to <local>/file. Untick it to send only the question.
+* The key is kept only on this computer, in ~/.mlip_studio/ai_settings.json
+  (readable only by you where the system allows it); it is never written to logs,
+  error messages or the preview. "Remove key" deletes it.
+* Privacy: if data must not leave your institution, choose "Local or institutional
+  server". When the address is not on this computer, the settings window and the
+  preview say so. With Claude the question and context go to Anthropic and the
+  provider's terms apply.
+* Interpret Result (Inspector or AI tab) checks the finished calculations of the
+  project (Runs/*/results.json) on this computer, without any AI:
+    ✗ failed jobs and their error
+    ⚠ an unconverged relaxation; a loose fmax for paper geometry (> 0.01 eV/Å;
+      0.005 suggested for soft frameworks such as MOFs); a volume change over 5 %
+      in a cell relaxation; a relaxed-volume spread over 2 % across models for the
+      same structure; an unusual B' (outside 2–8); NVE energy drift over
+      1e-3 eV/atom/ps
+    ✗ a non-positive bulk modulus (failed EOS fit)
+    ✓ calculations without problems and models that agree
+  "Add to Knowledge" writes the result into the notebook. With an AI set up, "Ask
+  the AI too..." goes through the same preview window.
+* An AI answer is a suggestion; check the numbers that go into a paper against DFT
+  or experiment.
+
+7. MODELS
 ---------------------------------------------------------------------------------
 * All 55 pretrained checkpoints of the installed packages: MACE 25, SevenNet 9,
   ORB 15, MatterSim 2, CHGNet 3, with training data, DFT level, force type, licence.
@@ -244,7 +438,7 @@ windows, the example and the "Path to a paper" guide.
 * ASL-licensed models are for academic, non-commercial use; acceptance is asked
   on first use.
 
-4. AVAILABILITY (Yes / Caution / No)
+8. AVAILABILITY (Yes / Caution / No)
 ---------------------------------------------------------------------------------
 * The structure type is detected: bulk crystal, slab / 2D layer (vacuum along one
   axis) or molecule. Override it in "Structure type" if needed.
@@ -253,7 +447,7 @@ windows, the example and the "Path to a paper" guide.
   for slabs, elastic constants with a direct-force model).
 * Click a calculation to see the reason in "Calculation info".
 
-5. WORKFLOW
+9. WORKFLOW
 ---------------------------------------------------------------------------------
 * Order is set by the program: cell → optimisation → single point → EOS → elastic
   → phonons → adsorption → surface → vacancy → NEB → TS → frequencies → IR → NPT
@@ -270,7 +464,7 @@ windows, the example and the "Path to a paper" guide.
   not fit a structure are skipped for it and listed in the report.
 * Failure policy: "Stop" or "Skip, continue with independent steps".
 
-6. CALCULATIONS: INPUTS AND OUTPUTS
+10. CALCULATIONS: INPUTS AND OUTPUTS
 ---------------------------------------------------------------------------------
 Single point     : -                                 | E, E/atom, fmax, stress, pressure
 Optimisation     : optimizer, fmax, steps, fixed atoms| optimised structure (CIF/XYZ/POSCAR), convergence
@@ -306,7 +500,7 @@ GCMC             : molecule (water, CO₂, CH₄, N₂, H₂,| mean molecule cou
                    (kPa, with ';'), shortest         | isosteric heat, density map (.cube),
                    distance, insertion region, model | gcmc_frames.extxyz, frames over the threshold
 
-7. INPUT SCREENS
+11. INPUT SCREENS
 ---------------------------------------------------------------------------------
 * Every calculation has its own screen: numbered sections on the left, a summary
   (number of calculations, atoms, duration) and notes on the right; some show a preview.
@@ -319,7 +513,7 @@ GCMC             : molecule (water, CO₂, CH₄, N₂, H₂,| mean molecule cou
 * MD: ensemble (NVE / NVT / NPT), total time (ps), frames, MSD / RDF settings.
 * Elastic: number of calculations and strain levels; 2D note for slabs.
 
-8. RESULTS
+12. RESULTS
 ---------------------------------------------------------------------------------
 * Every step writes to its own folder (Runs/JOB_WF_xxx/...); summary.md and
   results.json are in the job folder.
@@ -344,36 +538,42 @@ GCMC             : molecule (water, CO₂, CH₄, N₂, H₂,| mean molecule cou
   bar), the time fraction per site and the Arrhenius line; CSV, plot and report
   are saved. Dilute limit (one tracer); nu is not computed, 10 THz by default.
 
-9. LANGUAGE
+13. LANGUAGE AND THEME
 ---------------------------------------------------------------------------------
-Top menu "Dil / Language" > Türkçe / English. The choice is saved.
+Top menu "Dil / Language" > Türkçe / English. The theme (Light / Dark / System) is
+chosen in the Settings window or under "Settings" on the start screen. Both are
+saved and shared by every window (Workbench, Active Learning).
 
-10. 3D VIEW
+14. 3D VIEW
 ---------------------------------------------------------------------------------
 * Drag with the mouse: rotate. Wheel: zoom. Click an atom: select; with "Distance"
   and "Angle" on, selecting two or three atoms prints the distance / angle.
 * Right click (macOS: middle button or Ctrl+click): Projection menu. Orthographic
   (default) is a parallel projection, good for comparing lengths; Perspective gives
   a sense of depth. The choice is stored in ~/.mlip_studio/viewer.json.
-* Top row: "↻ +30°" rotates; 3D / XY / XZ / YZ are preset views; "Save PS" saves
-  the picture as PostScript (.ps).
+* Top row: "↻ +30°" rotates; 3D / XY / XZ / YZ are preset views; "Fit" shows the
+  whole structure again; "Save PS" saves the picture as PostScript (.ps).
 * Bottom row: toggles Axes, Cell, Selection, Distance, Angle, ViewCube and
   Orientation indicators.
+* In a narrow window the buttons are not cut off but move to a new line; the title
+  and hint lines in the view wrap.
 
-11. PROJECT FOLDERS AND FILES
+15. PROJECT FOLDERS AND FILES
 ---------------------------------------------------------------------------------
 A project folder contains: Structures, Jobs (job records), Runs (output of every
 calculation: summary.md, results.json, structure and trajectory files), Results,
 Reports (PDF / TeX / Markdown), Models, Notes (notebook), Exports, project.json,
 project_memory.json and workbench_memory.json. Language and settings are in
-~/.mlip_studio/settings.json, licence acceptances in accepted_licenses.json.
+~/.mlip_studio/settings.json, licence acceptances in accepted_licenses.json, AI
+settings in ai_settings.json, the guide's open/closed choice in guide_settings.json.
 By default the program starts with an empty project; sample data is shown only
 with MLIP_DEMO_DATA=1.
 
-12. HELP, UPDATES AND REPORTING PROBLEMS
+16. HELP, UPDATES AND REPORTING PROBLEMS
 ---------------------------------------------------------------------------------
-* Help menu: Workbench Help (this guide), Physics & Mathematics Background,
-  Installation Guide, FAQ / Troubleshooting, Licences and About.
+* Help menu: Show Guide, Path to a Paper, Workbench Help (this guide), Physics &
+  Mathematics Background, Installation Guide, FAQ / Troubleshooting, Licences and
+  About.
 * Help > Check for Updates asks GitHub for the newest version; if there is one, a
   download / release-page button appears. Nothing is downloaded automatically.
   The start-up check is switched on with the box on the About tab (off by default).
@@ -381,10 +581,13 @@ with MLIP_DEMO_DATA=1.
   and the install_log.txt file.
 * For scientific work use the "Copy citation" button.
 
-13. MLIP ACTIVE LEARNING STUDIO
----------------------------------------------------------------------------------The second program installed alongside this one: it chooses which structures to
-compute with DFT so the potential improves with as few DFT calculations as
-possible. Open it from Tools > MLIP Active Learning Studio... or the Start menu.
+17. MLIP ACTIVE LEARNING STUDIO
+---------------------------------------------------------------------------------
+Chooses which structures to compute with DFT so the potential improves with as few
+DFT calculations as possible. In the Workbench it opens in the "★ Active Learning
+Workspace (AL)" tab in the middle (section 5); for a separate window use Tools >
+Active Learning in Its Own Window or the "Improve a model with DFT" card on the
+start screen.
 * Flow: pool -> committee uncertainty -> selection (with a reason per row) -> DFT
   inputs -> DFT calculation -> load the outputs -> fine-tuning -> next round.
 * One DFT code per project: CASTEP ("Do it" runs the installed CASTEP, or the
@@ -397,7 +600,7 @@ possible. Open it from Tools > MLIP Active Learning Studio... or the Start menu.
   See the "Help" button in that program for details.
 * Fine-tuning is for MACE and SevenNet-0 and lives only in the Active Learning program.
 
-14. NOTE
+18. NOTE
 ---------------------------------------------------------------------------------
 MLIP results, especially reaction barriers and adsorption energies, should be
 validated with DFT. Thermal conductivity (BTE) is not in this version; fine-tuning is

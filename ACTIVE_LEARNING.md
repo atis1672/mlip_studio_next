@@ -192,6 +192,10 @@ Yalnız ASE, NumPy ve SciPy gerekir; model paketi ve Tkinter gerekmez.
 - *Stres hatası arttı uyarısı:* ince ayar az sayıdaki etikete fazla uymuş olabilir; epoch ya da öğrenme oranını azaltın, stres ağırlığını gözden geçirin.
 - Log sekmesinde sağ tık: tümünü seç / kopyala / kaydet. Hata bildirirken log'u ekleyin.
 
+### Workbench içinde çalışmak
+
+Bu program MLIP Workbench'in ortasında "★ Aktif Öğrenme çalışma alanı (AL)" sekmesi olarak da açılır: adım şeridindeki "4 Aktif Öğrenme'ye gönder", Araçlar → Aktif Öğrenme Stüdyosu ya da Pencere → Aktif Öğrenme çalışma alanı. Dil ve tema Workbench'ten gelir; iş sürerken Workbench'te proje değiştirilemez. Pencere → Aktif Öğrenme görünümleri havuz, modeller, belirsizlik, seçim, DFT, ince ayar, rapor ve kayıt özetlerini ayrı, salt okunur pencerelerde açar; Pencere → Basamakla / Yatay döşe / Dikey döşe / Tümünü kapat bunları düzenler. Tema (Açık / Koyu / Sistem) üst çubuktaki kutudan seçilir ve bütün pencerelerde ortaktır.
+
 ### Atıf
 
 Yöntem metni taslağı CASTEP, ASE ve MACE için kaynakları listeler. Programı kullandığınızı belirtmek için Help > Hakkında bölümündeki atıf metnini kullanın.
@@ -387,6 +391,10 @@ Only ASE, NumPy and SciPy are needed; no model package and no Tkinter.
 - *Fine-tuning command not found:* the MACE environment is missing or too old; run **Install.bat** again.
 - *Stress error went up:* the fine-tune may be over-fitting the few labels; reduce epochs or learning rate and review the stress weight.
 - Right-click in the Log tab: select all / copy / save. Attach the log when you report a problem.
+
+### Working inside the Workbench
+
+This program also opens as the "★ Active Learning Workspace (AL)" tab in the middle of MLIP Workbench: "4 Send to Active Learning" on the step strip, Tools → Active Learning Studio or Window → Active Learning Workspace. Language and theme come from the Workbench; while a job runs the Workbench cannot switch projects. Window → Active Learning Views opens read-only summaries of the pool, models, uncertainty, selection, DFT, fine-tuning, report and log in their own windows; Window → Cascade / Tile Horizontally / Tile Vertically / Close All arranges them. The theme (Light / Dark / System) is chosen in the box in the top bar and is shared by every window.
 
 ### Citation
 
