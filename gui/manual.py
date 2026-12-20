@@ -242,18 +242,30 @@ saklanır ve bütün pencerelerde (Workbench, Aktif Öğrenme) ortaktır.
 
 14. 3B GÖRÜNÜM
 ---------------------------------------------------------------------------------
-* Fareyle sürükle: döndür. Tekerlek: yakınlaştır / uzaklaştır. Atoma tıkla:
-  seçim; "Distance" ve "Angle" açıkken iki ya da üç atom seçince mesafe / açı yazılır.
-* Sağ tık (macOS'ta orta tuş ya da Ctrl+tık): Projeksiyon menüsü. Ortografik
-  (varsayılan) paralel izdüşümdür, uzunlukları karşılaştırmak için uygundur;
-  Perspektif derinlik hissi verir. Seçim ~/.mlip_studio/viewer.json'da saklanır.
-* Üst satır: "↻ +30°" döndürür; 3D / XY / XZ / YZ hazır görünüşlerdir; "Fit"
-  yapının tamamını yeniden gösterir; "Save PS" görüntüyü PostScript (.ps) olarak
-  kaydeder.
-* Alt satır: Axes (eksenler), Cell (hücre), Selection, Distance, Angle,
-  ViewCube, Orientation göstergelerini açar / kapatır.
+* Toplar ve çubuklar: atomlar gölgeli küreler (Jmol renkleri, boyut kovalent
+  yarıçaptan), bağlar iki renkli (her yarı kendi atomunun renginde). Uzaktaki
+  atomlar biraz soluk çizilir; derinlik böyle okunur.
+* Kristalde hücrenin yüz, kenar ve köşelerindeki atomlar her tarafta gösterilir;
+  hücre dışındaki komşulara giden bağlar yarım çizilir. Oksitlerde metal–metal
+  yakınlıkları (ör. TiO2'de 3 Å'daki Ti–Ti) bağ olarak çizilmez.
+* Fare: sürükle döndürür; Shift+sürükle ya da sağ tuşla sürükle kaydırır;
+  tekerlek yakınlaştırır. Sağ tık (sürüklemeden): Projeksiyon menüsü
+  (Ortografik varsayılan; Perspektif derinlik hissi verir).
+* Ölçüm: bir atoma tıklayınca seçilir (adı ve numarası yazılır); iki atomda mesafe
+  (d = … Å), üç atomda ortadaki atomdaki açı (∠ = …°). Boş yere çift tık seçimi
+  temizler.
+* Üst satır: "↻ +30°", 3D / XY / XZ / YZ hazır görünüşler, Projeksiyon,
+  "Tekrar" (süper hücreyi yalnız göstermek için a × b × c; yapı değişmez; en çok
+  4000 atom gösterilir), "Save PNG" (pencerenin üç katı, 300 dpi; yardım yazıları ve
+  görünüm küpü olmadan, makale için) ve "Save PS".
+* Alt satır: Axes (x kırmızı, y yeşil, z mavi), Cell, Selection, Distance, Angle,
+  ViewCube, Orientation göstergeleri ve "Fit" (yapı görünümü dolduracak biçimde
+  ortalanır, yakınlaştırma sıfırlanır).
+* Görünüm küpü (sağ üst) o anki yönü gösterir; bir yüzüne tıklayınca o eksen
+  boyunca bakılır.
 * Dar pencerede düğmeler kesilmez, alt satıra geçer; görünümdeki başlık ve ipucu
-  satırı sarılır.
+  satırı sarılır. Arka plan temaya uyar (açık / koyu). ~500 atomluk bir hücre de
+  akıcı döner.
 
 15. PROJE KLASÖRLERİ VE DOSYALAR
 ---------------------------------------------------------------------------------
@@ -546,17 +558,30 @@ saved and shared by every window (Workbench, Active Learning).
 
 14. 3D VIEW
 ---------------------------------------------------------------------------------
-* Drag with the mouse: rotate. Wheel: zoom. Click an atom: select; with "Distance"
-  and "Angle" on, selecting two or three atoms prints the distance / angle.
-* Right click (macOS: middle button or Ctrl+click): Projection menu. Orthographic
-  (default) is a parallel projection, good for comparing lengths; Perspective gives
-  a sense of depth. The choice is stored in ~/.mlip_studio/viewer.json.
-* Top row: "↻ +30°" rotates; 3D / XY / XZ / YZ are preset views; "Fit" shows the
-  whole structure again; "Save PS" saves the picture as PostScript (.ps).
-* Bottom row: toggles Axes, Cell, Selection, Distance, Angle, ViewCube and
-  Orientation indicators.
+* Ball and stick: atoms are shaded spheres (Jmol colours, size from the covalent
+  radius), bonds are two-tone (each half in its own atom's colour). Atoms further
+  away are drawn slightly paler, which shows depth.
+* In a crystal the atoms on the cell's faces, edges and corners are shown on every
+  side; bonds to neighbours outside the cell are drawn as half bonds. In oxides
+  metal–metal contacts (e.g. Ti–Ti at 3 Å in TiO2) are not drawn as bonds.
+* Mouse: drag rotates; Shift+drag or right-drag pans; the wheel zooms. A right
+  click without dragging opens the Projection menu (Orthographic by default;
+  Perspective gives a sense of depth).
+* Measuring: click an atom to select it (its name and number are shown); with two
+  atoms the distance (d = … Å), with three the angle at the middle atom (∠ = …°).
+  A double click on empty space clears the selection.
+* Top row: "↻ +30°", the 3D / XY / XZ / YZ preset views, Projection, "Repeat"
+  (shows the supercell a × b × c for display only; the structure is unchanged; at
+  most 4000 atoms are drawn), "Save PNG" (three times the window size, 300 dpi,
+  without help texts and the view cube, for a paper) and "Save PS".
+* Bottom row: Axes (x red, y green, z blue), Cell, Selection, Distance, Angle,
+  ViewCube, Orientation and "Fit" (the structure is centred to fill the view and
+  the zoom is reset).
+* The view cube (top right) shows the current direction; a click on one of its
+  faces looks along that axis.
 * In a narrow window the buttons are not cut off but move to a new line; the title
-  and hint lines in the view wrap.
+  and hint lines in the view wrap. The background follows the theme (light / dark).
+  A cell of ~500 atoms still rotates smoothly.
 
 15. PROJECT FOLDERS AND FILES
 ---------------------------------------------------------------------------------

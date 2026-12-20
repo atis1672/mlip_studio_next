@@ -328,6 +328,8 @@ class MaterialsWorkbenchApp:
                   selectbackground=[("readonly", t["surface"])], selectforeground=[("readonly", t["ink"])])
         style.configure("TEntry", fieldbackground=t["surface"], foreground=t["ink"], bordercolor=t["line"], insertcolor=t["ink"])
         style.map("TEntry", fieldbackground=[("readonly", t["bg"])], foreground=[("readonly", t["ink"])])
+        style.configure("TSpinbox", fieldbackground=t["surface"], foreground=t["ink"], bordercolor=t["line"],
+                        arrowcolor=t["muted"], insertcolor=t["ink"])
 
     def _build_menu(self) -> None:
         menubar = tk.Menu(self.root)
@@ -2233,6 +2235,10 @@ class MaterialsWorkbenchApp:
         try:
             self.guide_panel.refresh()
             self.al_workspace.follow_theme()
+        except Exception:
+            pass
+        try:
+            self.viewer_3d.redraw()          # the 3D view takes its background and text colours from the theme
         except Exception:
             pass
         if hasattr(self, "status_var"):

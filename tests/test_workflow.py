@@ -365,5 +365,20 @@ for _lg in ("tr", "en"):
 check("help: the English manual has no Turkish letters", not _re.search("[çğışöüÇĞİŞÖÜ]", _MAN["en"].replace("Türkçe", "")))
 check("README: AI assistant described as off by default with a preview", "off by default" in (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8"))
 
+# ---- stage 20: 3D view pieces that need no window --------------------------------------------------------------------
+import numpy as _np
+from ui.viewer import structure_3d_canvas as _s3
+_b = _s3.sphere_rgba((255, 13, 13), 20.0)
+check("3D ball picture: transparent corners, opaque centre", _b[0, 0, 3] == 0 and _b[_b.shape[0] // 2, _b.shape[1] // 2, 3] == 255)
+_c = _b.shape[0] // 2
+check("3D ball picture: lit from the upper left (brighter there than lower right)",
+      int(_b[_c - 8, _c - 8, :3].sum()) > int(_b[_c + 8, _c + 8, :3].sum()) + 100)
+_o, _ro = _s3.element_style("O"); _t, _rt = _s3.element_style("Ti"); _h, _rh = _s3.element_style("H")
+check("3D colours and sizes: O red, H white, Ti ball larger than O larger than H", _o[0] > 200 and _o[1] < 60 and _h == (255, 255, 255)
+      and _rt > _ro > _rh)
+_pos = _np.array([[0, 0, 0], [1.95, 0, 0], [0, 3.0, 0], [0, 0, 1.95]], float)
+check("3D bonds: Ti–O bonded, Ti–Ti at 3 Å in an oxide not", _s3.find_bonds(["Ti", "O", "Ti", "O"], _pos) == [(0, 1), (0, 3)])
+check("3D bonds: metal–metal kept in a metal", _s3.find_bonds(["Cu", "Cu"], _np.array([[0, 0, 0], [2.55, 0, 0]], float)) == [(0, 1)])
+
 print(f"\n{sum(ok for _, ok in results)}/{len(results)} passed")
 sys.exit(0 if all(ok for _, ok in results) else 1)

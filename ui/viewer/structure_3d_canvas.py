@@ -1,3 +1,15 @@
+"""3D structure view on a plain Tkinter Canvas (no OpenGL, no extra package).
+
+Ball-and-stick picture: shaded spheres in Jmol/CPK colours sized by covalent radius, two-tone bonds, everything
+drawn back to front. Mouse: drag rotates, Shift+drag or right-drag pans, the wheel zooms, a click on an atom
+selects it (two atoms: distance, three: angle at the middle one), a double click on empty space clears. Supercell
+repeat for display, an x-y-z triad, a clickable view cube (a face click looks along that axis), Fit, projection,
+PostScript and a high-resolution PNG export.
+
+The scene is built once per redraw as a list of simple items (lines, spheres, texts, badges, polygons) and drawn
+by one of two back ends: the Tk canvas, or Pillow for the PNG export. Positions are projected with NumPy, so a
+cell of ~500 atoms stays fluid; during a drag redraws are coalesced.
+"""
 from __future__ import annotations
 
 import json
@@ -7,17 +19,136 @@ from pathlib import Path
 from tkinter import filedialog, ttk
 from typing import Any, Callable
 
+import numpy as np
+
 try:
-    from ase.data import covalent_radii
+    from ase.data import atomic_numbers, covalent_radii
     from ase.data.colors import jmol_colors
-    from ase.neighborlist import NeighborList, natural_cutoffs
     HAS_ASE_DATA = True
-except Exception:
+except Exception:          # the viewer still works with a small built-in table
     HAS_ASE_DATA = False
+
+try:
+    from PIL import Image, ImageDraw, ImageFont, ImageTk
+    HAS_PIL = True
+except Exception:
+    HAS_PIL = False
+
+_FALLBACK = {   # symbol: (rgb 0..1, covalent radius Å) when ase.data is missing
+    "H": ((1.0, 1.0, 1.0), 0.31), "C": ((0.565, 0.565, 0.565), 0.76), "N": ((0.188, 0.314, 0.973), 0.71),
+    "O": ((1.0, 0.051, 0.051), 0.66), "Ti": ((0.749, 0.761, 0.780), 1.60), "Si": ((0.941, 0.784, 0.627), 1.11),
+    "Fe": ((0.878, 0.400, 0.200), 1.32), "Li": ((0.800, 0.502, 1.0), 1.28), "Cu": ((0.784, 0.502, 0.200), 1.32),
+}
+_LIGHT = np.array([-0.45, -0.55, 0.70]) / np.linalg.norm([-0.45, -0.55, 0.70])   # from the upper left, towards the viewer
+_HALF = (_LIGHT + np.array([0.0, 0.0, 1.0])) / np.linalg.norm(_LIGHT + np.array([0.0, 0.0, 1.0]))
+MAX_DISPLAY_ATOMS = 4000
+_NONMETALS = {"H", "He", "B", "C", "N", "O", "F", "Ne", "Si", "P", "S", "Cl", "Ar", "As", "Se", "Br", "Kr", "Te", "I", "Xe"}
+_ANIONS = {"N", "O", "F", "P", "S", "Cl", "Se", "Br", "Te", "I"}
+
+
+def element_style(sym: str) -> tuple[tuple[int, int, int], float]:
+    """(RGB 0..255, ball radius in Å) for an element: Jmol colour, 0.35 × covalent radius + 0.12 Å."""
+    if HAS_ASE_DATA and sym in atomic_numbers:
+        z = atomic_numbers[sym]
+        rgb, rcov = tuple(float(c) for c in jmol_colors[z]), float(covalent_radii[z])
+    else:
+        rgb, rcov = _FALLBACK.get(sym, ((0.13, 0.77, 0.37), 1.0))
+    return tuple(int(round(255 * c)) for c in rgb), 0.35 * rcov + 0.12
+
+
+def bond_cutoff(sym_a: str, sym_b: str) -> float:
+    def rc(s):
+        if HAS_ASE_DATA and s in atomic_numbers:
+            return float(covalent_radii[atomic_numbers[s]])
+        return _FALLBACK.get(s, ((0, 0, 0), 1.0))[1]
+    return 1.15 * (rc(sym_a) + rc(sym_b))
+
+
+def find_bonds(symbols: list[str], pos: np.ndarray) -> list[tuple[int, int]]:
+    """Pairs closer than 1.15 × the sum of covalent radii (no H–H, no pair closer than 0.4 Å)."""
+    n = len(symbols)
+    if n < 2:
+        return []
+    uniq = sorted(set(symbols))
+    maxc = max(bond_cutoff(a, b) for a in uniq for b in uniq)
+    try:
+        from scipy.spatial import cKDTree
+        pairs = cKDTree(pos).query_pairs(maxc, output_type="ndarray")
+    except Exception:
+        pairs = []
+        for i in range(n - 1):
+            d = np.linalg.norm(pos[i + 1:] - pos[i], axis=1)
+            for j in np.nonzero(d <= maxc)[0]:
+                pairs.append((i, i + 1 + int(j)))
+        pairs = np.array(pairs, dtype=int).reshape(-1, 2)
+    if len(pairs) == 0:
+        return []
+    cut = {(a, b): bond_cutoff(a, b) for a in uniq for b in uniq}
+    # in an oxide, nitride, halide ... metal–metal contacts are not drawn as bonds (Ti–Ti 3.0 Å in TiO2)
+    skip_mm = bool(set(uniq) & _ANIONS)
+    d = np.linalg.norm(pos[pairs[:, 0]] - pos[pairs[:, 1]], axis=1)
+    out = []
+    for (i, j), dij in zip(pairs.tolist(), d.tolist()):
+        si, sj = symbols[i], symbols[j]
+        if dij < 0.4 or (si == "H" and sj == "H") or dij > cut[(si, sj)]:
+            continue
+        if skip_mm and si not in _NONMETALS and sj not in _NONMETALS:
+            continue
+        out.append((i, j))
+    return out
+
+
+def sphere_rgba(rgb: tuple[int, int, int], radius: float, outline: tuple[int, int, int] | None = None) -> np.ndarray:
+    """A shaded ball (Lambert + specular, antialiased edge, thin darker rim) as an RGBA array."""
+    r = max(1.0, float(radius))
+    R = int(math.ceil(r)) + 1
+    yy, xx = np.mgrid[-R:R + 1, -R:R + 1].astype(float)
+    dist = np.sqrt(xx * xx + yy * yy)
+    alpha = np.clip(r + 0.5 - dist, 0.0, 1.0)
+    u = np.clip(dist / r, 0.0, 1.0)
+    nz = np.sqrt(np.clip(1.0 - u * u, 0.0, 1.0))
+    nx, ny = xx / r, yy / r
+    diff = np.clip(nx * _LIGHT[0] + ny * _LIGHT[1] + nz * _LIGHT[2], 0.0, 1.0)
+    spec = np.clip(nx * _HALF[0] + ny * _HALF[1] + nz * _HALF[2], 0.0, 1.0) ** 36
+    base = np.array(rgb, dtype=float)
+    col = base[None, None, :] * (0.32 + 0.68 * diff)[..., None] + 255.0 * 0.55 * spec[..., None]
+    rim = np.clip((dist - (r - 1.3)) / 1.3, 0.0, 1.0)[..., None]          # a thin darker edge keeps white balls visible
+    edge = np.array(outline if outline else tuple(int(c * 0.45) for c in rgb), dtype=float)
+    col = col * (1.0 - 0.75 * rim) + edge[None, None, :] * 0.75 * rim
+    out = np.zeros((2 * R + 1, 2 * R + 1, 4), dtype=np.uint8)
+    out[..., :3] = np.clip(col, 0, 255).astype(np.uint8)
+    out[..., 3] = (alpha * 255).astype(np.uint8)
+    return out
+
+
+def _hex(rgb) -> str:
+    return "#%02x%02x%02x" % tuple(int(max(0, min(255, c))) for c in rgb)
+
+
+def _shade(rgb, f: float):
+    return tuple(int(max(0, min(255, c * f))) for c in rgb)
+
+
+def _mix(rgb, other, t: float):
+    return tuple(int(a * (1 - t) + b * t) for a, b in zip(rgb, other))
+
+
+def rotation(yaw_deg: float, pitch_deg: float) -> np.ndarray:
+    """Matrix taking world (x, y, z) to view (right, up, towards the viewer)."""
+    ry, rp = math.radians(yaw_deg), math.radians(pitch_deg)
+    cy_, sy_, cp, sp = math.cos(ry), math.sin(ry), math.cos(rp), math.sin(rp)
+    rz = np.array([[cy_, -sy_, 0.0], [sy_, cy_, 0.0], [0.0, 0.0, 1.0]])
+    rx = np.array([[1.0, 0.0, 0.0], [0.0, cp, -sp], [0.0, sp, cp]])
+    return rx @ rz
+
+
+# a face click looks along that axis (yaw, pitch); the axis label keeps reading upright
+VIEWCUBE_FACES = {"+X": (270.0, -90.0), "-X": (90.0, -90.0), "+Y": (180.0, -90.0), "-Y": (0.0, -90.0),
+                  "+Z": (0.0, 0.0), "-Z": (0.0, 180.0)}
 
 
 class Structure3DViewer(ttk.Frame):
-    """Responsive interactive 3D crystal/molecule viewer rendered on a Tkinter Canvas."""
+    """Interactive ball-and-stick viewer for crystals and molecules on a Tkinter Canvas."""
 
     DEFAULT_FLAGS = {
         "Axes": True,
@@ -29,48 +160,66 @@ class Structure3DViewer(ttk.Frame):
         "Orientation": True,
     }
 
-    # Camera distance for the perspective mode, in units of the structure's span.
-    PERSP_DIST = 3.5
+    PERSP_DIST = 3.5            # camera distance for the perspective mode, in units of the structure's span
     PROJECTIONS = ("perspective", "orthographic")
     _SETTINGS_FILE = Path.home() / ".mlip_studio" / "viewer.json"
     _PROJ_TXT = {
-        "en": {"projection": "Projection", "perspective": "Perspective", "orthographic": "Orthographic"},
-        "tr": {"projection": "Projeksiyon", "perspective": "Perspektif", "orthographic": "Ortografik"},
+        "en": {"projection": "Projection", "perspective": "Perspective", "orthographic": "Orthographic",
+               "repeat": "Repeat", "hint": "Drag: rotate  |  Shift+drag or right-drag: pan  |  Wheel: zoom  |  "
+                                           "Click atoms: distance / angle  |  Double-click: clear",
+               "png_title": "Save picture (PNG, high resolution)", "too_many": "display limited to {n} atoms",
+               "atoms": "atoms"},
+        "tr": {"projection": "Projeksiyon", "perspective": "Perspektif", "orthographic": "Ortografik",
+               "repeat": "Tekrar", "hint": "Sürükle: döndür  |  Shift+sürükle ya da sağ tuşla sürükle: kaydır  |  "
+                                           "Tekerlek: yakınlaştır  |  Atomlara tıkla: mesafe / açı  |  Çift tık: temizle",
+               "png_title": "Resmi kaydet (PNG, yüksek çözünürlük)", "too_many": "görüntü {n} atomla sınırlı",
+               "atoms": "atom"},
     }
 
-    def __init__(
-        self,
-        master: tk.Misc,
-        on_flags_changed: Callable[[dict[str, bool]], None] | None = None,
-        **kwargs: Any,
-    ) -> None:
+    def __init__(self, master: tk.Misc, on_flags_changed: Callable[[dict[str, bool]], None] | None = None,
+                 **kwargs: Any) -> None:
         super().__init__(master, **kwargs)
         self.on_flags_changed = on_flags_changed
 
         self.yaw_deg: float = 240.0
         self.pitch_deg: float = 22.0
         self.zoom: float = 1.0
+        self.pan: list[float] = [0.0, 0.0]
         self.flags: dict[str, bool] = dict(self.DEFAULT_FLAGS)
         self.projection: str = self._load_projection()
         self._cam_d: float = 35.0
         self._ctx_proj_var: tk.StringVar | None = None
-        self.selected_indices: list[int] = [0, 4, 9]
+        self.selected_indices: list[int] = []
         self._atom_hits: list[tuple[float, float, float, int]] = []
+        self._cube_faces: list[tuple[list[tuple[float, float]], str]] = []
         self._drag_last: tuple[int, int] | None = None
+        self._drag_mode: str = ""
+        self._press_pos: tuple[int, int] | None = None
         self._redraw_after_id: str | None = None
+        self._sprites: dict[tuple, Any] = {}
+        self.last_redraw_s: float = 0.0
+        self.repeat: tuple[int, int, int] = (1, 1, 1)
+        self._limited = False
 
-        # Active structure data (fallback to TiO2 anatase if no Atoms loaded yet)
         self.structure_name: str = "TiO2_Anatase_12atom"
         self.spacegroup_label: str = "Tetragonal I41/amd"
-        self.coords: list[tuple[str, float, float, float]] = []
+        self.coords: list[tuple[str, float, float, float]] = []         # the structure itself (one cell)
         self.cell_vecs: list[list[float]] = [[3.785, 0.0, 0.0], [0.0, 3.785, 0.0], [0.0, 0.0, 9.514]]
-        self.bonds: list[tuple[int, int]] = []
+        self.disp_symbols: list[str] = []                                 # what is drawn (after the repeat)
+        self.disp_pos: np.ndarray = np.zeros((0, 3))
+        self.bonds: list[tuple[int, int]] = []                            # pairs of displayed atoms
+        self.stubs: list[tuple[int, tuple[float, float, float]]] = []     # half bonds to atoms outside the box
+        self.disp_origin: list[int] = []                                  # displayed atom -> atom of the structure
+        self.pbc: tuple[bool, bool, bool] = (True, True, True)
+        self._fit: tuple | None = None                                    # ((w, h, view), px per Å, world centre)
+        self._cube_center: tuple[float, float] | None = None
         self._flag_buttons: dict[str, tk.Button] = {}
 
         self._build_controls()
         self._seed_default_anatase()
         self.bind_events()
 
+    # ------------------------------------------------------------------------------------------- controls
     def _build_controls(self) -> None:
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
@@ -89,148 +238,246 @@ class Structure3DViewer(ttk.Frame):
 
         row1.add(ttk.Button(row1, text="↻ +30°", width=8, style="Tool.TButton", command=self.rotate_step), gap=4)
         for preset, (y, p) in (("3D", (240.0, 22.0)), ("XY", (0.0, 0.0)), ("XZ", (0.0, -90.0)), ("YZ", (270.0, -90.0))):
-            row1.add(ttk.Button(row1, text=preset, width=4, style="Tool.TButton", command=lambda yy=y, pp=p: self.set_view(yy, pp)), gap=2)
-
+            row1.add(ttk.Button(row1, text=preset, width=4, style="Tool.TButton",
+                                command=lambda yy=y, pp=p: self.set_view(yy, pp)), gap=2)
         self._proj_btn = ttk.Button(row1, width=13, style="Tool.TButton", command=self.toggle_projection)
         row1.add(self._proj_btn, gap=6)
+        # supercell repeat (display only)
+        rep = ttk.Frame(row1)
+        self._rep_lbl = ttk.Label(rep, text="")
+        self._rep_lbl.pack(side="left", padx=(0, 3))
+        self._rep_vars = []
+        for k in range(3):
+            v = tk.StringVar(master=self, value="1")
+            sb = ttk.Spinbox(rep, from_=1, to=6, width=2, textvariable=v, command=self._on_repeat_box)
+            sb.bind("<Return>", lambda _e: self._on_repeat_box())
+            sb.bind("<FocusOut>", lambda _e: self._on_repeat_box())
+            sb.pack(side="left")
+            if k < 2:
+                ttk.Label(rep, text="×").pack(side="left")
+            self._rep_vars.append(v)
+        row1.add(rep, gap=6)
+        row1.add(ttk.Button(row1, text="Save PNG", style="Tool.TButton", command=self.save_png_dialog), gap=2)
         row1.add(ttk.Button(row1, text="Save PS", style="Tool.TButton", command=self.save_postscript_or_info))
 
         for key in ("Axes", "Cell", "Selection", "Distance", "Angle", "ViewCube", "Orientation"):
-            btn = tk.Button(
-                row2,
-                text=key,
-                font=("Segoe UI", 8, "bold"),
-                relief="groove",
-                padx=7,
-                pady=2,
-                command=lambda k=key: self.toggle_flag(k),
-            )
+            btn = tk.Button(row2, text=key, font=("Segoe UI", 8, "bold"), relief="groove", padx=7, pady=2,
+                            command=lambda k=key: self.toggle_flag(k))
             row2.add(btn, gap=4)
             self._flag_buttons[key] = btn
         self._fit_btn = tk.Button(row2, text="Fit", font=("Segoe UI", 8, "bold"), relief="groove", padx=9, pady=2,
                                   bg="#FFFFFF", fg="#1B2430", activebackground="#DDE2E9", command=self.fit_view)
         row2.add(self._fit_btn, gap=4)
 
-        self.canvas = tk.Canvas(
-            self,
-            bg="#0b1220",
-            highlightthickness=1,
-            highlightbackground="#334155",
-        )
+        self.canvas = tk.Canvas(self, bg="#FFFFFF", highlightthickness=1, highlightbackground="#D5DCE5")
         self.canvas.grid(row=1, column=0, sticky="nsew")
         self._sync_flag_button_styles()
         self._sync_projection_button()
 
     def _sync_flag_button_styles(self) -> None:
         for k, btn in self._flag_buttons.items():
-            active = bool(self.flags.get(k, True))
-            if active:
+            if self.flags.get(k, True):
                 btn.configure(bg="#2459D6", fg="#ffffff", activebackground="#1D4AB3", activeforeground="#ffffff")
             else:
                 btn.configure(bg="#EEF1F5", fg="#1B2430", activebackground="#DDE2E9", activeforeground="#1B2430")
 
     def bind_events(self) -> None:
-        self.canvas.bind("<Configure>", self._on_configure)
-        self.canvas.bind("<ButtonPress-1>", self._on_mouse_down)
-        self.canvas.bind("<B1-Motion>", self._on_mouse_drag)
-        self.canvas.bind("<ButtonRelease-1>", self._on_mouse_up)
-        self.canvas.bind("<MouseWheel>", self._on_mouse_wheel)
-        self.canvas.bind("<Button-4>", self._on_mouse_wheel)  # Linux: wheel up
-        self.canvas.bind("<Button-5>", self._on_mouse_wheel)  # Linux: wheel down
-        self.canvas.bind("<Button-3>", self._on_context_menu)
-        self.canvas.bind("<Button-2>", self._on_context_menu)  # macOS
+        c = self.canvas
+        c.bind("<Configure>", self._on_configure)
+        c.bind("<ButtonPress-1>", lambda e: self._on_press(e, "pan" if (e.state & 0x1) else "rotate"))
+        c.bind("<B1-Motion>", self._on_mouse_drag)
+        c.bind("<ButtonRelease-1>", self._on_mouse_up)
+        c.bind("<Double-Button-1>", self._on_double)
+        for b in (2, 3):         # right button (Windows / Linux: 3, macOS: 2) and the middle one: drag pans
+            c.bind(f"<ButtonPress-{b}>", lambda e: self._on_press(e, "pan"))
+            c.bind(f"<B{b}-Motion>", self._on_mouse_drag)
+            c.bind(f"<ButtonRelease-{b}>", self._on_right_up)
+        c.bind("<MouseWheel>", self._on_mouse_wheel)
+        c.bind("<Button-4>", self._on_mouse_wheel)  # Linux: wheel up
+        c.bind("<Button-5>", self._on_mouse_wheel)  # Linux: wheel down
 
+    # ------------------------------------------------------------------------------------------- mouse
     def _on_configure(self, _event=None) -> None:
+        self.request_redraw(30)
+
+    def request_redraw(self, delay_ms: int = 0) -> None:
+        """Coalesce redraws: a burst of mouse events gives one picture."""
         if self._redraw_after_id is not None:
             try:
                 self.after_cancel(self._redraw_after_id)
             except Exception:
                 pass
-        self._redraw_after_id = self.after(30, self.redraw)
+        self._redraw_after_id = self.after(delay_ms, self._redraw_now)
 
-    def _on_mouse_down(self, event) -> None:
+    def _redraw_now(self) -> None:
+        self._redraw_after_id = None
+        self.redraw()
+
+    def _on_press(self, event, mode: str) -> None:
         self._drag_last = (event.x, event.y)
         self._press_pos = (event.x, event.y)
+        self._drag_mode = mode
+
+    def _on_mouse_down(self, event) -> None:          # kept for callers of the old name
+        self._on_press(event, "rotate")
 
     def _on_mouse_drag(self, event) -> None:
         if self._drag_last is None:
             self._drag_last = (event.x, event.y)
             return
-        dx = event.x - self._drag_last[0]
-        dy = event.y - self._drag_last[1]
+        dx, dy = event.x - self._drag_last[0], event.y - self._drag_last[1]
         self._drag_last = (event.x, event.y)
-        self.yaw_deg = (self.yaw_deg + dx * 0.6) % 360.0
-        self.pitch_deg = max(-89.0, min(89.0, self.pitch_deg + dy * 0.6))
-        self.redraw()
+        if self._drag_mode == "pan":
+            self.pan[0] += dx
+            self.pan[1] += dy
+        else:
+            self.yaw_deg = (self.yaw_deg + dx * 0.6) % 360.0
+            self.pitch_deg = max(-89.0, min(89.0, self.pitch_deg + dy * 0.6))
+        self.request_redraw(8)
+
+    def _moved(self, event) -> bool:
+        p = self._press_pos
+        return not p or abs(event.x - p[0]) >= 4 or abs(event.y - p[1]) >= 4
+
+    def _on_right_up(self, event) -> None:
+        moved = self._moved(event)
+        self._drag_last = None
+        if not moved:
+            self._on_context_menu(event)
 
     def _on_mouse_up(self, event) -> None:
-        press = getattr(self, "_press_pos", None)
+        moved = self._moved(event)
         self._drag_last = None
-        if press and abs(event.x - press[0]) < 4 and abs(event.y - press[1]) < 4:
-            # Check ViewCube click first (top-right)
-            w = max(int(self.canvas.winfo_width() or 0), 480)
-            vc_x, vc_y = w - 64.0, 52.0
-            if self.flags.get("ViewCube", True) and abs(event.x - vc_x) <= 26 and abs(event.y - vc_y) <= 26:
-                self.rotate_step()
-                return
-            # Check atom hit
-            for sx, sy, rad, idx in reversed(self._atom_hits):
-                if (event.x - sx) ** 2 + (event.y - sy) ** 2 <= rad * rad:
-                    if idx in self.selected_indices:
-                        self.selected_indices.remove(idx)
-                    else:
-                        if len(self.selected_indices) >= 3:
-                            self.selected_indices.pop(0)
-                        self.selected_indices.append(idx)
-                    self.redraw()
-                    break
+        if moved or self._drag_mode == "pan":
+            return
+        self.click(event.x, event.y)
+
+    def click(self, x: float, y: float) -> str:
+        """A plain click: a view-cube face, the cube area, an atom or nothing. Returns what was hit."""
+        for poly, name in reversed(self._cube_faces):
+            if _inside(x, y, poly):
+                self.set_view(*VIEWCUBE_FACES[name])
+                return "cube:" + name
+        if self.flags.get("ViewCube", True) and self._cube_center and \
+                abs(x - self._cube_center[0]) <= 30 and abs(y - self._cube_center[1]) <= 30:
+            self.rotate_step()
+            return "cube"
+        for sx, sy, rad, idx in reversed(self._atom_hits):
+            if (x - sx) ** 2 + (y - sy) ** 2 <= rad * rad:
+                self.toggle_select(idx)
+                return f"atom:{idx}"
+        return ""
+
+    def toggle_select(self, idx: int) -> None:
+        if idx in self.selected_indices:
+            self.selected_indices.remove(idx)
+        else:
+            if len(self.selected_indices) >= 3:
+                self.selected_indices.pop(0)
+            self.selected_indices.append(idx)
+        self.redraw()
+
+    def _on_double(self, event) -> None:
+        if not any((event.x - sx) ** 2 + (event.y - sy) ** 2 <= r * r for sx, sy, r, _i in self._atom_hits):
+            self.selected_indices = []
+            self.redraw()
 
     def _on_mouse_wheel(self, event) -> None:
         num = getattr(event, "num", 0)
         delta = getattr(event, "delta", 0)
         up = num == 4 or (isinstance(delta, int) and delta > 0)
-        factor = 1.12 if up else 0.89
-        self.zoom = max(0.35, min(3.5, self.zoom * factor))
-        self.redraw()
+        self.zoom = max(0.2, min(8.0, self.zoom * (1.12 if up else 0.89)))
+        self.request_redraw(8)
 
     def fit_view(self) -> None:
-        """Fit: the whole structure in view again (zoom back to 1, same direction)."""
+        """Fit: the whole structure in view again (zoom 1, centred, same direction)."""
         self.zoom = 1.0
+        self.pan = [0.0, 0.0]
+        self._fit = None
         self.redraw()
 
+    # ------------------------------------------------------------------------------------------- data
     def _seed_default_anatase(self) -> None:
         a, c = 3.785, 9.514
         self.coords = [
-            ("Ti", 0.0, 0.0, 0.0),
-            ("Ti", 0.0, 0.5 * a, 0.25 * c),
-            ("Ti", 0.5 * a, 0.5 * a, 0.5 * c),
-            ("Ti", 0.5 * a, 0.0, 0.75 * c),
-            ("O", 0.0, 0.0, 0.208 * c),
-            ("O", 0.0, 0.5 * a, 0.458 * c),
-            ("O", 0.5 * a, 0.5 * a, 0.708 * c),
-            ("O", 0.5 * a, 0.0, 0.958 * c),
-            ("O", 0.0, 0.0, 0.792 * c),
-            ("O", 0.0, 0.5 * a, 0.042 * c),
-            ("O", 0.5 * a, 0.5 * a, 0.292 * c),
-            ("O", 0.5 * a, 0.0, 0.542 * c),
+            ("Ti", 0.0, 0.0, 0.0), ("Ti", 0.0, 0.5 * a, 0.25 * c), ("Ti", 0.5 * a, 0.5 * a, 0.5 * c),
+            ("Ti", 0.5 * a, 0.0, 0.75 * c), ("O", 0.0, 0.0, 0.208 * c), ("O", 0.0, 0.5 * a, 0.458 * c),
+            ("O", 0.5 * a, 0.5 * a, 0.708 * c), ("O", 0.5 * a, 0.0, 0.958 * c), ("O", 0.0, 0.0, 0.792 * c),
+            ("O", 0.0, 0.5 * a, 0.042 * c), ("O", 0.5 * a, 0.5 * a, 0.292 * c), ("O", 0.5 * a, 0.0, 0.542 * c),
         ]
         self.cell_vecs = [[a, 0.0, 0.0], [0.0, a, 0.0], [0.0, 0.0, c]]
-        self.bonds = self._compute_distance_bonds(2.15)
+        self._rebuild_display()
 
     def _compute_distance_bonds(self, cutoff: float = 2.4) -> list[tuple[int, int]]:
-        bonds: list[tuple[int, int]] = []
-        n = len(self.coords)
-        if n > 250:
-            return bonds
-        c2 = cutoff * cutoff
-        for i in range(n):
-            s1, x1, y1, z1 = self.coords[i]
-            for j in range(i + 1, n):
-                s2, x2, y2, z2 = self.coords[j]
-                if (x1 - x2) ** 2 + (y1 - y2) ** 2 + (z1 - z2) ** 2 <= c2:
-                    if s1 != s2 or (s1 not in ("Ti", "O")):
-                        bonds.append((i, j))
-        return bonds
+        """Pairs of displayed atoms closer than ``cutoff`` (kept for older callers)."""
+        pos = self.disp_pos
+        out = []
+        for i in range(len(pos) - 1):
+            d = np.linalg.norm(pos[i + 1:] - pos[i], axis=1)
+            out += [(i, i + 1 + int(j)) for j in np.nonzero(d <= cutoff)[0]]
+        return out
+
+    def _rebuild_display(self, keep_selection: bool = False) -> None:
+        """What is drawn: for a crystal the atoms wrapped into the (repeated) cell, their images on the cell
+        faces, edges and corners, and half bonds to neighbours just outside, so the picture looks whole."""
+        syms0 = [c[0] for c in self.coords]
+        pos0 = np.array([[c[1], c[2], c[3]] for c in self.coords], dtype=float).reshape(-1, 3)
+        n0 = len(syms0)
+        periodic = len(self.cell_vecs) == 3 and abs(np.linalg.det(np.array(self.cell_vecs, dtype=float))) > 1e-6
+        self._limited = False
+        if not periodic or n0 == 0:
+            self.disp_symbols, self.disp_pos, self.disp_origin = syms0, pos0, list(range(n0))
+            self.bonds, self.stubs = find_bonds(syms0, pos0), []
+        else:
+            cell = np.array(self.cell_vecs, dtype=float)
+            pbc = tuple(bool(x) for x in self.pbc)
+            reps = [r if pb else 1 for r, pb in zip(self.repeat, pbc)]
+            while n0 * reps[0] * reps[1] * reps[2] > MAX_DISPLAY_ATOMS and reps[0] * reps[1] * reps[2] > 1:
+                self._limited = True
+                reps = [max(1, r - 1) for r in reps]
+            frac = np.linalg.solve(cell.T, pos0.T).T
+            for ax in range(3):
+                if pbc[ax]:
+                    frac[:, ax] -= np.floor(frac[:, ax] + 1e-9)
+            tol = 0.02
+            rng = [range(-1, reps[ax] + 1) if pbc[ax] else range(0, 1) for ax in range(3)]
+            shifts = sorted(((i, j, k) for i in rng[0] for j in rng[1] for k in rng[2]),
+                            key=lambda t: (t != (0, 0, 0), t))
+            shells = np.array(shifts, dtype=float)
+            allf = (frac[None, :, :] + shells[:, None, :]).reshape(-1, 3)
+            allo = np.tile(np.arange(n0), len(shifts))
+            inside = np.ones(len(allf), dtype=bool)
+            for ax in range(3):
+                if pbc[ax]:
+                    inside &= (allf[:, ax] >= -tol) & (allf[:, ax] <= reps[ax] - 1 + 1 + tol)
+            allp = allf @ cell
+            disp_idx = np.nonzero(inside)[0]
+            # the plain copies inside the box first, so atom i of the structure is drawn atom i
+            order = np.argsort(np.array([0 if (i < n0) else 1 for i in disp_idx]), kind="stable")
+            disp_idx = disp_idx[order]
+            self.disp_pos = allp[disp_idx]
+            self.disp_origin = allo[disp_idx].tolist()
+            self.disp_symbols = [syms0[o] for o in self.disp_origin]
+            # bonds: among drawn atoms, plus half bonds to the nearest atoms outside the box
+            near = np.ones(len(allp), dtype=bool)
+            lo, hi = self.disp_pos.min(axis=0) - 3.2, self.disp_pos.max(axis=0) + 3.2
+            near &= np.all((allp >= lo) & (allp <= hi), axis=1)
+            near_idx = np.nonzero(near & ~inside)[0]
+            cand_pos = np.vstack([self.disp_pos, allp[near_idx]])
+            cand_sym = self.disp_symbols + [syms0[o] for o in allo[near_idx]]
+            nd = len(self.disp_pos)
+            pairs = find_bonds(cand_sym, cand_pos)
+            self.bonds = [(i, j) for i, j in pairs if i < nd and j < nd]
+            self.stubs = []
+            for i, j in pairs:
+                if (i < nd) != (j < nd):
+                    a_, g = (i, j) if i < nd else (j, i)
+                    self.stubs.append((a_, tuple(float(v) for v in cand_pos[g])))
+        if not keep_selection:
+            self.selected_indices = []
+        else:
+            self.selected_indices = [i for i in self.selected_indices if i < len(self.disp_symbols)]
+        self._fit = None
 
     def set_atoms(self, atoms: Any, name: str = "", spacegroup: str = "") -> None:
         if atoms is None or not hasattr(atoms, "get_positions"):
@@ -243,47 +490,59 @@ class Structure3DViewer(ttk.Frame):
             self.cell_vecs = [[float(arr[r][c]) for c in range(3)] for r in range(3)]
         else:
             self.cell_vecs = []
-
+        try:
+            self.pbc = tuple(bool(x) for x in atoms.get_pbc())
+        except Exception:
+            self.pbc = (True, True, True)
+        if not any(self.pbc):
+            self.cell_vecs = self.cell_vecs if self.cell_vecs else []
         self.structure_name = name or atoms.get_chemical_formula()
         self.spacegroup_label = spacegroup or f"{atoms.get_chemical_formula()} ({len(atoms)} atoms)"
-        self.selected_indices = list(range(min(3, len(self.coords))))
-
-        self.bonds = []
-        if HAS_ASE_DATA and len(atoms) <= 250:
-            try:
-                nl = NeighborList(natural_cutoffs(atoms, mult=1.15), self_interaction=False, bothways=False)
-                nl.update(atoms)
-                for i in range(len(atoms)):
-                    idxs, offs = nl.get_neighbors(i)
-                    for j, off in zip(idxs, offs):
-                        if all(int(o) == 0 for o in off):
-                            self.bonds.append((i, int(j)))
-            except Exception:
-                self.bonds = self._compute_distance_bonds(2.35)
-        else:
-            self.bonds = self._compute_distance_bonds(2.35)
-
+        self.pan = [0.0, 0.0]
+        self.zoom = 1.0
+        self._sync_repeat_boxes()
+        self._rebuild_display()
         self.redraw()
 
     def apply_step_positions(self, positions, cell=None) -> None:
-        if positions is None or not self.coords:
+        if positions is None or not self.coords or len(positions) != len(self.coords):
             return
-        if len(positions) != len(self.coords):
-            return
-        self.coords = [
-            (sym, float(positions[i][0]), float(positions[i][1]), float(positions[i][2]))
-            for i, (sym, _, _, _) in enumerate(self.coords)
-        ]
+        self.coords = [(sym, float(positions[i][0]), float(positions[i][1]), float(positions[i][2]))
+                       for i, (sym, _, _, _) in enumerate(self.coords)]
         if cell is not None:
             try:
                 self.cell_vecs = [[float(cell[r][c]) for c in range(3)] for r in range(3)]
             except Exception:
                 pass
+        self._rebuild_display(keep_selection=True)
         self.redraw()
+
+    def set_repeat(self, na: int, nb: int, nc: int) -> None:
+        """Show the cell repeated na × nb × nc times (display only; the structure is unchanged)."""
+        rep = tuple(max(1, min(6, int(v))) for v in (na, nb, nc))
+        if len(self.cell_vecs) != 3:
+            rep = (1, 1, 1)
+        if rep != self.repeat:
+            self.repeat = rep
+            self._rebuild_display()
+        self._sync_repeat_boxes()
+        self.redraw()
+
+    def _on_repeat_box(self) -> None:
+        try:
+            self.set_repeat(*(int(v.get() or 1) for v in self._rep_vars))
+        except ValueError:
+            self._sync_repeat_boxes()
+
+    def _sync_repeat_boxes(self) -> None:
+        for v, n in zip(getattr(self, "_rep_vars", []), self.repeat):
+            if v.get() != str(n):
+                v.set(str(n))
 
     def set_view(self, yaw: float, pitch: float) -> None:
         self.yaw_deg = float(yaw)
         self.pitch_deg = float(pitch)
+        self._fit = None
         self.redraw()
 
     def rotate_step(self, delta: float = 30.0) -> None:
@@ -298,34 +557,80 @@ class Structure3DViewer(ttk.Frame):
                 self.on_flags_changed(dict(self.flags))
             self.redraw()
 
+    # ------------------------------------------------------------------------------------------- measuring
+    def measurement(self) -> dict:
+        """Distance between the first two selected atoms and the angle at the second (of three)."""
+        out: dict = {}
+        sel = [i for i in self.selected_indices if i < len(self.disp_pos)]
+        p = self.disp_pos
+        if len(sel) >= 2:
+            out["distance"] = float(np.linalg.norm(p[sel[0]] - p[sel[1]]))
+        if len(sel) >= 3:
+            v1, v2 = p[sel[0]] - p[sel[1]], p[sel[2]] - p[sel[1]]
+            n1, n2 = np.linalg.norm(v1), np.linalg.norm(v2)
+            if n1 > 1e-9 and n2 > 1e-9:
+                out["angle"] = float(np.degrees(np.arccos(np.clip(np.dot(v1, v2) / (n1 * n2), -1.0, 1.0))))
+        return out
+
+    # ------------------------------------------------------------------------------------------- export
     def save_postscript_or_info(self) -> str:
         out = filedialog.asksaveasfilename(defaultextension=".ps", filetypes=[("PostScript", "*.ps"), ("All", "*.*")])
         if out:
             self.canvas.postscript(file=out, colormode="color")
         return out
 
-    def _bounding_center_and_radius(self) -> tuple[float, float, float, float]:
-        pts = [(x, y, z) for _, x, y, z in self.coords]
-        if self.cell_vecs and self.flags.get("Cell", True):
-            ax, ay, az = self.cell_vecs[0]
-            bx, by, bz = self.cell_vecs[1]
-            ux, uy, uz = self.cell_vecs[2]
-            pts.extend([
-                (0.0, 0.0, 0.0), (ax, ay, az), (bx, by, bz), (ux, uy, uz),
-                (ax + bx + ux, ay + by + uy, az + bz + uz),
-            ])
-        if not pts:
-            return 0.0, 0.0, 0.0, 5.0
-        xs = [p[0] for p in pts]
-        ys = [p[1] for p in pts]
-        zs = [p[2] for p in pts]
-        cx0 = 0.5 * (min(xs) + max(xs))
-        cy0 = 0.5 * (min(ys) + max(ys))
-        cz0 = 0.5 * (min(zs) + max(zs))
-        span = max(max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs), 2.5)
-        return cx0, cy0, cz0, span
+    def save_png_dialog(self) -> str:
+        out = filedialog.asksaveasfilename(title=self._txt("png_title"), defaultextension=".png",
+                                           filetypes=[("PNG", "*.png"), ("All", "*.*")])
+        if out:
+            self.export_png(out)
+        return out
 
-    # ── Projection (perspective / orthographic) ───────────────────────────
+    def export_png(self, path: str, scale: int = 3, width: int | None = None, height: int | None = None,
+                   transparent: bool = False) -> str:
+        """The current view as a PNG ``scale`` times the window size (300 dpi), without the help texts and the
+        view cube. Needs Pillow (installed with Matplotlib)."""
+        if not HAS_PIL:
+            raise RuntimeError("Pillow is needed for the PNG export; use Save PS instead.")
+        w = width or max(int(self.canvas.winfo_width() or 0), 400)
+        h = height or max(int(self.canvas.winfo_height() or 0), 300)
+        items, bg = self._build_scene(w, h, scale=float(scale), for_export=True)
+        img = Image.new("RGBA", (w * scale, h * scale), (0, 0, 0, 0) if transparent else _rgb(bg) + (255,))
+        draw = ImageDraw.Draw(img)
+        fonts: dict = {}
+        for it in items:
+            kind = it[0]
+            if kind == "line":
+                _, x1, y1, x2, y2, col, width_, dash, arrow = it
+                _pil_line(draw, x1, y1, x2, y2, col, width_, dash, arrow)
+            elif kind == "sphere":
+                _, x, y, r, rgb, _idx = it
+                spr = Image.fromarray(sphere_rgba(rgb, r))
+                img.alpha_composite(spr, (int(round(x - spr.width / 2)), int(round(y - spr.height / 2))))
+                draw = ImageDraw.Draw(img)
+            elif kind == "ring":
+                _, x, y, r, col, width_ = it
+                draw.ellipse((x - r, y - r, x + r, y + r), outline=col, width=max(1, int(width_)))
+            elif kind in ("text", "badge"):
+                size = int(it[5])
+                f = fonts.get(size) or fonts.setdefault(size, _pil_font(size))
+                if kind == "text":
+                    _, x, y, txt, col, _s, anchor = it[:7]
+                    draw.text((x, y), txt, fill=col, font=f, anchor="mm" if anchor == "center" else "la")
+                else:
+                    _, x, y, txt, col, _s, outline, fill = it
+                    bb = draw.textbbox((x, y), txt, font=f, anchor="mm")
+                    pad = 6 * scale / 3 + 3
+                    draw.rounded_rectangle((bb[0] - pad, bb[1] - pad / 2, bb[2] + pad, bb[3] + pad / 2), radius=pad,
+                                           fill=fill, outline=outline, width=max(1, scale // 2))
+                    draw.text((x, y), txt, fill=col, font=f, anchor="mm")
+            elif kind == "poly":
+                _, pts, fill, outline = it
+                draw.polygon([tuple(p) for p in pts], fill=fill, outline=outline)
+        img.save(path, dpi=(300, 300))
+        return path
+
+    # ------------------------------------------------------------------------------------------- projection
     def _txt(self, key: str) -> str:
         lang = "en"
         try:
@@ -373,6 +678,9 @@ class Structure3DViewer(ttk.Frame):
         btn = getattr(self, "_proj_btn", None)
         if btn is not None:
             btn.configure(text=self._txt(self.projection))
+        lbl = getattr(self, "_rep_lbl", None)
+        if lbl is not None:
+            lbl.configure(text=self._txt("repeat") + ":")
 
     def _on_context_menu(self, event) -> None:
         menu = tk.Menu(self.canvas, tearoff=0)
@@ -387,163 +695,337 @@ class Structure3DViewer(ttk.Frame):
         finally:
             menu.grab_release()
 
-    def _depth_k(self, z2: float) -> float:
-        """Scale factor at depth z2 (z2 > 0 is towards the viewer; right-handed screen frame)."""
+    def _depth_k(self, z2):
+        """Scale factor at depth z2 (z2 > 0 is towards the viewer). Works on arrays too."""
         if self.projection != "perspective":
-            return 1.0
+            return np.ones_like(z2) if isinstance(z2, np.ndarray) else 1.0
         d = max(self._cam_d, 1e-6)
-        return d / max(d - z2, 0.25 * d)
+        return d / np.maximum(d - z2, 0.25 * d)
 
-    def _project(self, x: float, y: float, z: float, c0: tuple[float, float, float], cx: float, cy: float, scale: float, ortho: bool = False) -> tuple[float, float, float]:
-        ry = math.radians(self.yaw_deg)
-        rp = math.radians(self.pitch_deg)
-        dx, dy, dz = x - c0[0], y - c0[1], z - c0[2]
-        x1 = dx * math.cos(ry) - dy * math.sin(ry)
-        y1 = dx * math.sin(ry) + dy * math.cos(ry)
-        y2 = y1 * math.cos(rp) - dz * math.sin(rp)
-        z2 = y1 * math.sin(rp) + dz * math.cos(rp)
-        k = 1.0 if ortho else self._depth_k(z2)
-        return cx + x1 * scale * k, cy - y2 * scale * k, z2
+    def _project(self, x: float, y: float, z: float, c0, cx: float, cy: float, scale: float, ortho: bool = False):
+        v = rotation(self.yaw_deg, self.pitch_deg) @ (np.array([x, y, z]) - np.asarray(c0, dtype=float))
+        k = 1.0 if ortho else float(self._depth_k(float(v[2])))
+        return cx + v[0] * scale * k, cy - v[1] * scale * k, float(v[2])
 
-    def _atom_style(self, sym: str) -> tuple[str, str, float]:
-        palette = {
-            "Ti": ("#38bdf8", "#e0f2fe", 1.0),
-            "O":  ("#ef4444", "#fecaca", 0.72),
-            "C":  ("#64748b", "#cbd5e1", 0.78),
-            "H":  ("#f8fafc", "#cbd5e1", 0.50),
-            "N":  ("#3b82f6", "#bfdbfe", 0.76),
-            "Fe": ("#d97706", "#fde68a", 0.96),
-            "Li": ("#a855f7", "#e9d5ff", 0.85),
-            "Si": ("#eab308", "#fef08a", 0.92),
-        }
-        if sym in palette:
-            return palette[sym]
-        return ("#22c55e", "#bbf7d0", 0.85)
+    def _project_many(self, pts: np.ndarray, c0, cx: float, cy: float, scale: float):
+        v = (np.asarray(pts, dtype=float).reshape(-1, 3) - np.asarray(c0, dtype=float)) @ rotation(self.yaw_deg, self.pitch_deg).T
+        k = self._depth_k(v[:, 2])
+        return cx + v[:, 0] * scale * k, cy - v[:, 1] * scale * k, v[:, 2], k
 
-    def _draw_badge(self, x: float, y: float, text: str, fg: str, outline: str) -> None:
-        tid = self.canvas.create_text(x, y, text=text, fill=fg, font=("Segoe UI", 8, "bold"))
-        bb = self.canvas.bbox(tid)
-        if bb:
-            rid = self.canvas.create_rectangle(
-                bb[0] - 6, bb[1] - 2, bb[2] + 6, bb[3] + 2,
-                fill="#1e293b", outline=outline, width=1.2,
-            )
-            self.canvas.tag_lower(rid, tid)
+    def _bounding_center_and_radius(self) -> tuple[float, float, float, float]:
+        pts = [self.disp_pos] if len(self.disp_pos) else []
+        if self.cell_vecs and len(self.cell_vecs) == 3 and self.flags.get("Cell", True):
+            a, b, c = (np.array(v, dtype=float) for v in self.cell_vecs)
+            pts.append(np.array([[0, 0, 0], a, b, c, a + b + c]))
+        if not pts:
+            return 0.0, 0.0, 0.0, 5.0
+        allp = np.vstack(pts)
+        lo, hi = allp.min(axis=0), allp.max(axis=0)
+        mid = 0.5 * (lo + hi)
+        span = max(float((hi - lo).max()), 2.5)
+        return float(mid[0]), float(mid[1]), float(mid[2]), span
+
+    # ------------------------------------------------------------------------------------------- scene
+    def _compute_fit(self, w: int, h: int) -> tuple[float, tuple[float, float, float]]:
+        """Pixels per Å and the world point at the centre so the structure (and cell) fills the view as seen
+        now. Kept while rotating; recomputed on Fit, a preset view, a new structure or a new window size."""
+        pts = [self.disp_pos] if len(self.disp_pos) else []
+        if self.cell_vecs and len(self.cell_vecs) == 3 and self.flags.get("Cell", True):
+            a, b, c = (np.array(v, dtype=float) for v in self.cell_vecs)
+            pts.append(np.array([np.zeros(3), a, b, c, a + b, a + c, b + c, a + b + c]))
+        if not pts:
+            return 40.0, (0.0, 0.0, 0.0)
+        allp = np.vstack(pts)
+        c0 = 0.5 * (allp.min(axis=0) + allp.max(axis=0))
+        R = rotation(self.yaw_deg, self.pitch_deg)
+        v = (allp - c0) @ R.T
+        lo, hi = v.min(axis=0), v.max(axis=0)
+        mid = np.array([0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1]), 0.0])
+        world_c = c0 + R.T @ mid
+        ext_x, ext_y = max(hi[0] - lo[0], 1.0) + 2.0, max(hi[1] - lo[1], 1.0) + 2.0     # + about one ball each side
+        base = 0.94 * min((w - 40) / ext_x, (h - 46 - 70) / ext_y)
+        return float(max(base, 2.0)), tuple(float(x) for x in world_c)
+
+    def _colors(self) -> dict:
+        try:
+            from ui import theme
+            p = theme.palette()
+            dark = theme.effective() == "dark"
+        except Exception:
+            p, dark = {}, False
+        return {"bg": p.get("surface", "#FFFFFF"), "ink": p.get("ink", "#1B2430"), "muted": p.get("muted", "#5A6575"),
+                "cell": "#8A96A8" if not dark else "#6B7A90", "dist": "#D97706", "angle": "#0284C7",
+                "sel": "#F59E0B", "badge_bg": p.get("surface", "#FFFFFF"), "dark": dark,
+                "cube": "#E8EEF7" if not dark else "#26324A", "cube_line": "#8A96A8"}
+
+    def _build_scene(self, w: int, h: int, scale: float = 1.0, for_export: bool = False):
+        """Everything to draw, back to front, in pixel units of a w×h view (×``scale``)."""
+        col = self._colors()
+        S = scale
+        items: list[tuple] = []
+        hud = not for_export
+        _x0, _y0, _z0, span = self._bounding_center_and_radius()
+        self._cam_d = self.PERSP_DIST * span
+        if self._fit is None or self._fit[0] != (w, h):
+            self._fit = ((w, h),) + self._compute_fit(w, h)
+        _key, base, c0 = self._fit
+        px_per_a = base * self.zoom * S
+        top = 46.0 if hud else 0.0                 # room for the title lines
+        cx, cy = (w * 0.50 + self.pan[0]) * S, ((h + top) * 0.50 + self.pan[1]) * S
+
+        if hud:
+            orient = (f"  |  rot=({int(self.yaw_deg)}°, {int(self.pitch_deg)}°)  zoom={self.zoom:.2f}x  |  "
+                      f"{self._txt(self.projection)}") if self.flags.get("Orientation", True) else ""
+            rep = "" if self.repeat == (1, 1, 1) else "  |  {}×{}×{}".format(*self.repeat)
+            lim = ("  |  " + self._txt("too_many").format(n=MAX_DISPLAY_ATOMS)) if self._limited else ""
+            items.append(("head", 16, 14, f"{self.structure_name} ({self.spacegroup_label}){rep}{lim}{orient}", col["ink"]))
+            items.append(("hint", self._txt("hint"), col["muted"]))
+
+        # unit cell
+        if self.flags.get("Cell", True) and len(self.cell_vecs) == 3:
+            a, b, c = (np.array(v, dtype=float) for v in self.cell_vecs)
+            corners = np.array([np.zeros(3), a, a + b, b, c, a + c, a + b + c, b + c])
+            sx, sy, _z, _k = self._project_many(corners, c0, cx, cy, px_per_a)
+            for i0, i1 in ((0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)):
+                items.append(("line", sx[i0], sy[i0], sx[i1], sy[i1], col["cell"], 1.3 * S, (5, 4), None))
+
+        # atoms and bonds, back to front; the half bonds of an atom are drawn just before it
+        n = len(self.disp_pos)
+        hits: list[tuple[float, float, float, int]] = []
+        sel = [i for i in self.selected_indices if i < n]
+        if n:
+            sx, sy, z, k = self._project_many(self.disp_pos, c0, cx, cy, px_per_a)
+            styles = {s: element_style(s) for s in set(self.disp_symbols)}
+            # depth cue: far atoms fade a little towards the background (in steps, so ball pictures are reused)
+            zr = float(z.max() - z.min()) if n > 1 else 0.0
+            fog = np.round((0.30 * (z.max() - z) / zr if zr > 1e-6 else np.zeros(n)) / 0.06) * 0.06
+            bg_rgb = _rgb(col["bg"])
+            stub_by: dict[int, list[int]] = {}
+            if self.stubs:
+                spos = np.array([0.5 * (self.disp_pos[i] + np.array(g)) for i, g in self.stubs])
+                ssx, ssy, _sz, _sk = self._project_many(spos, c0, cx, cy, px_per_a)
+                for m_, (i, _g) in enumerate(self.stubs):
+                    stub_by.setdefault(i, []).append(m_)
+            rad = np.array([styles[s][1] for s in self.disp_symbols]) * px_per_a * k
+            rad = np.clip(rad, 2.5 * S, 90.0 * S)
+            halves: dict[int, list[int]] = {}
+            for i, j in self.bonds:
+                halves.setdefault(i, []).append(j)
+                halves.setdefault(j, []).append(i)
+            bond_w = float(np.clip(0.16 * px_per_a, 1.2 * S, 9.0 * S))
+            tube = n <= 1500
+            for i in np.argsort(z, kind="stable").tolist():
+                rgb = _mix(styles[self.disp_symbols[i]][0], bg_rgb, float(fog[i]))
+                ends = [(0.5 * (sx[i] + sx[j]), 0.5 * (sy[i] + sy[j])) for j in halves.get(i, ())]
+                ends += [(ssx[m_], ssy[m_]) for m_ in stub_by.get(i, ())]
+                for mx, my in ends:
+                    items.append(("line", sx[i], sy[i], mx, my, _hex(_shade(rgb, 0.70)), bond_w, None, None))
+                    if tube and bond_w >= 3 * S:
+                        items.append(("line", sx[i], sy[i], mx, my, _hex(_mix(rgb, (255, 255, 255), 0.30)),
+                                      bond_w * 0.38, None, None))
+                items.append(("sphere", float(sx[i]), float(sy[i]), float(rad[i]), rgb, i))
+                if self.flags.get("Selection", True) and i in sel:
+                    items.append(("ring", float(sx[i]), float(sy[i]), float(rad[i]) + 4 * S, col["sel"], 2.2 * S))
+                    items.append(("text", float(sx[i]), float(sy[i] - rad[i] - 10 * S),
+                                  f"{self.disp_symbols[i]}{self.disp_origin[i] + 1 if i < len(self.disp_origin) else i + 1}",
+                                  col["ink"], 8 * S, "center"))
+                hits.append((float(sx[i]), float(sy[i]), float(rad[i]) + 3.0, i))
+
+            # measurements on top of the atoms
+            m = self.measurement()
+            if self.flags.get("Distance", True) and "distance" in m:
+                i, j = sel[0], sel[1]
+                items.append(("line", sx[i], sy[i], sx[j], sy[j], col["dist"], 2.0 * S, (6, 4), None))
+                mx, my = 0.5 * (sx[i] + sx[j]), 0.5 * (sy[i] + sy[j])
+                bx, by = mx + 58 * S, my - 30 * S
+                items.append(("line", mx, my, bx, by, col["dist"], 1.2 * S, None, None))
+                items.append(("badge", bx, by, f"d = {m['distance']:.2f} Å", col["ink"], 9 * S, col["dist"], col["badge_bg"]))
+            if self.flags.get("Angle", True) and "angle" in m:
+                a_, b_, c_ = sel[0], sel[1], sel[2]
+                for e in (a_, c_):
+                    items.append(("line", sx[b_], sy[b_], sx[e], sy[e], col["angle"], 1.6 * S, (3, 3), None))
+                bx, by = sx[b_] + 66 * S, sy[b_] + 40 * S
+                items.append(("line", sx[b_], sy[b_], bx, by, col["angle"], 1.2 * S, None, None))
+                items.append(("badge", bx, by, f"∠ = {m['angle']:.1f}°", col["ink"], 9 * S, col["angle"], col["badge_bg"]))
+
+        # axis triad (bottom left): x red, y green, z blue
+        if self.flags.get("Axes", True):
+            ox, oy = 58.0 * S, h * S - 56.0 * S
+            R = rotation(self.yaw_deg, self.pitch_deg)
+            for lbl, vec, c_ in (("x", (1, 0, 0), "#DC2626"), ("y", (0, 1, 0), "#16A34A"), ("z", (0, 0, 1), "#2563EB")):
+                v = R @ np.array(vec, dtype=float)
+                ex, ey = ox + v[0] * 38 * S, oy - v[1] * 38 * S
+                items.append(("line", ox, oy, ex, ey, c_, 2.6 * S, None, "last"))
+                items.append(("text", ex + v[0] * 11 * S, ey - v[1] * 11 * S, lbl, c_, 10 * S, "center"))
+
+        # view cube (top right): the faces you see; a click on one looks along that axis
+        self._cube_center = None
+        faces: list[tuple[list[tuple[float, float]], str]] = []
+        if hud and self.flags.get("ViewCube", True):
+            vc_x, vc_y, half = w - 66.0, 60.0, 21.0
+            self._cube_center = (vc_x, vc_y)
+            R = rotation(self.yaw_deg, self.pitch_deg)
+            verts = np.array([[sx_, sy_, sz_] for sx_ in (-1, 1) for sy_ in (-1, 1) for sz_ in (-1, 1)], dtype=float)
+            vv = verts @ R.T
+            def vid(sx_, sy_, sz_):
+                return ((sx_ > 0) << 2) | ((sy_ > 0) << 1) | (sz_ > 0)
+            quads = []
+            for axis, sign, name in ((0, 1, "+X"), (0, -1, "-X"), (1, 1, "+Y"), (1, -1, "-Y"), (2, 1, "+Z"), (2, -1, "-Z")):
+                normal = np.zeros(3); normal[axis] = sign
+                nz = (R @ normal)[2]
+                if nz <= 0.05:
+                    continue
+                others = [ax for ax in range(3) if ax != axis]
+                corners = []
+                for s1, s2 in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                    c3 = [0, 0, 0]; c3[axis] = sign; c3[others[0]] = s1; c3[others[1]] = s2
+                    p_ = vv[vid(*c3)]
+                    corners.append((vc_x + p_[0] * half, vc_y - p_[1] * half))
+                quads.append((nz, corners, name))
+            for nz, corners, name in sorted(quads):
+                shade = 0.80 + 0.20 * nz
+                base = (232, 238, 247) if not col["dark"] else (38, 50, 74)
+                items.append(("poly", corners, _hex(_shade(base, shade)), col["cube_line"]))
+                fx = sum(p_[0] for p_ in corners) / 4
+                fy = sum(p_[1] for p_ in corners) / 4
+                if nz > 0.25:
+                    items.append(("text", fx, fy, name.lstrip("+").replace("-", "−").lower(), col["ink"], 8, "center"))
+                faces.append((corners, name))
+        self._cube_faces = faces
+        if hud:
+            self._atom_hits = hits
+        return items, col["bg"]
+
+    # ------------------------------------------------------------------------------------------- drawing
+    def _sprite(self, rgb, r: float):
+        key = (rgb, round(r * 2) / 2)
+        img = self._sprites.get(key)
+        if img is None:
+            if len(self._sprites) > 900:
+                self._sprites.clear()
+            img = ImageTk.PhotoImage(Image.fromarray(sphere_rgba(rgb, key[1])), master=self.canvas)
+            self._sprites[key] = img
+        return img
 
     def redraw(self) -> None:
         if not self.canvas.winfo_exists():
             return
-        self.canvas.delete("all")
-        w = int(self.canvas.winfo_width() or 0)
-        h = int(self.canvas.winfo_height() or 0)
+        import time as _time
+        t0 = _time.perf_counter()
+        cv = self.canvas
+        cv.delete("all")
+        w = int(cv.winfo_width() or 0)
+        h = int(cv.winfo_height() or 0)
         if w < 100 or h < 100:
             w, h = 820, 500
-
-        cx, cy = w * 0.50, h * 0.52
-        x0, y0, z0, span = self._bounding_center_and_radius()
-        scale = (min(w, h) * 0.62 / span) * self.zoom
-        self._cam_d = self.PERSP_DIST * span
-        c0 = (x0, y0, z0)
-
-        # Header HUD (top-left)
-        orient_txt = f"  |  rot=({int(self.yaw_deg)}°, {int(self.pitch_deg)}°)  zoom={self.zoom:.2f}x  |  {self._txt(self.projection)}" if self.flags.get("Orientation", True) else ""
-        # Both lines wrap before the view cube (top right) instead of running under it or off the canvas.
+        items, bg = self._build_scene(w, h)
+        cv.configure(bg=bg)
         text_w = max(140, w - (150 if self.flags.get("ViewCube", True) else 32))
-        head = self.canvas.create_text(
-            16, 14, anchor="nw", fill="#e2e8f0", font=("Segoe UI", 9, "bold"), width=text_w,
-            text=f"{self.structure_name} ({self.spacegroup_label}){orient_txt}",
-        )
-        bb = self.canvas.bbox(head) or (0, 0, 0, 28)
-        self.canvas.create_text(
-            16, bb[3] + 4, anchor="nw", fill="#64748b", font=("Segoe UI", 8), width=text_w, tags=("hint",),
-            text="Drag: Rotate  |  Scroll: Zoom  |  Click atoms: Distance / Angle",
-        )
+        head_bottom = 28
+        use_sprites = HAS_PIL
+        for it in items:
+            kind = it[0]
+            if kind == "line":
+                _, x1, y1, x2, y2, c_, wd, dash, arrow = it
+                kw = {"fill": c_, "width": wd, "capstyle": "round"}
+                if dash:
+                    kw["dash"] = dash
+                if arrow:
+                    kw["arrow"] = arrow
+                    kw["arrowshape"] = (8, 9, 3)
+                cv.create_line(x1, y1, x2, y2, **kw)
+            elif kind == "sphere":
+                _, x, y, r, rgb, _i = it
+                if use_sprites:
+                    try:
+                        cv.create_image(x, y, image=self._sprite(rgb, r))
+                        continue
+                    except Exception:
+                        use_sprites = False
+                # without Pillow's Tk support: three ovals give a simple shading
+                cv.create_oval(x - r, y - r, x + r, y + r, fill=_hex(_shade(rgb, 0.70)), outline=_hex(_shade(rgb, 0.45)))
+                cv.create_oval(x - r * 0.85, y - r * 0.9, x + r * 0.6, y + r * 0.55, fill=_hex(rgb), outline="")
+                cv.create_oval(x - r * 0.55, y - r * 0.6, x - r * 0.1, y - r * 0.15,
+                               fill=_hex(_mix(rgb, (255, 255, 255), 0.6)), outline="")
+            elif kind == "ring":
+                _, x, y, r, c_, wd = it
+                cv.create_oval(x - r, y - r, x + r, y + r, outline=c_, width=wd)
+            elif kind == "text":
+                _, x, y, txt, c_, size, _anchor = it
+                cv.create_text(x, y, text=txt, fill=c_, font=("Segoe UI", int(size), "bold"))
+            elif kind == "badge":
+                _, x, y, txt, c_, size, outline, fill = it
+                tid = cv.create_text(x, y, text=txt, fill=c_, font=("Segoe UI", int(size), "bold"))
+                bb = cv.bbox(tid)
+                if bb:
+                    rid = cv.create_rectangle(bb[0] - 7, bb[1] - 3, bb[2] + 7, bb[3] + 3, fill=fill, outline=outline, width=1.4)
+                    cv.tag_lower(rid, tid)
+            elif kind == "poly":
+                _, pts, fill, outline = it
+                cv.create_polygon(*[c for p_ in pts for c in p_], fill=fill, outline=outline, width=1)
+            elif kind == "head":
+                _, x, y, txt, c_ = it
+                hid = cv.create_text(x, y, anchor="nw", fill=c_, font=("Segoe UI", 9, "bold"), width=text_w, text=txt)
+                head_bottom = (cv.bbox(hid) or (0, 0, 0, 28))[3]
+            elif kind == "hint":
+                _, txt, c_ = it
+                cv.create_text(16, head_bottom + 4, anchor="nw", fill=c_, font=("Segoe UI", 8), width=text_w,
+                               tags=("hint",), text=txt)
+        self.last_redraw_s = _time.perf_counter() - t0
 
-        # Unit cell frame
-        if self.flags.get("Cell", True) and len(self.cell_vecs) == 3:
-            ax, ay, az = self.cell_vecs[0]
-            bx, by, bz = self.cell_vecs[1]
-            ux, uy, uz = self.cell_vecs[2]
-            corners = [
-                (0.0, 0.0, 0.0), (ax, ay, az), (ax + bx, ay + by, az + bz), (bx, by, bz),
-                (ux, uy, uz), (ax + ux, ay + uy, az + uz), (ax + bx + ux, ay + by + uy, az + bz + uz), (bx + ux, by + uy, bz + uz),
-            ]
-            pc = [self._project(px, py, pz, c0, cx, cy, scale) for px, py, pz in corners]
-            for i0, i1 in ((0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)):
-                self.canvas.create_line(pc[i0][0], pc[i0][1], pc[i1][0], pc[i1][1], fill="#475569", dash=(4, 3), width=1.4)
 
-        # Project & depth sort
-        projected = []
-        for idx, (sym, x, y, z) in enumerate(self.coords):
-            sx, sy, z2 = self._project(x, y, z, c0, cx, cy, scale)
-            projected.append((z2, idx, sym, x, y, z, sx, sy))
-        projected.sort(key=lambda t: t[0])
-        by_idx = {t[1]: t for t in projected}
+def _inside(x: float, y: float, poly) -> bool:
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / ((y2 - y1) or 1e-12) + x1:
+            inside = not inside
+    return inside
 
-        # Bonds
-        for i, j in self.bonds:
-            if i in by_idx and j in by_idx:
-                _, _, _, _, _, _, sx1, sy1 = by_idx[i]
-                _, _, _, _, _, _, sx2, sy2 = by_idx[j]
-                self.canvas.create_line(sx1, sy1, sx2, sy2, fill="#94a3b8", width=2.0)
 
-        # Selection Distance / Angle Callouts (lines now, labels after the atoms so atoms never cover them)
-        badges: list[tuple] = []
-        sel = [i for i in self.selected_indices if i in by_idx]
-        if self.flags.get("Distance", True) and len(sel) >= 2:
-            _, _, _, x1, y1, z1, sx1, sy1 = by_idx[sel[0]]
-            _, _, _, x2, y2, z2, sx2, sy2 = by_idx[sel[1]]
-            dist = math.sqrt((x1 - x2) ** 2 + (y1 - y2) ** 2 + (z1 - z2) ** 2)
-            self.canvas.create_line(sx1, sy1, sx2, sy2, fill="#facc15", width=2.2)
-            mx, my = (sx1 + sx2) * 0.5, (sy1 + sy2) * 0.5
-            bx, by_l = mx + 52, my - 28
-            self.canvas.create_line(mx, my, bx, by_l, fill="#facc15", dash=(2, 2))
-            badges.append((bx, by_l, f"d = {dist:.2f} Å", "#fef08a", "#eab308"))
+def _rgb(hex_color: str) -> tuple[int, int, int]:
+    h = hex_color.lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
-        if self.flags.get("Angle", True) and len(sel) >= 3:
-            _, _, _, xa, ya, za, _, _ = by_idx[sel[0]]
-            _, _, _, xb, yb, zb, sxb, syb = by_idx[sel[1]]
-            _, _, _, xc, yc, zc, _, _ = by_idx[sel[2]]
-            v1 = (xa - xb, ya - yb, za - zb)
-            v2 = (xc - xb, yc - yb, zc - zb)
-            n1 = math.sqrt(sum(v * v for v in v1))
-            n2 = math.sqrt(sum(v * v for v in v2))
-            if n1 > 1e-6 and n2 > 1e-6:
-                ang = math.degrees(math.acos(max(-1.0, min(1.0, sum(a * b for a, b in zip(v1, v2)) / (n1 * n2)))))
-                ax_l, ay_l = sxb + 68, syb + 38
-                self.canvas.create_line(sxb, syb, ax_l, ay_l, fill="#38bdf8", dash=(2, 2))
-                badges.append((ax_l, ay_l, f"∠ = {ang:.1f}°", "#bae6fd", "#38bdf8"))
 
-        # Draw atoms
-        hits: list[tuple[float, float, float, int]] = []
-        for zdepth, idx, sym, _, _, _, sx, sy in projected:
-            fill_c, out_c, rel_sz = self._atom_style(sym)
-            rad = max(7.0, min(18.0, scale * 0.25 * rel_sz * self._depth_k(zdepth)))
-            self.canvas.create_oval(sx - rad, sy - rad, sx + rad, sy + rad, fill=fill_c, outline=out_c, width=1.5)
-            txt_c = "#0f172a" if sym == "H" else "#ffffff"
-            self.canvas.create_text(sx, sy, text=sym, fill=txt_c, font=("Segoe UI", 8, "bold"))
-            if self.flags.get("Selection", True) and idx in sel:
-                self.canvas.create_oval(sx - rad - 5, sy - rad - 5, sx + rad + 5, sy + rad + 5, outline="#facc15", width=2.0)
-            hits.append((sx, sy, rad + 6.0, idx))
-        self._atom_hits = hits
-        for _badge in badges:
-            self._draw_badge(*_badge)
+def _pil_font(size: int):
+    for name in ("segoeuib.ttf", "DejaVuSans-Bold.ttf", "arialbd.ttf", "Arial Bold.ttf"):
+        try:
+            return ImageFont.truetype(name, size)
+        except Exception:
+            continue
+    try:
+        return ImageFont.load_default(size=size)
+    except Exception:
+        return ImageFont.load_default()
 
-        # Fixed bottom-left Axes triad
-        if self.flags.get("Axes", True):
-            ox, oy = 54.0, h - 52.0
-            for lbl, vx, vy, vz, col in (
-                ("X", 1.0, 0.0, 0.0, "#f87171"),
-                ("Y", 0.0, 1.0, 0.0, "#4ade80"),
-                ("Z", 0.0, 0.0, 1.0, "#60a5fa"),
-            ):
-                ex, ey, _ = self._project(x0 + vx, y0 + vy, z0 + vz, c0, ox, oy, 24.0, ortho=True)
-                self.canvas.create_line(ox, oy, ex, ey, fill=col, width=2.2, arrow="last")
-                self.canvas.create_text(ex + 9, ey, text=lbl, fill=col, font=("Segoe UI", 8, "bold"))
 
-        # Fixed top-right ViewCube
-        if self.flags.get("ViewCube", True):
-            vc_x, vc_y = w - 64.0, 52.0
-            self.canvas.create_rectangle(vc_x - 24, vc_y - 24, vc_x + 24, vc_y + 24, fill="#1e293b", outline="#94a3b8", width=1.6)
-            self.canvas.create_text(vc_x, vc_y - 6, text="VIEW", fill="#f8fafc", font=("Segoe UI", 7, "bold"))
-            self.canvas.create_text(vc_x, vc_y + 7, text="CUBE", fill="#38bdf8", font=("Segoe UI", 7, "bold"))
+def _pil_line(draw, x1, y1, x2, y2, col, width, dash, arrow) -> None:
+    w = max(1, int(round(width)))
+    if dash:
+        on, off = (d * max(1.0, width / 1.3) for d in dash)
+        L = math.hypot(x2 - x1, y2 - y1)
+        if L < 1e-6:
+            return
+        ux, uy = (x2 - x1) / L, (y2 - y1) / L
+        t = 0.0
+        while t < L:
+            t2 = min(L, t + on)
+            draw.line((x1 + ux * t, y1 + uy * t, x1 + ux * t2, y1 + uy * t2), fill=col, width=w)
+            t = t2 + off
+        return
+    draw.line((x1, y1, x2, y2), fill=col, width=w)
+    if w >= 3:            # round caps
+        r = w / 2
+        for x, y in ((x1, y1), (x2, y2)):
+            draw.ellipse((x - r, y - r, x + r, y + r), fill=col)
+    if arrow:
+        L = math.hypot(x2 - x1, y2 - y1) or 1.0
+        ux, uy = (x2 - x1) / L, (y2 - y1) / L
+        s = 3.0 * w + 4
+        draw.polygon([(x2 + ux * 2, y2 + uy * 2), (x2 - ux * s - uy * s * 0.45, y2 - uy * s + ux * s * 0.45),
+                      (x2 - ux * s + uy * s * 0.45, y2 - uy * s - ux * s * 0.45)], fill=col)

@@ -178,6 +178,75 @@ check("3D toolbar: Fit brings the whole structure back (zoom 1)", vw.zoom == 1.0
 vw.canvas.configure(width=300); top.update(); vw.redraw()
 hint = vw.canvas.find_withtag("hint")
 check("3D view: the hint line wraps inside the view", hint and vw.canvas.bbox(hint[0])[2] <= max(140, vw.canvas.winfo_width() - 150) + 20)
+
+# ---- stage 20: the 3D view looks three-dimensional and stays fluid ---------------------------------------------------
+import numpy as np
+from ase import Atoms
+from ui.viewer import structure_3d_canvas as s3d
+vw.canvas.configure(width=900, height=600); top.update()
+a_, c_ = 3.785, 9.514
+anat = Atoms([s for s, *_r in vw.coords], positions=[(x, y, z) for _s, x, y, z in vw.coords], cell=[a_, a_, c_], pbc=True)
+vw.set_atoms(anat, name="anatase"); top.update()
+imgs = [i for i in vw.canvas.find_all() if vw.canvas.type(i) == "image"]
+check("3D: every atom is a shaded ball picture (not a flat disc)", s3d.HAS_PIL and len(imgs) == len(vw.disp_pos))
+check("3D: atoms on the cell faces, edges and corners are shown on every side (whole-looking cell)",
+      len(vw.disp_pos) > 12 and vw.disp_origin[:12] == list(range(12)) and sum(1 for o in vw.disp_origin if o == 0) == 8)
+check("3D: Ti–O bonds found, and half bonds to neighbours outside the cell", len(vw.bonds) > 20 and len(vw.stubs) > 0
+      and all({vw.disp_symbols[i], vw.disp_symbols[j]} == {"Ti", "O"} for i, j in vw.bonds))
+ti = [i for i, s in enumerate(vw.disp_symbols) if s == "Ti"][0]
+nb = sorted((np.linalg.norm(vw.disp_pos[j] - vw.disp_pos[ti]), j) for j in range(len(vw.disp_pos)) if vw.disp_symbols[j] == "O")[:2]
+vw.selected_indices = []
+front = vw._atom_hits[-1]
+check("3D: a click on the nearest atom selects it", vw.click(front[0], front[1]) == f"atom:{front[3]}" and vw.selected_indices == [front[3]])
+vw.selected_indices = []
+for idx in (nb[0][1], ti, nb[1][1]):
+    vw.toggle_select(idx)
+m = vw.measurement()
+check("3D: clicking two atoms gives their distance, a third the angle at the middle one",
+      vw.selected_indices == [nb[0][1], ti, nb[1][1]] and abs(m["distance"] - nb[0][0]) < 1e-9 and 70 < m["angle"] < 180
+      and any("d = " in (vw.canvas.itemcget(i, "text") or "") for i in vw.canvas.find_all() if vw.canvas.type(i) == "text"))
+fx, fy = vw._atom_hits[0][:2]
+vw._on_double(type("E", (), {"x": 2, "y": vw.canvas.winfo_height() - 2})()); top.update()
+check("3D: a double click on empty space clears the selection", vw.selected_indices == [])
+face = [f for f in vw._cube_faces if f[1] == "+Z"]
+if face:
+    cxp = sum(p[0] for p in face[0][0]) / 4; cyp = sum(p[1] for p in face[0][0]) / 4
+    vw.click(cxp, cyp)
+check("3D: a click on a view cube face looks along that axis", face and (vw.yaw_deg, vw.pitch_deg) == s3d.VIEWCUBE_FACES["+Z"])
+vw.set_view(240, 22)
+vw._on_press(type("E", (), {"x": 100, "y": 100})(), "pan")
+vw._on_mouse_drag(type("E", (), {"x": 140, "y": 120})()); top.update()
+check("3D: Shift+drag / right-drag pans", vw.pan == [40.0, 20.0])
+vw.zoom = 2.0; vw.fit_view()
+check("3D: Fit centres and resets the zoom", vw.zoom == 1.0 and vw.pan == [0.0, 0.0])
+xs = [h[0] for h in vw._atom_hits]; ys = [h[1] for h in vw._atom_hits]
+W, H = vw.canvas.winfo_width(), vw.canvas.winfo_height()
+check("3D: the structure fills most of the view after Fit", (max(ys) - min(ys)) > 0.55 * H or (max(xs) - min(xs)) > 0.55 * W)
+n1 = len(vw.disp_pos)
+vw.set_repeat(2, 2, 1); top.update()
+check("3D: supercell repeat 2×2×1 for display (the structure itself is unchanged)", len(vw.disp_pos) > 2.5 * n1 and len(vw.coords) == 12
+      and vw._rep_vars[0].get() == "2")
+vw.set_repeat(1, 1, 1)
+mol = Atoms("OH2", positions=[(0, 0, 0), (0.76, 0.59, 0), (-0.76, 0.59, 0)])
+vw.set_atoms(mol, name="water"); top.update()
+check("3D: a molecule without a cell: no images, no repeat, O–H bonds only", len(vw.disp_pos) == 3 and len(vw.bonds) == 2 and not vw.stubs)
+png = Path(tempfile.mkdtemp()) / "view.png"
+vw.set_atoms(anat, name="anatase"); top.update()
+vw.export_png(str(png), scale=3)
+from PIL import Image as _Im
+with _Im.open(png) as _im:
+    check("3D: Save PNG writes a picture three times the view size (300 dpi)", _im.size == (3 * max(W, 400), 3 * max(H, 300))
+          and abs(_im.info.get("dpi", (0, 0))[0] - 300) < 1)
+big = anat.repeat((7, 6, 1))           # 504 atoms, the size of the MIL-125 cell
+vw.set_atoms(big, name="504 atoms"); top.update()
+times = []
+for k in range(6):
+    vw.yaw_deg += 9; vw.redraw(); top.update(); times.append(vw.last_redraw_s)
+med = sorted(times)[3]
+check(f"3D: a ~500-atom cell stays fluid (redraw {med * 1000:.0f} ms, limit 250 ms)", med < 0.25)
+theme.set_mode("dark"); app.set_theme("dark"); top.update()
+check("3D: the background follows the dark theme", vw.canvas.cget("bg").lower() == theme.DARK["surface"].lower())
+app.set_theme("light"); top.update()
 top.destroy()
 
 # ---- stage 17: inspector empty state, green Run / red Stop, Compute Setup cards --------------------------------------
