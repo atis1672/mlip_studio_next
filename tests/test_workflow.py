@@ -380,5 +380,52 @@ _pos = _np.array([[0, 0, 0], [1.95, 0, 0], [0, 3.0, 0], [0, 0, 1.95]], float)
 check("3D bonds: Ti–O bonded, Ti–Ti at 3 Å in an oxide not", _s3.find_bonds(["Ti", "O", "Ti", "O"], _pos) == [(0, 1), (0, 3)])
 check("3D bonds: metal–metal kept in a metal", _s3.find_bonds(["Cu", "Cu"], _np.array([[0, 0, 0], [2.55, 0, 0]], float)) == [(0, 1)])
 
+# ---- stage 21: structure editor (no window) --------------------------------------------------------------------------
+from ase.io import read as _aread
+from core.sample_structure import write_sample as _ws
+from core.structure.editor import StructureEditor as _SE, EditError as _EE, save_new as _save_new, new_structure_path as _nsp
+_orig = _aread(_ws(Path(tempfile.mkdtemp())))
+_e = _SE(_orig)
+_e.delete([4, 5])
+check("editor: delete two atoms, the original Atoms object untouched", len(_e.atoms) == 10 and len(_orig) == 12)
+_e.change_element([0], "Zr")
+check("editor: change element", _e.atoms[0].symbol == "Zr" and _e.atoms.get_chemical_formula() == "O6Ti3Zr")
+_k = _e.add_near(1, "H")
+_d = _np.linalg.norm(_e.mic(_e.atoms.positions[_k] - _e.atoms.positions[1]))
+check("editor: an atom added next to a selected one sits at the bond length (sum of covalent radii)", abs(_d - (1.60 + 0.31)) < 1e-6)
+check("editor: new positions are wrapped into the cell", _np.all(_e.atoms.get_scaled_positions(wrap=False)[_k] >= -1e-9)
+      and _np.all(_e.atoms.get_scaled_positions(wrap=False)[_k] < 1 + 1e-9))
+_w = _e.add_water(anchor=2)
+_o, _h1, _h2 = (_e.atoms.positions[i] for i in _w)
+_v1, _v2 = _e.mic(_h1 - _o), _e.mic(_h2 - _o)
+check("editor: a water molecule with O–H 0.957 Å and H–O–H 104.5°", [_e.atoms[i].symbol for i in _w] == ["O", "H", "H"]
+      and abs(_np.linalg.norm(_v1) - 0.9572) < 1e-6 and abs(_np.degrees(_np.arccos(_v1 @ _v2 / 0.9572 ** 2)) - 104.52) < 1e-6)
+_b = _e.add_between(0, 1, "O")
+check("editor: an atom halfway between two atoms is flagged as too close", any(_b in (i, j) for i, j, _dd in _e.close_contacts(only=[_b])))
+check("editor: no false alarm for the untouched structure", _SE(_orig).close_contacts() == [])
+_n = len(_e.atoms)
+_e.undo(); _e.undo()
+check("editor: undo twice", len(_e.atoms) == _n - 4)
+_e.redo()
+check("editor: redo", len(_e.atoms) == _n - 1 and _e.can_redo())
+_e.change_element([0], "Ti")
+check("editor: a new edit clears redo", not _e.can_redo())
+_raised = 0
+for _bad in (lambda: _e.change_element([0], "Xx"), lambda: _e.delete([999]), lambda: _e.delete([])):
+    try:
+        _bad()
+    except _EE:
+        _raised += 1
+check("editor: a bad element or index is refused and changes nothing", _raised == 3)
+_sd = Path(tempfile.mkdtemp())
+(_sd / "TiO2_edit1.cif").write_text("x", encoding="utf-8")
+_p = _save_new(_e.atoms, _sd, "TiO2")
+check("editor: saved as a new file, never over an existing one", _p.name == "TiO2_edit2.cif" and len(_aread(_p)) == len(_e.atoms)
+      and (_sd / "TiO2_edit1.cif").read_text(encoding="utf-8") == "x" and _nsp(_sd, "TiO2_edit2").name == "TiO2_edit3.cif")
+from ase import Atoms as _At
+_m = _SE(_At("OH2", positions=[(0, 0, 0), (0.76, 0.59, 0), (-0.76, 0.59, 0)]))
+_m.add_near(0, "H")
+check("editor: a molecule without a cell: no wrapping, saved as xyz", _save_new(_m.atoms, _sd, "water").suffix == ".xyz")
+
 print(f"\n{sum(ok for _, ok in results)}/{len(results)} passed")
 sys.exit(0 if all(ok for _, ok in results) else 1)

@@ -510,6 +510,7 @@ class MaterialsWorkbenchApp:
         self.viewer_3d = Structure3DViewer(
             self.center_tabs,
             on_flags_changed=self._on_viewer_flags_changed,
+            on_save_structure=self._save_edited_structure,
             padding=4,
         )
         self.canvas_3d = self.viewer_3d.canvas
@@ -1712,6 +1713,15 @@ class MaterialsWorkbenchApp:
         self.status_var.set(f"Loaded structure: {p.name} ({info.get('formula', '')}, N={info.get('atoms', '?')})")
         self._refresh_guide()
         return info
+
+    def _save_edited_structure(self, atoms, stem: str):
+        """The 3D editor's result as a NEW file in the project's Structures folder (<name>_editN.cif), loaded as
+        the active structure. The original file is never overwritten."""
+        from core.structure.editor import save_new
+        path = save_new(atoms, Path(self.project.project_dir) / "Structures", stem or "structure")
+        self.load_structure(str(path))
+        self._activity_items.append(f"{datetime.now().strftime('%d.%m %H:%M')} Edited structure saved ({path.name})")
+        return path
 
     def load_sample_structure(self) -> dict[str, object]:
         """Writes the 12-atom anatase sample into the project's Structures folder (kept if already there) and loads it."""

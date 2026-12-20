@@ -168,18 +168,38 @@ class Structure3DViewer(ttk.Frame):
                "repeat": "Repeat", "hint": "Drag: rotate  |  Shift+drag or right-drag: pan  |  Wheel: zoom  |  "
                                            "Click atoms: distance / angle  |  Double-click: clear",
                "png_title": "Save picture (PNG, high resolution)", "too_many": "display limited to {n} atoms",
-               "atoms": "atoms"},
+               "atoms": "atoms", "ed_need1": "Select an atom first (click it).",
+               "ed_need": "Select the atoms first (click them).", "ed_bad_el": "Unknown element: {e}",
+               "ed_deleted": "Deleted {n} atom(s).", "ed_changed": "{n} atom(s) are now {e}.",
+               "ed_added": "Added {e}.", "ed_added_between": "Added {e} halfway between the two selected atoms.",
+               "ed_water": "Added a water molecule (O–H 0.957 Å, 104.5°).", "ed_undo": "Undone: {a}",
+               "ed_redo": "Redone: {a}", "ed_nothing": "Nothing to undo.", "ed_close": "⚠ Too close: {p}",
+               "ed_saved": "Saved as a new structure: {f} (the original file is unchanged).",
+               "ed_unsaved": "{n} change(s), not saved yet. The original file is unchanged.",
+               "ed_on": "Edit mode: click atoms to select, then use the buttons. Del deletes, Ctrl+Z undoes."},
         "tr": {"projection": "Projeksiyon", "perspective": "Perspektif", "orthographic": "Ortografik",
                "repeat": "Tekrar", "hint": "Sürükle: döndür  |  Shift+sürükle ya da sağ tuşla sürükle: kaydır  |  "
                                            "Tekerlek: yakınlaştır  |  Atomlara tıkla: mesafe / açı  |  Çift tık: temizle",
                "png_title": "Resmi kaydet (PNG, yüksek çözünürlük)", "too_many": "görüntü {n} atomla sınırlı",
-               "atoms": "atom"},
+               "atoms": "atom", "ed_need1": "Önce bir atom seçin (üstüne tıklayın).",
+               "ed_need": "Önce atomları seçin (üstlerine tıklayın).", "ed_bad_el": "Bilinmeyen element: {e}",
+               "ed_deleted": "{n} atom silindi.", "ed_changed": "{n} atom artık {e}.",
+               "ed_added": "{e} eklendi.", "ed_added_between": "{e}, seçili iki atomun tam ortasına eklendi.",
+               "ed_water": "Bir su molekülü eklendi (O–H 0,957 Å, 104,5°).", "ed_undo": "Geri alındı: {a}",
+               "ed_redo": "Yinelendi: {a}", "ed_nothing": "Geri alınacak bir şey yok.", "ed_close": "⚠ Çok yakın: {p}",
+               "ed_saved": "Yeni yapı olarak kaydedildi: {f} (asıl dosya değişmedi).",
+               "ed_unsaved": "{n} değişiklik, henüz kaydedilmedi. Asıl dosya değişmedi.",
+               "ed_on": "Düzenleme: atomlara tıklayıp seçin, sonra düğmeleri kullanın. Del siler, Ctrl+Z geri alır."},
     }
 
     def __init__(self, master: tk.Misc, on_flags_changed: Callable[[dict[str, bool]], None] | None = None,
-                 **kwargs: Any) -> None:
+                 on_save_structure: Callable[[Any, str], Any] | None = None, **kwargs: Any) -> None:
         super().__init__(master, **kwargs)
         self.on_flags_changed = on_flags_changed
+        self.on_save_structure = on_save_structure      # (atoms, name) -> path of the new structure file
+        self.atoms = None                               # the shown structure as ASE Atoms (for editing)
+        self.editor = None                              # StructureEditor while there are edits
+        self.edit_mode = False
 
         self.yaw_deg: float = 240.0
         self.pitch_deg: float = 22.0
@@ -200,6 +220,7 @@ class Structure3DViewer(ttk.Frame):
         self.last_redraw_s: float = 0.0
         self.repeat: tuple[int, int, int] = (1, 1, 1)
         self._limited = False
+        self.last_edit_warning = ""
 
         self.structure_name: str = "TiO2_Anatase_12atom"
         self.spacegroup_label: str = "Tetragonal I41/amd"
@@ -218,6 +239,7 @@ class Structure3DViewer(ttk.Frame):
         self._build_controls()
         self._seed_default_anatase()
         self.bind_events()
+        self._sync_edit_buttons()
 
     # ------------------------------------------------------------------------------------------- controls
     def _build_controls(self) -> None:
@@ -258,7 +280,9 @@ class Structure3DViewer(ttk.Frame):
             self._rep_vars.append(v)
         row1.add(rep, gap=6)
         row1.add(ttk.Button(row1, text="Save PNG", style="Tool.TButton", command=self.save_png_dialog), gap=2)
-        row1.add(ttk.Button(row1, text="Save PS", style="Tool.TButton", command=self.save_postscript_or_info))
+        row1.add(ttk.Button(row1, text="Save PS", style="Tool.TButton", command=self.save_postscript_or_info), gap=6)
+        self._edit_btn = ttk.Button(row1, text="✎ Edit", style="Tool.TButton", command=self.toggle_edit_mode)
+        row1.add(self._edit_btn)
 
         for key in ("Axes", "Cell", "Selection", "Distance", "Angle", "ViewCube", "Orientation"):
             btn = tk.Button(row2, text=key, font=("Segoe UI", 8, "bold"), relief="groove", padx=7, pady=2,
@@ -268,6 +292,31 @@ class Structure3DViewer(ttk.Frame):
         self._fit_btn = tk.Button(row2, text="Fit", font=("Segoe UI", 8, "bold"), relief="groove", padx=9, pady=2,
                                   bg="#FFFFFF", fg="#1B2430", activebackground="#DDE2E9", command=self.fit_view)
         row2.add(self._fit_btn, gap=4)
+
+        # edit bar (shown in edit mode): element, delete, change, add atom / water, undo, redo, save as new
+        self.edit_bar = ttk.Frame(bar)
+        row3 = FlowFrame(self.edit_bar, bg=bg)
+        row3.pack(fill="x", pady=(4, 0))
+        self._edit_row = row3
+        row3.add(ttk.Label(row3, text="Element:"), gap=3)
+        self.edit_elem = tk.StringVar(master=self, value="O")
+        self.edit_elem_cb = ttk.Combobox(row3, textvariable=self.edit_elem, width=5,
+                                         values=["H", "C", "N", "O", "F", "Na", "Mg", "Al", "Si", "P", "S", "Cl", "K",
+                                                 "Ca", "Ti", "V", "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Zn", "Zr", "Nb",
+                                                 "Mo", "Ag", "Sn", "Ba", "La", "Hf", "Ta", "W", "Pt", "Au", "Pb"])
+        row3.add(self.edit_elem_cb, gap=8)
+        self.edit_buttons = {}
+        for key, label, cmd in (("delete", "Delete", self.edit_delete), ("change", "Change Element", self.edit_change),
+                                ("add", "Add Atom", self.edit_add), ("water", "Add Water", self.edit_water),
+                                ("undo", "Undo", self.edit_undo), ("redo", "Redo", self.edit_redo),
+                                ("save", "Save as New Structure...", self.edit_save)):
+            b = ttk.Button(row3, text=label, style="Accent.TButton" if key == "save" else "Tool.TButton", command=cmd)
+            row3.add(b, gap=8 if key in ("water", "redo") else 3)
+            self.edit_buttons[key] = b
+        self.edit_status = tk.StringVar(master=self, value="")
+        self.edit_status_lbl = ttk.Label(self.edit_bar, textvariable=self.edit_status, wraplength=700, justify="left")
+        self.edit_status_lbl.pack(fill="x", pady=(3, 0))
+        self.edit_bar.bind("<Configure>", lambda e: self.edit_status_lbl.configure(wraplength=max(200, e.width - 8)), add="+")
 
         self.canvas = tk.Canvas(self, bg="#FFFFFF", highlightthickness=1, highlightbackground="#D5DCE5")
         self.canvas.grid(row=1, column=0, sticky="nsew")
@@ -292,6 +341,10 @@ class Structure3DViewer(ttk.Frame):
             c.bind(f"<ButtonPress-{b}>", lambda e: self._on_press(e, "pan"))
             c.bind(f"<B{b}-Motion>", self._on_mouse_drag)
             c.bind(f"<ButtonRelease-{b}>", self._on_right_up)
+        c.bind("<Delete>", lambda _e: self.edit_mode and self.edit_delete())
+        c.bind("<BackSpace>", lambda _e: self.edit_mode and self.edit_delete())
+        c.bind("<Control-z>", lambda _e: self.edit_mode and self.edit_undo())
+        c.bind("<Control-y>", lambda _e: self.edit_mode and self.edit_redo())
         c.bind("<MouseWheel>", self._on_mouse_wheel)
         c.bind("<Button-4>", self._on_mouse_wheel)  # Linux: wheel up
         c.bind("<Button-5>", self._on_mouse_wheel)  # Linux: wheel down
@@ -317,6 +370,10 @@ class Structure3DViewer(ttk.Frame):
         self._drag_last = (event.x, event.y)
         self._press_pos = (event.x, event.y)
         self._drag_mode = mode
+        try:
+            self.canvas.focus_set()          # Del / Ctrl+Z reach the view
+        except tk.TclError:
+            pass
 
     def _on_mouse_down(self, event) -> None:          # kept for callers of the old name
         self._on_press(event, "rotate")
@@ -406,6 +463,12 @@ class Structure3DViewer(ttk.Frame):
             ("O", 0.0, 0.5 * a, 0.042 * c), ("O", 0.5 * a, 0.5 * a, 0.292 * c), ("O", 0.5 * a, 0.0, 0.542 * c),
         ]
         self.cell_vecs = [[a, 0.0, 0.0], [0.0, a, 0.0], [0.0, 0.0, c]]
+        try:
+            from ase import Atoms as _Atoms
+            self.atoms = _Atoms([t[0] for t in self.coords], positions=[t[1:] for t in self.coords],
+                                cell=self.cell_vecs, pbc=True)
+        except Exception:
+            self.atoms = None
         self._rebuild_display()
 
     def _compute_distance_bonds(self, cutoff: float = 2.4) -> list[tuple[int, int]]:
@@ -482,6 +545,14 @@ class Structure3DViewer(ttk.Frame):
     def set_atoms(self, atoms: Any, name: str = "", spacegroup: str = "") -> None:
         if atoms is None or not hasattr(atoms, "get_positions"):
             return
+        self.atoms = atoms.copy() if hasattr(atoms, "copy") else atoms
+        self.editor = None
+        if hasattr(self, "edit_status"):
+            self.edit_status.set(self._txt("ed_on") if self.edit_mode else "")
+        self._show_atoms(name, spacegroup)
+
+    def _show_atoms(self, name: str = "", spacegroup: str = "", keep_view: bool = False) -> None:
+        atoms = self.atoms
         pos = atoms.get_positions()
         syms = list(atoms.get_chemical_symbols())
         self.coords = [(syms[i], float(pos[i][0]), float(pos[i][1]), float(pos[i][2])) for i in range(len(syms))]
@@ -496,12 +567,17 @@ class Structure3DViewer(ttk.Frame):
             self.pbc = (True, True, True)
         if not any(self.pbc):
             self.cell_vecs = self.cell_vecs if self.cell_vecs else []
-        self.structure_name = name or atoms.get_chemical_formula()
+        if not keep_view:
+            self.structure_name = name or atoms.get_chemical_formula()
         self.spacegroup_label = spacegroup or f"{atoms.get_chemical_formula()} ({len(atoms)} atoms)"
-        self.pan = [0.0, 0.0]
-        self.zoom = 1.0
+        fit = self._fit
+        if not keep_view:
+            self.pan = [0.0, 0.0]
+            self.zoom = 1.0
         self._sync_repeat_boxes()
         self._rebuild_display()
+        if keep_view:
+            self._fit = fit                   # editing keeps the camera where it is
         self.redraw()
 
     def apply_step_positions(self, positions, cell=None) -> None:
@@ -556,6 +632,166 @@ class Structure3DViewer(ttk.Frame):
             if self.on_flags_changed:
                 self.on_flags_changed(dict(self.flags))
             self.redraw()
+
+    # ------------------------------------------------------------------------------------------- editing
+    def toggle_edit_mode(self, on: bool | None = None) -> None:
+        """Show or hide the edit bar. Edits change only what is shown here until saved as a new structure."""
+        self.edit_mode = (not self.edit_mode) if on is None else bool(on)
+        if self.edit_mode:
+            self.edit_bar.pack(fill="x")
+            n = len(self.editor.history()) if self.editor else 0
+            self.edit_status.set(self._txt("ed_unsaved").format(n=n) if n else self._txt("ed_on"))
+        else:
+            self.edit_bar.pack_forget()
+        self._sync_edit_buttons()
+
+    def _ed(self):
+        if self.editor is None:
+            if self.atoms is None:
+                return None
+            from core.structure.editor import StructureEditor
+            self.editor = StructureEditor(self.atoms)
+        return self.editor
+
+    def _selected_atoms(self) -> list[int]:
+        """Selected atoms as indices of the structure (an image on the cell edge is its own atom)."""
+        out: list[int] = []
+        for i in self.selected_indices:
+            if i < len(self.disp_origin) and self.disp_origin[i] not in out:
+                out.append(self.disp_origin[i])
+        return out
+
+    def _after_edit(self, msg: str, select: list[int] | None = None, check: list[int] | None = None) -> None:
+        ed = self.editor
+        self.atoms = ed.atoms
+        self._show_atoms(self.structure_name, keep_view=True)
+        self.selected_indices = [i for i in (select or []) if i < len(self.disp_symbols)]
+        warn = ""
+        if check:
+            pairs = ed.close_contacts(only=check)
+            if pairs:
+                syms = ed.atoms.get_chemical_symbols()
+                warn = "  " + self._txt("ed_close").format(
+                    p=", ".join(f"{syms[i]}{i + 1}–{syms[j]}{j + 1} {d:.2f} Å" for i, j, d in pairs[:4]))
+        n = len(ed.history())
+        tail = ("  " + self._txt("ed_unsaved").format(n=n)) if n else ""
+        self.edit_status.set(msg + warn + tail)
+        self.last_edit_warning = warn.strip()
+        self._sync_edit_buttons()
+        self.redraw()
+
+    def _sync_edit_buttons(self) -> None:
+        if not hasattr(self, "edit_buttons"):
+            return
+        ed = self.editor
+        self.edit_buttons["undo"].configure(state="normal" if ed and ed.can_undo() else "disabled")
+        self.edit_buttons["redo"].configure(state="normal" if ed and ed.can_redo() else "disabled")
+        self.edit_buttons["save"].configure(state="normal" if ed and ed.changed else "disabled")
+
+    def _element(self) -> str | None:
+        from core.structure.editor import is_element
+        e = self.edit_elem.get().strip()
+        e = e[:1].upper() + e[1:].lower() if e else e
+        if not is_element(e):
+            self.edit_status.set(self._txt("ed_bad_el").format(e=e))
+            return None
+        self.edit_elem.set(e)
+        return e
+
+    def edit_delete(self) -> bool:
+        sel = self._selected_atoms()
+        ed = self._ed()
+        if not sel or ed is None:
+            self.edit_status.set(self._txt("ed_need"))
+            return False
+        ed.delete(sel)
+        self._after_edit(self._txt("ed_deleted").format(n=len(sel)))
+        return True
+
+    def edit_change(self) -> bool:
+        sel = self._selected_atoms()
+        e = self._element()
+        ed = self._ed()
+        if e is None or ed is None:
+            return False
+        if not sel:
+            self.edit_status.set(self._txt("ed_need"))
+            return False
+        ed.change_element(sel, e)
+        self._after_edit(self._txt("ed_changed").format(n=len(sel), e=e), select=sel, check=sel)
+        return True
+
+    def edit_add(self) -> bool:
+        """One atom selected: a new atom at bond length, away from its neighbours. Two: halfway between them."""
+        sel = self._selected_atoms()
+        e = self._element()
+        ed = self._ed()
+        if e is None or ed is None:
+            return False
+        if len(sel) >= 2:
+            k = ed.add_between(sel[-2], sel[-1], e)
+            msg = self._txt("ed_added_between").format(e=e)
+        elif len(sel) == 1:
+            k = ed.add_near(sel[0], e)
+            msg = self._txt("ed_added").format(e=e)
+        else:
+            self.edit_status.set(self._txt("ed_need1"))
+            return False
+        self._after_edit(msg, select=[k], check=[k])
+        return True
+
+    def edit_water(self) -> bool:
+        sel = self._selected_atoms()
+        ed = self._ed()
+        if ed is None:
+            return False
+        if not sel:
+            self.edit_status.set(self._txt("ed_need1"))
+            return False
+        added = ed.add_water(anchor=sel[-1])
+        self._after_edit(self._txt("ed_water"), select=added, check=added)
+        return True
+
+    def edit_undo(self) -> bool:
+        ed = self.editor
+        lab = ed.undo() if ed else ""
+        if not lab:
+            self.edit_status.set(self._txt("ed_nothing"))
+            return False
+        self._after_edit(self._txt("ed_undo").format(a=lab))
+        return True
+
+    def edit_redo(self) -> bool:
+        ed = self.editor
+        lab = ed.redo() if ed else ""
+        if not lab:
+            return False
+        self._after_edit(self._txt("ed_redo").format(a=lab))
+        return True
+
+    def edit_save(self, path: str | None = None):
+        """Save the edited structure as a NEW structure (never over the original). Returns the new path."""
+        ed = self.editor
+        if ed is None or not ed.changed:
+            return None
+        atoms = ed.atoms.copy()
+        stem = str(self.structure_name or "structure").replace(" ", "_")
+        if self.on_save_structure is not None and path is None:
+            out = self.on_save_structure(atoms, stem)
+        else:
+            if path is None:
+                path = filedialog.asksaveasfilename(defaultextension=".cif", initialfile=f"{stem}_edit1.cif",
+                                                    filetypes=[("CIF", "*.cif"), ("extxyz", "*.extxyz"), ("All", "*.*")])
+            if not path:
+                return None
+            from ase.io import write
+            write(str(path), atoms)
+            out = path
+        if out:
+            self.editor = None
+            self._sync_edit_buttons()
+            self.edit_status.set(self._txt("ed_saved").format(f=Path(str(out)).name))
+        return out
 
     # ------------------------------------------------------------------------------------------- measuring
     def measurement(self) -> dict:

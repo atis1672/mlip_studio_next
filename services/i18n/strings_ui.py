@@ -113,5 +113,8 @@ UI_UI_PAIRS: list[tuple[str, str]] = [
     ("Selection View", "Seçim görünümü"), ("DFT View", "DFT görünümü"), ("Fine-tune View", "İnce ayar görünümü"),
     ("Report View", "Rapor görünümü"), ("Log View", "Kayıt görünümü"),
     ("AI Settings...", "Yapay zekâ ayarları..."), ("AI Assistant:", "Yapay zekâ yardımcısı:"),
+    ("✎ Edit", "✎ Düzenle"), ("Delete", "Sil"), ("Change Element", "Elementi değiştir"), ("Add Atom", "Atom ekle"),
+    ("Add Water", "Su ekle"), ("Undo", "Geri al"), ("Redo", "Yinele"),
+    ("Save as New Structure...", "Yeni yapı olarak kaydet..."),
     ("Cascade", "Basamakla"), ("Tile Horizontally", "Yatay döşe"), ("Tile Vertically", "Dikey döşe"), ("Close All", "Tümünü kapat"),
 ]

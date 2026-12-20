@@ -267,7 +267,28 @@ saklanır ve bütün pencerelerde (Workbench, Aktif Öğrenme) ortaktır.
   satırı sarılır. Arka plan temaya uyar (açık / koyu). ~500 atomluk bir hücre de
   akıcı döner.
 
-15. PROJE KLASÖRLERİ VE DOSYALAR
+15. YAPIYI ELLE DÜZENLEME
+---------------------------------------------------------------------------------
+* 3B görünümde "✎ Düzenle" düzenleme çubuğunu açar. Atomlara tıklayıp seçin, sonra:
+    Sil                : seçili atomları siler (klavyede Del de siler).
+    Elementi değiştir  : seçili atomları "Element" kutusundaki elemente çevirir
+                         (ör. Ti yerine Zr katkısı, O yerine N).
+    Atom ekle          : bir atom seçiliyse yeni atom onun yanına, bağ uzunluğunda
+                         (kovalent yarıçaplar toplamı) ve komşularından uzak yöne;
+                         iki atom seçiliyse ikisinin tam ortasına konur.
+    Su ekle            : seçili atomdan 2,6 Å uzağa, komşulardan uzak yöne bir su
+                         molekülü (O–H 0,957 Å, H–O–H 104,5°).
+    Geri al / Yinele   : Ctrl+Z / Ctrl+Y.
+* Kristalde hücre ve periyodiklik korunur; yeni konumlar hücrenin içine sarılır.
+  Hücre kenarındaki bir görüntüye tıklamak o atomun kendisini seçer.
+* Bir atom öbürüne çok yaklaşırsa (kovalent yarıçaplar toplamının 0,6 katından
+  yakın) durum satırında "⚠ Çok yakın" uyarısı ve mesafe çıkar.
+* "Yeni yapı olarak kaydet..." sonucu projenin Structures klasörüne
+  <ad>_edit1.cif (sonra _edit2 ...) olarak yazar ve etkin yapı yapar. Asıl dosyanın
+  üstüne asla yazılmaz; kaydetmeden başka yapı yüklenirse düzenlemeler kaybolur.
+* Düzenlenen yapıyı hesaplamadan önce gevşetin (Hesap kurulumu > optimizasyon).
+
+16. PROJE KLASÖRLERİ VE DOSYALAR
 ---------------------------------------------------------------------------------
 Bir proje klasörü şunları içerir: Structures (yapılar), Jobs (iş kayıtları), Runs
 (her hesabın çıktısı: summary.md, results.json, yapı ve yörünge dosyaları), Results,
@@ -278,7 +299,7 @@ ayarları ai_settings.json, rehber tercihi guide_settings.json dosyasındadır.
 Program varsayılan olarak boş bir projeyle açılır; örnek veriler yalnızca
 MLIP_DEMO_DATA=1 ile gösterilir.
 
-16. YARDIM, GÜNCELLEME VE SORUN BİLDİRME
+17. YARDIM, GÜNCELLEME VE SORUN BİLDİRME
 ---------------------------------------------------------------------------------
 * Help menüsü: Rehberi göster, Makaleye giden yol, Çalışma alanı yardımı (bu
   kılavuz), Fizik ve matematik altyapısı, Kurulum rehberi, SSS / Sorun giderme,
@@ -290,7 +311,7 @@ MLIP_DEMO_DATA=1 ile gösterilir.
   install_log.txt dosyasını ekleyin.
 * Bilimsel çalışmada atıf için "Atıf metnini kopyala" düğmesini kullanın.
 
-17. MLIP ACTIVE LEARNING STUDIO (AKTİF ÖĞRENME PROGRAMI)
+18. MLIP ACTIVE LEARNING STUDIO (AKTİF ÖĞRENME PROGRAMI)
 ---------------------------------------------------------------------------------
 Potansiyeli en az DFT hesabıyla geliştirmek için hangi yapıların DFT ile
 hesaplanacağını seçer. Workbench'te ortadaki "★ Aktif Öğrenme çalışma alanı (AL)"
@@ -308,7 +329,7 @@ pencerede) ya da başlangıç ekranındaki "Modeli DFT ile iyileştir" kartı.
   birkaç dakikada gösterir. Ayrıntılar için o programdaki "Yardım" düğmesine basın.
 * İnce ayar MACE ve SevenNet-0 içindir ve yalnızca Active Learning programındadır.
 
-18. UYARI
+19. UYARI
 ---------------------------------------------------------------------------------
 MLIP sonuçları, özellikle reaksiyon bariyerleri ve adsorpsiyon enerjileri, DFT
 ile doğrulanmalıdır. Isıl iletkenlik (BTE) bu sürümde yoktur; ince ayar bu
@@ -583,7 +604,30 @@ saved and shared by every window (Workbench, Active Learning).
   and hint lines in the view wrap. The background follows the theme (light / dark).
   A cell of ~500 atoms still rotates smoothly.
 
-15. PROJECT FOLDERS AND FILES
+15. EDITING THE STRUCTURE BY HAND
+---------------------------------------------------------------------------------
+* "✎ Edit" in the 3D view opens the edit bar. Click atoms to select them, then:
+    Delete             : removes the selected atoms (the Del key does the same).
+    Change Element     : turns the selected atoms into the element in the
+                         "Element" box (e.g. a Zr dopant for Ti, N for O).
+    Add Atom           : with one atom selected the new atom goes next to it at
+                         bond length (sum of covalent radii), away from its
+                         neighbours; with two selected, exactly halfway between them.
+    Add Water          : a water molecule (O–H 0.957 Å, H–O–H 104.5°) 2.6 Å from the
+                         selected atom, away from its neighbours.
+    Undo / Redo        : Ctrl+Z / Ctrl+Y.
+* In a crystal the cell and periodicity are kept; new positions are wrapped into
+  the cell. Clicking an image on the cell edge selects that atom itself.
+* When an atom comes too close to another (closer than 0.6 × the sum of covalent
+  radii) the status line shows "⚠ Too close" with the distance.
+* "Save as New Structure..." writes the result into the project's Structures folder
+  as <name>_edit1.cif (then _edit2 ...) and makes it the active structure. The
+  original file is never overwritten; loading another structure without saving
+  drops the edits.
+* Relax an edited structure before calculating with it (Compute Setup >
+  optimisation).
+
+16. PROJECT FOLDERS AND FILES
 ---------------------------------------------------------------------------------
 A project folder contains: Structures, Jobs (job records), Runs (output of every
 calculation: summary.md, results.json, structure and trajectory files), Results,
@@ -594,7 +638,7 @@ settings in ai_settings.json, the guide's open/closed choice in guide_settings.j
 By default the program starts with an empty project; sample data is shown only
 with MLIP_DEMO_DATA=1.
 
-16. HELP, UPDATES AND REPORTING PROBLEMS
+17. HELP, UPDATES AND REPORTING PROBLEMS
 ---------------------------------------------------------------------------------
 * Help menu: Show Guide, Path to a Paper, Workbench Help (this guide), Physics &
   Mathematics Background, Installation Guide, FAQ / Troubleshooting, Licences and
@@ -606,7 +650,7 @@ with MLIP_DEMO_DATA=1.
   and the install_log.txt file.
 * For scientific work use the "Copy citation" button.
 
-17. MLIP ACTIVE LEARNING STUDIO
+18. MLIP ACTIVE LEARNING STUDIO
 ---------------------------------------------------------------------------------
 Chooses which structures to compute with DFT so the potential improves with as few
 DFT calculations as possible. In the Workbench it opens in the "★ Active Learning
@@ -625,7 +669,7 @@ start screen.
   See the "Help" button in that program for details.
 * Fine-tuning is for MACE and SevenNet-0 and lives only in the Active Learning program.
 
-18. NOTE
+19. NOTE
 ---------------------------------------------------------------------------------
 MLIP results, especially reaction barriers and adsorption energies, should be
 validated with DFT. Thermal conductivity (BTE) is not in this version; fine-tuning is

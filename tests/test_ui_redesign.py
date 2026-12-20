@@ -249,6 +249,53 @@ check("3D: the background follows the dark theme", vw.canvas.cget("bg").lower() 
 app.set_theme("light"); top.update()
 top.destroy()
 
+# ---- stage 21: editing the structure in the 3D view ------------------------------------------------------------------
+top = tk.Toplevel(root)
+app = MaterialsWorkbenchApp(top)
+top.update()
+app.load_sample_structure(); top.update()
+vw = app.viewer_3d
+orig_path = Path(app.structures[app.active_structure_id]["path"])
+orig_text = orig_path.read_text(encoding="utf-8")
+check("editor: the edit bar is hidden until ✎ Edit, Undo / Redo / Save start disabled",
+      not vw.edit_bar.winfo_manager() and str(vw.edit_buttons["undo"].cget("state")) == "disabled"
+      and str(vw.edit_buttons["save"].cget("state")) == "disabled")
+vw.toggle_edit_mode(True); top.update()
+check("editor: ✎ Edit shows the bar with element, delete, change, add atom, add water, undo, redo, save",
+      vw.edit_bar.winfo_manager() == "pack" and set(vw.edit_buttons) == {"delete", "change", "add", "water", "undo", "redo", "save"})
+vw.selected_indices = []
+check("editor: nothing selected -> nothing happens, a hint says to select", not vw.edit_delete() and "Select" in vw.edit_status.get())
+vw.selected_indices = [4]
+vw.canvas.event_generate("<Delete>"); top.update()
+if len(vw.atoms) == 12:          # no keyboard focus under a bare X server: call the same handler
+    vw.edit_delete()
+check("editor: Del removes the selected atom (shown at once)", len(vw.atoms) == 11 and len(vw.coords) == 11)
+vw.selected_indices = [0]; vw.edit_elem.set("zr")
+vw.edit_change(); top.update()
+check("editor: change element (typed in lower case)", vw.atoms[0].symbol == "Zr" and vw.edit_elem.get() == "Zr")
+vw.selected_indices = [1]; vw.edit_elem.set("H"); vw.edit_add(); top.update()
+check("editor: add an atom next to the selected one; the new atom is selected", len(vw.atoms) == 12 and vw.atoms[11].symbol == "H"
+      and vw.selected_indices == [11])
+vw.selected_indices = [2]; vw.edit_water(); top.update()
+check("editor: add a water molecule", len(vw.atoms) == 15 and vw.atoms.get_chemical_symbols()[-3:] == ["O", "H", "H"])
+vw.selected_indices = [0, 1]; vw.edit_elem.set("O"); vw.edit_add(); top.update()
+check("editor: an atom between two atoms is too close: a warning is shown", "⚠" in vw.edit_status.get() and vw.last_edit_warning)
+vw.edit_undo(); top.update()
+check("editor: undo", len(vw.atoms) == 15 and str(vw.edit_buttons["redo"].cget("state")) == "normal")
+vw.edit_redo(); vw.edit_undo(); top.update()
+check("editor: the original file is untouched while editing", orig_path.read_text(encoding="utf-8") == orig_text)
+n_struct = len(app.structures)
+newp = vw.edit_save(); top.update()
+check("editor: Save as New Structure writes <name>_edit1.cif in the project and loads it as the active structure",
+      newp is not None and Path(newp).name.endswith("_edit1.cif") and Path(newp).parent == orig_path.parent
+      and len(app.structures) == n_struct + 1 and app.active_structure_id == Path(newp).stem
+      and app.structures[app.active_structure_id]["atoms"] == 15 and orig_path.read_text(encoding="utf-8") == orig_text)
+check("editor: after saving there is nothing left to undo", vw.editor is None and str(vw.edit_buttons["save"].cget("state")) == "disabled"
+      and "edit1" in vw.edit_status.get())
+vw.toggle_edit_mode(False)
+check("editor: ✎ Edit again hides the bar", not vw.edit_bar.winfo_manager())
+top.destroy()
+
 # ---- stage 17: inspector empty state, green Run / red Stop, Compute Setup cards --------------------------------------
 top = tk.Toplevel(root)
 app = MaterialsWorkbenchApp(top)
