@@ -213,17 +213,26 @@ def build_calculator(spec):
         except ImportError:
             from orb_models.forcefield.calculator import ORBCalculator  # orb-models <= 0.5
         name = variant or "orb-v2"
+        # orb-models compiles its model with torch.compile by default; that needs a C++ compiler
+        # (on Windows the Visual Studio Build Tools, "cl"), which most machines do not have.
+        # Compilation only saves time, so it is switched off; older orb-models without the option still load.
         if family == "ORB_v2" and name == "orb-v2":
-            orbff = pretrained.orb_v2(device=device)
+            try:
+                orbff = pretrained.orb_v2(device=device, compile=False)
+            except TypeError:
+                orbff = pretrained.orb_v2(device=device)
             return ORBCalculator(orbff, device=device)
         loader = getattr(pretrained, "ORB_PRETRAINED_MODELS", {}).get(name) or getattr(pretrained, name.replace("-", "_"), None)
         if loader is None:
             raise ValueError(f"Unknown ORB model: {name}")
         precision = "float64" if dtype == "float64" else "float32-high"
         try:
-            orbff = loader(device=device, precision=precision)
+            orbff = loader(device=device, precision=precision, compile=False)
         except TypeError:
-            orbff = loader(device=device)
+            try:
+                orbff = loader(device=device, precision=precision)
+            except TypeError:
+                orbff = loader(device=device)
         return ORBCalculator(orbff, device=device)
 
     if family == "MatterSim":
