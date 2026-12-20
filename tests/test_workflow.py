@@ -197,5 +197,36 @@ check("theme: dark swap keeps white button text (only background whites change)"
 check("theme: every new interface text exists in Turkish and English",
       all(STRINGS[k].get("tr") and STRINGS[k].get("en") for k in ("start_settings", "start_theme", "start_settings_note", "theme_light", "theme_dark", "theme_system", "start_cont_tip")))
 
+# ---- stage 16: child window layout and the Active Learning views ------------------------------------------------
+from ui import window_layout as _wl
+_area = (100, 50, 1200, 800)
+_cas = _wl.cascade(12, _area, size=(560, 380))
+check("windows: a long cascade never leaves the area (it starts again at the top)",
+      len(_cas) == 12 and all(_area[0] <= x and x + w <= _area[0] + _area[2] and _area[1] <= y and y + h <= _area[1] + _area[3] for x, y, w, h in _cas)
+      and _cas[1][0] - _cas[0][0] == 28 and len({(x, y) for x, y, _w, _h in _cas}) == 12)
+check("windows: a window larger than the area is shrunk to it", _wl.cascade(1, (0, 0, 300, 200), size=(800, 600)) == [(0, 0, 300, 200)])
+_th, _tv = _wl.tile(3, _area, "horizontal"), _wl.tile(3, _area, "vertical")
+check("windows: tile horizontally = rows over the full width, the area exactly filled",
+      all(w == 1200 for _x, _y, w, _h in _th) and sum(h for *_r, h in _th) == 800 and _th[1][1] == _th[0][1] + _th[0][3])
+check("windows: tile vertically = columns over the full height", all(h == 800 for *_r, h in _tv) and sum(r[2] for r in _tv) == 1200)
+check("windows: the visible part of a window that sticks out of the screen", _wl.visible_area((-100, -20, 1000, 700), (1920, 1080)) == (0, 0, 900, 680)
+      and _wl.visible_area((5000, 5000, 800, 600), (1920, 1080)) == (0, 0, 1920, 1080))
+from active_learning import views as _views
+check("AL views: every view has a name in both languages", all(_views.title(k, "tr") and _views.title(k, "en") for k in _views.VIEWS)
+      and _views.title("pool", "tr") == "Havuz")
+check("AL views: without a project each view says to open one", all(_views.view_lines(None, k, "en") == ["Open an Active Learning project first."] for k in _views.VIEWS))
+from active_learning.selfcheck import run_demo_round as _demo_round
+from active_learning.project import ALProject as _ALP
+from active_learning.engine import ALSession as _ALS
+_dr = _demo_round(log=lambda *a: None)
+_vs = _ALS(_ALP.open(_dr["root"]), None, None)
+_vl = {k: "\n".join(_views.view_lines(_vs, k, "en")) for k in _views.VIEWS}
+check("AL views: pool, models and uncertainty read the project", "Pool: 24" in _vl["pool"] and "s000001" in _vl["pool"]
+      and "Committee members (3)" in _vl["models"] and "24 structures" in _vl["uncertainty"])
+check("AL views: selection, DFT, fine-tune and report read the project", "5 selected structures" in _vl["selection"]
+      and "DFT code: castep" in _vl["dft"] and "Labelled structures: 8" in _vl["dft"] and "Force RMSE" in _vl["finetune"]
+      and "5 epochs" in _vl["finetune"] and "Rounds: 1" in _vl["report"])
+check("AL views: Turkish texts", "Havuz: 24" in "\n".join(_views.view_lines(_vs, "pool", "tr")))
+
 print(f"\n{sum(ok for _, ok in results)}/{len(results)} passed")
 sys.exit(0 if all(ok for _, ok in results) else 1)

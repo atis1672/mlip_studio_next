@@ -113,6 +113,11 @@ _p.initialize()
 (state / "last_project.json").write_text(json.dumps({"path": str(_p.project_dir)}), encoding="utf-8")
 lw = start_menu.last_workbench_project(state)
 check("start: last Workbench project found with its name", lw is not None and lw["name"] == "Anataz deneme")
+_p2 = Project(name="/MIL125_Ti_updt_OPT_cif", location=tmp / "wb2")
+_p2.initialize()
+(state / "last_project.json").write_text(json.dumps({"path": str(_p2.project_dir)}), encoding="utf-8")
+lw2 = start_menu.last_workbench_project(state)
+check("start: a project name taken from a path is shown without its leading slash", lw2 is not None and lw2["name"] == "MIL125_Ti_updt_OPT_cif")
 (state / "last_project.json").write_text(json.dumps({"path": str(tmp / "gone")}), encoding="utf-8")
 check("start: a deleted last project is not offered", start_menu.last_workbench_project(state) is None)
 (state / "last_project.json").write_text("{bad", encoding="utf-8")
@@ -286,6 +291,26 @@ if root is not None:
     sw_set = w3.open_settings()
     root3.update_idletasks()
     check("settings: language and theme in one small window", any("Light" == x for x in texts(sw_set)) and any("Dark" == x for x in texts(sw_set)))
+    import tkinter.font as tkfont
+    for lang in ("tr", "en"):
+        i18n.set_language(lang, persist=False); w3._build(); root3.update_idletasks()
+        lines = {}
+        for k, c in w3.cards.items():
+            d = c._desc
+            f = tkfont.Font(font=d.cget("font"))
+            words, n, cur = d.cget("text").split(), 1, ""
+            for wd in words:                         # the same greedy wrap Tk uses
+                trial = (cur + " " + wd).strip()
+                if f.measure(trial) > sw.DESC_WRAP and cur:
+                    n, cur = n + 1, wd
+                else:
+                    cur = trial
+            lines[k] = n
+        check(f"start cards ({lang}): every description fits in two lines", max(lines.values()) <= 2, lines)
+    i18n.set_language("en", persist=False); w3._build(); root3.update_idletasks()
+    badge_cells = [c for k in ("wb", "al") for c in w3.cards[k].winfo_children()[1].winfo_children()[0].grid_slaves(column=1)]
+    check("start cards: the badge has its own grid column, the title column takes the spare width",
+          len(badge_cells) == 2 and all(int(c.master.grid_columnconfigure(0)["weight"]) == 1 for c in badge_cells))
     w3.set_theme("dark")
     root3.update_idletasks()
     check("settings: dark theme is stored for all windows and the screen is rebuilt in it",

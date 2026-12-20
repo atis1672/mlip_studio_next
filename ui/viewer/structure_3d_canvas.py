@@ -77,19 +77,23 @@ class Structure3DViewer(ttk.Frame):
 
         bar = ttk.Frame(self, padding=(2, 2))
         bar.grid(row=0, column=0, sticky="ew", pady=(0, 4))
-        # Two rows so nothing is cut off on narrow windows or with wider themed buttons.
-        row1 = ttk.Frame(bar)
+        # Two rows that wrap onto further lines on narrow windows, so no button is cut off (stage 16).
+        from ui.widgets import FlowFrame
+        bg = ttk.Style(self).lookup("TFrame", "background") or "#F4F5F7"
+        row1 = FlowFrame(bar, bg=bg)
         row1.pack(fill="x")
-        row2 = ttk.Frame(bar)
+        row2 = FlowFrame(bar, bg=bg)
         row2.pack(fill="x", pady=(4, 0))
+        self._rows = (row1, row2)
         ttk.Style(self).configure("Tool.TButton", padding=(8, 3))
 
-        ttk.Button(row1, text="↻ +30°", width=8, style="Tool.TButton", command=self.rotate_step).pack(side="left", padx=(0, 4))
+        row1.add(ttk.Button(row1, text="↻ +30°", width=8, style="Tool.TButton", command=self.rotate_step), gap=4)
         for preset, (y, p) in (("3D", (240.0, 22.0)), ("XY", (0.0, 0.0)), ("XZ", (0.0, -90.0)), ("YZ", (270.0, -90.0))):
-            ttk.Button(row1, text=preset, width=4, style="Tool.TButton", command=lambda yy=y, pp=p: self.set_view(yy, pp)).pack(side="left", padx=(0, 2))
+            row1.add(ttk.Button(row1, text=preset, width=4, style="Tool.TButton", command=lambda yy=y, pp=p: self.set_view(yy, pp)), gap=2)
 
         self._proj_btn = ttk.Button(row1, width=13, style="Tool.TButton", command=self.toggle_projection)
-        self._proj_btn.pack(side="left", padx=(6, 0))
+        row1.add(self._proj_btn, gap=6)
+        row1.add(ttk.Button(row1, text="Save PS", style="Tool.TButton", command=self.save_postscript_or_info))
 
         for key in ("Axes", "Cell", "Selection", "Distance", "Angle", "ViewCube", "Orientation"):
             btn = tk.Button(
@@ -101,10 +105,11 @@ class Structure3DViewer(ttk.Frame):
                 pady=2,
                 command=lambda k=key: self.toggle_flag(k),
             )
-            btn.pack(side="left", padx=2)
+            row2.add(btn, gap=4)
             self._flag_buttons[key] = btn
-
-        ttk.Button(row1, text="Save PS", style="Tool.TButton", command=self.save_postscript_or_info).pack(side="right", padx=(4, 0))
+        self._fit_btn = tk.Button(row2, text="Fit", font=("Segoe UI", 8, "bold"), relief="groove", padx=9, pady=2,
+                                  bg="#FFFFFF", fg="#1B2430", activebackground="#DDE2E9", command=self.fit_view)
+        row2.add(self._fit_btn, gap=4)
 
         self.canvas = tk.Canvas(
             self,
@@ -186,6 +191,11 @@ class Structure3DViewer(ttk.Frame):
         up = num == 4 or (isinstance(delta, int) and delta > 0)
         factor = 1.12 if up else 0.89
         self.zoom = max(0.35, min(3.5, self.zoom * factor))
+        self.redraw()
+
+    def fit_view(self) -> None:
+        """Fit: the whole structure in view again (zoom back to 1, same direction)."""
+        self.zoom = 1.0
         self.redraw()
 
     def _seed_default_anatase(self) -> None:
@@ -437,12 +447,15 @@ class Structure3DViewer(ttk.Frame):
 
         # Header HUD (top-left)
         orient_txt = f"  |  rot=({int(self.yaw_deg)}°, {int(self.pitch_deg)}°)  zoom={self.zoom:.2f}x  |  {self._txt(self.projection)}" if self.flags.get("Orientation", True) else ""
-        self.canvas.create_text(
-            16, 14, anchor="nw", fill="#e2e8f0", font=("Segoe UI", 9, "bold"),
+        # Both lines wrap before the view cube (top right) instead of running under it or off the canvas.
+        text_w = max(140, w - (150 if self.flags.get("ViewCube", True) else 32))
+        head = self.canvas.create_text(
+            16, 14, anchor="nw", fill="#e2e8f0", font=("Segoe UI", 9, "bold"), width=text_w,
             text=f"{self.structure_name} ({self.spacegroup_label}){orient_txt}",
         )
+        bb = self.canvas.bbox(head) or (0, 0, 0, 28)
         self.canvas.create_text(
-            16, 34, anchor="nw", fill="#64748b", font=("Segoe UI", 8),
+            16, bb[3] + 4, anchor="nw", fill="#64748b", font=("Segoe UI", 8), width=text_w, tags=("hint",),
             text="Drag: Rotate  |  Scroll: Zoom  |  Click atoms: Distance / Angle",
         )
 

@@ -51,6 +51,9 @@ CARDS = (("example", "lattice", "teal", None), ("wb", "structure", "indigo", "ML
          ("al", "cycle", "sky", "MLIP Active Learning Studio"), ("paper", "flow", "amber", None))
 
 
+DESC_WRAP = 470           # card descriptions: two lines at most in both languages (tests/test_start_guide.py)
+
+
 class StartWindow:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
@@ -131,13 +134,21 @@ class StartWindow:
         widgets.icon(card, kind, p[f"{tint}_ink"], bg, 52).pack(side="left", padx=(0, 12))
         txt = tk.Frame(card, bg=bg)
         txt.pack(side="left", fill="x", expand=True)
+        # title and badge in a grid: the title column takes the spare width (and wraps), the badge column keeps its
+        # own width, so the badge never runs over the title text
         row = tk.Frame(txt, bg=bg)
         row.pack(fill="x")
-        self._label(row, t(f"start_{key}"), 12, True).pack(side="left")
+        row.columnconfigure(0, weight=1)
+        row.columnconfigure(1, weight=0)
+        title = self._label(row, t(f"start_{key}"), 12, True)
+        title.grid(row=0, column=0, sticky="w")
         if badge:
-            theme.keep(tk.Label(row, text=badge, bg=p["badge_bg"], fg=p["badge_ink"], font=(theme.FONT, 8, "bold"),
-                                padx=6, pady=1)).pack(side="right")
-        self._label(txt, t(f"start_{key}_d"), 9, fg=p["muted"], wrap=470).pack(anchor="w", pady=(2, 0))
+            b = theme.keep(tk.Label(row, text=badge, bg=p["badge_bg"], fg=p["badge_ink"], font=(theme.FONT, 8, "bold"), padx=6, pady=1))
+            b.grid(row=0, column=1, sticky="ne", padx=(8, 0))
+            row.bind("<Configure>", lambda e, tl=title, bl=b: tl.configure(wraplength=max(120, e.width - bl.winfo_reqwidth() - 12)), add="+")
+        desc = self._label(txt, t(f"start_{key}_d"), 9, fg=p["muted"], wrap=DESC_WRAP)
+        desc.pack(anchor="w", pady=(2, 0))
+        card._desc = desc
         line = p[f"{tint}_line"]
         card.configure(cursor="hand2", takefocus=1)
         card._command = command

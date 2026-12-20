@@ -1,6 +1,6 @@
 """Window tests of the interface redesign (stages 14-18): shared theme in the Workbench, top flow, Active Learning
 access, window manager, inspector and Compute Setup. Needs Tk and a display (CI: xvfb-run); skipped without them."""
-import os, sys, tempfile
+import os, sys, tempfile, time
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -115,6 +115,68 @@ check("guide: it can be opened again and the choice is kept",
       gp.box.winfo_manager() == "grid" and json.loads((app.state_dir / "guide_settings.json").read_text(encoding="utf-8"))["collapsed"] is False)
 gp.set_collapsed(True); top.update()
 check("guide: the strip's steps are buttons with a tooltip", all(lbl.cget("cursor") == "hand2" for lbl in gp.step_lbls))
+top.destroy()
+
+# ---- stage 16: hybrid MDI (child windows over a fixed explorer and 3D view), 3D toolbar --------------------------
+top = tk.Toplevel(root)
+top.geometry("1300x860+0+0")
+app = MaterialsWorkbenchApp(top)
+top.update()
+app.load_sample_structure(); top.update()
+_bar = app.root.nametowidget(app.root.cget("menu"))
+names = [_bar.entrycget(i, "label") for i in range(_bar.index("end") + 1) if _bar.type(i) == "cascade"]
+check("menu: a Window menu next to Tools", "Window" in names and names.index("Window") == names.index("Tools") + 1)
+for label in ("Cascade", "Tile Horizontally", "Tile Vertically", "Close All"):
+    m, j = menu_entry(app, "Window", label)
+    check(f"Window menu: {label}", m is not None)
+wins = app.child_windows.open_al_cascade(); top.update(); time.sleep(0.1); top.update()
+check("Active Learning Cascade: the workspace tab and four views as child windows",
+      app.center_tabs.select() == str(app.al_workspace) and [w.title() for w in wins] ==
+      ["Pool [Active Learning]", "Models [Active Learning]", "Uncertainty [Active Learning]", "Selection [Active Learning]"])
+check("child windows: the explorer and the 3D view stay in the main window", app.tree.winfo_toplevel() is top and app.viewer_3d.winfo_toplevel() is top)
+al = app.al_workspace.al
+al.demo_project(); top.update()
+wins[0].refresh(); top.update()
+check("Pool view shows the Active Learning project", "Pool: 24" in wins[0].text.get("1.0", "end"))
+area = app.child_windows.area()
+geo = [(w.winfo_x(), w.winfo_y()) for w in wins]
+check("cascade: each window a step lower and to the right, inside the Workbench", all(geo[i + 1][0] > geo[i][0] and geo[i + 1][1] > geo[i][1] for i in range(3))
+      and all(area[0] <= x < area[0] + area[2] and area[1] <= y < area[1] + area[3] for x, y in geo))
+import time
+
+
+def settle(ms=300):
+    end = time.time() + ms / 1000
+    while time.time() < end:
+        top.update(); time.sleep(0.02)
+
+
+app.child_windows.tile("vertical"); settle()
+xs = sorted(w.winfo_x() for w in wins)
+check("tile vertically: side by side", len(set(xs)) == 4 and len({w.winfo_y() for w in wins}) == 1)
+wins[3].go_to_tab(); top.update()
+check("a view's 'Go to tab' selects the matching Active Learning tab", al.nb.select() == str(al.tabs[2]))
+app.child_windows.close_all(); top.update()
+check("Close All closes the child windows", not app.child_windows.windows() and not any(w.winfo_exists() for w in wins))
+v = app.child_windows.open_view("log"); top.update()
+check("Log view shows the Active Learning log", v.title() == "Log [Active Learning]" and v.text.get("1.0", "end").strip() != "")
+app.child_windows.close_all()
+# 3D toolbar: wraps at narrow widths, Fit
+vw = app.viewer_3d
+app.center_tabs.select(vw); top.update()
+r1, r2 = vw._rows
+check("3D toolbar: Fit next to the view toggles", vw._fit_btn.winfo_manager() == "place" and set(vw._flag_buttons) ==
+      {"Axes", "Cell", "Selection", "Distance", "Angle", "ViewCube", "Orientation"})
+r2.relayout(240); top.update()
+check("3D toolbar: on a narrow view the buttons wrap onto more rows instead of being cut off",
+      r2.rows() > 1 and all(w.winfo_x() + w.winfo_reqwidth() <= 240 for w, _g in r2.items))
+r2.relayout(2000); top.update()
+check("3D toolbar: on a wide view one row", r2.rows() == 1)
+vw.zoom = 2.7; vw.fit_view()
+check("3D toolbar: Fit brings the whole structure back (zoom 1)", vw.zoom == 1.0)
+vw.canvas.configure(width=300); top.update(); vw.redraw()
+hint = vw.canvas.find_withtag("hint")
+check("3D view: the hint line wraps inside the view", hint and vw.canvas.bbox(hint[0])[2] <= max(140, vw.canvas.winfo_width() - 150) + 20)
 top.destroy()
 root.destroy()
 bad = [n for n, ok in results if not ok]

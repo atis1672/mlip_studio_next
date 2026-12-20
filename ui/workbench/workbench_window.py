@@ -354,10 +354,24 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Active Learning in Its Own Window...", command=self.open_active_learning_program)
         m_tools.add_command(label="Send Structures to Active Learning...", command=self.send_to_active_learning)
 
-        # Window: the same Active Learning place as Tools and step 4 of the strip
+        # Window: the same Active Learning place as Tools and step 4 of the strip, its views as child windows,
+        # and arranging every child window (hybrid MDI: the explorer and the 3D view stay fixed).
+        from ui.workbench.child_windows import ChildWindows
+        self.child_windows = ChildWindows(self)
         m_window = tk.Menu(menubar, tearoff=0)
         m_window.add_command(label="Active Learning Workspace", command=self.open_al_workspace)
         m_window.add_command(label="Active Learning Cascade", command=self.open_al_cascade)
+        m_views = tk.Menu(m_window, tearoff=0)
+        for _key, _label in (("pool", "Pool View"), ("models", "Models View"), ("uncertainty", "Uncertainty View"),
+                             ("selection", "Selection View"), ("dft", "DFT View"), ("finetune", "Fine-tune View"),
+                             ("report", "Report View"), ("log", "Log View")):
+            m_views.add_command(label=_label, command=lambda k=_key: self.child_windows.open_view(k))
+        m_window.add_cascade(label="Active Learning Views", menu=m_views)
+        m_window.add_separator()
+        m_window.add_command(label="Cascade", command=lambda: self.child_windows.cascade())
+        m_window.add_command(label="Tile Horizontally", command=lambda: self.child_windows.tile("horizontal"))
+        m_window.add_command(label="Tile Vertically", command=lambda: self.child_windows.tile("vertical"))
+        m_window.add_command(label="Close All", command=lambda: self.child_windows.close_all())
         self.menu_window = m_window
 
         # Language: the variable's trace applies the change (no command, to avoid doing it twice).
@@ -2220,8 +2234,9 @@ class MaterialsWorkbenchApp:
             pass
 
     def open_al_cascade(self) -> None:
-        """Window → Active Learning Cascade: the Active Learning workspace (stage 16 adds its views as child windows)."""
-        self.open_al_workspace()
+        """Window → Active Learning Cascade: the Active Learning workspace tab plus its Pool, Models, Uncertainty and
+        Selection views as child windows, cascaded over the Workbench."""
+        self.child_windows.open_al_cascade()
 
     def open_active_learning_program(self) -> None:
         """Starts MLIP Active Learning Studio (separate program, same installation and model environments)."""

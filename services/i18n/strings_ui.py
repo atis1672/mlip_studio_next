@@ -30,6 +30,9 @@ UI_STRINGS: dict[str, dict[str, str]] = {
     "guide_more": _s("Ne yapmalıyım? ▸", "What should I do now? ▸"),
     "guide_less": _s("▾ Daralt", "▾ Collapse"),
     "guide_step_tip": _s("Bu adıma git", "Go to this step"),
+    # ---- child windows (stage 16) ---------------------------------------------------------------------------
+    "cw_refresh": _s("Yenile", "Refresh"),
+    "cw_to_tab": _s("Sekmeye git", "Go to tab"),
 }
 
 # Literal English UI strings (menus) -> Turkish.
@@ -39,4 +42,9 @@ UI_UI_PAIRS: list[tuple[str, str]] = [
     ("Active Learning in Its Own Window...", "Aktif Öğrenme (ayrı pencerede)..."),
     ("Active Learning Workspace", "Aktif Öğrenme çalışma alanı"),
     ("Active Learning Cascade", "Aktif Öğrenme pencereleri (basamaklı)"),
+    ("Active Learning Views", "Aktif Öğrenme görünümleri"),
+    ("Pool View", "Havuz görünümü"), ("Models View", "Model görünümü"), ("Uncertainty View", "Belirsizlik görünümü"),
+    ("Selection View", "Seçim görünümü"), ("DFT View", "DFT görünümü"), ("Fine-tune View", "İnce ayar görünümü"),
+    ("Report View", "Rapor görünümü"), ("Log View", "Kayıt görünümü"),
+    ("Cascade", "Basamakla"), ("Tile Horizontally", "Yatay döşe"), ("Tile Vertically", "Dikey döşe"), ("Close All", "Tümünü kapat"),
 ]

@@ -40,7 +40,9 @@ def last_workbench_project(state_dir=None) -> dict | None:
     pj = load_project(path)
     if pj is None:
         return None
-    return {"name": pj.name, "path": str(Path(path))}
+    # a name taken from a path ("/MIL125_Ti_updt_OPT_cif") is shown without its leading slash
+    name = str(pj.name or "").strip().lstrip("/\\").strip() or Path(path).name
+    return {"name": name, "path": str(Path(path))}
 
 
 def last_al_project(parent=None) -> dict | None:

@@ -137,3 +137,44 @@ def bind_all(widget, sequence: str, callback) -> None:
     widget.bind(sequence, callback, add="+")
     for ch in widget.winfo_children():
         bind_all(ch, sequence, callback)
+
+
+class FlowFrame(tk.Frame):
+    """A row of buttons that wraps onto the next line when the frame is too narrow, so no button is ever cut off.
+    Add children with ``add(widget, gap=...)``; they are laid out left to right in the order added."""
+
+    def __init__(self, master, gap: int = 3, **kw) -> None:
+        super().__init__(master, **kw)
+        self.gap = gap
+        self.items: list[tuple[tk.Widget, int]] = []
+        self._width = 0
+        self.bind("<Configure>", self._on_configure, add="+")
+
+    def add(self, widget, gap: int | None = None):
+        self.items.append((widget, self.gap if gap is None else gap))
+        self.relayout()
+        return widget
+
+    def _on_configure(self, event) -> None:
+        if event.width != self._width:
+            self._width = event.width
+            self.relayout(event.width)
+
+    def rows(self) -> int:
+        return len({int(w.place_info().get("y", 0)) for w, _g in self.items if w.place_info()})
+
+    def relayout(self, width: int | None = None) -> None:
+        width = width or self.winfo_width()
+        if width <= 1:                       # not mapped yet: one row (the next <Configure> lays it out for real)
+            width = 10 ** 6
+        x = y = row_h = 0
+        for w, gap in self.items:
+            rw, rh = w.winfo_reqwidth(), w.winfo_reqheight()
+            if x and x + rw > width:
+                x, y, row_h = 0, y + row_h + 3, 0
+            w.place(x=x, y=y)
+            x += rw + gap
+            row_h = max(row_h, rh)
+        total = y + row_h
+        if int(self.cget("height") or 0) != total:
+            self.configure(height=total)
