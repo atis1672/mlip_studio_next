@@ -215,7 +215,9 @@ class App:
         self.cancel_btn = ttk.Button(box, command=self.cancel.set); self.cancel_btn.pack(side="right", padx=6)
         # the progress bar sits at the bottom and is packed before the notebook, so a short window never pushes it out
         self.prog = ttk.Progressbar(r, mode="indeterminate"); self.prog.pack(side="bottom", fill="x", padx=8, pady=(0, 6))
-        self.nb = ttk.Notebook(r); self.nb.pack(fill="both", expand=True, padx=8, pady=4)
+        # height: the tabs keep at least ~340 px to work in; on a short window the whole panel scrolls instead of
+        # squeezing them (inside the Workbench the header, steps and guide box above take the rest)
+        self.nb = ttk.Notebook(r, height=340); self.nb.pack(fill="both", expand=True, padx=8, pady=4)
         # every tab scrolls when its content is taller than the window (nothing at the bottom is cut off)
         from ui.widgets import ScrollFrame
         self.tabs = [ScrollFrame(self.nb, padding=8) for _ in range(6)]
@@ -358,10 +360,11 @@ class App:
         self.b_prep = ttk.Button(f, command=self.prepare); self.b_prep.pack(anchor="w", pady=4)
         self.b_load = ttk.Button(f, command=self.load_castep); self.b_load.pack(anchor="w", pady=4)
         self.b_folder = ttk.Button(f, command=self.open_folder); self.b_folder.pack(anchor="w")
-        hrow = ttk.Frame(f); hrow.pack(anchor="w", pady=(6, 0))
-        self.b_hpc = ttk.Button(hrow, command=self.hpc_package); self.b_hpc.pack(side="left")
-        self.b_hpc_imp = ttk.Button(hrow, command=self.hpc_import); self.b_hpc_imp.pack(side="left", padx=6)
-        self.b_hpc_go = ttk.Button(hrow, command=self.hpc_go_on); self.b_hpc_go.pack(side="left")
+        from ui.widgets import FlowFrame
+        hrow = FlowFrame(f, gap=6); hrow.pack(fill="x", pady=(6, 0))     # wraps on a narrow tab instead of cutting a button
+        self.b_hpc = hrow.add(ttk.Button(hrow, command=self.hpc_package))
+        self.b_hpc_imp = hrow.add(ttk.Button(hrow, command=self.hpc_import))
+        self.b_hpc_go = hrow.add(ttk.Button(hrow, command=self.hpc_go_on))
         self.run_box = ttk.LabelFrame(f, padding=8); self.run_box.pack(fill="x", pady=(10, 0))
         st = self._read_settings()
         self.dft_script = tk.StringVar(value=st.get("castep_script") or dft_runner.find_castep_script() or "")
@@ -372,11 +375,12 @@ class App:
         PathEntry(r1, textvariable=self.dft_script).pack(side="left", fill="x", expand=True, padx=6)   # middle "…" + tooltip
         self.b_browse = ttk.Button(r1, command=self.browse_castep); self.b_browse.pack(side="left")
         self.b_auto = ttk.Button(r1, command=self.auto_castep); self.b_auto.pack(side="left", padx=4)
-        r2 = ttk.Frame(self.run_box); r2.pack(fill="x", pady=4)
-        self.l_cores = ttk.Label(r2); self.l_cores.pack(side="left")
-        ttk.Spinbox(r2, from_=1, to=256, textvariable=self.dft_cores, width=5).pack(side="left", padx=6)
-        self.b_runcastep = ttk.Button(r2, command=self.run_castep); self.b_runcastep.pack(side="left", padx=6)
-        self.b_testcastep = ttk.Button(r2, command=self.test_castep); self.b_testcastep.pack(side="left")
+        r2 = FlowFrame(self.run_box, gap=6); r2.pack(fill="x", pady=4)
+        cores = r2.add(ttk.Frame(r2))
+        self.l_cores = ttk.Label(cores); self.l_cores.pack(side="left")
+        ttk.Spinbox(cores, from_=1, to=256, textvariable=self.dft_cores, width=5).pack(side="left", padx=(6, 0))
+        self.b_runcastep = r2.add(ttk.Button(r2, command=self.run_castep))
+        self.b_testcastep = r2.add(ttk.Button(r2, command=self.test_castep))
         self.dft_msg = ttk.Label(self.run_box, justify="left"); self.dft_msg.pack(anchor="w")
         self._autowrap(self.dft_msg, self.run_box)
 

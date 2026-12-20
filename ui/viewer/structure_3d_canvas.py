@@ -250,6 +250,7 @@ class Structure3DViewer(ttk.Frame):
         self.bond_factor: float = BOND_FACTOR
         self.pbc: tuple[bool, bool, bool] = (True, True, True)
         self._fit: tuple | None = None                                    # ((w, h, view), px per Å, world centre)
+        self._hud_top = 46.0                    # px taken by the title and hint lines on top (they wrap on a narrow view)
         self._cube_center: tuple[float, float] | None = None
         self._flag_buttons: dict[str, tk.Button] = {}
 
@@ -1127,18 +1128,20 @@ class Structure3DViewer(ttk.Frame):
         mid = np.array([0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1]), 0.0])
         world_c = c0 + R.T @ mid
         ext_x, ext_y = max(hi[0] - lo[0], 1.0) + 2.0, max(hi[1] - lo[1], 1.0) + 2.0     # + about one ball each side
-        base = 0.94 * min((w - 40) / ext_x, (h - 46 - 70) / ext_y)
+        # start a little large and let the check below shrink it to the real edge: the structure then fills the view
+        top = self._hud_top                  # the title and hint lines (measured after the last drawing)
+        base = min((w - 24) / ext_x, (h - top - 24) / ext_y)
         # Check with the real projection (perspective makes near balls bigger and further out) and the balls' own
         # radii: shrink until no ball touches the edge of the view (margin 12 px; the title lines on top).
         if len(self.disp_pos):
             ball = np.array([element_style(s_)[1] for s_ in self.disp_symbols])
-            cx, cy = w * 0.5, (h + 46.0) * 0.5                 # as after Fit: zoom 1, no pan
+            cx, cy = w * 0.5, (h + top) * 0.5                  # as after Fit: zoom 1, no pan
             for _ in range(4):
                 px = base
                 sx, sy, _z, k = self._project_many(self.disp_pos, world_c, cx, cy, px)
                 r = ball * px * k
                 over = max(float(np.max(np.abs(sx - cx) + r)) / max(1.0, 0.5 * w - 12.0),
-                           float(np.max(np.abs(sy - cy) + r)) / max(1.0, 0.5 * (h - 46.0) - 12.0))
+                           float(np.max(np.abs(sy - cy) + r)) / max(1.0, 0.5 * (h - top) - 12.0))
                 if over <= 1.0:
                     break
                 base /= over * 1.02
@@ -1168,7 +1171,7 @@ class Structure3DViewer(ttk.Frame):
             self._fit = ((w, h),) + self._compute_fit(w, h)
         _key, base, c0 = self._fit
         px_per_a = base * self.zoom * S
-        top = 46.0 if hud else 0.0                 # room for the title lines
+        top = self._hud_top if hud else 0.0        # room for the title lines
         cx, cy = (w * 0.50 + self.pan[0]) * S, ((h + top) * 0.50 + self.pan[1]) * S
 
         if hud:
@@ -1404,6 +1407,13 @@ class Structure3DViewer(ttk.Frame):
                 cv.create_text(16, head_bottom + 4, anchor="nw", fill=c_, font=("Segoe UI", 8), width=text_w,
                                tags=("hint",), text=txt)
         self.last_redraw_s = _time.perf_counter() - t0
+        # the hint wraps onto more lines on a narrow view: keep the structure below it (one more drawing when it changed)
+        bb = cv.bbox("hint")
+        hud_top = max(46.0, float((bb[3] if bb else head_bottom) + 8))
+        if abs(hud_top - self._hud_top) > 4:
+            self._hud_top = hud_top
+            self._fit = None
+            self.redraw()
 
 
 def _inside(x: float, y: float, poly) -> bool:

@@ -299,6 +299,31 @@ ayarları ai_settings.json, rehber tercihi guide_settings.json dosyasındadır.
 Program varsayılan olarak boş bir projeyle açılır; örnek veriler yalnızca
 MLIP_DEMO_DATA=1 ile gösterilir.
 
+İş klasörleri, Özellikler ve İşler paneli
+* Proje Gezgini'nde "Jobs" altında her iş kendi klasörüyle görünür, örneğin
+  "001 MACE-MP-0b3 medium · Geometri optimizasyonu [Tamamlandı]". Düğümü açınca
+  Runs/<iş> klasöründeki dosyalar listelenir: adım klasörleri, giriş ve sonuç
+  yapıları, log ve tablo dosyaları, grafikler. Önceki oturumlardan kalan iş
+  klasörleri de buraya gelir.
+* Bir dosyaya çift tıklamak onu kendi alt penceresinde açar: metin dosyaları
+  (log, md, json, csv) okunur bir metin penceresinde, grafikler (png) resim
+  penceresinde, yapılar (cif, xyz, POSCAR...) 3B pencerede. Pencereler diğer alt
+  pencerelerle birlikte basamaklanır; Pencere menüsündeki Basamakla / Döşe onları
+  da düzenler. "Klasörü aç" dosyanın klasörünü dosya yöneticisinde açar.
+* Gezginin altındaki Özellikler paneli seçili düğümün özelliklerini gösterir.
+  İş: model, hesaplar, cihaz, D3, fmax, süre, son enerji, başlangıç, klasör.
+  Yapı: formül, atom sayısı, hücre, açılar, hacim, yoğunluk. Dosya: tür, boyut,
+  tarih. Süzgeç kutusu satırları süzer; fare bir satırın üstündeyken değerin
+  tamamı tablonun altında yazar; Ctrl+C görünen satırları kopyalar. Gezgin ile
+  panel arasındaki çizgi sürüklenerek boyları değiştirilebilir.
+* İş İzleyici'deki ▾ / ▸ düğmesi alttaki İşler panelini açar ve kapatır
+  (yüksekliği 800 pikselden az ekranlarda kapalı başlar). Sütunlar: Açıklama,
+  İş no, Model, Durum, İlerleme, Başlangıç, Sonuç klasörü. Çift tıklama işin
+  dosyalarını gezginde gösterir. Sağ tık menüsü: Dosyalarını göster, Klasörü aç,
+  Durdur (çalışan işi durdurur; kuyruktaki işi kuyruktan çıkarır, önce sorar),
+  Yeniden çalıştır (aynı ayarlarla kuyruğa yeni bir iş ekler; ⏭ Kuyruk ile
+  çalıştırılır).
+
 17. YARDIM, GÜNCELLEME VE SORUN BİLDİRME
 ---------------------------------------------------------------------------------
 * Help menüsü: Rehberi göster, Makaleye giden yol, Çalışma alanı yardımı (bu
@@ -637,6 +662,31 @@ project_memory.json and workbench_memory.json. Language and settings are in
 settings in ai_settings.json, the guide's open/closed choice in guide_settings.json.
 By default the program starts with an empty project; sample data is shown only
 with MLIP_DEMO_DATA=1.
+
+Job folders, Properties and the Jobs panel
+* In the Project Explorer every job under "Jobs" is shown with its own folder,
+  for example "001 MACE-MP-0b3 medium · Geometry optimisation [Completed]".
+  Opening the node lists the files in Runs/<job>: step folders, input and result
+  structures, logs and tables, plots. Job folders from earlier sessions appear
+  here too.
+* Double-clicking a file opens it in its own child window: text files (log, md,
+  json, csv) in a read-only text window, plots (png) in a picture window,
+  structures (cif, xyz, POSCAR...) in a 3D window. They cascade with the other
+  child windows, and Window > Cascade / Tile arranges them as well. "Open folder"
+  shows the file's folder in the file manager.
+* The Properties pane under the explorer lists the properties of the selected
+  node. Job: model, calculations, device, D3, fmax, duration, final energy,
+  start, folder. Structure: formula, atoms, cell, angles, volume, density. File:
+  kind, size, date. The filter box filters the rows; the whole value of the row
+  under the mouse is written below the table; Ctrl+C copies the rows shown. Drag
+  the line between the explorer and the pane to change their heights.
+* The ▾ / ▸ button in the Job Monitor opens and closes the Jobs panel at the
+  bottom (closed at start on screens less than 800 pixels high). Columns:
+  Description, Job id, Model, Status, Progress, Start time, Results folder.
+  Double-click shows the job's files in the explorer. Right-click menu: Show its
+  files, Open folder, Stop (stops the running job; takes a queued job out of the
+  queue; asks first), Run again (adds a new job with the same settings to the
+  queue; run it with ⏭ Queue).
 
 17. HELP, UPDATES AND REPORTING PROBLEMS
 ---------------------------------------------------------------------------------

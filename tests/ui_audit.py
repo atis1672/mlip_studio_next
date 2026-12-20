@@ -71,6 +71,18 @@ def audit(win, min_visible: float = 0.8) -> list[str]:
         if cls not in LEAVES or not _ancestors_mapped(w):
             continue
         if _scroll_ancestor(w):
+            # reachable by scrolling up and down, but a panel does not scroll sideways: a button or text cut at the
+            # right-hand edge stays cut
+            if w.winfo_ismapped() and cls not in ("Canvas", "Text", "Treeview", "TProgressbar", "TScale"):
+                x, _y, ww, _hh = _rect(w)
+                vx0, vx1 = x, x + ww
+                p = w.master
+                while p is not None and not isinstance(p, (tk.Toplevel, tk.Tk)):
+                    px, _py, pw, _ph = _rect(p)
+                    vx0, vx1 = max(vx0, px), min(vx1, px + pw)
+                    p = p.master
+                if ww > 4 and vx1 - vx0 < ww - 2:
+                    out.append(f"{_name(w)}: cut at the side ({max(0, vx1 - vx0)} of {ww} px wide visible)")
             continue
         if not w.winfo_ismapped():
             out.append(f"{_name(w)}: squeezed out (no room left)")
@@ -152,4 +164,52 @@ def dark_texts(win, limit: float = 0.30) -> list[str]:
             continue
         if _lum(w, fg) < limit and (not bg or _lum(w, bg) < 0.5):
             out.append(f"{_name(w)}: dark text {fg} in the dark theme")
+    return sorted(set(out))
+
+
+def dark_patches(win, limit: float = 0.25) -> list[str]:
+    """In the light theme: plain Tk widgets drawn on a dark background (a dark-theme colour left behind)."""
+    win.update_idletasks()
+    out: list[str] = []
+    stack = list(win.winfo_children())
+    while stack:
+        w = stack.pop()
+        if getattr(w, "_theme_keep", False) or isinstance(w, (tk.Toplevel, tk.Menu)):
+            continue
+        try:
+            if not w.winfo_ismapped():
+                continue
+            stack.extend(w.winfo_children())
+            if not isinstance(w, (tk.Text, tk.Listbox, tk.Frame, tk.Label, tk.Canvas, tk.LabelFrame)):
+                continue
+            bg = str(w.cget("bg"))
+        except (tk.TclError, AttributeError):
+            continue
+        if w.winfo_width() > 4 and w.winfo_height() > 4 and _lum(w, bg) < limit:
+            out.append(f"{_name(w)}: dark background {bg} in the light theme")
+    return sorted(set(out))
+
+
+def low_contrast(win, minimum: float = 0.35) -> list[str]:
+    """Text boxes, lists, entries and plain labels whose text colour is too close to their background (either theme)."""
+    win.update_idletasks()
+    out: list[str] = []
+    stack = list(win.winfo_children())
+    while stack:
+        w = stack.pop()
+        if getattr(w, "_theme_keep", False) or isinstance(w, (tk.Toplevel, tk.Menu)):
+            continue
+        try:
+            if not w.winfo_ismapped():
+                continue
+            stack.extend(w.winfo_children())
+            if not isinstance(w, (tk.Text, tk.Listbox, tk.Entry, tk.Label)):
+                continue
+            if isinstance(w, tk.Label) and not str(w.cget("text")).strip():
+                continue
+            fg, bg = str(w.cget("fg")), str(w.cget("bg"))
+        except (tk.TclError, AttributeError):
+            continue
+        if w.winfo_width() > 4 and w.winfo_height() > 4 and abs(_lum(w, fg) - _lum(w, bg)) < minimum:
+            out.append(f"{_name(w)}: text {fg} on {bg} is hard to read")
     return sorted(set(out))

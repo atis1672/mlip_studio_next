@@ -129,6 +129,7 @@ def apply_ttk(root, pal: dict | None = None) -> None:
     for name in ("TFrame", "TPanedwindow"):
         st.configure(name, background=p["bg"])
     st.configure("TLabel", background=p["bg"], foreground=p["ink"])
+    st.configure("Muted.TLabel", background=p["bg"], foreground=p["muted"])
     st.configure("TCheckbutton", background=p["bg"], foreground=p["ink"])
     st.map("TCheckbutton", background=[("active", p["bg"])])
     st.configure("TRadiobutton", background=p["bg"], foreground=p["ink"])

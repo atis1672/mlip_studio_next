@@ -450,6 +450,21 @@ def shorten_middle(text: str, font, width_px: int) -> str:
     """``text`` cut in the middle with "…" so that it fits ``width_px`` pixels in ``font`` (a tkinter.font.Font)."""
     if width_px <= 0 or font.measure(text) <= width_px:
         return text
+    # a path keeps its file name whole when there is room for the drive, "…" and the name: the middle folders go first
+    cut = max(text.rfind("\\"), text.rfind("/"))
+    if 0 < cut < len(text) - 1 and font.measure(text[:3] + "…" + text[cut:]) <= width_px:
+        folder, name = text[:cut], text[cut:]
+        lo, hi, best = 0, len(folder), text[:3] + "…" + name
+        while lo <= hi:
+            keep = (lo + hi) // 2
+            head = min(keep, max(3, (keep + 1) // 2))
+            tail = keep - head
+            cand = folder[:head] + "…" + (folder[len(folder) - tail:] if tail > 0 else "") + name
+            if font.measure(cand) <= width_px:
+                best, lo = cand, keep + 1
+            else:
+                hi = keep - 1
+        return best
     lo, hi = 0, len(text)
     best = "…"
     while lo <= hi:

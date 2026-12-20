@@ -293,6 +293,7 @@ class MaterialsWorkbenchApp:
         style.configure(".", font=(ff, 9), background=t["bg"], foreground=t["ink"])
         style.configure("TFrame", background=t["bg"])
         style.configure("TLabel", background=t["bg"], foreground=t["ink"])
+        style.configure("Muted.TLabel", background=t["bg"], foreground=t["muted"])
         style.configure("TLabelframe", background=t["bg"], bordercolor=t["line"])
         style.configure("TLabelframe.Label", background=t["bg"], foreground=t["muted"], font=(ff, 9, "bold"))
         style.configure("TNotebook", background=t["bg"], bordercolor=t["line"])
@@ -487,7 +488,7 @@ class MaterialsWorkbenchApp:
         # Runs the jobs added with "Add to queue", one after another.
         self.btn_queue_top = ttk.Button(bar, text="⏭ Queue", command=self.run_queued_jobs)
         bar.add(self.btn_queue_top, gap=8)
-        bar.add(ttk.Label(bar, textvariable=self.run_status_var, font=("Segoe UI", 9, "bold"), foreground=self._T["ink"]), gap=14)
+        bar.add(ttk.Label(bar, textvariable=self.run_status_var, font=("Segoe UI", 9, "bold")), gap=14)
         self.print_format_var = tk.StringVar(value="PDF")
         bar.add(ttk.Combobox(bar, textvariable=self.print_format_var, values=["PDF", "LaTeX", "Markdown", "JSON"],
                              state="readonly", width=9))
@@ -503,8 +504,30 @@ class MaterialsWorkbenchApp:
         left_pane.columnconfigure(0, weight=1)
         left_pane.rowconfigure(0, weight=1)
 
-        exp_box = ttk.Labelframe(left_pane, text="Project Explorer", padding=6)
-        exp_box.grid(row=0, column=0, sticky="nsew")
+        # the Project Explorer above, the Properties of the selected item below (drag the divider to resize)
+        from ui.workbench.job_files import PropertiesPane
+        left_split = ttk.Panedwindow(left_pane, orient="vertical")
+        left_split.grid(row=0, column=0, sticky="nsew")
+        exp_box = ttk.Labelframe(left_split, text="Project Explorer", padding=6)
+        left_split.add(exp_box, weight=3)
+        self.props_pane = PropertiesPane(left_split, self._T)
+        left_split.add(self.props_pane.frame, weight=1)
+        self._left_split = left_split
+        self._left_sash_moved = False
+
+        def _place_left_sash(event=None):
+            # the explorer keeps about 3/5 of the column until the user drags the divider themselves
+            if self._left_sash_moved:
+                return
+            h = left_split.winfo_height()
+            if h > 60:
+                try:
+                    left_split.sashpos(0, max(80, min(int(h * 0.6), h - 125)))
+                except tk.TclError:
+                    pass
+
+        left_split.bind("<Configure>", _place_left_sash, add="+")
+        left_split.bind("<ButtonRelease-1>", lambda _e: setattr(self, "_left_sash_moved", True), add="+")
         exp_box.columnconfigure(0, weight=1)
         exp_box.rowconfigure(1, weight=1)
 
@@ -533,6 +556,10 @@ class MaterialsWorkbenchApp:
         ysb.grid(row=1, column=1, sticky="ns")
         xsb.grid(row=2, column=0, sticky="ew")
         self.tree.bind("<<TreeviewSelect>>", self._on_tree_select)
+        self.tree.bind("<<TreeviewOpen>>", self._on_tree_open, add="+")
+        self.tree.bind("<<TreeviewClose>>", self._on_tree_close, add="+")
+        self.tree.bind("<Double-1>", self._on_tree_double, add="+")
+        self._open_job_nodes: set[str] = set()          # job folders the user has opened (kept over refreshes)
         for _st, _col in (("Completed", self._T["ok"]), ("Failed", self._T["err"]),
                           ("Running", self._T["accent"]), ("Queued", self._T["muted"])):
             self.tree.tag_configure(f"st_{_st}", foreground=_col)
@@ -637,10 +664,20 @@ class MaterialsWorkbenchApp:
             self._jm_dots[_key], self._jm_texts[_key] = _dot, _txt
         self.job_progress = ttk.Progressbar(job_mon, length=180, mode="determinate", value=0)
         self.job_progress.pack(side="right", padx=(8, 0))
+        # the jobs table (folded away on short screens; the arrow opens and closes it)
+        from ui.workbench.job_files import JobsPanel
+        self._jobs_open = self.root.winfo_screenheight() >= 800
+        self._jobs_user_choice = False   # once the user opens or closes the panel, the window height no longer decides
+        self.btn_jobs_toggle = ttk.Button(job_mon, width=3, command=self.toggle_jobs_panel)
+        self.btn_jobs_toggle.pack(side="right", padx=(8, 0))
+        self.jobs_panel = JobsPanel(self.root, self._T, {
+            "stop": self._jobs_stop, "open_folder": self._jobs_open_folder, "rerun": self._jobs_rerun, "show": self._jobs_show})
+        self._sync_jobs_panel()
+        self.root.bind("<Configure>", lambda e: self._fit_jobs_panel() if e.widget is self.root else None, add="+")
 
         # 4. Status Bar
         status_lbl = ttk.Label(self.root, textvariable=self.status_var, relief="sunken", anchor="w", padding=(8, 4))
-        status_lbl.grid(row=4, column=0, sticky="ew", padx=6, pady=(0, 6))
+        status_lbl.grid(row=5, column=0, sticky="ew", padx=6, pady=(0, 6))
 
         # 5. Guide for new users (row 1, between the top bar and the panes): step strip + "What should I do now? / Do it".
         self.guide_panel = GuidePanel(self.root, self, self._T, padding=(8, 0, 8, 4))
@@ -779,6 +816,14 @@ class MaterialsWorkbenchApp:
         except Exception:
             pass
         self._sync_menubar()
+        try:
+            self.props_pane.retranslate()
+            self.jobs_panel.retranslate()
+            self._refresh_explorer()
+            self.jobs_panel.fill([], self._run_dir)       # status words are translated: rebuild the rows
+            self._fill_jobs_panel()
+        except Exception:
+            pass
         self._refresh_guide()
 
     def _on_viewer_flags_changed(self, flags: dict[str, bool]) -> None:
@@ -817,10 +862,19 @@ class MaterialsWorkbenchApp:
                 self.tree.insert(m_node, "end", text=mid, values=("Model", mid))
 
         j_node = self.tree.insert(p_node, "end", text="Jobs", open=True)
-        for job in self.jobs:
-            j_lbl = f"{job['id']} [{job['status']}]"
-            if _match(j_lbl, str(job.get("id", "")), str(job.get("status", ""))):
-                self.tree.insert(j_node, "end", text=j_lbl, values=("Job", job["id"]), tags=(f"st_{job['status']}",))
+        from ui.workbench.job_files import job_description
+        for job in self.all_jobs():
+            st = str(job.get("status", ""))
+            j_lbl = f"{job_description(job)}  [{st}]"
+            if _match(j_lbl, str(job.get("id", "")), st):
+                node = self.tree.insert(j_node, "end", text=j_lbl, values=("Job", job["id"]),
+                                        tags=(f"st_{st.split(' ')[0]}",), open=False)
+                if self._run_dir(str(job["id"])).is_dir():          # its folder: files appear when the node is opened
+                    if str(job["id"]) in getattr(self, "_open_job_nodes", set()):
+                        self._fill_dir_node(node, self._run_dir(str(job["id"])))
+                        self.tree.item(node, open=True)
+                    else:
+                        self.tree.insert(node, "end", text="…", values=("Placeholder", ""))
 
         r_node = self.tree.insert(p_node, "end", text="Results", open=True)
         for rid in self.results:
@@ -838,6 +892,204 @@ class MaterialsWorkbenchApp:
             if _match(str(sub)):
                 self.tree.insert(k_node, "end", text=sub, values=("Knowledge", sub))
 
+    # ── Job folders, Properties and the Jobs panel (stage 24) ──────────────
+    def _run_dir(self, job_id: str) -> Path:
+        return Path(self.project.project_dir) / "Runs" / str(job_id)
+
+    def all_jobs(self) -> list[dict[str, Any]]:
+        """The jobs of this session plus the job folders of earlier sessions found in Runs/ (newest first)."""
+        from ui.workbench.job_files import disk_jobs
+        known = {str(j.get("id")) for j in self.jobs}
+        try:
+            return list(self.jobs) + disk_jobs(self.project.project_dir, known)
+        except Exception:
+            return list(self.jobs)
+
+    def _fill_dir_node(self, node: str, folder: Path) -> None:
+        from ui.workbench.job_files import file_kind, list_dir
+        icons = {"folder": "■ ", "structure": "◆ ", "image": "▣ ", "text": "≡ ", "other": "· "}
+        self.tree.delete(*self.tree.get_children(node))
+        for entry in list_dir(folder):
+            kind = file_kind(entry)
+            child = self.tree.insert(node, "end", text=icons.get(kind, "") + entry.name,
+                                     values=("JobDir" if kind == "folder" else "JobFile", str(entry)))
+            if kind == "folder" and any(True for _ in list_dir(entry)):
+                self.tree.insert(child, "end", text="…", values=("Placeholder", ""))
+
+    def _on_tree_open(self, _event=None) -> None:
+        node = self.tree.focus()
+        vals = self.tree.item(node, "values") if node else ()
+        if len(vals) < 2:
+            return
+        kind, item = str(vals[0]), str(vals[1])
+        if kind == "Job" and self._run_dir(item).is_dir():
+            self._open_job_nodes.add(item)
+            self._fill_dir_node(node, self._run_dir(item))
+        elif kind == "JobDir":
+            self._fill_dir_node(node, Path(item))
+
+    def _on_tree_close(self, _event=None) -> None:
+        node = self.tree.focus()
+        vals = self.tree.item(node, "values") if node else ()
+        if len(vals) >= 2 and str(vals[0]) == "Job":
+            self._open_job_nodes.discard(str(vals[1]))
+
+    def _on_tree_double(self, event=None):
+        node = self.tree.identify_row(event.y) if event is not None else self.tree.focus()
+        vals = self.tree.item(node, "values") if node else ()
+        if len(vals) >= 2 and str(vals[0]) == "JobFile":
+            self.open_file_window(str(vals[1]))
+            return "break"
+        return None
+
+    def open_file_window(self, path: str):
+        """A job file in its own child window (text, picture or a 3D view), cascaded like the other child windows."""
+        from ui.workbench.job_files import FileWindow
+        from ui import window_layout
+        fw = FileWindow(self, path)
+        win = fw.toplevel
+        key = f"file:{path}"
+        old = self._popup_windows.get(key)
+        if old is not None and old.winfo_exists():
+            old.destroy()
+        self._popup_windows[key] = win
+        win.protocol("WM_DELETE_WINDOW", lambda: (self._popup_windows.pop(key, None), win.destroy()))
+        try:
+            from ui.workbench.job_files import file_kind
+            n = len(self.child_windows.windows())
+            area = self.child_windows.area()
+            if file_kind(path) == "structure":   # a 3D view needs room to be useful
+                size = (max(720, int(area[2] * 0.7)), max(520, int(area[3] * 0.8)))
+            else:
+                size = (720, 520)
+            x, y, w, h = window_layout.cascade(n, area, size=size)[-1]
+            win.geometry(f"{w}x{h}+{x}+{y}")
+        except Exception:
+            pass
+        return fw
+
+    def _show_properties(self, kind: str, item_id: str) -> None:
+        from ui.workbench import job_files as jf
+        pane = getattr(self, "props_pane", None)
+        if pane is None:
+            return
+        rows: list[tuple[str, str]] = []
+        try:
+            if kind == "Job":
+                job = next((j for j in self.all_jobs() if str(j.get("id")) == item_id), {"id": item_id})
+                rows = jf.job_properties(job, self._run_dir(item_id) if self._run_dir(item_id).is_dir() else None)
+            elif kind in ("JobFile", "JobDir"):
+                rows = jf.file_properties(item_id)
+                if jf.file_kind(item_id) == "structure" and Path(item_id).stat().st_size < 5_000_000:
+                    atoms = jf.read_structure(item_id)
+                    if atoms is not None:
+                        rows += jf.structure_properties(atoms)
+            elif kind == "Structure":
+                atoms = self.loaded_atoms.get(item_id)
+                rows = [(i18n.t("jf_p_name"), item_id)] + (jf.structure_properties(atoms) if atoms is not None else [])
+            elif kind == "Model":
+                m = self.models.get(item_id) or {}
+                rows = [(str(k), str(v)) for k, v in m.items() if k in ("id", "version", "license", "backend", "device",
+                                                                         "training_dataset", "checkpoint")]
+            elif kind == "Result" and item_id in self.results:
+                rows = [(str(k), str(v)) for k, v in self.results[item_id].summary_dict().items()]
+        except Exception:
+            rows = []
+        pane.show(rows)
+
+    def toggle_jobs_panel(self) -> None:
+        self._jobs_open = not self._jobs_open
+        self._jobs_user_choice = True
+        self._sync_jobs_panel()
+
+    def _sync_jobs_panel(self) -> None:
+        panel = getattr(self, "jobs_panel", None)
+        if panel is None:
+            return
+        self.btn_jobs_toggle.configure(text="▾" if self._jobs_open else "▸")
+        if self._jobs_open:
+            panel.frame.grid(row=4, column=0, sticky="ew", padx=6, pady=(0, 2))
+            self._fit_jobs_panel()
+            self._fill_jobs_panel()
+        else:
+            panel.frame.grid_remove()
+
+    def _fit_jobs_panel(self, event=None) -> None:
+        """Fewer rows in the jobs table on a short window, so the 3D view and the explorer keep their room."""
+        panel = getattr(self, "jobs_panel", None)
+        if panel is None:
+            return
+        h = self.root.winfo_height() if self.root.winfo_height() > 1 else self.root.winfo_screenheight()
+        if not getattr(self, "_jobs_user_choice", True):
+            # on a short window the panel folds away by itself (▸ opens it); it comes back when the window grows
+            want = h >= 700
+            if want != self._jobs_open:
+                self._jobs_open = want
+                self._sync_jobs_panel()
+                return
+        rows = 2 if h < 720 else 3 if h < 860 else 5
+        if int(panel.table.cget("height")) != rows:
+            panel.table.configure(height=rows)
+
+    def _fill_jobs_panel(self) -> None:
+        panel = getattr(self, "jobs_panel", None)
+        if panel is None or not getattr(self, "_jobs_open", False):
+            return
+        try:
+            panel.fill(self.all_jobs(), self._run_dir)
+        except Exception:
+            pass
+
+    def _jobs_stop(self, job_id: str, ask: bool = True) -> None:
+        """Right-click Stop: the running job is stopped; a queued job is taken out of the queue (it stays listed as
+        Stopped and can be run again). Both ask first, because a stopped run cannot be resumed from here."""
+        job = next((j for j in self.jobs if str(j.get("id")) == job_id), None)
+        if job is None or job.get("status") not in ("Running", "Queued"):
+            return
+        if ask and not messagebox.askyesno(i18n.t("jf_m_stop"), i18n.t("jf_stop_confirm", j=job_id)):
+            return
+        if job_id == self._active_job_id:
+            self.stop_active_compute_job()
+        elif job.get("status") == "Queued":
+            job["status"] = "Stopped"
+            self._activity_items.append(f"{datetime.now().strftime('%d.%m %H:%M')} {job_id} Stopped (queue)")
+            self._refresh_explorer()
+            self._refresh_job_monitor()
+
+    def _jobs_open_folder(self, job_id: str) -> None:
+        from ui.workbench.job_files import _open_path
+        d = self._run_dir(job_id)
+        _open_path(d if d.exists() else d.parent)
+
+    def _jobs_rerun(self, job_id: str) -> str | None:
+        job = next((j for j in self.jobs if str(j.get("id")) == job_id), None)
+        spec = dict((job or {}).get("spec") or {})
+        if not spec or not spec.get("structure_path"):
+            messagebox.showinfo(i18n.t("jf_jobs"), i18n.t("jf_rerun_none"))
+            return None
+        spec.pop("job_id", None)
+        spec.pop("output_dir", None)
+        new_id = self._queue_job_from_spec(spec)
+        self.status_var.set(i18n.t("jf_rerun_done", j=job_id, n=new_id))
+        return new_id
+
+    def _jobs_show(self, job_id: str) -> None:
+        """Select the job in the Project Explorer and open its folder there."""
+        for top in self.tree.get_children(""):
+            for grp in self.tree.get_children(top):
+                for node in self.tree.get_children(grp):
+                    vals = self.tree.item(node, "values")
+                    if len(vals) >= 2 and str(vals[0]) == "Job" and str(vals[1]) == job_id:
+                        self.tree.see(node)
+                        self.tree.selection_set(node)
+                        self.tree.focus(node)
+                        if self._run_dir(job_id).is_dir():
+                            self._open_job_nodes.add(job_id)
+                            self._fill_dir_node(node, self._run_dir(job_id))
+                            self.tree.item(node, open=True)
+                        self.tree.see(node)
+                        return
+
     def _on_tree_select(self, _event=None) -> None:
         sel = self.tree.selection()
         if not sel:
@@ -846,6 +1098,9 @@ class MaterialsWorkbenchApp:
         if len(vals) < 2:
             return
         kind, item_id = str(vals[0]), str(vals[1])
+        self._show_properties(kind, item_id)
+        if kind in ("JobFile", "JobDir", "Placeholder"):
+            return
         self.selected_kind = kind
         self.selected_id = item_id
 
@@ -914,9 +1169,13 @@ class MaterialsWorkbenchApp:
             return
 
         if kind == "Job":
-            job = next((j for j in self.jobs if j["id"] == item_id), None)
+            job = next((j for j in self.all_jobs() if j["id"] == item_id), None)
             if job:
-                txt = "\n".join(f"{k}: {v}" for k, v in job.items())
+                from ui.workbench.job_files import job_properties
+                rd = self._run_dir(item_id)
+                rows = job_properties(job, rd if rd.is_dir() else None)
+                wid = max(len(k) for k, _v in rows) if rows else 0
+                txt = "\n".join(f"{k.ljust(wid)} : {v}" for k, v in rows)
             else:
                 fields = self.get_job_inspector_fields(item_id)
                 txt = "\n".join(f"{k}: {v}" for k, v in fields.items()) or f"Job: {item_id}"
@@ -1162,6 +1421,7 @@ class MaterialsWorkbenchApp:
         job["spec"] = spec
         job["status"] = "Running"
         job["progress"] = 0
+        job["started"] = time.time()
         self._active_job_id = jid
         self._job_start_ts = time.time()
         self.btn_run_top.configure(state="disabled")
@@ -1508,6 +1768,7 @@ class MaterialsWorkbenchApp:
         else:
             txt = f"⚪ Idle   |   🟡 Queued: {queued_cnt}   |   ✅ Completed: {done_cnt}   |   🔴 Failed: {failed_cnt}"
         self.job_monitor_var.set(txt)  # kept for callers that read it
+        self._fill_jobs_panel()
         try:
             T = self._T
             self._jm_texts["run"].configure(text=(f"Running: {running['id']} ({running.get('elapsed', '00:00:00')})" if running else "Idle"))

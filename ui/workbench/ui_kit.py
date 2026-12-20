@@ -140,8 +140,9 @@ def calc_tile(parent: tk.Misc, name: str, status: str, checked: bool = False, au
     badge(inner, status).pack(side="right")
     if auto and not checked:
         tk.Label(inner, text=t("ui_auto_short"), bg=bg, fg=C["blue"], font=(FONT, 8)).pack(side="right", padx=(0, 4))
-    tk.Label(inner, text=name, bg=bg, fg=(C["no_fg"] if status == "no" else C["text"]), font=(FONT, 9), anchor="w").pack(
-        side="left", padx=(6, 4), fill="x", expand=True)
+    # a long name goes onto a second line instead of being cut at the badge
+    autowrap(tk.Label(inner, text=name, bg=bg, fg=(C["no_fg"] if status == "no" else C["text"]), font=(FONT, 9), anchor="w",
+                      justify="left"), margin=4, minimum=60).pack(side="left", padx=(6, 4), fill="x", expand=True)
     if on_click is not None:
         bind_click(f, on_click)
     return f

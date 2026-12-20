@@ -206,7 +206,9 @@ class SetupWindow(tk.Toplevel):
         self.chain_var = tk.BooleanVar(value=self.panel.chain)
         tk.Checkbutton(opts, text=t("ui_chain"), variable=self.chain_var, bg=C["card"], activebackground=C["card"],
                        fg=C["text"], activeforeground=C["text"], selectcolor=C["field"],
-                       font=(FONT, 8), anchor="w", command=lambda: self.panel.set_chain(self.chain_var.get())).pack(fill="x")
+                       font=(FONT, 8), anchor="w", justify="left",
+                       command=lambda: self.panel.set_chain(self.chain_var.get())).pack(fill="x")
+        autowrap(opts.winfo_children()[-1], margin=30, minimum=100)
         r2 = tk.Frame(opts, bg=C["card"])
         r2.pack(fill="x", pady=(4, 0))
         self._struct_labels = {"current": t("ui_structures_current"), "all": t("ui_structures_all")}
@@ -366,14 +368,17 @@ class SetupWindow(tk.Toplevel):
             txt, bg, fg = t("lic_custom_short"), C["no_bg"], C["no_fg"]
         else:
             txt, bg, fg = f"{m.license} · {t('lic_free_short')}", C["good_bg"], C["good_fg"]
-        tk.Label(b, text=txt, bg=bg, fg=fg, font=(FONT, 8, "bold"), padx=6, pady=2).pack(anchor="w", pady=(2, 6))
+        autowrap(tk.Label(b, text=txt, bg=bg, fg=fg, font=(FONT, 8, "bold"), padx=6, pady=2, justify="left", anchor="w"),
+                 margin=14, minimum=100).pack(anchor="w", fill="x", pady=(2, 6))
         grid = tk.Frame(b, bg=C["card"])
         grid.pack(fill="x")
+        grid.columnconfigure(1, weight=1)
         rows = ((t("sw_data_level"), f"{m.dataset} · {m.level}"), (t("sw_scope"), m.scope(lang)),
                 (t("sw_force_out"), f"{force_text(m)} · {outputs_text(m)}"))
         for r, (k, v) in enumerate(rows):
             tk.Label(grid, text=k, font=(FONT, 8), fg=C["muted"], bg=C["card"], anchor="w").grid(row=r, column=0, sticky="nw", padx=(0, 8))
-            tk.Label(grid, text=v, font=(FONT, 8), bg=C["card"], anchor="w", wraplength=230, justify="left").grid(row=r, column=1, sticky="w")
+            autowrap(tk.Label(grid, text=v, font=(FONT, 8), bg=C["card"], anchor="w", wraplength=230, justify="left"),
+                     margin=4, minimum=80).grid(row=r, column=1, sticky="ew")
         note = m.notes_tr if lang == "tr" else m.notes_en
         if note:
             label(b, note, 8, color=C["muted"], wrap=320).pack(fill="x", pady=(4, 0))
