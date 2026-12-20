@@ -5,7 +5,10 @@ short MD, send to Active Learning, paper calculations) and "Do it" takes the use
 calculation by itself: it pre-selects the calculation in Compute Setup and opens it, so the user still sees the model,
 the licence and the settings and presses Run. The logic is in core/workflow/guide.py (tested without a display).
 
-The guide can be hidden ("Hide guide"); Help → Show Guide brings it back. The choice is kept in
+The step strip stays; each step is a button that goes to that step (4 opens the Active Learning workspace). The
+"What should I do now?" box is open on an empty project; once a structure is loaded it can be collapsed into one line
+on the strip (next step + "Do it"), and it starts collapsed then, so the top of the window is one row of steps.
+The guide can be hidden ("Hide guide"); Help → Show Guide brings it back. Both choices are kept in
 <studio root>/.workbench_state/guide_settings.json.
 """
 from __future__ import annotations
@@ -29,13 +32,25 @@ class GuidePanel(ttk.Frame):
         self.state: dict = {"key": "load", "index": 0, "done": [], "trajectory": None}
         self.columnconfigure(0, weight=1)
 
-        self.strip = ttk.Frame(self)
-        self.strip.grid(row=0, column=0, sticky="w", pady=(0, 4))
+        self.collapsed_pref = guide_collapsed(getattr(app, "state_dir", None))
+        self.row = ttk.Frame(self)
+        self.row.grid(row=0, column=0, sticky="ew", pady=(0, 4))
+        self.strip = ttk.Frame(self.row)
+        self.strip.pack(side="left")
         self.step_lbls: list[tk.Label] = []
+        from ui.widgets import Tooltip
         for i, key in enumerate(guide.STEPS):
-            lbl = tk.Label(self.strip, padx=10, pady=3, relief="groove", borderwidth=1, font=("TkDefaultFont", 9))
+            lbl = tk.Label(self.strip, padx=10, pady=3, relief="groove", borderwidth=1, font=("TkDefaultFont", 9), cursor="hand2")
             lbl.pack(side="left", padx=(0, 4))
+            lbl.bind("<Button-1>", lambda _e, k=key: self.go_step(k))
+            Tooltip(lbl, lambda: t("guide_step_tip"))
             self.step_lbls.append(lbl)
+        # collapsed box: one line at the end of the strip
+        self.mini = ttk.Frame(self.row)
+        self.mini_do = ttk.Button(self.mini, command=self.do_it)
+        self.mini_do.pack(side="right")
+        self.mini_more = ttk.Button(self.mini, command=lambda: self.set_collapsed(False))
+        self.mini_more.pack(side="right", padx=(0, 4))
 
         self.box = ttk.LabelFrame(self, padding=(8, 4))
         self.box.grid(row=1, column=0, sticky="ew")
@@ -48,6 +63,7 @@ class GuidePanel(ttk.Frame):
         self.btn_do.pack(side="left")
         self.btn_sample = ttk.Button(btns, command=self.load_sample)
         self.btn_skip = ttk.Button(btns, command=self.skip)
+        self.btn_less = ttk.Button(btns, command=lambda: self.set_collapsed(True))
         self.btn_hide = ttk.Button(btns, command=self.hide)
         self.btn_hide.pack(side="left", padx=(6, 0))
         self.box.bind("<Configure>", lambda e: self.text_lbl.config(wraplength=max(260, e.width - 420)), add="+")
@@ -86,12 +102,51 @@ class GuidePanel(ttk.Frame):
         self.btn_sample.config(text=t("guide_sample"))
         self.btn_skip.config(text=t("guide_skip"))
         self.btn_hide.config(text=t("guide_hide"))
-        for b in (self.btn_sample, self.btn_skip):
+        self.btn_less.config(text=t("guide_less"))
+        self.mini_do.config(text=t("guide_do"), state="disabled" if key == "running" else "normal")
+        self.mini_more.config(text=t("guide_more"))
+        for b in (self.btn_sample, self.btn_skip, self.btn_less):
             b.pack_forget()
         if key == "load":
             self.btn_sample.pack(side="left", padx=(6, 0), before=self.btn_hide)
         elif key == "send":
             self.btn_skip.pack(side="left", padx=(6, 0), before=self.btn_hide)
+        if key != "load":
+            self.btn_less.pack(side="left", padx=(6, 0), before=self.btn_hide)
+        self._show_box(not self.collapsed)
+
+    @property
+    def collapsed(self) -> bool:
+        """Collapsed only when a structure is loaded and the user (or the default) chose it."""
+        return bool(self.collapsed_pref) and self.state.get("key") != "load"
+
+    def _show_box(self, show: bool) -> None:
+        if show:
+            self.mini.pack_forget()
+            self.box.grid()
+        else:
+            self.box.grid_remove()
+            self.mini.pack(side="left", padx=(8, 0))
+
+    def set_collapsed(self, value: bool) -> None:
+        self.collapsed_pref = bool(value)
+        save_guide_collapsed(getattr(self.app, "state_dir", None), self.collapsed_pref)
+        self._show_box(not self.collapsed)
+
+    def go_step(self, key: str) -> None:
+        """A click on a step of the strip: go to that step (nothing is started by itself)."""
+        panel = self.app.compute_panel
+        if key == "load":
+            self.app.browse_structure()
+        elif key in ("relax", "md"):
+            self._setup_with(guide.calcs_for(key, panel.kind, bool(getattr(panel.model, "stress", True))))
+        elif key == "send":
+            opener = getattr(self.app, "open_al_workspace", None)
+            if opener is not None:
+                opener()
+        elif key == "paper":
+            self._setup_with([])
+        self.refresh()
 
     # -------------------------------------------------------------------------------- actions
     def _setup_with(self, calcs: list[str]) -> None:
@@ -142,15 +197,39 @@ def _settings_file(state_dir) -> Path:
     return Path(state_dir) / "guide_settings.json"
 
 
-def guide_visible(state_dir) -> bool:
+def _read(state_dir) -> dict:
     try:
-        return bool(json.loads(_settings_file(state_dir).read_text(encoding="utf-8")).get("visible", True))
-    except (OSError, ValueError, AttributeError):
-        return True
+        data = json.loads(_settings_file(state_dir).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
+def _write(state_dir, **values) -> None:
+    if state_dir is None:
+        return
+    data = _read(state_dir)
+    data.update(values)
+    try:
+        _settings_file(state_dir).write_text(json.dumps(data), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def guide_visible(state_dir) -> bool:
+    return bool(_read(state_dir).get("visible", True))
 
 
 def save_guide_visible(state_dir, visible: bool) -> None:
-    try:
-        _settings_file(state_dir).write_text(json.dumps({"visible": bool(visible)}), encoding="utf-8")
-    except OSError:
-        pass
+    _write(state_dir, visible=bool(visible))
+
+
+def guide_collapsed(state_dir) -> bool:
+    """Collapse the box once a structure is loaded (default yes: the top of the window stays one row)."""
+    if state_dir is None:
+        return True
+    return bool(_read(state_dir).get("collapsed", True))
+
+
+def save_guide_collapsed(state_dir, collapsed: bool) -> None:
+    _write(state_dir, collapsed=bool(collapsed))

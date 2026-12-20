@@ -18,7 +18,25 @@ UI_STRINGS: dict[str, dict[str, str]] = {
     "theme_light": _s("Açık", "Light"),
     "theme_dark": _s("Koyu", "Dark"),
     "theme_system": _s("Sistem", "System"),
+    # ---- Workbench top flow and the Active Learning workspace (stage 15) -----------------------------------
+    "alw_tab": _s("★ Aktif Öğrenme çalışma alanı (AL)", "★ Active Learning Workspace (AL)"),
+    "alw_title": _s("AKTİF ÖĞRENME ÇALIŞMA ALANI (AL)", "ACTIVE LEARNING WORKSPACE (AL)"),
+    "alw_hint": _s("Havuz, modeller, seçim, DFT, ince ayar. Ayrı pencere için: Araçlar → Aktif Öğrenme (ayrı pencerede).",
+                   "Pool, models, selection, DFT, fine-tuning. For a separate window: Tools → Active Learning in Its Own Window."),
+    "alw_loading": _s("Aktif Öğrenme açılıyor…", "Opening Active Learning…"),
+    "alw_error": _s("Aktif Öğrenme bu sekmede açılamadı:\n{msg}\n\nAraçlar → Aktif Öğrenme (ayrı pencerede) ile deneyin.",
+                    "Active Learning could not be opened in this tab:\n{msg}\n\nTry Tools → Active Learning in Its Own Window."),
+    "alw_opened": _s("Aktif Öğrenme çalışma alanı açık.", "Active Learning workspace is open."),
+    "guide_more": _s("Ne yapmalıyım? ▸", "What should I do now? ▸"),
+    "guide_less": _s("▾ Daralt", "▾ Collapse"),
+    "guide_step_tip": _s("Bu adıma git", "Go to this step"),
 }
 
 # Literal English UI strings (menus) -> Turkish.
-UI_UI_PAIRS: list[tuple[str, str]] = []
+UI_UI_PAIRS: list[tuple[str, str]] = [
+    ("Window", "Pencere"),
+    ("Active Learning Studio", "Aktif Öğrenme Stüdyosu"),
+    ("Active Learning in Its Own Window...", "Aktif Öğrenme (ayrı pencerede)..."),
+    ("Active Learning Workspace", "Aktif Öğrenme çalışma alanı"),
+    ("Active Learning Cascade", "Aktif Öğrenme pencereleri (basamaklı)"),
+]

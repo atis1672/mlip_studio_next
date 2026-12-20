@@ -147,22 +147,30 @@ SETTINGS = Path.home() / ".mlip_active_learning.json"
 
 
 class App:
-    def __init__(self, root: tk.Tk):
-        self.root, self.lang = root, shared_language()
+    def __init__(self, root: tk.Misc, host: tk.Misc | None = None):
+        """``root``: the program's own window. With ``host`` (a frame inside MLIP Workbench, the "Active Learning
+        Workspace" tab) the same window is built in that frame instead: the Workbench keeps its title, size, language
+        and theme switches, and its error handler."""
+        self.host = host
+        self.embedded = host is not None
+        self.root, self.lang = (host.winfo_toplevel() if host is not None else root), shared_language()
+        root = self.root
         self.session: ALSession | None = None
         self.q: queue.Queue = queue.Queue()
         self.cancel = threading.Event()
         self.busy = False
         self.demo_mode = False
-        root.title(TXT[self.lang]["title"])
-        from core.app_icon import apply_app_icon; apply_app_icon(root)
-        root.geometry("940x760"); root.minsize(640, 520)
         self.pal = _theme.palette()
-        _theme.apply_ttk(root, self.pal)
+        if not self.embedded:
+            root.title(TXT[self.lang]["title"])
+            from core.app_icon import apply_app_icon; apply_app_icon(root)
+            root.geometry("940x760"); root.minsize(640, 520)
+            _theme.apply_ttk(root, self.pal)
         self._build()
         if _theme.effective() == "dark":
-            _theme.recolor_tree(root, self.pal, old=_theme.LIGHT)
-        root.report_callback_exception = self._on_callback_error
+            _theme.recolor_tree(self.host or root, self.pal, old=_theme.LIGHT)
+        if not self.embedded:
+            root.report_callback_exception = self._on_callback_error
         root.after(150, self._poll)
         self._refresh()
 
@@ -171,17 +179,19 @@ class App:
 
     # ------------------------------------------------------------------ layout
     def _build(self):
-        r = self.root
+        r = self.host if self.embedded else self.root
         top = ttk.Frame(r, padding=6); top.pack(fill="x")
         self.btn_new = ttk.Button(top, command=self.new_project); self.btn_new.pack(side="left")
         self.btn_open = ttk.Button(top, command=self.open_project); self.btn_open.pack(side="left", padx=4)
         self.btn_demo = ttk.Button(top, command=self.demo_project); self.btn_demo.pack(side="left")
         self.btn_help = ttk.Button(top, command=self.open_help); self.btn_help.pack(side="left", padx=4)
         self.lang_var = tk.StringVar(value=self.lang.upper())
-        ttk.Combobox(top, textvariable=self.lang_var, values=["TR", "EN"], width=4, state="readonly").pack(side="right")
+        lang_cb = ttk.Combobox(top, textvariable=self.lang_var, values=["TR", "EN"], width=4, state="readonly")
         self.lang_var.trace_add("write", lambda *_: self._set_lang())
         self.theme_cb = ttk.Combobox(top, width=8, state="readonly")
-        self.theme_cb.pack(side="right", padx=(0, 6))
+        if not self.embedded:              # inside the Workbench its own language and theme switches are used
+            lang_cb.pack(side="right")
+            self.theme_cb.pack(side="right", padx=(0, 6))
         self.theme_cb.bind("<<ComboboxSelected>>", lambda _e: self.set_theme(_theme.MODES[self.theme_cb.current()]))
         self.state_lbl = ttk.Label(r, padding=(8, 0), justify="left"); self.state_lbl.pack(fill="x")
         self._autowrap(self.state_lbl, r, margin=24)
@@ -600,7 +610,12 @@ class App:
         _theme.set_mode(mode)
         self.pal = _theme.palette()
         _theme.apply_ttk(self.root, self.pal)
-        _theme.recolor_tree(self.root, self.pal, old=old)
+        _theme.recolor_tree(self.host or self.root, self.pal, old=old)
+        self._refresh()
+
+    def follow_theme(self):
+        """Inside the Workbench: the Workbench changed the theme and re-coloured the widgets; take the new palette."""
+        self.pal = _theme.palette()
         self._refresh()
 
     def _set_lang(self):
@@ -623,7 +638,8 @@ class App:
                 pname = str(self.session.project.data.get("name", "")).strip()
             except Exception:
                 pname = ""
-        self.root.title(f"{pname} — {T('title')}" if pname else T("title"))
+        if not self.embedded:
+            self.root.title(f"{pname} — {T('title')}" if pname else T("title"))
         for b, k in ((self.btn_new, "new"), (self.btn_open, "open"), (self.btn_demo, "demo"), (self.btn_help, "help"), (self.go_btn, "go"), (self.cancel_btn, "cancel"),
                      (self.b_add, "add_files"), (self.b_var, "add_var"), (self.b_runcom, "run_com"), (self.b_sel, "select"), (self.b_prep, "prep"),
                      (self.b_mc, "mc_run"), (self.mc_lbl_model, "mc_model"), (self.mc_info, "mc_info"), (self.mc_cost, "mc_cost"),

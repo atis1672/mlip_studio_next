@@ -350,8 +350,15 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Model Catalogue...", command=lambda: self.compute_panel.open_catalog())
         m_tools.add_command(label="Compatibility Table...", command=lambda: self.compute_panel.open_matrix())
         m_tools.add_separator()
-        m_tools.add_command(label="MLIP Active Learning Studio...", command=self.open_active_learning_program)
+        m_tools.add_command(label="Active Learning Studio", command=self.open_al_workspace)
+        m_tools.add_command(label="Active Learning in Its Own Window...", command=self.open_active_learning_program)
         m_tools.add_command(label="Send Structures to Active Learning...", command=self.send_to_active_learning)
+
+        # Window: the same Active Learning place as Tools and step 4 of the strip
+        m_window = tk.Menu(menubar, tearoff=0)
+        m_window.add_command(label="Active Learning Workspace", command=self.open_al_workspace)
+        m_window.add_command(label="Active Learning Cascade", command=self.open_al_cascade)
+        self.menu_window = m_window
 
         # Language: the variable's trace applies the change (no command, to avoid doing it twice).
         m_lang = tk.Menu(menubar, tearoff=0)
@@ -374,6 +381,7 @@ class MaterialsWorkbenchApp:
 
         menubar.add_cascade(label="File", menu=m_file)
         menubar.add_cascade(label="Tools", menu=m_tools)
+        menubar.add_cascade(label="Window", menu=m_window)
         menubar.add_cascade(label="Dil / Language", menu=m_lang)
         menubar.add_cascade(label="Help", menu=m_help)
         self.root.configure(menu=menubar)
@@ -387,7 +395,12 @@ class MaterialsWorkbenchApp:
         top_bar.grid(row=0, column=0, sticky="ew")
 
         ttk.Label(top_bar, text="Project:", font=("Segoe UI", 9, "bold")).pack(side="left", padx=(0, 4))
-        ttk.Entry(top_bar, textvariable=self.proj_name_var, width=22, state="readonly").pack(side="left", padx=(0, 4))
+        # The project folder's name (not its whole path); the full path is in the tooltip.
+        self.proj_name_var.set(self._project_label())
+        self.proj_entry = ttk.Entry(top_bar, textvariable=self.proj_name_var, width=24, state="readonly")
+        self.proj_entry.pack(side="left", padx=(0, 4))
+        from ui.widgets import Tooltip
+        self.proj_tip = Tooltip(self.proj_entry, lambda: str(self.project.project_dir))
         ttk.Button(top_bar, text="+ New", width=6, command=self.create_new_project).pack(side="left", padx=(0, 4))
         ttk.Button(top_bar, text="Open Project", command=self.open_project).pack(side="left", padx=(0, 4))
         ttk.Button(top_bar, text="📂 Load Structure", command=self.browse_structure).pack(side="left", padx=(0, 8))
@@ -504,6 +517,12 @@ class MaterialsWorkbenchApp:
         self.center_tabs.add(self.compute_panel, text="Compute / Setup")
         self.compute_panel.on_open_results = self.open_last_workflow_results
 
+        # Tab 5: Active Learning Workspace (the Active Learning window inside the Workbench, built when first shown)
+        from ui.workbench.al_workspace import ALWorkspace
+        self.al_workspace = ALWorkspace(self.center_tabs, self)
+        self.center_tabs.add(self.al_workspace, text=i18n.t("alw_tab"))
+        self.center_tabs.bind("<<NotebookTabChanged>>", self._on_center_tab_changed, add="+")
+
         # Right Pane: Clean 3-tab Unified Panel (Inspector | Knowledge | AI Assistant)
         right_pane = ttk.Frame(self.main_paned, width=320)
         right_pane.columnconfigure(0, weight=1)
@@ -536,9 +555,9 @@ class MaterialsWorkbenchApp:
         except Exception:
             pass
 
-        self.main_paned.add(left_pane, minsize=210, stretch="never")
+        self.main_paned.add(left_pane, minsize=210, stretch="never", width=250)
         self.main_paned.add(center_pane, minsize=580, stretch="always")
-        self.main_paned.add(right_pane, minsize=290, stretch="never")
+        self.main_paned.add(right_pane, minsize=290, stretch="never", width=330)   # the 3D view gets the rest
 
         # 3. Bottom Job Monitor Bar (no prototype Step Progress button)
         job_mon = ttk.Labelframe(self.root, text="Job Monitor", padding=(8, 4))
@@ -687,6 +706,11 @@ class MaterialsWorkbenchApp:
         except Exception:
             pass
         self.status_var.set(f"{i18n.t('lang_changed')} | {self.project.name}")
+        try:
+            self.center_tabs.tab(self.al_workspace, text=i18n.t("alw_tab"))
+            self.al_workspace.set_language(loc)
+        except Exception:
+            pass
         self._refresh_guide()
 
     def _on_viewer_flags_changed(self, flags: dict[str, bool]) -> None:
@@ -1569,7 +1593,7 @@ class MaterialsWorkbenchApp:
     def _can_leave_project(self) -> bool:
         """Switching project closes this window and opens it again, so a running job blocks it and loaded content is confirmed."""
         title = i18n.t("ui_newproj_title")
-        if self._active_job_id:
+        if self._active_job_id or getattr(getattr(self, "al_workspace", None), "busy", False):
             messagebox.showinfo(title, i18n.t("ui_switch_busy"))
             return False
         if self.structures or self.jobs or self.results:
@@ -2161,6 +2185,7 @@ class MaterialsWorkbenchApp:
             pass
         try:
             self.guide_panel.refresh()
+            self.al_workspace.follow_theme()
         except Exception:
             pass
         if hasattr(self, "status_var"):
@@ -2169,6 +2194,34 @@ class MaterialsWorkbenchApp:
     def open_plots_window(self, kind: str = "EOS") -> None:
         self.center_tabs.select(self.comp_workspace)
         self.status_var.set(f"Switched to Comparison & Plots Workspace ({kind})")
+
+    def _project_label(self) -> str:
+        """Short name for the top bar: the project folder's name, middle-shortened when long."""
+        name = Path(self.project.project_dir).name or str(self.project.name)
+        return name if len(name) <= 30 else name[:16] + "…" + name[-12:]
+
+    def _on_center_tab_changed(self, _event=None) -> None:
+        try:
+            if self.center_tabs.select() == str(self.al_workspace):
+                self.al_workspace.ensure()
+        except Exception:
+            pass
+
+    def open_al_workspace(self, project=None) -> None:
+        """The one place for Active Learning: the "Active Learning Workspace" tab (step 4 of the strip, Tools → Active
+        Learning Studio, Window → Active Learning Workspace). With ``project`` that Active Learning project is opened."""
+        self.center_tabs.select(self.al_workspace)
+        self.al_workspace.ensure()
+        if project:
+            self.al_workspace.open_project(project)
+        try:
+            self.status_var.set(i18n.t("alw_opened"))
+        except Exception:
+            pass
+
+    def open_al_cascade(self) -> None:
+        """Window → Active Learning Cascade: the Active Learning workspace (stage 16 adds its views as child windows)."""
+        self.open_al_workspace()
 
     def open_active_learning_program(self) -> None:
         """Starts MLIP Active Learning Studio (separate program, same installation and model environments)."""
@@ -2281,8 +2334,7 @@ class MaterialsWorkbenchApp:
             msg = "\n".join(rejection_lines(res["rejected_details"], lang)) + "\n\n" + msg
         if messagebox.askyesno(title, msg, parent=self.root):
             try:
-                from core.platform_utils import open_active_learning
-                open_active_learning(project=res["folder"])
+                self.open_al_workspace(project=res["folder"])
             except Exception as exc:
                 messagebox.showerror(title, f"{exc}", parent=self.root)
         return True
