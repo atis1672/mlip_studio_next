@@ -380,6 +380,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Workflow Results...", command=self.open_last_workflow_results)
         m_tools.add_command(label="Geometry Comparison Report...", command=self.open_geometry_compare)
         m_tools.add_command(label="Compare Models with a Reference...", command=self.open_reference_compare)
+        m_tools.add_command(label="Powder XRD...", command=self.open_xrd)
         m_tools.add_command(label="Kinetic Monte Carlo (NEB barriers)...", command=self.open_kmc)
         m_tools.add_separator()
         m_tools.add_command(label="Compute Setup...", command=lambda: self.compute_panel.open_setup_window())
@@ -2190,6 +2191,19 @@ class MaterialsWorkbenchApp:
             self._refresh_guide()
         else:
             self.guide_panel.grid_remove()
+
+    def open_xrd(self, structure: str = ""):
+        """Powder pattern of a structure, an experimental pattern on top, matched peaks (stage 31)."""
+        from ui.workbench.xrd_window import XRDWindow
+        old = self._popup_windows.get("xrd")
+        if old is not None and old.winfo_exists():
+            old.lift()
+            return old
+        if not structure and self.active_structure_id in self.structures:
+            structure = str(self.structures[self.active_structure_id].get("path") or "")
+        win = XRDWindow(self.root, self.project.project_dir, structure, app=self)
+        self._popup_windows["xrd"] = win
+        return win
 
     def open_weights_window(self):
         """Which models run without the internet; download the others ahead of time (stage 29)."""

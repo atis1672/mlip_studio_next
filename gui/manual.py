@@ -91,6 +91,14 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   gevşetilmez). Modeller bir yapıda çok ayrışırsa (kuvvet farkı > 0,15 eV/Å ya
   da enerji farkı > 25 meV/atom) "eğitim verisinin dışında olabilir" uyarısı
   çıkar: sonucu DFT ile doğrulayın ya da Aktif Öğrenme ile modeli iyileştirin.
+* Toz XRD (Araçlar > Toz XRD deseni): yüklü yapının ya da bir işin son yapısının
+  deseni pymatgen ile hesaplanır (Cu, Mo, Co, Cr, Fe, Ag Kα ya da kendi dalga
+  boyunuz). Deney deseni (.xy, .txt, .dat, .csv ya da PANalytical .xrdml; pencereye
+  sürüklenebilir) üst üste çizilir ve pikler eşleştirilir. MLIP hücreleri sık sık
+  %0,5–2 büyük çıktığından program önce hücre ölçeğini ve sıfır kaymasını bulur,
+  sonra eşleştirir; "hesaplanan hücre deneyden %x büyük" satırı bu farkı söyler.
+  Eşleşmeyen deney pikleri başka bir faz ya da safsızlığa işaret edebilir. Rapor,
+  CSV ve grafik Reports/xrd_<tarih>/ klasörüne yazılır.
 
 5. AKTİF ÖĞRENME SEKMESİ VE ALT PENCERELER
 ---------------------------------------------------------------------------------
@@ -519,6 +527,15 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   structure (force spread > 0.15 eV/Å or energy spread > 25 meV/atom) a warning
   says it may lie outside the training data: check it with DFT or improve the
   model with Active Learning.
+* Powder XRD (Tools > Powder XRD): the pattern of the loaded structure or of a
+  job's final structure is calculated with pymatgen (Cu, Mo, Co, Cr, Fe, Ag Kα or
+  your own wavelength). A measured pattern (.xy, .txt, .dat, .csv or PANalytical
+  .xrdml; it can be dropped on the window) is drawn on top and the peaks are
+  matched. MLIP cells are often 0.5–2 % too large, so the program first finds
+  the cell scale and zero shift and then matches; the line "calculated cell x %
+  larger than measured" gives that difference. Unmatched measured peaks may
+  point to another phase or an impurity. Report, CSV and plot go to
+  Reports/xrd_<date>/.
 
 5. THE ACTIVE LEARNING TAB AND CHILD WINDOWS
 ---------------------------------------------------------------------------------

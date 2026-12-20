@@ -777,3 +777,43 @@ ERRBAR_STRINGS = {
                    "with DFT, or improve the model for this kind of structure with Active Learning."),
 }
 STRINGS.update(ERRBAR_STRINGS)
+
+# Powder XRD with an experimental pattern (plan stage 31)
+XRD_STRINGS = {
+    "xr_title": _s("Toz XRD deseni", "Powder XRD"),
+    "xr_structure": _s("Yapı:", "Structure:"),
+    "xr_exp": _s("Deney deseni:", "Measured pattern:"),
+    "xr_pick": _s("Seç...", "Choose..."),
+    "xr_loaded": _s("Yüklü yapı: {n}", "Loaded structure: {n}"),
+    "xr_file": _s("Dosya: {n}", "File: {n}"),
+    "xr_wl": _s("Dalga boyu", "Wavelength"),
+    "xr_range": _s("2θ aralığı (°)", "2θ range (°)"),
+    "xr_fwhm": _s("Çizgi genişliği FWHM (°)", "Line width FWHM (°)"),
+    "xr_tol": _s("Eşleştirme toleransı (°)", "Matching tolerance (°)"),
+    "xr_bg": _s("Deneyin arka planını çıkar", "Subtract the measured background"),
+    "xr_run": _s("Hesapla ve kaydet", "Calculate and save"),
+    "xr_open_report": _s("Raporu aç", "Open report"),
+    "xr_open_folder": _s("Klasörü aç", "Open folder"),
+    "xr_close": _s("Kapat", "Close"),
+    "xr_working": _s("Desen hesaplanıyor (pymatgen, model ortamında)…", "Calculating the pattern (pymatgen, in a model environment)…"),
+    "xr_failed": _s("Hesaplanamadı: {e}", "Could not calculate: {e}"),
+    "xr_done": _s("Uzay grubu {sg}, {n} yansıma. Kaydedildi: {d}", "Space group {sg}, {n} reflections. Saved in {d}"),
+    "xr_no_structure": _s("Önce bir yapı seçin.", "Choose a structure first."),
+    "xr_no_exp": _s("Deney dosyası bulunamadı.", "The measured file was not found."),
+    "xr_bad_wl": _s("Dalga boyu listeden seçilmeli ya da Å cinsinden sayı olmalı.", "Choose a wavelength from the list or type it in Å."),
+    "xr_col_hkl": _s("hkl", "hkl"),
+    "xr_col_tc": _s("2θ hesap (°)", "2θ calc (°)"),
+    "xr_col_te": _s("2θ deney (°)", "2θ meas. (°)"),
+    "xr_col_d": _s("d (Å)", "d (Å)"),
+    "xr_col_ic": _s("I hesap (%)", "I calc (%)"),
+    "xr_col_ie": _s("I deney (%)", "I meas. (%)"),
+    "xr_summary_calc": _s("Hesaplanan yansımalar (%1 üstü). Bir deney deseni seçerseniz pikler eşleştirilir.",
+                          "Calculated reflections (above 1%). Choose a measured pattern to match the peaks."),
+    "xr_summary": _s("Güçlü hesaplanan piklerin %{share}'i eşleşti ({pairs} çift). Hesaplanan hücre deneyden %{cell} büyük "
+                     "(d aralıklarından), sıfır kayması {zero}°, Rp %{rp}. Eşleşmeyen deney piki: {extra} (başka faz ya da "
+                     "safsızlık olabilir), deneyde görülmeyen güçlü hesaplanan pik: {missing}.",
+                     "{share}% of the strong calculated peaks matched ({pairs} pairs). The calculated cell is {cell}% larger "
+                     "than measured (from the d spacings), zero shift {zero}°, Rp {rp}%. Unmatched measured peaks: {extra} "
+                     "(possibly another phase or an impurity); strong calculated peaks not seen: {missing}."),
+}
+STRINGS.update(XRD_STRINGS)

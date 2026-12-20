@@ -29,6 +29,7 @@ for name in ("LICENSE", "THIRD_PARTY_LICENSES.md", "README.md", "INSTALL.md", "C
 datas.append((os.path.join(ROOT, "installer"), "installer"))
 datas.append((os.path.join(ROOT, "assets"), "assets"))  # program icon (window icon) and logo
 datas.append((os.path.join(ROOT, "services", "calculators", "mlip_worker.py"), os.path.join("services", "calculators")))
+datas.append((os.path.join(ROOT, "services", "calculators", "xrd_tool.py"), os.path.join("services", "calculators")))
 # MLIP Active Learning Studio starts its own worker script in the model environment, like mlip_worker.py.
 datas.append((os.path.join(ROOT, "active_learning", "al_worker.py"), "active_learning"))
 # ASE ships its own test suite data inside the package; the program never uses it.
