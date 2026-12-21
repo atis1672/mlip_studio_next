@@ -7,6 +7,9 @@ import json, os, sys, tempfile, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if hasattr(sys.stdout, "reconfigure"):
+    # a Windows console (cp1254) cannot show some marks in the check names (⤢, ✓ …): print them as "?" instead of stopping
+    sys.stdout.reconfigure(errors="replace")
 sys.path.insert(0, str(ROOT))
 results = []
 
