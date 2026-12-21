@@ -360,7 +360,7 @@ class JobsPanel:
         start_s = time.strftime("%d.%m %H:%M", time.localtime(float(start))) if start else "–"
         folder = run_dir_of(jid)
         return (job_description(j), jid, str((j.get("spec") or {}).get("model_name") or j.get("model") or ""),
-                status_text(st), prog_s, start_s, str(folder) if folder.exists() else "–")
+                status_text(st), prog_s, start_s, f"{folder.parent.name}/{folder.name}" if folder.exists() else "–")
 
     def fill(self, jobs: list[dict], run_dir_of: Callable[[str], Path]) -> None:
         """Rows for ``jobs``; rows already there are updated in place (the table is refreshed twice a second while a
@@ -427,6 +427,127 @@ class JobsPanel:
             self.table.heading(c, text=t(f"jf_col_{c}"))
 
 
+TRAJ_EXT = {".xyz", ".extxyz", ".traj"}
+MAX_TABLE_ROWS = 20000
+MAX_FRAMES = 2000
+
+
+def _inline_runs(text: str, base: tuple[str, ...] = ()) -> list[tuple[str, tuple[str, ...]]]:
+    """**bold** and `code` inside a Markdown line, as (text, tags) pieces."""
+    import re
+    out: list[tuple[str, tuple[str, ...]]] = []
+    pos = 0
+    for m in re.finditer(r"\*\*(.+?)\*\*|`([^`]+)`", text):
+        if m.start() > pos:
+            out.append((text[pos:m.start()], base))
+        out.append((m.group(1), base + ("bold",)) if m.group(1) is not None else (m.group(2), base + ("code",)))
+        pos = m.end()
+    if pos < len(text):
+        out.append((text[pos:], base))
+    return out
+
+
+def markdown_runs(text: str) -> list[tuple[str, tuple[str, ...]]]:
+    """A Markdown file (summary.md and the like) as (text, tags) pieces for a Tk text widget: headings, bullets,
+    **bold**, `code`, fenced code blocks and pipe tables (columns lined up, the header in bold)."""
+    lines = text.splitlines()
+    out: list[tuple[str, tuple[str, ...]]] = []
+    i, fence = 0, False
+    while i < len(lines):
+        ln = lines[i]
+        if ln.strip().startswith("```"):
+            fence = not fence
+            i += 1
+            continue
+        if fence:
+            out.append((ln + "\n", ("code",)))
+            i += 1
+            continue
+        if ln.lstrip().startswith("|"):
+            rows = []
+            while i < len(lines) and lines[i].lstrip().startswith("|"):
+                cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
+                if not all(set(c) <= set("-: ") for c in cells):           # the |---|---| line
+                    rows.append([c.replace("**", "") for c in cells])
+                i += 1
+            n = max(len(r) for r in rows) if rows else 0
+            rows = [r + [""] * (n - len(r)) for r in rows]
+            widths = [max(len(r[k]) for r in rows) for k in range(n)]
+            for k, r in enumerate(rows):
+                line = "  ".join(c.ljust(widths[c_i]) for c_i, c in enumerate(r)).rstrip()
+                out.append((line + "\n", ("table", "th") if k == 0 else ("table",)))
+                if k == 0 and len(rows) > 1:
+                    out.append(("─" * len(line) + "\n", ("table",)))
+            out.append(("\n", ()))
+            continue
+        st = ln.lstrip()
+        if st.startswith("#"):
+            level = min(3, len(st) - len(st.lstrip("#")))
+            out += _inline_runs(st.lstrip("#").strip(), (f"h{level}",))
+            out.append(("\n", ()))
+        elif st.startswith(("- ", "* ")):
+            indent = "    " * ((len(ln) - len(st)) // 2)
+            out.append((indent + "• ", ()))
+            out += _inline_runs(st[2:])
+            out.append(("\n", ()))
+        else:
+            out += _inline_runs(ln)
+            out.append(("\n", ()))
+        i += 1
+    return out
+
+
+def read_table(path: str | os.PathLike, limit: int = MAX_TABLE_ROWS) -> tuple[list[str], list[list[str]], bool]:
+    """A CSV/TSV file as (header, rows, cut): the delimiter is found from the first line (, ; or tab), a UTF-8 BOM
+    (Excel) is skipped, and only the first ``limit`` rows are read."""
+    import csv
+    p = Path(path)
+    with open(p, encoding="utf-8-sig", errors="replace", newline="") as fh:
+        first = fh.readline()
+        delim = "\t" if p.suffix.lower() == ".tsv" or first.count("\t") > max(first.count(","), first.count(";")) else \
+            (";" if first.count(";") > first.count(",") else ",")
+        fh.seek(0)
+        if fh.read(1) != "\ufeff":
+            fh.seek(0)
+        reader = csv.reader(fh, delimiter=delim)
+        header = next(reader, [])
+        rows, cut = [], False
+        for r in reader:
+            if len(rows) >= limit:
+                cut = True
+                break
+            rows.append(r)
+    return header, rows, cut
+
+
+def sort_key(value: str):
+    """Numbers sort as numbers (1.4e-05 before 2), words alphabetically after them, empty cells last."""
+    v = str(value).strip()
+    if v in ("", "–", "-", "nan", "None"):
+        return (2, 0.0, "")
+    try:
+        return (0, float(v.replace(",", ".") if v.count(",") == 1 and "." not in v else v), "")
+    except ValueError:
+        return (1, 0.0, v.lower())
+
+
+def read_frames(path: str | os.PathLike, limit: int = MAX_FRAMES) -> list:
+    """Every frame of a trajectory (xyz, extxyz, ASE traj); a long one is thinned to ``limit`` frames, last kept."""
+    try:
+        from ase.io import read
+        frames = read(str(path), index=":")
+    except Exception:
+        return []
+    frames = frames if isinstance(frames, list) else [frames]
+    if len(frames) > limit:
+        step = -(-len(frames) // limit)
+        keep = frames[::step]
+        if keep[-1] is not frames[-1]:
+            keep.append(frames[-1])
+        frames = keep
+    return frames
+
+
 class FileWindow:
     """A child window for one file of a job: text (read-only, searchable with Ctrl+F later), picture (fitted to the
     window) or structure (the 3D view). ``toplevel`` is the window; it goes into the Workbench's window list so
@@ -457,10 +578,15 @@ class FileWindow:
         body = tk.Frame(win, bg=p["surface"], highlightbackground=p["line"], highlightthickness=1)
         body.pack(fill="both", expand=True, padx=8, pady=(0, 8))
         self.body = body
+        suf = self.path.suffix.lower()
         if self.kind == "image":
             self._image(body, p)
         elif self.kind == "structure":
             self._structure(body, p)
+        elif suf in (".csv", ".tsv"):
+            self._table(body, p)
+        elif suf == ".md":
+            self._markdown(body, p)
         else:
             self._text(body, p)
 
@@ -488,6 +614,93 @@ class FileWindow:
             txt = str(exc)
         self.text.insert("1.0", txt)
         self.text.bind("<Key>", lambda e: None if (e.state & 0x4) else "break")     # read-only, Ctrl+C copies
+
+    def _markdown(self, body, p) -> None:
+        """summary.md and other Markdown files as formatted text: headings, bullets, bold and lined-up tables."""
+        tk, ttk = _tk()
+        mono = ("Consolas", 9) if os.name == "nt" else ("DejaVu Sans Mono", 9)
+        base = ("Segoe UI", 10) if os.name == "nt" else ("DejaVu Sans", 10)
+        self.text = tk.Text(body, wrap="word", font=base, relief="flat", bg=p["surface"], fg=p["ink"], padx=12, pady=8,
+                            insertbackground=p["ink"], width=90, height=24, spacing1=1, spacing3=1)
+        ys = ttk.Scrollbar(body, orient="vertical", command=self.text.yview)
+        xs = ttk.Scrollbar(body, orient="horizontal", command=self.text.xview)    # a wide table scrolls sideways
+        self.text.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
+        ys.pack(side="right", fill="y")
+        xs.pack(side="bottom", fill="x")
+        self.text.pack(side="left", fill="both", expand=True)
+        t_ = self.text
+        t_.tag_configure("h1", font=(base[0], 15, "bold"), spacing1=8, spacing3=4)
+        t_.tag_configure("h2", font=(base[0], 12, "bold"), spacing1=8, spacing3=3)
+        t_.tag_configure("h3", font=(base[0], 11, "bold"), spacing1=6, spacing3=2)
+        t_.tag_configure("bold", font=(base[0], base[1], "bold"))
+        t_.tag_configure("code", font=mono, background=p.get("sel", p["surface"]))
+        t_.tag_configure("table", font=mono, wrap="none", lmargin1=4, lmargin2=4)
+        t_.tag_configure("th", font=(mono[0], mono[1], "bold"))
+        try:
+            raw = self.path.read_bytes()[:MAX_TEXT_BYTES].decode("utf-8", errors="replace")
+            raw = "".join(ch for ch in raw if ord(ch) <= 0xFFFF)
+        except OSError as exc:
+            raw = str(exc)
+        for piece, tags in markdown_runs(raw):
+            t_.insert("end", piece, tags)
+        t_.tag_raise("th")
+        t_.bind("<Key>", lambda e: None if (e.state & 0x4) else "break")
+
+    def _table(self, body, p) -> None:
+        """A CSV file as a table; a click on a column heading sorts by it (numbers as numbers), a second click reverses."""
+        tk, ttk = _tk()
+        try:
+            header, rows, cut = read_table(self.path)
+        except OSError as exc:
+            header, rows, cut = [], [], False
+            tk.Label(body, text=str(exc), bg=p["surface"], fg=p["err"]).pack(padx=20, pady=20)
+            return
+        n = max([len(header)] + [len(r) for r in rows]) if (header or rows) else 0
+        header = header + [f"#{k + 1}" for k in range(len(header), n)]
+        cols = [f"c{k}" for k in range(n)]
+        self.table_rows = [r + [""] * (n - len(r)) for r in rows]
+        self.sort_state: tuple[int, bool] | None = None
+        info = tk.Label(body, text=t("jf_tbl_info", n=len(rows), c=n) + (" " + t("jf_tbl_cut", n=len(rows)) if cut else ""),
+                        bg=p["surface"], fg=p["muted"], anchor="w")
+        info.pack(fill="x", padx=8, pady=(4, 0))
+        frame = tk.Frame(body, bg=p["surface"])
+        frame.pack(fill="both", expand=True)
+        self.table = ttk.Treeview(frame, columns=cols, show="headings")
+        ys = ttk.Scrollbar(frame, orient="vertical", command=self.table.yview)
+        xs = ttk.Scrollbar(frame, orient="horizontal", command=self.table.xview)
+        self.table.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
+        ys.pack(side="right", fill="y")
+        xs.pack(side="bottom", fill="x")
+        self.table.pack(side="left", fill="both", expand=True)
+        self.table_headers = header
+        try:
+            import tkinter.font as tkfont
+            f = tkfont.Font(root=self.table, font=ttk.Style(self.table).lookup("Treeview", "font") or "TkDefaultFont")
+        except Exception:
+            f = None
+        for k, (c, h) in enumerate(zip(cols, header)):
+            self.table.heading(c, text=h, command=lambda k_=k: self.sort_table(k_))
+            sample = [h] + [r[k] for r in self.table_rows[:200]]
+            w = max((f.measure(str(x)) if f else 7 * len(str(x))) for x in sample) + 24
+            self.table.column(c, width=min(max(70, w), 360), minwidth=50, stretch=False,
+                              anchor="e" if all(sort_key(r[k])[0] != 1 for r in self.table_rows[:200]) else "w")
+        self._fill_table()
+
+    def _fill_table(self) -> None:
+        self.table.delete(*self.table.get_children())
+        for r in self.table_rows:
+            self.table.insert("", "end", values=r)
+
+    def sort_table(self, col: int) -> None:
+        rev = bool(self.sort_state and self.sort_state[0] == col and not self.sort_state[1])
+        self.table_rows.sort(key=lambda r: sort_key(r[col]), reverse=rev)
+        if rev:   # empty cells stay last either way
+            empt = [r for r in self.table_rows if sort_key(r[col])[0] == 2]
+            self.table_rows = [r for r in self.table_rows if sort_key(r[col])[0] != 2] + empt
+        self.sort_state = (col, rev)
+        for k, h in enumerate(self.table_headers):
+            self.table.heading(f"c{k}", text=h + ((" ▼" if rev else " ▲") if k == col else ""))
+        self._fill_table()
 
     def _image(self, body, p) -> None:
         tk, _ttk = _tk()
@@ -522,9 +735,72 @@ class FileWindow:
             tk.Label(body, text=t("jf_cannot_read"), bg=p["surface"], fg=p["err"]).pack(padx=20, pady=20)
             return
         from ui.viewer.structure_3d_canvas import Structure3DViewer
+        self.frames = read_frames(self.path) if self.path.suffix.lower() in TRAJ_EXT else []
+        if len(self.frames) > 1:
+            self._frame_bar(body, p)
         self.viewer = Structure3DViewer(body)
         self.viewer.pack(fill="both", expand=True)
         self.viewer.set_atoms(atoms, name=self.path.stem)
+        if len(self.frames) > 1:
+            self.frame_var.set(len(self.frames))
+            self._frame_label()
+
+    def _frame_bar(self, body, p) -> None:
+        """A trajectory: a slider and ◀ ▶ ⏵ to step through the frames (the view keeps its angle and zoom)."""
+        tk, ttk = _tk()
+        bar = tk.Frame(body, bg=p["surface"])
+        bar.pack(side="bottom", fill="x", padx=6, pady=4)
+        n = len(self.frames)
+        self.frame_var = tk.IntVar(master=bar, value=n)
+        self._playing = False
+        ttk.Button(bar, text="◀", width=3, command=lambda: self.show_frame(self.frame_var.get() - 1)).pack(side="left")
+        self.play_btn = ttk.Button(bar, text="⏵", width=3, command=self.toggle_play)
+        self.play_btn.pack(side="left", padx=2)
+        ttk.Button(bar, text="▶", width=3, command=lambda: self.show_frame(self.frame_var.get() + 1)).pack(side="left")
+        # a classic scale coloured from the theme (the themed one stays light in the dark theme)
+        self.frame_scale = tk.Scale(bar, from_=1, to=n, orient="horizontal", showvalue=0, resolution=1,
+                                    bg=p["accent"], troughcolor=p.get("line", p["surface"]), activebackground=p["accent"],
+                                    highlightthickness=0, bd=0, sliderrelief="flat", sliderlength=18, width=12,
+                                    command=lambda v: self.show_frame(int(round(float(v)))))
+        self.frame_scale.set(n)
+        self.frame_scale.pack(side="left", fill="x", expand=True, padx=8)
+        self.frame_lbl = tk.Label(bar, text="", bg=p["surface"], fg=p["ink"], width=16, anchor="e")
+        self.frame_lbl.pack(side="right")
+
+    def _frame_label(self) -> None:
+        self.frame_lbl.configure(text=t("jf_frame", k=self.frame_var.get(), n=len(self.frames)))
+
+    def show_frame(self, k: int) -> None:
+        """Frame ``k`` (1 … n) of the trajectory, keeping the camera."""
+        n = len(getattr(self, "frames", []) or [])
+        if n < 2:
+            return
+        k = max(1, min(n, int(k)))
+        if k != self.frame_var.get() or getattr(self.viewer, "atoms", None) is not self.frames[k - 1]:
+            self.frame_var.set(k)
+            self.viewer.atoms = self.frames[k - 1]
+            self.viewer.editor = None
+            self.viewer._show_atoms(self.path.stem, keep_view=True)
+        if abs(float(self.frame_scale.get()) - k) >= 0.5:
+            self.frame_scale.set(k)
+        self._frame_label()
+
+    def toggle_play(self) -> None:
+        self._playing = not self._playing
+        self.play_btn.configure(text="⏸" if self._playing else "⏵")
+        if self._playing:
+            if self.frame_var.get() >= len(self.frames):
+                self.show_frame(1)
+            self._play_step()
+
+    def _play_step(self) -> None:
+        if not self._playing or not self.toplevel.winfo_exists():
+            return
+        if self.frame_var.get() >= len(self.frames):
+            self.toggle_play()
+            return
+        self.show_frame(self.frame_var.get() + 1)
+        self.toplevel.after(80, self._play_step)
 
 
 def _open_path(path: Path) -> None:

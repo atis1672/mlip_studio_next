@@ -327,9 +327,16 @@ saklanır ve bütün pencerelerde (Workbench, Aktif Öğrenme) ortaktır.
 * Toplar ve çubuklar: atomlar gölgeli küreler (Jmol renkleri, boyut kovalent
   yarıçaptan), bağlar iki renkli (her yarı kendi atomunun renginde). Uzaktaki
   atomlar biraz soluk çizilir; derinlik böyle okunur.
-* Kristalde hücrenin yüz, kenar ve köşelerindeki atomlar her tarafta gösterilir;
-  hücre dışındaki komşulara giden bağlar yarım çizilir. Oksitlerde metal–metal
-  yakınlıkları (ör. TiO2'de 3 Å'daki Ti–Ti) bağ olarak çizilmez.
+* Kristalde hücrenin yüz, kenar ve köşelerindeki atomlar her tarafta gösterilir.
+  Oksitlerde metal–metal yakınlıkları (ör. TiO2'de 3 Å'daki Ti–Ti) bağ olarak
+  çizilmez.
+* Hücre düğmesi (ikinci satırda) üç konumludur; her tıklama bir sonrakine geçer
+  ve seçim hatırlanır: "▣ Yalnız hücre" (hücredeki atomlar ve yüz, kenar,
+  köşelerdeki kopyaları; 50 atoma kadar hücreler böyle açılır), "◌ Görüntü
+  atomları" (hücreden çıkan bağların ucundaki komşular soluk çizilir; büyük
+  hücreler böyle açılır), "• Dosyadaki atomlar" (yalnız dosyadaki atomlar).
+  Sağ tık menüsündeki "Hücreden çıkan bağları yarım bağ olarak çiz" yalnız hücre
+  konumunda bu bağları yarım çizer.
 * Fare: sürükle döndürür; Shift+sürükle ya da sağ tuşla sürükle kaydırır;
   tekerlek yakınlaştırır. Sağ tık (sürüklemeden): Projeksiyon menüsü
   (Ortografik varsayılan; Perspektif derinlik hissi verir).
@@ -398,7 +405,14 @@ MLIP_DEMO_DATA=1 ile gösterilir.
   tıklamak işin sonuç penceresini açar.
 * Bir dosyaya çift tıklamak onu kendi alt penceresinde açar: metin dosyaları
   (log, md, json, csv) okunur bir metin penceresinde, grafikler (png) resim
-  penceresinde, yapılar (cif, xyz, POSCAR...) 3B pencerede. Pencereler diğer alt
+  penceresinde, yapılar (cif, xyz, POSCAR...) 3B pencerede. Markdown dosyaları
+  (summary.md) biçimli açılır: başlıklar, maddeler, kalın yazı ve hizalı
+  tablolar. CSV dosyaları tablo olarak açılır; sütun başlığına tıklamak o
+  sütuna göre sıralar (sayılar sayı olarak), ikinci tık ters çevirir. Çok
+  kareli yörüngelerde (xyz, extxyz, traj) altta kaydırıcı, ◀ ▶ ve ⏵ (oynat)
+  vardır; kareler arasında görünüm açısı ve yakınlık korunur. İşler
+  panelindeki sonuç klasörü proje içindeki yoluyla (Runs/İŞ) gösterilir; tam
+  yol Özellikler'dedir. Pencereler diğer alt
   pencerelerle birlikte basamaklanır; Pencere menüsündeki Basamakla / Döşe onları
   da düzenler. "Klasörü aç" dosyanın klasörünü dosya yöneticisinde açar.
 * Alt pencereler (iş dosyaları, sonuçlar) gezginin sağındaki ve İşler panelinin
@@ -829,8 +843,15 @@ saved and shared by every window (Workbench, Active Learning).
   radius), bonds are two-tone (each half in its own atom's colour). Atoms further
   away are drawn slightly paler, which shows depth.
 * In a crystal the atoms on the cell's faces, edges and corners are shown on every
-  side; bonds to neighbours outside the cell are drawn as half bonds. In oxides
-  metal–metal contacts (e.g. Ti–Ti at 3 Å in TiO2) are not drawn as bonds.
+  side. In oxides metal–metal contacts (e.g. Ti–Ti at 3 Å in TiO2) are not drawn
+  as bonds.
+* The cell button (second row) has three positions; each click goes to the next
+  and the choice is kept: "▣ Cell only" (the atoms in the cell with their copies
+  on the faces, edges and corners; cells up to 50 atoms open like this), "◌ Image
+  atoms" (the neighbours at the end of bonds leaving the cell, drawn faded; large
+  cells open like this), "• File atoms" (only the atoms of the file). "Bonds
+  leaving the cell as half bonds" in the right-click menu draws those bonds as
+  half bonds in the cell-only position.
 * Mouse: drag rotates; Shift+drag or right-drag pans; the wheel zooms. A right
   click without dragging opens the Projection menu (Orthographic by default;
   Perspective gives a sense of depth).
@@ -901,7 +922,13 @@ Job folders, Properties and the Jobs panel
   opens the job's results window.
 * Double-clicking a file opens it in its own child window: text files (log, md,
   json, csv) in a read-only text window, plots (png) in a picture window,
-  structures (cif, xyz, POSCAR...) in a 3D window. They cascade with the other
+  structures (cif, xyz, POSCAR...) in a 3D window. Markdown files (summary.md)
+  open formatted: headings, bullets, bold and lined-up tables. CSV files open as
+  a table; a click on a column heading sorts by it (numbers as numbers), a second
+  click reverses. A trajectory with several frames (xyz, extxyz, traj) has a
+  slider, ◀ ▶ and ⏵ (play); the view keeps its angle and zoom between frames. The
+  Jobs panel shows the results folder inside the project (Runs/JOB); the full
+  path is in Properties. They cascade with the other
   child windows, and Window > Cascade / Tile arranges them as well. "Open folder"
   shows the file's folder in the file manager.
 * Child windows (job files, results) open in the work area right of the Project

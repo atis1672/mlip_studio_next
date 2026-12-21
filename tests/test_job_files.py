@@ -232,7 +232,7 @@ if root is not None:
     vals = [tbl.item(i, "values") for i in tbl.get_children()]
     check("jobs panel: one row per job with description, id, model, status, progress, start and folder",
           len(vals) == 2 and vals[0][1] == jid and vals[0][3] == "Completed" and vals[0][4] == "100 %"
-          and vals[0][6] == str(d) and vals[1][3] == "Queued" and vals[1][6] == "–", str(vals))
+          and vals[0][6] == f"Runs/{d.name}" and vals[1][3] == "Queued" and vals[1][6] == "–", str(vals))
     sel_before = tbl.get_children()[0]
     tbl.selection_set(sel_before)
     app._fill_jobs_panel(); settle(100)

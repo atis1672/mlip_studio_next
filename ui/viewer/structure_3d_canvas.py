@@ -42,6 +42,8 @@ _FALLBACK = {   # symbol: (rgb 0..1, covalent radius Å) when ase.data is missin
 _LIGHT = np.array([-0.45, -0.55, 0.70]) / np.linalg.norm([-0.45, -0.55, 0.70])   # from the upper left, towards the viewer
 _HALF = (_LIGHT + np.array([0.0, 0.0, 1.0])) / np.linalg.norm(_LIGHT + np.array([0.0, 0.0, 1.0]))
 MAX_DISPLAY_ATOMS = 4000
+SMALL_CELL_ATOMS = 50          # up to this many atoms a crystal opens as "cell only" (image atoms crowd a small cell)
+CELL_MODES = ("cell", "images", "file")   # the three positions of the cell button, in the order a click goes
 _NONMETALS = {"H", "He", "B", "C", "N", "O", "F", "Ne", "Si", "P", "S", "Cl", "Ar", "As", "Se", "Br", "Kr", "Te", "I", "Xe"}
 _ANIONS = {"N", "O", "F", "P", "S", "Cl", "Se", "Br", "Te", "I"}
 
@@ -167,7 +169,12 @@ class Structure3DViewer(ttk.Frame):
 
     PERSP_DIST = 3.5            # camera distance for the perspective mode, in units of the structure's span
     PROJECTIONS = ("perspective", "orthographic")
-    _SETTINGS_FILE = Path.home() / ".mlip_studio" / "viewer.json"
+    @property
+    def _SETTINGS_FILE(self) -> Path:
+        """~/.mlip_studio/viewer.json, or viewer.json in MLIP_STUDIO_SETTINGS_DIR (tests keep it away from the user's)."""
+        import os as _os
+        root = _os.environ.get("MLIP_STUDIO_SETTINGS_DIR")
+        return (Path(root).expanduser() if root else Path.home() / ".mlip_studio") / "viewer.json"
     _PROJ_TXT = {
         "en": {"projection": "Projection", "perspective": "Perspective", "orthographic": "Orthographic",
                "repeat": "Repeat", "hint": "Drag: rotate  |  Shift+drag or right-drag: pan  |  Wheel: zoom  |  "
@@ -186,7 +193,12 @@ class Structure3DViewer(ttk.Frame):
                "lbl": "Labels", "lbl_off": "off", "lbl_element": "element", "lbl_index": "element + no.",
                "bond": "Bond ×", "bond_tip": "Bond when closer than this × the sum of the covalent radii (1.05–1.35)",
                "nb_tip": "Bonds that leave the cell: to faded image atoms, as half bonds, or not drawn",
-               "save": "Save", "save_png": "Save PNG (300 dpi)...", "save_ps": "Save PostScript...", "edit": "✎ Edit"},
+               "save": "Save", "save_png": "Save PNG (300 dpi)...", "save_ps": "Save PostScript...", "edit": "✎ Edit",
+               "cm_cell": "▣ Cell only", "cm_images": "◌ Image atoms", "cm_file": "• File atoms",
+               "cm_tip": "What is drawn around a crystal. Cell only: the atoms in the cell with their copies on the faces, "
+                         "edges and corners. Image atoms: also the faded neighbours just outside. File atoms: only the atoms "
+                         "of the file. Each click goes to the next; your choice is kept.",
+               "half_bonds": "Bonds leaving the cell as half bonds (cell only)"},
         "tr": {"projection": "Projeksiyon", "perspective": "Perspektif", "orthographic": "Ortografik",
                "repeat": "Tekrar", "hint": "Sürükle: döndür  |  Shift+sürükle ya da sağ tuşla sürükle: kaydır  |  "
                                            "Tekerlek: yakınlaştır  |  Atomlara tıkla: mesafe / açı  |  Çift tık: temizle",
@@ -204,7 +216,12 @@ class Structure3DViewer(ttk.Frame):
                "lbl": "Etiketler", "lbl_off": "kapalı", "lbl_element": "element", "lbl_index": "element + no.",
                "bond": "Bağ ×", "bond_tip": "Kovalent yarıçaplar toplamının bu katından yakınsa bağ çizilir (1,05–1,35)",
                "nb_tip": "Hücreden çıkan bağlar: soluk görüntü atomlarına, yarım bağ olarak ya da hiç çizilmez",
-               "save": "Kaydet", "save_png": "PNG kaydet (300 dpi)...", "save_ps": "PostScript kaydet...", "edit": "✎ Düzenle"},
+               "save": "Kaydet", "save_png": "PNG kaydet (300 dpi)...", "save_ps": "PostScript kaydet...", "edit": "✎ Düzenle",
+               "cm_cell": "▣ Yalnız hücre", "cm_images": "◌ Görüntü atomları", "cm_file": "• Dosyadaki atomlar",
+               "cm_tip": "Kristalin çevresinde ne çizilir. Yalnız hücre: hücredeki atomlar ve yüz, kenar, köşelerdeki "
+                         "kopyaları. Görüntü atomları: hemen dışarıdaki soluk komşular da. Dosyadaki atomlar: yalnız dosyadaki "
+                         "atomlar. Her tıklama bir sonrakine geçer; seçiminiz hatırlanır.",
+               "half_bonds": "Hücreden çıkan bağları yarım bağ olarak çiz (yalnız hücre)"},
     }
 
     def __init__(self, master: tk.Misc, on_flags_changed: Callable[[dict[str, bool]], None] | None = None,
@@ -247,7 +264,9 @@ class Structure3DViewer(ttk.Frame):
         self.stubs: list[tuple[int, tuple[float, float, float]]] = []     # half bonds to atoms outside the box
         self.disp_origin: list[int] = []                                  # displayed atom -> atom of the structure
         self.disp_ghost: list[bool] = []                                  # faded neighbour outside the box
-        self.neighbours: str = "images"       # bonds leaving the box: "images" (faded atoms) / "stubs" / "hide"
+        self.neighbours: str = "hide"         # bonds leaving the box: "images" (faded atoms) / "stubs" / "hide" (from cell_mode)
+        self.cell_mode_user: str | None = None    # the cell button's position the user chose (None: by the cell's size)
+        self.half_bonds: bool = False             # in "cell only": bonds leaving the cell as half bonds
         self.labels: str = "off"              # atom labels: "off" / "element" / "index" (element + number)
         self.bond_factor: float = BOND_FACTOR
         self.pbc: tuple[bool, bool, bool] = (True, True, True)
@@ -327,11 +346,9 @@ class Structure3DViewer(ttk.Frame):
         row2.add(self._fit_btn, gap=12)
         # neighbours outside the cell, atom labels, bond length factor (kept in ~/.mlip_studio/viewer.json)
         self._view_opts_load()
-        self._nb_lbl = ttk.Label(row2, text="")
-        row2.add(self._nb_lbl, gap=3)
-        self._nb_cb = ttk.Combobox(row2, state="readonly", width=15)
-        self._nb_cb.bind("<<ComboboxSelected>>", lambda _e: self.set_neighbours(self.NEIGHBOURS[self._nb_cb.current()]))
-        row2.add(self._nb_cb, gap=10)
+        # one button with three positions: cell only → image atoms → file atoms (half bonds: right-click menu)
+        self._cell_btn = ttk.Button(row2, text="", style="Tool.TButton", command=self.cycle_cell_mode)
+        row2.add(self._cell_btn, gap=10)
         self._lbl_lbl = ttk.Label(row2, text="")
         row2.add(self._lbl_lbl, gap=3)
         self._lbl_cb = ttk.Combobox(row2, state="readonly", width=12)
@@ -348,7 +365,7 @@ class Structure3DViewer(ttk.Frame):
         try:
             from ui.widgets import Tooltip
             Tooltip(self._bond_sb, lambda: self._txt("bond_tip"))
-            Tooltip(self._nb_cb, lambda: self._txt("nb_tip"))
+            Tooltip(self._cell_btn, lambda: self._txt("cm_tip"))
         except Exception:
             pass
 
@@ -547,6 +564,8 @@ class Structure3DViewer(ttk.Frame):
         n0 = len(syms0)
         periodic = len(self.cell_vecs) == 3 and abs(np.linalg.det(np.array(self.cell_vecs, dtype=float))) > 1e-6
         self._limited = False
+        mode = self.cell_mode()
+        self.neighbours = "images" if mode == "images" else ("stubs" if self.half_bonds and mode == "cell" else "hide")
         if not periodic or n0 == 0:
             self.disp_symbols, self.disp_pos, self.disp_origin = syms0, pos0, list(range(n0))
             self.bonds, self.stubs = find_bonds(syms0, pos0, self.bond_factor), []
@@ -609,6 +628,14 @@ class Structure3DViewer(ttk.Frame):
                 self.disp_symbols = self.disp_symbols + [cand_sym[g] for g in extra]
                 self.disp_ghost = self.disp_ghost + [True] * len(extra)
                 self.bonds += [(a_, where[g]) for a_, g in out_pairs]
+            if mode == "file" and not any(r > 1 for r in reps):
+                # only the atoms of the file (the first n0 drawn atoms are the plain copies, atom i drawn as i)
+                self.disp_pos = self.disp_pos[:n0]
+                self.disp_origin = self.disp_origin[:n0]
+                self.disp_symbols = self.disp_symbols[:n0]
+                self.disp_ghost = [False] * n0
+                self.bonds = [(i, j) for i, j in self.bonds if i < n0 and j < n0]
+                self.stubs = []
         if not keep_selection:
             self.selected_indices = []
         else:
@@ -990,10 +1017,8 @@ class Structure3DViewer(ttk.Frame):
         lbl = getattr(self, "_rep_lbl", None)
         if lbl is not None:
             lbl.configure(text=self._txt("repeat") + ":")
-        if getattr(self, "_nb_cb", None) is not None:
-            self._nb_lbl.configure(text=self._txt("nb") + ":")
-            self._nb_cb.configure(values=[self._txt("nb_" + m) for m in self.NEIGHBOURS])
-            self._nb_cb.current(self.NEIGHBOURS.index(self.neighbours))
+        if getattr(self, "_cell_btn", None) is not None:
+            self._cell_btn.configure(text=self._txt("cm_" + self.cell_mode()))
             self._lbl_lbl.configure(text=self._txt("lbl") + ":")
             self._lbl_cb.configure(values=[self._txt("lbl_" + m) for m in self.LABELS])
             self._lbl_cb.current(self.LABELS.index(self.labels))
@@ -1014,8 +1039,9 @@ class Structure3DViewer(ttk.Frame):
             data = json.loads(self._SETTINGS_FILE.read_text(encoding="utf-8"))
         except Exception:
             data = {}
-        if data.get("neighbours") in self.NEIGHBOURS:
-            self.neighbours = data["neighbours"]
+        if data.get("cell_mode") in CELL_MODES:
+            self.cell_mode_user = data["cell_mode"]
+        self.half_bonds = bool(data.get("half_bonds", False))
         if data.get("labels") in self.LABELS:
             self.labels = data["labels"]
         try:
@@ -1034,19 +1060,49 @@ class Structure3DViewer(ttk.Frame):
                     data = {}
             except Exception:
                 data = {}
-            data.update(neighbours=self.neighbours, labels=self.labels, bond_factor=round(self.bond_factor, 3))
+            data.pop("neighbours", None)          # before stage 39; the cell button's choice replaces it
+            if self.cell_mode_user:
+                data["cell_mode"] = self.cell_mode_user
+            data.update(half_bonds=self.half_bonds, labels=self.labels, bond_factor=round(self.bond_factor, 3))
             self._SETTINGS_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
         except Exception:
             pass
 
     def set_neighbours(self, mode: str) -> None:
-        """Bonds that leave the cell: "images" (faded image atoms), "stubs" (half bonds) or "hide"."""
+        """Bonds that leave the cell: "images" (faded image atoms), "stubs" (half bonds) or "hide" (kept for older
+        callers: "images" is the cell button's image-atoms position, "stubs" / "hide" its cell-only position)."""
         if mode not in self.NEIGHBOURS:
             return
-        self.neighbours = mode
+        if mode == "images":
+            self.set_cell_mode("images")
+        else:
+            self.half_bonds = mode == "stubs"
+            self.set_cell_mode("cell")
+
+    def cell_mode(self) -> str:
+        """The cell button's position: the user's choice, else "cell" for a small cell and "images" for a large one."""
+        if self.cell_mode_user in CELL_MODES:
+            return self.cell_mode_user
+        return "cell" if len(getattr(self, "coords", []) or []) <= SMALL_CELL_ATOMS else "images"
+
+    def set_cell_mode(self, mode: str) -> None:
+        if mode not in CELL_MODES:
+            return
+        self.cell_mode_user = mode
         self._view_opts_save()
         self._rebuild_display(keep_selection=False)
         self._sync_projection_button()
+        self.redraw()
+
+    def cycle_cell_mode(self) -> None:
+        """Cell only → image atoms → file atoms → cell only."""
+        cur = self.cell_mode()
+        self.set_cell_mode(CELL_MODES[(CELL_MODES.index(cur) + 1) % len(CELL_MODES)])
+
+    def set_half_bonds(self, on: bool) -> None:
+        self.half_bonds = bool(on)
+        self._view_opts_save()
+        self._rebuild_display(keep_selection=False)
         self.redraw()
 
     def set_labels(self, mode: str) -> None:
@@ -1084,6 +1140,9 @@ class Structure3DViewer(ttk.Frame):
             sub.add_radiobutton(label=self._txt(mode), variable=self._ctx_proj_var, value=mode,
                                 command=lambda m=mode: self.set_projection(m))
         menu.add_cascade(label=self._txt("projection"), menu=sub)
+        self._ctx_half_var = tk.BooleanVar(master=self.canvas, value=self.half_bonds)
+        menu.add_checkbutton(label=self._txt("half_bonds"), variable=self._ctx_half_var,
+                             command=lambda: self.set_half_bonds(self._ctx_half_var.get()))
         try:
             menu.tk_popup(event.x_root, event.y_root)
         finally:

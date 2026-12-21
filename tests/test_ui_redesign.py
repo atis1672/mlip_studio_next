@@ -192,7 +192,10 @@ check("3D: every atom is a shaded ball picture (not a flat disc)", s3d.HAS_PIL a
 check("3D: atoms on the cell faces, edges and corners are shown on every side (whole-looking cell)",
       len(vw.disp_pos) > 12 and vw.disp_origin[:12] == list(range(12))
       and sum(1 for o, g in zip(vw.disp_origin, vw.disp_ghost) if o == 0 and not g) == 8)
-check("3D: Ti–O bonds found; bonds leaving the cell end on faded image atoms, no half bonds (default)",
+check("3D: a small cell opens as 'cell only' (stage 39): no image atoms, no half bonds",
+      vw.cell_mode() == "cell" and not vw.stubs and not any(vw.disp_ghost) and len(vw.bonds) > 10)
+vw.cycle_cell_mode(); top.update()
+check("3D: Ti–O bonds found; bonds leaving the cell end on faded image atoms, no half bonds (cell button: image atoms)",
       len(vw.bonds) > 20 and not vw.stubs and any(vw.disp_ghost) and vw.neighbours == "images"
       and all({vw.disp_symbols[i], vw.disp_symbols[j]} == {"Ti", "O"} for i, j in vw.bonds)
       and all(i < len(vw.disp_pos) and j < len(vw.disp_pos) for i, j in vw.bonds)
