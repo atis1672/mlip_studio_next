@@ -207,7 +207,8 @@ Ana pencere
   Esc           çalışan işi durdur (önce sorar, bitmiş adımlar korunur)
   F1            Yardım (bu kılavuz)
   Ctrl+/        kısayol listesi (Yardım > Klavye kısayolları)
-  F9            basılı tutup konuşun: sesli komut (açıksa; bölüm 16)
+  Ctrl+Space    basılı tutup konuşun: sesli komut (açıksa; tuş F8, F9, F10 ya
+                da F12 de seçilebilir; bölüm 16)
   Bir yazı kutusunun içindeyken Ctrl+O ve Ctrl+S o kutuya aittir; kısayollar
   çalışmaz.
 3B görünüm
@@ -432,12 +433,20 @@ ekranındaki "Ayarlar"dan seçilir. İkisi de saklanır ve bütün pencerelerde
 * Model kurulumla gelmez: "Modeli indir" seçili modeli bir kez indirir (ilerleme
   gösterilir, "Vazgeç" yarım dosya bırakmaz); sonra internetsiz çalışır. Konuşma
   bu bilgisayarda tanınır, ses internete gönderilmez.
-* Kullanım: F9'u basılı tutup komutu söyleyin ya da üst çubuktaki "◉ Dinle"ye
-  tıklayın (sustuğunuzda kendiliğinden durur). Duyulan ve yapılan iş durum
-  satırında yazar. Komut listesi aynı pencerededir; örnekler: "çalıştır",
-  "işi durdur", "basamakla", "sığdır", "görüntü atomları", "koyu tema".
-* İşi durdurma ve pencereleri kapatma önce sorar. "Dene" düğmesi yalnız duyulanı
-  gösterir, hiçbir şey yapmaz.
+* Kullanım: Ctrl+Space'i basılı tutup komutu söyleyin ya da üst çubuktaki
+  "◉ Dinle"ye tıklayın (sustuğunuzda kendiliğinden, yeniden tıklayınca hemen
+  durur). Basılı tutulacak tuş aynı pencerede seçilir: Ctrl+Space, F8, F9, F10
+  ya da F12. Dizüstü bilgisayarlarda F tuşları çoğu zaman ses, parlaklık ya da
+  Windows tuşudur (F9 Başlat menüsünü açabilir); öyleyse Ctrl+Space kalsın.
+* Duyulan ve yapılan iş durum satırında yazar; bir komut anlaşılmazsa duyulan
+  sözcükler gösterilir. Komut listesi aynı pencerededir ("komut listesi" demek
+  onu açar); örnekler: "çalıştır", "işi durdur", "basamakla", "sığdır",
+  "görüntü atomları", "koyu tema", "kapat" (öndeki alt pencereyi kapatır).
+* İşi durdurma ve bütün pencereleri kapatma önce sorar. "Dene" düğmesi duyulanı
+  ve her iletiyi (ses gelmedi, mikrofon kapalı ...) gösterir, hiçbir şey yapmaz.
+* Mikrofondan hiç ses gelmezse durum satırı bunu söyler: Windows'ta Gizlilik >
+  Mikrofon'da masaüstü uygulamalarına izin, sessize alma ve Ses > Giriş'teki
+  aygıt denetlenmelidir. Ayrıntılı denetim için SSS'deki konsol komutuna bakın.
 * Gereken paketler (vosk, sounddevice, faster-whisper) Install.bat ile arayüz
   ortamına kurulur. Linux'ta mikrofon için ayrıca libportaudio2 gerekir.
 * Mikrofon seçimi Windows'un varsayılan kayıt aygıtıdır (Ses ayarları > Giriş).
@@ -861,7 +870,8 @@ Main window
   Esc           stop the running job (asks first, finished steps are kept)
   F1            Help (this guide)
   Ctrl+/        the list of shortcuts (Help > Keyboard Shortcuts)
-  F9            hold and speak: a voice command (when on; section 16)
+  Ctrl+Space    hold and speak: a voice command (when on; F8, F9, F10 or F12
+                can be chosen instead; section 16)
   Inside a text box Ctrl+O and Ctrl+S belong to that box; the shortcuts do not
   run there.
 3D view
@@ -1087,12 +1097,21 @@ screen. Both are saved and shared by every window (Workbench, Active Learning).
 * Models do not come with the installer: "Download model" downloads the chosen
   one once (with progress; "Cancel" leaves no half file), then it works without
   the internet. Speech is recognised on this computer; no audio is sent out.
-* Use: hold F9 and say the command, or click "◉ Listen" on the top bar (it stops
-  by itself when you fall silent). What was heard and done shows on the status
-  line. The command list is in the same window; for example "run", "stop job",
-  "cascade", "fit", "image atoms", "dark theme".
-* Stopping a job and closing the windows ask first. "Try" only shows what was
-  heard and does nothing.
+* Use: hold Ctrl+Space and say the command, or click "◉ Listen" on the top bar
+  (it stops by itself when you fall silent, or at once with a second click). The
+  hold-to-talk key is chosen in the same window: Ctrl+Space, F8, F9, F10 or F12.
+  On laptops the F keys are often volume, brightness or Windows keys (F9 can open
+  the Start menu); then keep Ctrl+Space.
+* What was heard and done shows on the status line; when no command is
+  recognised, the words heard are shown. The command list is in the same window
+  (saying "command list" opens it); for example "run", "stop job", "cascade",
+  "fit", "image atoms", "dark theme", "close" (closes the child window in front).
+* Stopping a job and closing all windows ask first. "Try" shows what was heard and
+  every message (no sound, microphone blocked ...) and does nothing.
+* When no sound at all comes from the microphone the status line says so: on
+  Windows check Privacy > Microphone (let desktop apps use it), mute, and the
+  device in Sound > Input. For a detailed check see the console command in the
+  FAQ.
 * The packages (vosk, sounddevice, faster-whisper) are installed into the
   interface environment by Install.bat. On Linux the microphone also needs
   libportaudio2.

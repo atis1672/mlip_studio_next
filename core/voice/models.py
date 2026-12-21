@@ -20,7 +20,10 @@ from typing import Callable
 
 ENGINES = ("off", "vosk", "whisper")
 WHISPER_SIZES = ("tiny", "base", "small")
-DEFAULTS = {"engine": "off", "whisper_size": "base", "key": "F9"}
+# the hold-to-talk key; Ctrl+Space by default because on many laptops F-keys are media keys (F9 can open the
+# Windows Start menu before the program sees it)
+PTT_KEYS = ("Ctrl+Space", "F8", "F9", "F10", "F12")
+DEFAULTS = {"engine": "off", "whisper_size": "base", "ptt_key": "Ctrl+Space"}
 
 VOSK_URL = "https://alphacephei.com/vosk/models/"
 VOSK_MODELS = {"tr": ("vosk-model-small-tr-0.3", 35), "en": ("vosk-model-small-en-us-0.15", 40)}      # name, ~MB
@@ -59,7 +62,17 @@ def load_settings() -> dict:
         out["engine"] = "off"
     if out["whisper_size"] not in WHISPER_SIZES:
         out["whisper_size"] = DEFAULTS["whisper_size"]
+    if out["ptt_key"] not in PTT_KEYS:
+        out["ptt_key"] = DEFAULTS["ptt_key"]
     return out
+
+
+def key_sequences(key: str) -> tuple[str, str]:
+    """Tk event sequences (press, release) for a hold-to-talk key. For Ctrl+Space the release is that of Space
+    alone, so letting go of Ctrl first still ends listening."""
+    if key == "Ctrl+Space":
+        return "<Control-KeyPress-space>", "<KeyRelease-space>"
+    return f"<KeyPress-{key}>", f"<KeyRelease-{key}>"
 
 
 def save_settings(**changes) -> dict:
@@ -99,7 +112,7 @@ def model_dir(engine: str, lang: str, size: str = "base") -> Path:
 def model_ready(engine: str, lang: str, size: str = "base") -> bool:
     d = model_dir(engine, lang, size)
     if engine == "vosk":
-        return (d / "am").is_dir() and (d / "conf").is_dir()
+        return (d / "am").is_dir() and ((d / "conf").is_dir() or (d / "graph").is_dir())
     if engine == "whisper":
         return all((d / f).is_file() and (d / f).stat().st_size > 0 for f in WHISPER_FILES)
     return False

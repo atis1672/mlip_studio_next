@@ -222,7 +222,7 @@ if root is not None:
     settle(200)
     rows = [r[0] for r in w.rows]
     check("Ctrl+/ lists the shortcuts and where files can be dropped", rows[:6] == ["Ctrl+O", "Ctrl+S", "F5", "Esc", "F1", "Ctrl+/"]
-          and len(rows) == 9, str(rows))
+          and len(rows) == 10 and rows[6] == "Ctrl+Space", str(rows))   # + the voice key (stage 40b)
     w.destroy()
 
     # the Active Learning window: dropped files go into the pool

@@ -198,6 +198,39 @@ class ChildWindows:
         wins = self.windows()
         self._place(window_layout.tile(len(wins), self.area(), orient))
 
+    def close_active(self) -> str | None:
+        """Closes the child window in front (the one with the keyboard focus, else the top one); returns its title,
+        or None when no child window is open. Child windows show results and files only, so nothing is lost."""
+        wins = self.windows()
+        if not wins:
+            return None
+        root = self.app.root
+        target = None
+        try:
+            f = root.focus_get()
+            top = f.winfo_toplevel() if f is not None else None
+            if top in wins:
+                target = top
+        except (tk.TclError, KeyError):
+            pass
+        if target is None:
+            try:
+                order = [str(p) for p in root.tk.splitlist(root.tk.call("wm", "stackorder", "."))]
+            except tk.TclError:
+                order = []
+            ranked = sorted(wins, key=lambda w: order.index(str(w)) if str(w) in order else -1)
+            target = ranked[-1]
+        title = target.title()
+        for key, v in list(self.views.items()):
+            if v is target:
+                v.close()
+                return title
+        for key, w in list(getattr(self.app, "_popup_windows", {}).items()):
+            if w is target:
+                self.app._popup_windows.pop(key, None)
+        target.destroy()
+        return title
+
     def close_all(self) -> None:
         for key in list(self.views):
             try:

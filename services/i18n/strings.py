@@ -1097,10 +1097,10 @@ STRINGS.update(WB_TEXT_STRINGS)
 # Stage 40: voice commands
 VOICE_STRINGS = {
     "vc_title": _s("Sesli komut", "Voice commands"),
-    "vc_intro": _s("Programı konuşarak kullanın: F9'u basılı tutup komutu söyleyin ya da üst çubuktaki ◉ Dinle'ye tıklayın. "
+    "vc_intro": _s("Programı konuşarak kullanın: {k} tuşunu basılı tutup komutu söyleyin ya da üst çubuktaki ◉ Dinle'ye tıklayın. "
                    "Konuşma bu bilgisayarda tanınır, internete ses gönderilmez. İşi durdurma ve pencereleri kapatma gibi "
                    "komutlar önce sorar.",
-                   "Use the program by speaking: hold F9 and say the command, or click ◉ Listen on the top bar. Speech is "
+                   "Use the program by speaking: hold {k} and say the command, or click ◉ Listen on the top bar. Speech is "
                    "recognised on this computer; no audio goes to the internet. Commands that stop a job or close windows "
                    "ask first."),
     "vc_engine": _s("Tanıma motoru", "Recogniser"),
@@ -1127,16 +1127,36 @@ VOICE_STRINGS = {
     "vc_test": _s("Dene (yalnız duyulanı gösterir)", "Try (only shows what was heard)"),
     "vc_listen": _s("◉ Dinle", "◉ Listen"),
     "vc_listening": _s("● Dinliyor…", "● Listening…"),
-    "vc_listen_tip": _s("Tıklayıp komutu söyleyin (ya da F9'u basılı tutun). Komut listesi: Araçlar > Sesli komut.",
-                        "Click and say a command (or hold F9). Command list: Tools > Voice Commands."),
+    "vc_listen_tip": _s("Tıklayıp komutu söyleyin; susunca kendiliğinden, yeniden tıklayınca hemen durur (ya da {k} tuşunu "
+                        "basılı tutun). Komut listesi: Araçlar > Sesli komut.",
+                        "Click and say a command; it stops when you fall silent, or at once with a second click (or hold "
+                        "{k}). Command list: Tools > Voice Commands."),
+    "vc_key": _s("Basılı tutulacak tuş", "Hold-to-talk key"),
+    "sc_voice_what": _s("Basılı tutup konuşun: sesli komut (açıksa). Tuş Araçlar > Sesli komut'ta seçilir.",
+                        "Hold and speak: a voice command (when on). The key is chosen in Tools > Voice Commands."),
+    "vc_key_note": _s("Dizüstü bilgisayarlarda F tuşları çoğu zaman ses, parlaklık ya da Windows tuşudur (F9 Başlat menüsünü "
+                      "açabilir); öyleyse Ctrl+Space'i kullanın.",
+                      "On laptops the F keys are often volume, brightness or Windows keys (F9 can open the Start menu); "
+                      "then use Ctrl+Space."),
+    "vc_no_window": _s("Kapatılacak açık bir pencere yok.", "There is no open window to close."),
+    "vc_do_close": _s("Öndeki alt pencereyi kapatır", "Closes the child window in front"),
+    "vc_do_commands": _s("Sesli komut penceresini (komut listesi) açar", "Opens the Voice Commands window (the command list)"),
     "vc_heard": _s("Duyulan: «{t}» → {c}", "Heard: “{t}” → {c}"),
     "vc_heard_only": _s("Duyulan: «{t}»", "Heard: “{t}”"),
-    "vc_not_understood": _s("Komut anlaşılmadı: «{t}». Araçlar > Sesli komut'ta listeye bakın.",
-                            "No command recognised in “{t}”. See the list in Tools > Voice Commands."),
+    "vc_not_understood": _s("Komut anlaşılmadı, duyulan: «{t}». Komutları görmek için \"komut listesi\" deyin.",
+                            "No command recognised, heard: “{t}”. Say \"command list\" to see the commands."),
     "vc_nothing_heard": _s("Ses duyulmadı. Mikrofonu ve ses düzeyini kontrol edin.", "Nothing was heard. Check the microphone and its level."),
     "vc_is_off": _s("Sesli komut kapalı. Araçlar > Sesli komut'ta açabilirsiniz.", "Voice commands are off. Turn them on in Tools > Voice Commands."),
     "vc_need_model": _s("Önce modeli indirin (Araçlar > Sesli komut).", "Download the model first (Tools > Voice Commands)."),
-    "vc_mic_error": _s("Mikrofon açılamadı: {e}", "The microphone could not be opened: {e}"),
+    "vc_mic_error": _s("Mikrofon açılamadı: {e}. Windows'ta Ayarlar > Ses > Giriş'te bir mikrofon seçili mi bakın.",
+                       "The microphone could not be opened: {e}. On Windows check that a microphone is chosen in "
+                       "Settings > Sound > Input."),
+    "vc_mic_silent": _s("Mikrofondan hiç ses gelmedi ({d}). Windows'ta Ayarlar > Gizlilik ve güvenlik > Mikrofon'da "
+                        "\"Masaüstü uygulamalarının mikrofona erişmesine izin ver\" açık mı, mikrofon sessize alınmış mı ve "
+                        "Ayarlar > Ses > Giriş'te doğru mikrofon seçili mi bakın.",
+                        "No sound came from the microphone ({d}). On Windows check Settings > Privacy & security > "
+                        "Microphone > \"Let desktop apps access your microphone\", that the microphone is not muted, and "
+                        "that the right microphone is chosen in Settings > Sound > Input."),
     "vc_recog_error": _s("Tanıma yapılamadı: {e}", "Recognition failed: {e}"),
     "vc_confirm_title": _s("Sesli komut", "Voice command"),
     "vc_confirm": _s("«{t}» duyuldu: {c}. Yapılsın mı?", "Heard “{t}”: {c}. Go ahead?"),

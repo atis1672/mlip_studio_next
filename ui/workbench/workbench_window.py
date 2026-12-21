@@ -527,7 +527,7 @@ class MaterialsWorkbenchApp:
         self.btn_voice = ttk.Button(bar, text=i18n.t("vc_listen"), command=lambda: self.voice.on_button())
         try:
             from ui.widgets import Tooltip as _Tip
-            _Tip(self.btn_voice, lambda: i18n.t("vc_listen_tip"))
+            _Tip(self.btn_voice, lambda: i18n.t("vc_listen_tip", k=self.voice.key_name()))
         except Exception:
             pass
         bar.add(ttk.Label(bar, textvariable=self.run_status_var, font=("Segoe UI", 9, "bold")), gap=14)

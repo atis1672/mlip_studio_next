@@ -16,7 +16,7 @@ from core.voice import models as M
 from services.i18n import i18n
 from services.i18n.i18n import t
 
-PTT_KEY = "F9"
+PTT_KEY = "Ctrl+Space"         # the default; the key is chosen in Tools > Voice Commands (models.PTT_KEYS)
 
 
 class VoiceController:
@@ -29,22 +29,49 @@ class VoiceController:
         self._q: queue.Queue = queue.Queue()
         self._recognizers: dict[tuple, object] = {}
         self._release_job = None
+        self._bound: tuple[str, str] | None = None
         self.last_heard = ""
         self.last_command: str | None = None
         self.on_heard = None          # the settings window's "Try" shows the words here
+        self.on_status = None         # ... and every message about listening (nothing heard, mic blocked, errors)
         self.make_recorder = lambda auto: __import__("core.voice.listen", fromlist=["Recorder"]).Recorder(auto_stop=auto)
 
     # ------------------------------------------------------------------------------------------------ setup
     def install(self) -> "VoiceController":
-        self.root.bind(f"<KeyPress-{PTT_KEY}>", self._ptt_press, add="+")
-        self.root.bind(f"<KeyRelease-{PTT_KEY}>", self._ptt_release, add="+")
+        self.bind_key(self.settings()["ptt_key"])
         return self
+
+    def bind_key(self, key: str) -> tuple[str, str]:
+        """Binds the hold-to-talk key for the whole program (any window in front), replacing the earlier one."""
+        if self._bound:
+            for seq in self._bound:
+                try:
+                    self.root.unbind_all(seq)
+                except tk.TclError:
+                    pass
+        press, release = M.key_sequences(key)
+        self.root.bind_all(press, self._ptt_press)
+        self.root.bind_all(release, self._ptt_release)
+        self._bound = (press, release)
+        return self._bound
+
+    def key_name(self) -> str:
+        return self.settings()["ptt_key"]
 
     def settings(self) -> dict:
         return M.load_settings()
 
     def lang(self) -> str:
         return "tr" if i18n.get_language() == "tr" else "en"
+
+    def say(self, msg: str) -> None:
+        """A message about listening: the status line, and the Voice Commands window while it is trying."""
+        self.app.status_var.set(msg)
+        if self.on_status:
+            try:
+                self.on_status(msg)
+            except Exception:
+                pass
 
     def ready(self) -> tuple[bool, str]:
         """(True, "") when listening can start; else (False, the reason to show)."""
@@ -64,18 +91,19 @@ class VoiceController:
             return False
         ok, why = self.ready()
         if not ok:
-            self.app.status_var.set(why)
+            self.say(why)
             return False
         try:
             self.recorder = self.make_recorder(auto_stop)
             self.recorder.start()
         except Exception as exc:
             self.recorder = None
-            self.app.status_var.set(t("vc_mic_error", e=exc))
+            self.say(t("vc_mic_error", e=exc))
             return False
         self.listening, self._try_only = True, try_only
         self._sync_button()
-        self.app.status_var.set(t("vc_listening"))
+        dev = str(getattr(self.recorder, "device", "") or "")
+        self.say(t("vc_listening") + (f"  ({dev})" if dev else ""))
         self.root.after(100, self._poll_recorder)
         return True
 
@@ -86,8 +114,11 @@ class VoiceController:
         self.listening = False
         self._sync_button()
         pcm = rec.stop()
-        heard = rec.heard_speech
-        threading.Thread(target=self._recognise, args=(pcm, heard), daemon=True).start()
+        if getattr(rec, "silent", False):
+            # not one sample above the floor: Windows blocks the microphone, it is muted, or another device is default
+            self.say(t("vc_mic_silent", d=str(getattr(rec, "device", "") or "?")))
+            return
+        threading.Thread(target=self._recognise, args=(pcm, True), daemon=True).start()
         self.root.after(100, self._poll_results)
 
     def _poll_recorder(self) -> None:
@@ -142,9 +173,9 @@ class VoiceController:
             self.root.after(100, self._poll_results)
             return
         if kind == "none":
-            self.app.status_var.set(t("vc_nothing_heard"))
+            self.say(t("vc_nothing_heard"))
         elif kind == "error":
-            self.app.status_var.set(t("vc_recog_error", e=payload))
+            self.say(t("vc_recog_error", e=payload))
         else:
             self.handle_text(payload, run=not self._try_only)
 
@@ -157,14 +188,14 @@ class VoiceController:
             except Exception:
                 pass
         if not text.strip():
-            self.app.status_var.set(t("vc_nothing_heard"))
+            self.say(t("vc_nothing_heard"))
             return None
         cmd, _score = C.match(text, self.lang())
         if cmd is None:
-            self.app.status_var.set(t("vc_not_understood", t=text))
+            self.say(t("vc_not_understood", t=text))     # says what was heard and to say "command list"
             return None
         what = t(f"vc_do_{cmd.id}")
-        self.app.status_var.set(t("vc_heard", t=text, c=what))
+        self.say(t("vc_heard", t=text, c=what))
         if not run:
             return cmd.id
         if cmd.confirm and not self.ask(text, what):
@@ -208,10 +239,17 @@ class VoiceController:
             "labels_on": lambda: tab_3d(lambda: vw().set_labels("element")),
             "labels_off": lambda: tab_3d(lambda: vw().set_labels("off")),
             "save": sc.do_save, "report": a.generate_project_report_pdf, "help": sc.do_help, "shortcuts": sc.do_list,
+            "close": self._close_active, "commands": a.open_voice_window,
             "dark": lambda: theme("dark"), "light": lambda: theme("light"), "al": a.open_al_workspace,
             "jobs": a.toggle_jobs_panel, "xrd": a.open_xrd, "pores": a.open_pores, "screening": a.open_screening,
             "builder": a.open_builder,
         }
+
+    def _close_active(self):
+        title = self.app.child_windows.close_active()
+        if title is None:
+            self.say(t("vc_no_window"))
+        return title
 
     # ------------------------------------------------------------------------------------------------ the button
     def _sync_button(self) -> None:
@@ -261,7 +299,8 @@ class VoiceWindow(tk.Toplevel):
         frm.pack(fill="both", expand=True)
         frm.columnconfigure(0, weight=1)
         frm.rowconfigure(6, weight=1)
-        intro = ttk.Label(frm, text=t("vc_intro"), justify="left")
+        intro = ttk.Label(frm, text=t("vc_intro", k=M.load_settings()["ptt_key"]), justify="left")
+        self.intro = intro
         intro.grid(row=0, column=0, sticky="ew")
         frm.bind("<Configure>", lambda e: intro.configure(wraplength=max(300, e.width - 34)), add="+")
         box = ttk.Labelframe(frm, text=t("vc_engine"), padding=8)
@@ -283,6 +322,16 @@ class VoiceWindow(tk.Toplevel):
         self.size_mb.pack(side="left")
         ttk.Label(box, text=t("vc_lang", l="Türkçe" if self.lang() == "tr" else "English")).grid(
             row=2, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        ky = ttk.Frame(box)
+        ky.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(6, 0))
+        ttk.Label(ky, text=t("vc_key") + ":").pack(side="left")
+        self.key = tk.StringVar(master=self, value=M.load_settings()["ptt_key"])
+        self.key_cb = ttk.Combobox(ky, state="readonly", width=12, textvariable=self.key, values=list(M.PTT_KEYS))
+        self.key_cb.bind("<<ComboboxSelected>>", lambda _e: self._on_key())
+        self.key_cb.pack(side="left", padx=6)
+        note = ttk.Label(box, text=t("vc_key_note"), style="Muted.TLabel", justify="left")
+        note.grid(row=4, column=0, columnspan=3, sticky="ew", pady=(2, 0))
+        box.bind("<Configure>", lambda e: note.configure(wraplength=max(300, e.width - 20)), add="+")
         mdl = ttk.Frame(frm)
         mdl.grid(row=2, column=0, sticky="ew", pady=4)
         mdl.columnconfigure(0, weight=1)
@@ -299,7 +348,9 @@ class VoiceWindow(tk.Toplevel):
         tr.grid(row=5, column=0, sticky="ew", pady=(6, 4))
         self.btn_try = ttk.Button(tr, text=t("vc_test"), command=self.try_listen)
         self.btn_try.pack(side="left")
-        ttk.Label(tr, textvariable=self.heard_var).pack(side="left", padx=10)
+        # long messages (a blocked microphone) wrap instead of running off the window
+        ttk.Label(tr, textvariable=self.heard_var, wraplength=640, justify="left").pack(side="left", fill="x", expand=True,
+                                                                                      padx=10)
         lst = ttk.Frame(frm)
         lst.grid(row=6, column=0, sticky="nsew")
         self.table = ttk.Treeview(lst, columns=("say", "does"), show="headings", height=10)
@@ -339,6 +390,14 @@ class VoiceWindow(tk.Toplevel):
         self.btn_dl.configure(state="disabled" if (self.downloading or ready) else "normal")
         self.btn_try.configure(state="normal" if (ready and not miss) else "disabled")
         self.lic_lbl.configure(text=t("vc_licence", l=M.LICENCES.get(eng, "")))
+
+    def _on_key(self) -> None:
+        """A new hold-to-talk key: saved, bound at once in every window, and the texts that name it follow."""
+        M.save_settings(ptt_key=self.key.get())
+        ctl = getattr(self.app, "voice", None)
+        if ctl is not None:
+            ctl.bind_key(self.key.get())
+        self.intro.configure(text=t("vc_intro", k=self.key.get()))
 
     def _on_change(self) -> None:
         M.save_settings(engine=self.engine.get(), whisper_size=self.size.get())
@@ -405,7 +464,8 @@ class VoiceWindow(tk.Toplevel):
         ctl = getattr(self.app, "voice", None)
         if ctl is None:
             return
-        ctl.on_heard = lambda text: self.heard_var.set(t("vc_heard_only", t=text) if text else t("vc_nothing_heard"))
+        ctl.on_heard = None
+        ctl.on_status = self.heard_var.set       # every message (listening, heard, nothing heard, mic blocked) shows here
         ctl.listen(auto_stop=True, try_only=True)
 
     def close(self) -> None:
@@ -413,4 +473,5 @@ class VoiceWindow(tk.Toplevel):
         ctl = getattr(self.app, "voice", None)
         if ctl is not None:
             ctl.on_heard = None
+            ctl.on_status = None
         self.destroy()

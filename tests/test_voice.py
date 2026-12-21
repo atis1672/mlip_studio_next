@@ -57,7 +57,7 @@ check("the Vosk grammar holds every Turkish phrase once", len(voc) == len(set(vo
 # ---- settings and models -----------------------------------------------------------------------------------------
 check("off by default", M.load_settings()["engine"] == "off")
 M.save_settings(engine="vosk", whisper_size="small", junk=1)
-check("settings are kept in voice.json (unknown keys ignored)", M.load_settings() == {"engine": "vosk", "whisper_size": "small", "key": "F9"}
+check("settings are kept in voice.json (unknown keys ignored)", M.load_settings() == {"engine": "vosk", "whisper_size": "small", "ptt_key": "Ctrl+Space"}
       and (tmp / "settings" / "voice.json").exists())
 (tmp / "settings" / "voice.json").write_text('{"engine": "nonsense"}', encoding="utf-8")
 check("an unknown engine in the file counts as off", M.load_settings()["engine"] == "off")
@@ -162,6 +162,74 @@ rec2.start()
 holder["s2"].feed(3000, 1.2)
 check("recorder: stops at the longest time even while speaking", rec2.finished.is_set())
 rec2.stop()
+
+# ---- stage 40b: quiet microphones, a refused 16 kHz, a silent (blocked) microphone, Vosk words outside its grammar ----
+import types
+from core.voice import listen as L
+h40 = {}
+rq = Recorder(auto_stop=True, stream_factory=lambda cb: h40.setdefault("q", FakeStream(cb)))
+rq.start()
+h40["q"].feed(30, 0.4)                 # a quiet room
+h40["q"].feed(220, 0.5)                # a laptop microphone at normal distance: far below the old fixed 500
+h40["q"].feed(30, 0.8)
+check("40b recorder: quiet speech is heard (the speech level follows the room's noise, never below 120)",
+      rq.heard_speech and rq.finished.is_set() and 120 <= rq.threshold < 500, f"{rq.threshold}")
+rq.stop()
+rz = Recorder(max_s=0.5, stream_factory=lambda cb: h40.setdefault("z", FakeStream(cb)))
+rz.start(); h40["z"].feed(0, 0.6); rz.stop()
+check("40b recorder: all-zero audio counts as a silent (muted / blocked) microphone", rz.silent and not rz.heard_speech)
+one_s = (np.sin(np.arange(48000) / 48000 * 2 * np.pi * 440) * 8000).astype(np.int16).tobytes()
+out16 = L.resample(one_s, 48000)
+check("40b: 48 kHz audio converted to 16 kHz (same length in time, same loudness)",
+      len(out16) == 2 * 16000 and abs(np.abs(np.frombuffer(out16, np.int16)).max() - 8000) < 50)
+
+opened = []
+
+
+class FakeRaw:
+    def __init__(self, samplerate, channels, dtype, blocksize, callback):
+        if samplerate == 16000:
+            raise RuntimeError("Error opening RawInputStream: Invalid sample rate [PaErrorCode -9997]")
+        opened.append((samplerate, blocksize)); self.cb = callback
+    def start(self): pass
+    def stop(self): pass
+    def close(self): pass
+
+
+fake_sd = types.SimpleNamespace(RawInputStream=FakeRaw,
+                                query_devices=lambda kind=None: {"name": "Mikrofon (Realtek)", "default_samplerate": 48000.0})
+sys.modules["sounddevice"] = fake_sd
+rr = Recorder(max_s=2)
+rr.start()
+rr._callback(one_s[:9600], 4800, None, None)
+pcm16 = rr.stop()
+check("40b: a device that refuses 16 kHz records at its own rate and the audio comes back as 16 kHz",
+      opened == [(48000, 4800)] and rr.rate == 48000 and rr.device == "Mikrofon (Realtek)" and len(pcm16) == 2 * 1600,
+      f"{opened} {rr.rate} {len(pcm16)}")
+del sys.modules["sounddevice"]
+
+
+class FakeKaldi:
+    def __init__(self, model, rate, grammar=None): self.grammar = grammar
+    def AcceptWaveform(self, pcm): pass
+    def FinalResult(self): return json.dumps({"text": "[unk]" if self.grammar else "basamak la"})
+
+
+sys.modules["vosk"] = types.SimpleNamespace(KaldiRecognizer=FakeKaldi, Model=lambda path: object(), SetLogLevel=lambda n: None)
+vr = L.VoskRecognizer("x", C.vocabulary("tr"))
+said = vr.transcribe(b"\0\0" * 1600)
+check("40b Vosk: when the grammar hears only [unk], it listens again without it and the matcher decides",
+      said == "basamak la" and m(said) == "cascade", f"{said!r} {m(said)}")
+
+from core.voice import check as VC
+lines = []
+M.save_settings(engine="vosk")
+rep = VC.main(seconds=0.3, stream_factory=lambda cb: h40.setdefault("c", FakeStream(cb)), out=lines.append)
+check("40b check: the console check lists packages, models, the microphone and the loudness of a recording",
+      any("vosk" in x for x in lines) and any("Microphone" in x for x in lines) and "peak" in rep and "silent" in rep,
+      str(lines[:6]))
+del sys.modules["vosk"]
+M.save_settings(engine="off")
 
 # ---- the Workbench -------------------------------------------------------------------------------------------------
 import tkinter as tk
@@ -276,6 +344,49 @@ if root is not None:
     check("F9 released: listening stops and the command runs", not app.voice.listening and app.voice.last_command == "fit",
           str(app.voice.last_command))
     V.M.libs_missing, V.M.model_ready = orig_missing, orig_ready
+
+    # a microphone that gives nothing: the message says why (Windows privacy, mute, device) and the Try line shows it
+    class SilentRecorder(FakeRecorder):
+        silent, device = True, "Mikrofon (Realtek)"
+    app.voice.make_recorder = lambda auto: SilentRecorder(auto)
+    V.M.libs_missing = lambda e: []
+    V.M.model_ready = lambda *a: True
+    shown = []
+    app.voice.on_status = shown.append
+    app.voice.listen(); app.voice.stop_listening(); settle(200)
+    check("40b: a silent microphone says to check Windows privacy, mute and the input device (also in the Try line)",
+          "Gizlilik" in app.status_var.get() and "Realtek" in app.status_var.get() and shown and "Gizlilik" in shown[-1],
+          app.status_var.get())
+    app.voice.on_status = None
+    V.M.libs_missing, V.M.model_ready = orig_missing, orig_ready
+    check("40b: the hold-to-talk key is Ctrl+Space by default, bound for every window of the program",
+          bool(root.bind_all("<Control-KeyPress-space>")) and bool(root.bind_all("<KeyRelease-space>"))
+          and app.voice.key_name() == "Ctrl+Space")
+    vwin = app.open_voice_window(); settle(200)
+    vwin.key.set("F8"); vwin._on_key(); settle(100)
+    check("40b: choosing F8 in the window rebinds at once (Ctrl+Space no longer), saves it and names it in the text",
+          bool(root.bind_all("<KeyPress-F8>")) and not root.bind_all("<Control-KeyPress-space>")
+          and M.load_settings()["ptt_key"] == "F8" and "F8" in vwin.intro.cget("text"))
+    sw = app.shortcuts.do_list(); settle(100)
+    check("40b: the shortcut list shows the hold-to-talk key", any(r[0] == "F8" for r in sw.rows))
+    sw.destroy()
+    vwin.key.set("Ctrl+Space"); vwin._on_key()
+    # "kapat" closes the window in front; nothing open: it says so; unknown words: what was heard + "komut listesi"
+    check("40b: 'kapat' / 'pencereyi kapat' close one window, 'pencereleri kapat' still means all",
+          m("kapat") == "close" and m("pencereyi kapat") == "close" and m("pencereleri kapat") == "close_all"
+          and m("etiketleri kapat") == "labels_off" and m("komut listesi") == "commands")
+    app.voice.ask = lambda text, what: True
+    n_before = len(app.child_windows.windows())
+    app.voice.handle_text("kapat"); settle(200)
+    check("40b: 'kapat' closes the child window in front (the Voice Commands window here) without asking",
+          len(app.child_windows.windows()) == n_before - 1 and app.voice.last_command == "close")
+    app.child_windows.close_all(); settle(100)
+    app.voice.handle_text("kapat"); settle(100)
+    check("40b: 'kapat' with no window open says there is none", "Kapatılacak" in app.status_var.get(), app.status_var.get())
+    app.voice.handle_text("bugün hava güzel")
+    check("40b: an unknown phrase shows what was heard and tells to say 'komut listesi'",
+          "bugün hava güzel" in app.status_var.get() and "komut listesi" in app.status_var.get())
+    win = app.open_voice_window(); settle(300)
 
     app.set_theme("dark")
     settle(300)

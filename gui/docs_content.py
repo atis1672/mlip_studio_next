@@ -669,7 +669,12 @@ SESLİ KOMUT ÇALIŞMIYOR
 * "Bu motorun paketleri kurulu değil" diyorsa Install.bat'i yeniden çalıştırın. Kurulum sihirbazı
   (setup .exe) sürümünde sesli komut yoktur.
 * Yanlış anlıyorsa: Vosk yerine Whisper (base ya da small) seçin, komutu kısa ve
-  tam söyleyin; komut listesindeki sözcükleri kullanın.
+  tam söyleyin; komut listesindeki sözcükleri kullanın. Model arayüz dilindedir:
+  arayüz İngilizceyken komutları İngilizce söyleyin.
+* Ayrıntılı denetim: program klasöründe arayüz ortamının Python'uyla
+    python -m core.voice.check
+  çalıştırın; kurulu paketleri, mikrofonu, ses düzeyini ve indirilen her modelin
+  aynı kayıtta ne duyduğunu yazar.
 
 PROGRAM HESAP SIRASINDA KAPANDI
 ---------------------------------------------------------------------------------
@@ -779,7 +784,13 @@ VOICE COMMANDS DO NOT WORK
 * If it says the engine's packages are not installed, run Install.bat again. The setup wizard
   version (setup .exe) has no voice commands.
 * If it mishears: choose Whisper (base or small) instead of Vosk, say the command
-  short and whole, and use the words in the command list.
+  short and whole, and use the words in the command list. The model follows the
+  interface language: with an English interface, say the commands in English.
+* A detailed check: in the program folder run, with the interface environment's
+  Python,
+    python -m core.voice.check
+  It lists the installed packages, the microphone, the loudness, and what every
+  downloaded model hears in the same recording.
 
 THE PROGRAM CLOSED DURING A CALCULATION
 ---------------------------------------------------------------------------------

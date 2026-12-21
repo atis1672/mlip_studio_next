@@ -228,16 +228,22 @@ class ShortcutsWindow(tk.Toplevel):
         ttk.Label(frm, text=t("sc_col_key"), font=("TkDefaultFont", 10, "bold")).grid(row=0, column=0, sticky="w", padx=(0, 14))
         ttk.Label(frm, text=t("sc_col_what"), font=("TkDefaultFont", 10, "bold")).grid(row=0, column=1, sticky="w")
         self.rows: list[tuple[str, str]] = [(label, t(key)) for _s, label, _a, key in SHORTCUTS]
+        try:                                       # the hold-to-talk key of voice commands (chosen by the user)
+            from core.voice.models import load_settings
+            self.rows.append((load_settings()["ptt_key"], t("sc_voice_what")))
+        except Exception:
+            pass
+        n_keys = len(self.rows)
         self.rows += [(t(label_key), t(key)) for label_key, key in DROP_ROWS]
         self._wrapping: list[ttk.Label] = []
         ttk.Separator(frm).grid(row=1, column=0, columnspan=2, sticky="ew", pady=(4, 6))
         r = 1
         for i, (left, right) in enumerate(self.rows, start=1):
             r += 1
-            if i == len(SHORTCUTS) + 1:            # the drop targets below the keys
+            if i == n_keys + 1:                    # the drop targets below the keys
                 ttk.Separator(frm).grid(row=r, column=0, columnspan=2, sticky="ew", pady=6)
                 r += 1
-            ttk.Label(frm, text=left, font=("TkDefaultFont", 10, "bold") if i <= len(SHORTCUTS) else None,
+            ttk.Label(frm, text=left, font=("TkDefaultFont", 10, "bold") if i <= n_keys else None,
                       wraplength=170, justify="left").grid(row=r, column=0, sticky="nw", padx=(0, 14), pady=2)
             lab = ttk.Label(frm, text=right, justify="left", wraplength=480)
             lab.grid(row=r, column=1, sticky="nw", pady=2)
