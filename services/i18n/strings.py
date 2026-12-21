@@ -817,3 +817,37 @@ XRD_STRINGS = {
                      "(possibly another phase or an impurity); strong calculated peaks not seen: {missing}."),
 }
 STRINGS.update(XRD_STRINGS)
+
+
+# Pore analysis of a framework such as a MOF (plan stage 32)
+PORE_STRINGS = {
+    "po_title": _s("Gözenek analizi", "Pore analysis"),
+    "po_structure": _s("Yapı:", "Structure:"),
+    "po_pick": _s("Dosya seç...", "Choose file..."),
+    "po_loaded": _s("Yüklü yapı · {n}", "Loaded structure · {n}"),
+    "po_file": _s("Dosya · {n}", "File · {n}"),
+    "po_probe": _s("Sonda yarıçapı:", "Probe radius:"),
+    "po_spacing": _s("Izgara aralığı (Å):", "Grid spacing (Å):"),
+    "po_run": _s("Hesapla", "Calculate"),
+    "po_open_report": _s("Raporu aç", "Open report"),
+    "po_open_folder": _s("Klasörü aç", "Open folder"),
+    "po_close": _s("Kapat", "Close"),
+    "po_hint": _s("Periyodik bir yapı seçin (CIF, POSCAR...). Sonda listeden seçilir ya da Å cinsinden yazılır. "
+                  "Küçük ızgara aralığı daha doğru ama daha yavaştır; 0,25 Å çoğu MOF için yeterlidir.",
+                  "Choose a periodic structure (CIF, POSCAR...). Pick a probe from the list or type a radius in Å. "
+                  "A smaller grid spacing is more accurate but slower; 0.25 Å is enough for most MOFs."),
+    "po_working": _s("Hesaplanıyor...", "Calculating..."),
+    "po_step_distance": _s("atom yüzeyine uzaklık", "distance to the atoms"),
+    "po_step_pld": _s("en büyük boşluk ve gözenek sınırlayan çap", "largest cavity and pore-limiting diameter"),
+    "po_step_access": _s("erişilebilir ve kapalı bölgeler", "accessible and blocked regions"),
+    "po_step_occupiable": _s("sondanın dolduracağı hacim", "probe-occupiable volume"),
+    "po_step_psd": _s("gözenek boyutu dağılımı", "pore size distribution"),
+    "po_step_asa": _s("erişilebilir yüzey alanı", "accessible surface area"),
+    "po_done": _s("Bitti. Rapor, CSV ve grafik: {d}", "Done. Report, CSV and plot: {d}"),
+    "po_failed": _s("Hesap başarısız: {e}", "The calculation failed: {e}"),
+    "po_no_structure": _s("Önce bir yapı seçin.", "Choose a structure first."),
+    "po_bad_probe": _s("Sonda listeden seçilmeli ya da 0–5 Å arasında bir sayı olmalı.",
+                       "Pick a probe from the list or type a number between 0 and 5 Å."),
+    "po_bad_spacing": _s("Izgara aralığı 0,08 ile 1 Å arasında olmalı.", "The grid spacing must be between 0.08 and 1 Å."),
+}
+STRINGS.update(PORE_STRINGS)

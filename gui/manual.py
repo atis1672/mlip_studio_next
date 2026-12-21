@@ -99,6 +99,14 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   sonra eşleştirir; "hesaplanan hücre deneyden %x büyük" satırı bu farkı söyler.
   Eşleşmeyen deney pikleri başka bir faz ya da safsızlığa işaret edebilir. Rapor,
   CSV ve grafik Reports/xrd_<tarih>/ klasörüne yazılır.
+* Gözenek analizi (Araçlar > Gözenek analizi (MOF)): en büyük boşluk çapı (LCD),
+  gözenek sınırlayan çap (PLD), kanal boyutu (1B/2B/3B), boşluk oranı (geometrik,
+  sondanın dolduracağı, sonda merkezi), kapalı cepler, gözenek hacmi (cm³/g),
+  erişilebilir yüzey alanı (m²/g, m²/cm³) ve gözenek boyutu dağılımı. Sonda
+  yarıçapı listeden seçilir (N₂ 1,86 Å, He 1,30 Å...) ya da yazılır. PLD sondadan
+  küçükse sonda kanallardan geçemez ve "erişilebilir" değerler sıfır çıkar.
+  Program kendi ızgara kodunu kullanır (ek kurulum yok); Zeo++ ile birkaç yüzde
+  fark beklenir. Deneysel BET alanı numuneye bağlıdır. Rapor Reports/pores_<tarih>/.
 
 5. AKTİF ÖĞRENME SEKMESİ VE ALT PENCERELER
 ---------------------------------------------------------------------------------
@@ -536,6 +544,16 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   larger than measured" gives that difference. Unmatched measured peaks may
   point to another phase or an impurity. Report, CSV and plot go to
   Reports/xrd_<date>/.
+* Pore analysis (Tools > Pore Analysis (MOF)): largest cavity diameter (LCD),
+  pore-limiting diameter (PLD), channel dimension (1D/2D/3D), void fraction
+  (geometric, probe-occupiable, probe centre), blocked pockets, pore volume
+  (cm³/g), accessible surface area (m²/g, m²/cm³) and the pore size
+  distribution. Pick the probe radius from the list (N₂ 1.86 Å, He 1.30 Å...) or
+  type it. If the PLD is smaller than the probe, the probe cannot pass the
+  channels and the "accessible" values are zero. The program uses its own grid
+  code (nothing extra to install); a few per cent difference from Zeo++ is
+  expected. A measured BET area depends on the sample. Report in
+  Reports/pores_<date>/.
 
 5. THE ACTIVE LEARNING TAB AND CHILD WINDOWS
 ---------------------------------------------------------------------------------

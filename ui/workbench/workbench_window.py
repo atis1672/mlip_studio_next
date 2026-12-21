@@ -381,6 +381,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Geometry Comparison Report...", command=self.open_geometry_compare)
         m_tools.add_command(label="Compare Models with a Reference...", command=self.open_reference_compare)
         m_tools.add_command(label="Powder XRD...", command=self.open_xrd)
+        m_tools.add_command(label="Pore Analysis (MOF)...", command=self.open_pores)
         m_tools.add_command(label="Kinetic Monte Carlo (NEB barriers)...", command=self.open_kmc)
         m_tools.add_separator()
         m_tools.add_command(label="Compute Setup...", command=lambda: self.compute_panel.open_setup_window())
@@ -2203,6 +2204,19 @@ class MaterialsWorkbenchApp:
             structure = str(self.structures[self.active_structure_id].get("path") or "")
         win = XRDWindow(self.root, self.project.project_dir, structure, app=self)
         self._popup_windows["xrd"] = win
+        return win
+
+    def open_pores(self, structure: str = ""):
+        """Largest cavity, pore-limiting diameter, void fraction, surface area, pore sizes (stage 32)."""
+        from ui.workbench.pores_window import PoresWindow
+        old = self._popup_windows.get("pores")
+        if old is not None and old.winfo_exists():
+            old.lift()
+            return old
+        if not structure and self.active_structure_id in self.structures:
+            structure = str(self.structures[self.active_structure_id].get("path") or "")
+        win = PoresWindow(self.root, self.project.project_dir, structure, app=self)
+        self._popup_windows["pores"] = win
         return win
 
     def open_weights_window(self):
