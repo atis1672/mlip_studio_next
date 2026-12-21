@@ -275,7 +275,7 @@ if root is not None:
     app.toggle_jobs_panel(); settle()
     check("… and opens it again", app.jobs_panel.frame.winfo_ismapped())
     root.geometry("1024x640+0+0"); settle(400)
-    check("a short window shows fewer job rows", int(tbl.cget("height")) <= 2, tbl.cget("height"))
+    check("a short window shows fewer job rows (but at least 3)", int(tbl.cget("height")) == 3, tbl.cget("height"))
     root.geometry("1366x860+0+0"); settle(300)
     app._jobs_user_choice = False          # as at start, before the user has used ▾ / ▸
     root.geometry("1024x600+0+0"); settle(400)

@@ -364,6 +364,12 @@ class MaterialsWorkbenchApp:
         m_file.add_separator()
         m_file.add_command(label="Save Notebook Note", command=self.save_notebook_note)
         m_file.add_command(label="Print Report...", command=self.generate_project_report_pdf)
+        # the report format lives here (it was a box on the top bar, which then needed a second row on a laptop)
+        self.print_format_var = tk.StringVar(value="PDF")
+        m_fmt = tk.Menu(m_file, tearoff=0)
+        for _f in ("PDF", "LaTeX", "Markdown", "JSON"):
+            m_fmt.add_radiobutton(label=_f, value=_f, variable=self.print_format_var)
+        m_file.add_cascade(label="Report Format", menu=m_fmt)
         m_file.add_separator()
         m_file.add_command(label="Exit", command=self.root.destroy)
 
@@ -512,11 +518,7 @@ class MaterialsWorkbenchApp:
         self.btn_queue_top = ttk.Button(bar, text="⏭ Queue", command=self.run_queued_jobs)
         bar.add(self.btn_queue_top, gap=8)
         bar.add(ttk.Label(bar, textvariable=self.run_status_var, font=("Segoe UI", 9, "bold")), gap=14)
-        self.print_format_var = tk.StringVar(value="PDF")
-        bar.add(ttk.Combobox(bar, textvariable=self.print_format_var, values=["PDF", "LaTeX", "Markdown", "JSON"],
-                             state="readonly", width=9))
-        bar.add(ttk.Button(bar, text="Print", command=self.generate_project_report_pdf))
-        bar.add(ttk.Button(bar, text="⚙ Settings", command=self.open_simulation_settings_window))
+        # Print (with its format) and Settings are in the File and Tools menus, so the bar stays one row on a laptop
 
         # 2. Main 3-Pane Split
         self.main_paned = tk.PanedWindow(self.root, orient="horizontal", sashrelief="flat", sashwidth=6, bg=self._T["line"])
@@ -539,13 +541,13 @@ class MaterialsWorkbenchApp:
         self._left_sash_moved = False
 
         def _place_left_sash(event=None):
-            # the explorer keeps about 3/5 of the column until the user drags the divider themselves
+            # the explorer keeps a little over half the column (Properties shows about 6 rows) until the user drags the divider themselves
             if self._left_sash_moved:
                 return
             h = left_split.winfo_height()
             if h > 60:
                 try:
-                    left_split.sashpos(0, max(80, min(int(h * 0.6), h - 125)))
+                    left_split.sashpos(0, max(80, min(int(h * 0.55), h - 165)))
                 except tk.TclError:
                     pass
 
@@ -589,6 +591,7 @@ class MaterialsWorkbenchApp:
 
         # Center Pane: 4 Workspace Tabs
         center_pane = ttk.Frame(self.main_paned)
+        self._center_pane = center_pane
         center_pane.columnconfigure(0, weight=1)
         center_pane.rowconfigure(0, weight=1)
 
@@ -673,8 +676,11 @@ class MaterialsWorkbenchApp:
         self.main_paned.add(right_pane, minsize=290, stretch="never", width=330)   # the 3D view gets the rest
 
         # 3. Bottom Job Monitor Bar (no prototype Step Progress button)
-        job_mon = ttk.Labelframe(self.root, text="Job Monitor", padding=(8, 4))
-        job_mon.grid(row=3, column=0, sticky="ew", padx=6, pady=(2, 2))
+        # one line: the title, the counters, the ▾ button and the progress bar (a framed box took a line more)
+        job_mon = ttk.Frame(self.root, padding=(8, 2))
+        job_mon.grid(row=3, column=0, sticky="ew", padx=6, pady=(2, 0))
+        self._jm_title = ttk.Label(job_mon, text="Job Monitor", font=("Segoe UI", 9, "bold"))
+        self._jm_title.pack(side="left", padx=(0, 14))
         self._jm_dots: dict[str, ttk.Label] = {}
         self._jm_texts: dict[str, ttk.Label] = {}
         for _key in ("run", "queued", "done", "failed"):
@@ -1059,19 +1065,20 @@ class MaterialsWorkbenchApp:
             panel.frame.grid_remove()
 
     def _fit_jobs_panel(self, event=None) -> None:
-        """Fewer rows in the jobs table on a short window, so the 3D view and the explorer keep their room."""
+        """Fewer rows in the jobs table on a short window, but at least 3 (4 on a 1366×768 laptop), so the jobs stay
+        in view; the panel folds away by itself only on a very short window."""
         panel = getattr(self, "jobs_panel", None)
         if panel is None:
             return
         h = self.root.winfo_height() if self.root.winfo_height() > 1 else self.root.winfo_screenheight()
         if not getattr(self, "_jobs_user_choice", True):
             # on a short window the panel folds away by itself (▸ opens it); it comes back when the window grows
-            want = h >= 700
+            want = h >= 680
             if want != self._jobs_open:
                 self._jobs_open = want
                 self._sync_jobs_panel()
                 return
-        rows = 2 if h < 720 else 3 if h < 860 else 5
+        rows = 3 if h < 680 else 4 if h < 860 else 5
         if int(panel.table.cget("height")) != rows:
             panel.table.configure(height=rows)
 
@@ -1835,10 +1842,34 @@ class MaterialsWorkbenchApp:
         if not data:
             return
         try:
-            WorkflowResultsWindow(self.root, data, on_load_structure=self.load_structure,
-                                  on_send_md=self.send_trajectory_to_active_learning, on_paper_project=self._paper_project)
+            win = WorkflowResultsWindow(self.root, data, on_load_structure=self.load_structure,
+                                        on_send_md=self.send_trajectory_to_active_learning, on_paper_project=self._paper_project)
         except Exception as exc:
             messagebox.showerror(i18n.t("r_title"), str(exc))
+            return
+        # a child window like the file windows: it fills the work area (right of the explorer, above the jobs),
+        # reaching down over the Jobs panel only when that area is too short to read the results in
+        key = f"results:{data.get('output_dir') or id(win)}"
+        old = self._popup_windows.get(key)
+        if old is not None and old is not win:
+            try:
+                old.destroy()
+            except tk.TclError:
+                pass
+        self._popup_windows[key] = win
+        win.fill_area = self.child_windows.area
+        win.protocol("WM_DELETE_WINDOW", lambda: (self._popup_windows.pop(key, None), win.close()))
+        try:
+            from ui import window_layout
+            x, y, w, h = self.child_windows.area()
+            wx, wy, ww, wh = self.child_windows._window_area()
+            if h < 520:
+                h = min(520, wy + wh - y)
+            n = len(self.child_windows.windows()) - 1
+            x, y, w, h = window_layout.cascade(n + 1, (x, y, w, h), size=(w - 28 * min(n, 3), h - 28 * min(n, 3)))[-1]
+            win.geometry(f"{w}x{h}+{x}+{y}")
+        except Exception:
+            pass
 
     def open_last_workflow_results(self) -> None:
         if self._last_workflow_result:

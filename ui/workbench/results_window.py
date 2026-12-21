@@ -99,9 +99,29 @@ class StepPage(tk.Frame):
     def cards(self, items: list[tuple[str, str, str, str | None]], parent: tk.Misc | None = None) -> None:
         row = tk.Frame(parent or self, bg=C["bg"])
         row.pack(fill="x", pady=(0, 8))
-        for i, (k, v, sub, col) in enumerate(items):
-            stat_card(row, k, v, sub, col).grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 4, 0))
-            row.columnconfigure(i, weight=1, uniform="s")
+        boxes = [stat_card(row, k, v, sub, col) for (k, v, sub, col) in items]
+        row._cards_cols = 0
+
+        def _lay(_e=None):
+            # as many cards side by side as fit whole; the rest wrap onto the next line (a value is never cut)
+            if not boxes or not row.winfo_exists():
+                return
+            need = max(b.winfo_reqwidth() for b in boxes) + 4
+            width = row.winfo_width() if row.winfo_width() > 1 else need * len(boxes)
+            cols = max(1, min(len(boxes), width // max(1, need)))
+            if cols == row._cards_cols:
+                return
+            row._cards_cols = cols
+            for c in range(len(boxes)):
+                row.columnconfigure(c, weight=0, uniform="")
+            for i, b in enumerate(boxes):
+                r, c = divmod(i, cols)
+                b.grid(row=r, column=c, sticky="nsew", padx=(0 if c == 0 else 4, 0), pady=(0 if r == 0 else 4, 0))
+            for c in range(cols):
+                row.columnconfigure(c, weight=1, uniform="s")
+
+        _lay()
+        row.bind("<Configure>", _lay, add="+")
 
     def notebook(self) -> ttk.Notebook:
         if self.nb is None:
@@ -1032,13 +1052,15 @@ class WorkflowResultsWindow(tk.Toplevel):
         self.on_load_structure = on_load_structure
         self.on_send_md = on_send_md
         self.on_paper_project = on_paper_project  # returns the Active Learning project folder to add to (or None)
+        self.fill_area = lambda: (0, 0, self.winfo_screenwidth(), self.winfo_screenheight() - 60)
+        self._fill_restore = None
         self.canvas = None
         self.page: StepPage | None = None
         apply_style(self)
         self.configure(bg=C["bg"])
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
         self.geometry(f"{min(1400, sw - 40)}x{min(880, sh - 80)}+30+30")
-        self.minsize(800, 520)
+        self.minsize(560, 300)
         self._index: dict[str, tuple[int, int | None]] = {}
         i18n.add_listener(self._on_language)
         self.protocol("WM_DELETE_WINDOW", self.close)
@@ -1067,6 +1089,11 @@ class WorkflowResultsWindow(tk.Toplevel):
         head = window_header(self, t("r_title"), sub)
         head.pack(fill="x")
         button(head, t("r_open_folder"), lambda: open_folder(str(d.get("output_dir", ""))), small=True).pack(side="right", padx=10)
+        # ⤢ Enlarge: fills the Workbench's work area when it opened from there (fill_area), else the screen
+        from ui.workbench.child_windows import add_fill_button
+        self.fill_button = add_fill_button(self, head, lambda: self.fill_area(),
+                                           make_button=lambda h, txt, cmd: button(h, txt, cmd, small=True))
+        self.fill_button.pack(side="right")
         self.msg = tk.Label(head, text="", font=(FONT, 9), bg=C["card"], fg=OK_FG)
         self.msg.pack(side="right", padx=6)
         body = tk.Frame(self, bg=C["bg"])

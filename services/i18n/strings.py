@@ -1038,3 +1038,12 @@ SCREEN_STRINGS = {
     "bs_saved": _s("Kaydedildi: {f}", "Saved: {f}"),
 }
 STRINGS.update(SCREEN_STRINGS)
+
+# Stage 37: a child window fills the work area with one click (and goes back)
+FILL_STRINGS = {
+    "cw_fill": _s("⤢ Büyüt", "⤢ Enlarge"),
+    "cw_restore": _s("⤡ Geri al", "⤡ Restore"),
+    "cw_fill_tip": _s("Pencere çalışma alanını doldurur (gezgin ve İşler paneli görünür kalır); bir daha basınca eski boyutuna döner. Başlığa çift tık da aynı işi yapar.",
+                      "The window fills the work area (the explorer and the Jobs panel stay in view); press again for its old size. A double-click on its header does the same."),
+}
+STRINGS.update(FILL_STRINGS)

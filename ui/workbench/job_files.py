@@ -433,6 +433,10 @@ class FileWindow:
                  anchor="w").pack(side="left")
         tk.Label(head, text=t(f"jf_kind_{self.kind}"), bg=p["surface"], fg=p["muted"]).pack(side="left", padx=8)
         ttk.Button(head, text=t("jf_open_folder"), command=lambda: _open_path(self.path.parent)).pack(side="right")
+        # one click fills the work area (to look at the atoms in a structure, say); the next click goes back
+        from ui.workbench.child_windows import add_fill_button
+        self.fill_button = add_fill_button(win, head, app.child_windows.area)
+        self.fill_button.pack(side="right", padx=(0, 6))
         body = tk.Frame(win, bg=p["surface"], highlightbackground=p["line"], highlightthickness=1)
         body.pack(fill="both", expand=True, padx=8, pady=(0, 8))
         self.body = body

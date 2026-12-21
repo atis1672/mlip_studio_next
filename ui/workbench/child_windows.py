@@ -150,9 +150,33 @@ class ChildWindows:
         return out
 
     def area(self) -> tuple[int, int, int, int]:
-        """The Workbench window's area on the screen, below its menu and top bar (child windows stay inside it)."""
+        """Where child windows go: the work area right of the Project Explorer and above the Jobs panel (the
+        centre tabs and the right panel), so the explorer, the Properties and the jobs stay in view, as in
+        Materials Studio. Falls back to the whole Workbench window when that area is too small to use."""
         r = self.app.root
         r.update_idletasks()
+        work = self._work_area()
+        if work is not None:
+            return window_layout.visible_area(work, (r.winfo_screenwidth(), r.winfo_screenheight()), margin=4)
+        return self._window_area()
+
+    def _work_area(self) -> tuple[int, int, int, int] | None:
+        r = self.app.root
+        centre, paned = getattr(self.app, "_center_pane", None), getattr(self.app, "main_paned", None)
+        try:
+            if centre is None or paned is None or not centre.winfo_ismapped():
+                return None
+            x, y = centre.winfo_rootx(), paned.winfo_rooty()
+            right = min(paned.winfo_rootx() + paned.winfo_width(), r.winfo_rootx() + r.winfo_width())
+            w, h = right - x, paned.winfo_height()
+        except tk.TclError:
+            return None
+        if w < 420 or h < 260:
+            return None
+        return x, y, w, h
+
+    def _window_area(self) -> tuple[int, int, int, int]:
+        r = self.app.root
         x, y, w, h = r.winfo_rootx(), r.winfo_rooty(), r.winfo_width(), r.winfo_height()
         if w < 50 or h < 50:
             x, y, w, h = 0, 0, r.winfo_screenwidth(), r.winfo_screenheight()
@@ -173,7 +197,10 @@ class ChildWindows:
 
     def cascade(self) -> None:
         wins = self.windows()
-        self._place(window_layout.cascade(len(wins), self.area(), size=(560, 380)))
+        area = self.area()
+        # each window about three quarters of the work area, so a results page or a 3D view is still usable
+        size = (max(560, int(area[2] * 0.75)), max(380, int(area[3] * 0.8)))
+        self._place(window_layout.cascade(len(wins), area, size=size))
 
     def tile(self, orient: str = "horizontal") -> None:
         wins = self.windows()
@@ -192,3 +219,49 @@ class ChildWindows:
             except tk.TclError:
                 pass
             self.app._popup_windows.pop(key, None)
+
+
+def toggle_fill(win: tk.Toplevel, area_fn, button: tk.Widget | None = None) -> bool:
+    """One click: the child window fills the work area (``area_fn()`` gives it); the next click puts back the size
+    and place it had. Returns True when the window now fills the area."""
+    if not win.winfo_exists():
+        return False
+    old = getattr(win, "_fill_restore", None)
+    if old:
+        win.geometry(old)
+        win._fill_restore = None
+        filled = False
+    else:
+        win.update_idletasks()
+        win._fill_restore = f"{win.winfo_width()}x{win.winfo_height()}+{win.winfo_x()}+{win.winfo_y()}"
+        try:
+            x, y, w, h = area_fn()
+        except Exception:
+            x, y, w, h = 0, 0, win.winfo_screenwidth(), win.winfo_screenheight() - 60
+        # a window's frame (title bar, border) is outside its geometry; leave room for it, as Cascade does
+        win.geometry(f"{max(200, w - 8)}x{max(120, h - 30)}+{x}+{y}")
+        win.after(60, lambda p=f"+{x}+{y}": win.winfo_exists() and win.geometry(p))
+        filled = True
+    win.lift()
+    if button is not None:
+        try:
+            button.configure(text=i18n.t("cw_restore" if filled else "cw_fill"))
+        except tk.TclError:
+            pass
+    return filled
+
+
+def add_fill_button(win: tk.Toplevel, header: tk.Widget, area_fn, make_button=None) -> tk.Widget:
+    """The ⤢ Enlarge / ⤡ Restore button on a child window's header (and a double-click on the header)."""
+    holder = {}
+    cmd = lambda: toggle_fill(win, area_fn, holder.get("b"))
+    b = make_button(header, i18n.t("cw_restore" if getattr(win, "_fill_restore", None) else "cw_fill"), cmd) if make_button \
+        else ttk.Button(header, text=i18n.t("cw_fill"), command=cmd)
+    holder["b"] = b
+    header.bind("<Double-Button-1>", lambda _e: cmd(), add="+")
+    try:
+        from ui.widgets import Tooltip
+        Tooltip(b, lambda: i18n.t("cw_fill_tip"))
+    except Exception:
+        pass
+    return b

@@ -396,6 +396,12 @@ MLIP_DEMO_DATA=1 ile gösterilir.
   penceresinde, yapılar (cif, xyz, POSCAR...) 3B pencerede. Pencereler diğer alt
   pencerelerle birlikte basamaklanır; Pencere menüsündeki Basamakla / Döşe onları
   da düzenler. "Klasörü aç" dosyanın klasörünü dosya yöneticisinde açar.
+* Alt pencereler (iş dosyaları, sonuçlar) gezginin sağındaki ve İşler panelinin
+  üstündeki çalışma alanında açılır; gezgin, Özellikler ve işler görünür kalır.
+  Pencere başlığındaki "⤢ Büyüt" (ya da başlığa çift tık) pencereyi bu alanı
+  dolduracak kadar büyütür, örneğin bir yapının atomlarına bakmak için; "⤡ Geri
+  al" eski boyutuna döndürür. Rapor biçimi (PDF, LaTeX, Markdown, JSON) Dosya >
+  Rapor biçimi menüsünde, ayarlar Araçlar menüsündedir.
 * Gezginin altındaki Özellikler paneli seçili düğümün özelliklerini gösterir.
   İş: model, hesaplar, cihaz, D3, fmax, süre, son enerji, başlangıç, klasör.
   Yapı: formül, atom sayısı, hücre, açılar, hacim, yoğunluk. Dosya: tür, boyut,
@@ -888,6 +894,12 @@ Job folders, Properties and the Jobs panel
   structures (cif, xyz, POSCAR...) in a 3D window. They cascade with the other
   child windows, and Window > Cascade / Tile arranges them as well. "Open folder"
   shows the file's folder in the file manager.
+* Child windows (job files, results) open in the work area right of the Project
+  Explorer and above the Jobs panel, so the explorer, Properties and the jobs stay
+  in view. "⤢ Enlarge" on a window's header (or a double-click on the header)
+  makes it fill that area, for instance to look at a structure's atoms; "⤡ Restore"
+  puts it back. The report format (PDF, LaTeX, Markdown, JSON) is in File > Report
+  Format, settings in Tools.
 * The Properties pane under the explorer lists the properties of the selected
   node. Job: model, calculations, device, D3, fmax, duration, final energy,
   start, folder. Structure: formula, atoms, cell, angles, volume, density. File:
