@@ -322,6 +322,22 @@ GCMC (deneysel)  : molekül (su, CO₂, CH₄, N₂, H₂, Ar | basınç başın
 Ayarlar penceresinden ya da başlangıç ekranındaki "Ayarlar"dan seçilir. İkisi de
 saklanır ve bütün pencerelerde (Workbench, Aktif Öğrenme) ortaktır.
 
+Sesli komut (isteğe bağlı, varsayılan kapalı)
+* Araçlar > Sesli komut: tanıma motoru Kapalı, Vosk (hızlı, küçük; dil başına
+  ~40 MB) ya da Whisper (daha doğru, daha büyük; tiny ~75 MB, base ~145 MB,
+  small ~485 MB). Dil arayüz diliyle aynıdır (Türkçe ya da İngilizce).
+* Model kurulumla gelmez: "Modeli indir" seçili modeli bir kez indirir (ilerleme
+  gösterilir, "Vazgeç" yarım dosya bırakmaz); sonra internetsiz çalışır. Konuşma
+  bu bilgisayarda tanınır, ses internete gönderilmez.
+* Kullanım: F9'u basılı tutup komutu söyleyin ya da üst çubuktaki "◉ Dinle"ye
+  tıklayın (sustuğunuzda kendiliğinden durur). Duyulan ve yapılan iş durum
+  satırında yazar. Komut listesi aynı pencerededir; örnekler: "çalıştır",
+  "işi durdur", "basamakla", "sığdır", "görüntü atomları", "koyu tema".
+* İşi durdurma ve pencereleri kapatma önce sorar. "Dene" düğmesi yalnız duyulanı
+  gösterir, hiçbir şey yapmaz.
+* Gereken paketler (vosk, sounddevice, faster-whisper) Install.bat ile arayüz
+  ortamına kurulur. Linux'ta mikrofon için ayrıca libportaudio2 gerekir.
+
 14. 3B GÖRÜNÜM
 ---------------------------------------------------------------------------------
 * Toplar ve çubuklar: atomlar gölgeli küreler (Jmol renkleri, boyut kovalent
@@ -836,6 +852,23 @@ GCMC             : molecule (water, CO₂, CH₄, N₂, H₂,| mean molecule cou
 Top menu "Dil / Language" > Türkçe / English. The theme (Light / Dark / System) is
 chosen in the Settings window or under "Settings" on the start screen. Both are
 saved and shared by every window (Workbench, Active Learning).
+
+Voice commands (optional, off by default)
+* Tools > Voice Commands: the recogniser is Off, Vosk (quick, small; ~40 MB per
+  language) or Whisper (more accurate, larger; tiny ~75 MB, base ~145 MB, small
+  ~485 MB). The language is the interface language (Turkish or English).
+* Models do not come with the installer: "Download model" downloads the chosen
+  one once (with progress; "Cancel" leaves no half file), then it works without
+  the internet. Speech is recognised on this computer; no audio is sent out.
+* Use: hold F9 and say the command, or click "◉ Listen" on the top bar (it stops
+  by itself when you fall silent). What was heard and done shows on the status
+  line. The command list is in the same window; for example "run", "stop job",
+  "cascade", "fit", "image atoms", "dark theme".
+* Stopping a job and closing the windows ask first. "Try" only shows what was
+  heard and does nothing.
+* The packages (vosk, sounddevice, faster-whisper) are installed into the
+  interface environment by Install.bat. On Linux the microphone also needs
+  libportaudio2.
 
 14. 3D VIEW
 ---------------------------------------------------------------------------------

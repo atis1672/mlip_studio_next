@@ -35,6 +35,15 @@ MLIP Active Learning Studio itself is MIT-licensed. It does **not** bundle any o
 | Matplotlib | Matplotlib licence (PSF-based) |
 | e3nn | MIT |
 | tkinterdnd2 (with the tkdnd library) | MIT (tkdnd: Tcl/Tk-style BSD-like licence) |
+| vosk (voice commands, optional) | Apache-2.0 |
+| sounddevice (with PortAudio) | MIT |
+| faster-whisper, CTranslate2, ONNX Runtime | MIT |
+| PyAV (av) | BSD-3-Clause; its wheels bundle FFmpeg libraries under the LGPL-2.1-or-later |
+| tokenizers, huggingface_hub | Apache-2.0 |
+
+Voice-command models are not bundled; the one chosen in Tools > Voice Commands is downloaded by the program:
+Vosk small models (alphacephei.com, Apache-2.0) and Systran faster-whisper models (Hugging Face, MIT, converted
+from OpenAI Whisper, MIT).
 
 Full pinned dependency lists: `installer/requirements/*.txt`.
 

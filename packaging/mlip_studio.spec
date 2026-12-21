@@ -46,7 +46,9 @@ icon = os.path.join(SPECPATH, "icon.ico") if sys.platform.startswith("win") else
 if icon and not os.path.exists(icon):
     icon = None
 
-EXCLUDES = ["torch", "tensorflow", "pytest", "IPython", "notebook", "jupyter"]
+EXCLUDES = ["torch", "tensorflow", "pytest", "IPython", "notebook", "jupyter",
+            # voice commands (stage 40) run in the Install.bat interface environment (MLIP Start), not in this build
+            "vosk", "sounddevice", "faster_whisper", "ctranslate2", "onnxruntime", "av", "tokenizers", "huggingface_hub"]
 
 a = Analysis(
     [os.path.join(ROOT, "launch_workbench.py")],

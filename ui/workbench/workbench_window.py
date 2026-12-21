@@ -176,6 +176,8 @@ class MaterialsWorkbenchApp:
         # stage 28: Ctrl+O / Ctrl+S / F5 / Esc / F1 and dropped files (the menus show the same keys)
         from ui.workbench.shortcuts import Shortcuts
         self.shortcuts = Shortcuts(self)
+        from ui.workbench.voice import VoiceController
+        self.voice = VoiceController(self)
         self._build_menu()
         self._build_ui()
         self._load_persisted_memory()
@@ -213,6 +215,8 @@ class MaterialsWorkbenchApp:
         self._job_state_ready = False
         self.root.after(300, self._check_unfinished_jobs)
         self.shortcuts.install()
+        self.voice.install()                 # F9: hold to give a voice command (stage 40)
+        self._sync_voice_button()
         try:
             self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         except tk.TclError:
@@ -396,6 +400,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Compute Setup...", command=lambda: self.compute_panel.open_setup_window())
         m_tools.add_command(label="Model Catalogue...", command=lambda: self.compute_panel.open_catalog())
         m_tools.add_command(label="Model Weights (Offline Use)...", command=self.open_weights_window)
+        m_tools.add_command(label="Voice Commands...", command=self.open_voice_window)
         m_tools.add_command(label="Compatibility Table...", command=lambda: self.compute_panel.open_matrix())
         m_tools.add_separator()
         m_tools.add_command(label="Active Learning Studio", command=self.open_al_workspace)
@@ -517,6 +522,13 @@ class MaterialsWorkbenchApp:
         # Runs the jobs added with "Add to queue", one after another.
         self.btn_queue_top = ttk.Button(bar, text="⏭ Queue", command=self.run_queued_jobs)
         bar.add(self.btn_queue_top, gap=8)
+        # ◉ Listen: voice commands (stage 40); on the bar only while a recogniser is chosen in Tools > Voice Commands
+        self.btn_voice = ttk.Button(bar, text=i18n.t("vc_listen"), command=lambda: self.voice.on_button())
+        try:
+            from ui.widgets import Tooltip as _Tip
+            _Tip(self.btn_voice, lambda: i18n.t("vc_listen_tip"))
+        except Exception:
+            pass
         bar.add(ttk.Label(bar, textvariable=self.run_status_var, font=("Segoe UI", 9, "bold")), gap=14)
         # Print (with its format) and Settings are in the File and Tools menus, so the bar stays one row on a laptop
 
@@ -857,6 +869,7 @@ class MaterialsWorkbenchApp:
         except Exception:
             pass
         self._refresh_guide()
+        self._sync_voice_button()
 
     def _on_viewer_flags_changed(self, flags: dict[str, bool]) -> None:
         self.viewer_flags = dict(flags)
@@ -2384,6 +2397,36 @@ class MaterialsWorkbenchApp:
         win = WeightsWindow(self.root, app=self)
         self._popup_windows["weights"] = win
         return win
+
+    def open_voice_window(self):
+        """Tools > Voice Commands: off / Vosk / Whisper, the model download and the list of commands (stage 40)."""
+        from ui.workbench.voice import VoiceWindow
+        old = self._popup_windows.get("voice")
+        if old is not None and old.winfo_exists():
+            old.lift()
+            return old
+        win = VoiceWindow(self.root, app=self)
+        self._popup_windows["voice"] = win
+        return win
+
+    def _sync_voice_button(self) -> None:
+        """The ◉ Listen button is on the top bar only while a recogniser is chosen (so the bar stays short)."""
+        from core.voice import models as _vm
+        btn, bar = getattr(self, "btn_voice", None), getattr(self, "top_flow", None)
+        if btn is None or bar is None:
+            return
+        on = _vm.load_settings()["engine"] != "off"
+        present = any(w is btn for w, _g in bar.items)
+        if on and not present:
+            # just before the job runner's status, after ⏭ Queue
+            idx = next((i for i, (w, _g) in enumerate(bar.items) if w is getattr(self, "btn_queue_top", None)), len(bar.items) - 1)
+            bar.items.insert(idx + 1, (btn, 8))
+            bar.relayout()
+        elif not on and present:
+            bar.items = [(w, g) for w, g in bar.items if w is not btn]
+            btn.place_forget()
+            bar.relayout()
+        btn.configure(text=i18n.t("vc_listen"))
 
     def open_reference_compare(self, ref_path: str = ""):
         """One reference (VASP / Quantum ESPRESSO / any structure) against several models' results, in one report."""
