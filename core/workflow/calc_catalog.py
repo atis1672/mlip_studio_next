@@ -40,6 +40,7 @@ CALCS: tuple[CalcDef, ...] = (
     CalcDef("ads", "surface", produces_structure=True),
     CalcDef("surf", "surface"),
     CalcDef("vac", "surface"),
+    CalcDef("defect", "surface"),
     CalcDef("mag", "model", role="extra", has_settings=False),
     CalcDef("dip", "model", role="extra", has_settings=False),
     CalcDef("unc", "model", role="extra", has_settings=False),
@@ -50,7 +51,7 @@ CALC_BY_ID = {c.id: c for c in CALCS}
 
 # Order in which selected steps run. Structure-producing steps hand their
 # structure on to the steps after them when chaining is on.
-RUN_ORDER = ("cell", "opt", "sp", "hull", "eos", "elastic", "phon", "bte", "ads", "surf", "vac",
+RUN_ORDER = ("cell", "opt", "sp", "hull", "eos", "elastic", "phon", "bte", "ads", "surf", "vac", "defect",
              "neb", "ts", "freq", "ir", "npt", "nvt", "nve", "mc", "gcmc", "ce")
 MD_STEPS = ("npt", "nvt", "nve")
 ANALYSES = ("msd", "rdf")

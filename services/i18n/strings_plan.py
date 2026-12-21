@@ -284,5 +284,6 @@ PLAN_UI_PAIRS: list[tuple[str, str]] = [
     ("Powder XRD...", "Toz XRD deseni..."),
     ("Pore Analysis (MOF)...", "Gözenek analizi (MOF)..."),
     ("Competing Phases (Materials Project)...", "Rakip fazlar (Materials Project)..."),
+    ("Slab and Defect Builder...", "Yüzey ve kusur kurucu..."),
     ("Kinetic Monte Carlo (NEB barriers)...", "Kinetik Monte Carlo (NEB bariyerleri)..."),
 ]

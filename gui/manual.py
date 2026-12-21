@@ -115,6 +115,18 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   zarf üzerindeki karışım; iki elementte zarf grafiği. Araçlar > Rakip fazlar
   (Materials Project) kendi API anahtarınızla bu klasörü doldurabilir; MP
   enerjileri kullanılmaz (ampirik düzeltme içerirler, MLIP enerjileri içermez).
+* Yüzey ve kusur kurucu (Araçlar): yüklü kristalden (hkl) yüzeyi; bütün
+  sonlanmalar listelenir, katman ya da en az kalınlık, vakum, düzlemde tekrar,
+  alttan sabit katman. Kurucu stokiyometriyi, üst/alt benzerliğini ve polarlığı
+  (biçimsel yük dipolü katmanla büyüyorsa, Tasker III) söyler. Miller indisleri
+  yüklü hücreye göredir. Nokta kusuru: boşluk, yer değiştirme, arayer (en büyük
+  boşluğa) ya da antisite, en az 10 Å'lık süper hücrede; kusurlu yapı ve ev
+  sahibi Structures klasörüne kaydedilir.
+* Kusur oluşum enerjisi (hesap adımı): kusurlu yapıyı yükleyip seçin; ev sahibini
+  kendisi bulur. E_f = E(kusur) − E(ev sahibi) − Σ nᵢμᵢ; μ, ev sahibinin kararlı
+  kaldığı bölgenin uçlarında (her element için zengin/fakir) verilir; rakip
+  fazlar klasörden eklenebilir ya da μ elle yazılabilir. Yalnız nötr kusurlar:
+  yüklü kusurlar için DFT gerekir.
 
 5. AKTİF ÖĞRENME SEKMESİ VE ALT PENCERELER
 ---------------------------------------------------------------------------------
@@ -571,6 +583,19 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   hull; for two elements a hull plot. Tools > Competing Phases (Materials
   Project) can fill that folder with your own API key; MP energies are not used
   (they include empirical corrections, MLIP energies do not).
+* Slab and Defect Builder (Tools): an (hkl) surface of the loaded crystal with
+  every termination listed, layers or a minimum thickness, vacuum, in-plane
+  repeat, fixed bottom layers. The builder says whether the slab is
+  stoichiometric, whether top and bottom are alike and whether it is polar (the
+  formal-charge dipole grows with each layer, Tasker III). Miller indices refer
+  to the loaded cell. Point defects: vacancy, substitution, interstitial (in the
+  largest void) or antisite, in a supercell of at least 10 Å; the defect and its
+  host are saved in the Structures folder.
+* Defect formation energy (calculation step): load and select the defect
+  structure; the step finds its host by itself. E_f = E(defect) − E(host) −
+  Σ nᵢμᵢ, given at the ends of the region where the host stays stable (rich and
+  poor for every element); competing phases can come from a folder, or μ can be
+  typed. Neutral defects only: charged defects need DFT.
 
 5. THE ACTIVE LEARNING TAB AND CHILD WINDOWS
 ---------------------------------------------------------------------------------

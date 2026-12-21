@@ -192,6 +192,9 @@ def step_sentence(step: dict, res: dict | None = None) -> str:
     names = {"ads": "Adsorption energies were computed on the relaxed surface sites.",
              "surf": "Surface energies were computed from relaxed slabs and the bulk reference.",
              "vac": "Vacancy formation energies were computed in a supercell with relaxed atomic positions.",
+             "defect": "Neutral point-defect formation energies were computed as E_f = E(defect) − E(host) − Σ n_i μ_i in "
+                       "the same supercell, with μ_i ranging over the host's stability region (elemental and competing "
+                       "phases relaxed with the same model); charged defects were not considered.",
              "hull": "Formation energies and energies above the convex hull were computed with every reference phase "
                      "relaxed with the same model; gas elements were referenced to half the energy of the isolated "
                      "molecule, and no empirical energy corrections were applied.",

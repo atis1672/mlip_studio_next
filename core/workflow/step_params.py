@@ -344,6 +344,15 @@ PARAMS: dict[str, tuple[ParamDef, ...]] = {
         ParamDef("fmax", "float", 0.02, min=1e-4, max=5.0, unit="eV/Å"),
         ParamDef("steps", "int", 500, min=1, max=100000),
     ),
+    "defect": (
+        ParamDef("host_file", "file", "", optional=True),
+        ParamDef("mu_mode", "choice", "elements", ("elements", "folder", "custom")),
+        ParamDef("ref_dir", "file", "", show_if=_eq("mu_mode", "folder")),
+        ParamDef("mu_text", "text", "", optional=True, show_if=_eq("mu_mode", "custom")),
+        ParamDef("relax", "bool", True),
+        ParamDef("fmax", "float", 0.03, min=1e-4, max=5.0, unit="eV/Å"),
+        ParamDef("steps", "int", 500, min=1, max=100000),
+    ),
     "vac": (
         ParamDef("index", "int", 1, min=1),
         ParamDef("supercell", "supercell", "1x1x1"),

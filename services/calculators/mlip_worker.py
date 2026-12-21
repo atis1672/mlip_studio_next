@@ -991,12 +991,13 @@ class Ctx:
 # ---------------------------------------------------------------------------
 EB_F_WARN = 0.15     # eV/Å: per-atom force spread over the committee above which the structure looks unfamiliar
 EB_E_WARN = 0.025    # eV/atom: energy spread over the committee, same meaning
-EB_STEPS = ("sp", "opt", "cell", "eos", "elastic", "ads", "surf", "vac", "hull")
+EB_STEPS = ("sp", "opt", "cell", "eos", "elastic", "ads", "surf", "vac", "hull", "defect")
 EB_LABELS = {"energy_per_atom_ev": ("E/atom", "eV"), "pressure_gpa": ("P", "GPa"), "v0_a3": ("V0", "Å³"),
              "bulk_modulus_gpa": ("B", "GPa"), "c11_gpa": ("C11", "GPa"), "c12_gpa": ("C12", "GPa"),
              "c44_gpa": ("C44", "GPa"), "k_hill_gpa": ("K_H", "GPa"), "g_hill_gpa": ("G_H", "GPa"),
              "young_gpa": ("E", "GPa"), "best_e_ads_ev": ("E_ads", "eV"), "gamma_j_m2": ("γ", "J/m²"),
-             "e_vacancy_ev": ("E_f", "eV"), "formation_energy_ev_atom": ("ΔH_f", "eV/atom")}
+             "e_vacancy_ev": ("E_f", "eV"), "formation_energy_ev_atom": ("ΔH_f", "eV/atom"),
+             "e_f_elements_ev": ("E_f(Δμ=0)", "eV")}
 
 
 class ErrBars:
@@ -1184,7 +1185,7 @@ def errorbars_for_step(ctx, sid, r, geom):
                     main = res["c_gpa"][a][b]
                 out["values"][name] = _bar(main, [d[name] for d in per], labels, 2)
         fspread, espread, w = _ood(E, F, geoms, L("Elastik", "Elastic"))
-    elif sid in ("ads", "surf", "vac", "hull"):
+    elif sid in ("ads", "surf", "vac", "hull", "defect"):
         terms = eb.terms.get(sid) or []
         if not terms:
             return None
@@ -1193,10 +1194,11 @@ def errorbars_for_step(ctx, sid, r, geom):
         coef = np.array([c for _g, c in terms])
         vals = E @ coef                                        # the property for each model, without its constants
         name, unit_nd = {"ads": ("best_e_ads_ev", 4), "surf": ("gamma_j_m2", 4), "vac": ("e_vacancy_ev", 4),
-                         "hull": ("formation_energy_ev_atom", 4)}[sid]
+                         "hull": ("formation_energy_ev_atom", 4), "defect": ("e_f_elements_ev", 4)}[sid]
         out["values"][name] = _bar(res.get(name), vals - vals[0] + float(res.get(name) or 0.0), labels, unit_nd)
         fspread, espread, w = _ood(E, F, geoms, {"ads": L("Adsorpsiyon", "Adsorption"), "surf": L("Yüzey", "Surface"),
-                                                  "vac": L("Boşluk", "Vacancy"), "hull": L("Oluşum", "Formation")}[sid])
+                                                  "vac": L("Boşluk", "Vacancy"), "hull": L("Oluşum", "Formation"),
+                                                  "defect": L("Kusur", "Defect")}[sid])
     else:
         return None
     out["force_spread_max_ev_a"] = fspread
@@ -2628,6 +2630,160 @@ def step_hull(ctx, atoms, p, kind, vac, d):
 
 
 # ---------------------------------------------------------------------------
+# Point-defect formation energy with chemical potentials (Workbench step "defect", plan stage 34)
+# ---------------------------------------------------------------------------
+# E_f = E(defect) − E(host) − Σ n_i μ_i, n_i = atoms of element i added (+) or removed (−), read from the two
+# compositions, so vacancies, substitutions, interstitials, antisites and complexes are all the same sum. Neutral
+# defects only: an MLIP has no electrons, so charged defects (and their Fermi-level dependence) need DFT.
+# μ_i = μ_i° (element, same model) + Δμ_i. The host must be stable: Σ_i x_i Δμ_i = ΔH_f(host) per atom, Δμ_i ≤ 0,
+# and, for every competing phase j in the reference folder, Σ_i x_ij Δμ_i ≤ ΔH_f(j). For each element the program
+# finds its rich (largest Δμ) and poor (smallest Δμ) end of that region with a linear program.
+
+def parse_mu_text(text):
+    out = {}
+    for part in str(text or "").replace(";", ",").split(","):
+        if "=" in part:
+            k, v = part.split("=", 1)
+            out[k.strip()] = float(v.strip().replace(" ", ""))
+    return out
+
+
+def mu_limits(elements, host_frac, dh_host, phases):
+    """{name: {el: Δμ}} for the rich and poor end of every element. phases: [(frac dict, ΔH_f per atom)]."""
+    from scipy.optimize import linprog
+    els = list(elements)
+    n = len(els)
+    if n == 1:
+        return {L("element", "element"): {els[0]: 0.0}}, True
+    A_eq = [[host_frac.get(e, 0.0) for e in els]]
+    b_eq = [dh_host]
+    A_ub = [[fr.get(e, 0.0) for e in els] for fr, _dh in phases]
+    b_ub = [dh for _fr, dh in phases]
+    bounds = [(None, 0.0)] * n
+    out, ok = {}, True
+    for i, el in enumerate(els):
+        for sign, word in ((-1.0, L("zengin", "rich")), (1.0, L("fakir", "poor"))):
+            c = np.zeros(n)
+            c[i] = sign
+            res = linprog(c, A_ub=A_ub or None, b_ub=b_ub or None, A_eq=A_eq, b_eq=b_eq, bounds=bounds, method="highs")
+            if not res.success:
+                ok = False
+                continue
+            point = {e: round(float(x), 6) for e, x in zip(els, res.x)}
+            same = next((k for k, v in out.items() if v == point), None)
+            if same is not None:                    # in a binary, A-rich is B-poor: one row, both names
+                out[f"{same} / {el}-{word}"] = out.pop(same)
+            else:
+                out[f"{el}-{word}"] = point
+    return out, ok
+
+
+def step_defect(ctx, atoms, p, kind, vac, d):
+    fmax = float(p.get("fmax", 0.03))
+    nsteps = int(float(p.get("steps", 500)))
+    relax = str(p.get("relax", True)).lower() in ("true", "1")
+    warns = []
+    host_path = str(p.get("host_file", "") or "").strip()
+    if not host_path:
+        side = Path(str(ctx.spec.get("_current_structure_path", ""))).with_suffix(".defect.json")
+        if side.exists():
+            info = json.loads(side.read_text(encoding="utf-8"))
+            host_path = str(side.parent / info.get("host", ""))
+    if not host_path or not Path(host_path).exists():
+        raise ValueError(L("Kusursuz (ev sahibi) yapı dosyası seçilmedi ya da bulunamadı.",
+                           "The host (perfect) structure file was not chosen or was not found."))
+    host = read(host_path)
+    defect = atoms.copy()
+    lh, ld = host.cell.lengths(), defect.cell.lengths()
+    if np.max(np.abs(lh - ld) / lh) > 0.02:
+        warns.append(L("Kusurlu yapının hücresi ev sahibinden %2'den fazla farklı; aynı süper hücre olmalı.",
+                       "The defect cell differs from the host cell by more than 2 %; they should be the same supercell."))
+    from collections import Counter
+    ch, cd = Counter(host.get_chemical_symbols()), Counter(defect.get_chemical_symbols())
+    dn = {e: cd.get(e, 0) - ch.get(e, 0) for e in set(ch) | set(cd)}
+    dn = {e: v for e, v in dn.items() if v}
+    if sum(abs(v) for v in dn.values()) > 6:
+        warns.append(L("Ev sahibi ile kusurlu yapı arasında 6'dan fazla atom farkı var; doğru dosyalar mı?",
+                       "Host and defect differ by more than 6 atoms; are these the right files?"))
+    if kind == "slab":                      # a surface defect: positions only, the vacuum must stay
+        ctx.prep(host, neutral=True)
+        if relax:
+            run_optimizer(host, "BFGS", fmax, nsteps)
+        e_host = float(host.get_potential_energy())
+    else:
+        e_host = _hull_relax(ctx, host, fmax, nsteps, relax)
+    # the host cell is kept for the defect: relax positions only, so both share one cell
+    ctx.prep(defect, neutral=True)
+    if relax:
+        run_optimizer(defect, "BFGS", fmax, nsteps)
+        if np.max(np.abs(host.cell.lengths() - defect.cell.lengths())) > 1e-6:
+            defect.set_cell(host.cell, scale_atoms=True)
+            run_optimizer(defect, "BFGS", fmax, nsteps)
+    e_def = float(defect.get_potential_energy())
+    log(f"[DEFECT] E(host) = {e_host:.5f} eV, E(defect) = {e_def:.5f} eV, change " +
+        ", ".join(f"{e}{v:+d}" for e, v in sorted(dn.items())))
+
+    host_frac, n_host = _comp(host)
+    host_els = sorted(host_frac)
+    all_els = sorted(set(host_els) | set(dn))
+    mu0, mu_src = {}, {}
+    for el in all_els:
+        mu, src = elemental_mu(ctx, el)
+        mu0[el], mu_src[el] = float(mu), src
+    phases = []
+    if str(p.get("mu_mode", "elements")) == "folder":
+        found, skipped = read_reference_folder(p.get("ref_dir", ""), host_els)
+        for name, a in found:
+            fr, n = _comp(a)
+            if len(fr) < 2 or fr == host_frac:
+                continue
+            e = _hull_relax(ctx, a, fmax, nsteps, True)
+            phases.append((name, fr, e / n - sum(x * mu0[el] for el, x in fr.items())))
+        if skipped:
+            warns.append(L("Atlanan dosyalar: ", "Skipped files: ") + ", ".join(skipped[:10]))
+    e_host_atom = e_host / n_host
+    dh_host = e_host_atom - sum(x * mu0[el] for el, x in host_frac.items())
+    rows = []
+    if str(p.get("mu_mode", "elements")) == "custom":
+        mu_abs = parse_mu_text(p.get("mu_text", ""))
+        missing = [e for e in dn if e not in mu_abs]
+        if missing:
+            raise ValueError(L("Şu elementler için μ yazılmadı: ", "No μ given for: ") + ", ".join(missing))
+        ef = e_def - e_host - sum(v * mu_abs[e] for e, v in dn.items())
+        rows.append(dict(limit=L("kendi μ değerleriniz", "your μ values"), dmu={e: round(mu_abs[e] - mu0[e], 4) for e in dn},
+                         e_f_ev=round(ef, 4)))
+    else:
+        limits, ok = mu_limits(host_els, host_frac, dh_host, [(fr, dh) for _n, fr, dh in phases])
+        if not ok:
+            warns.append(L("Ev sahibi, verilen rakip fazlara göre kararsız: bazı μ sınırları bulunamadı. Zarf adımıyla "
+                           "kontrol edin.", "The host is unstable against the given competing phases: some μ limits were "
+                           "not found. Check with the hull step."))
+        for name, dmu in limits.items():
+            full = {e: dmu.get(e, 0.0) for e in all_els}           # an added foreign element sits at its own element
+            ef = e_def - e_host - sum(v * (mu0[e] + full[e]) for e, v in dn.items())
+            rows.append(dict(limit=name, dmu={e: round(x, 4) for e, x in full.items()}, e_f_ev=round(ef, 4)))
+    ef0 = e_def - e_host - sum(v * mu0[e] for e, v in dn.items())
+    if any(e not in host_els for e in dn):
+        warns.append(L("Ev sahibinde olmayan element(ler) kendi element enerjisinde (Δμ = 0, en zengin uç) alındı.",
+                       "Element(s) not in the host are taken at their own element's energy (Δμ = 0, the richest end)."))
+    # error bars at Δμ = 0: E(defect) − E(host) − Σ n μ°
+    ctx.eb.term("defect", defect, 1.0)
+    ctx.eb.term("defect", host, -1.0)
+    for e, v in dn.items():
+        g = ctx.gas_geom.get(f"mu_{e}")
+        if g is not None:
+            ctx.eb.term("defect", g[0], -v * g[1])
+    efs = [r["e_f_ev"] for r in rows]
+    res = dict(change={e: v for e, v in sorted(dn.items())}, host_file=Path(host_path).name, host_natoms=len(host),
+               defect_natoms=len(defect), e_host_ev=round(e_host, 5), e_defect_ev=round(e_def, 5),
+               host_formation_ev_atom=round(dh_host, 5), mu0={e: dict(e_per_atom_ev=round(mu0[e], 6), source=mu_src[e]) for e in all_els},
+               e_f_elements_ev=round(ef0, 4), limits=rows, e_f_min_ev=min(efs) if efs else None, e_f_max_ev=max(efs) if efs else None,
+               n_competing=len(phases), neutral_only=True)
+    log(f"[DEFECT] E_f = {min(efs):.3f} … {max(efs):.3f} eV" if efs else "[DEFECT] no E_f")
+    return dict(results=res, files=save_structure(defect, d, "defect_relaxed"), out_atoms=None, warnings=warns)
+
+
+# ---------------------------------------------------------------------------
 # Monte Carlo (Workbench step "mc", plan item 4b)
 # ---------------------------------------------------------------------------
 # The chain below makes the same moves, in the same order of random numbers, as Active Learning's chain
@@ -3890,11 +4046,11 @@ STEP_FUNCS = {
     "nve": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "nve", an),
     "nvt": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "nvt", an),
     "npt": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "npt", an),
-    "mc": step_mc, "gcmc": step_gcmc, "ce": step_ce, "hull": step_hull,
+    "mc": step_mc, "gcmc": step_gcmc, "ce": step_ce, "hull": step_hull, "defect": step_defect,
 }
 STRUCTURE_STEPS = {"cell", "opt", "ads", "neb", "ts", "npt", "nvt", "nve"}
 BRANCH_STEPS = {"ads", "neb", "ts"}  # their structure feeds only freq / IR / TS, not the main line
-PERIODIC_STEPS = {"cell", "eos", "elastic", "phon", "npt", "ads", "surf", "vac", "gcmc", "ce", "hull"}
+PERIODIC_STEPS = {"cell", "eos", "elastic", "phon", "npt", "ads", "surf", "vac", "gcmc", "ce", "hull", "defect"}
 STEP_NAMES = {
     "sp": ("Tek nokta enerji", "Single point"), "opt": ("Yapı optimizasyonu", "Geometry optimisation"),
     "cell": ("Hücre + iyon gevşetme", "Cell + ion relaxation"), "eos": ("EOS", "EOS"),
@@ -3907,6 +4063,7 @@ STEP_NAMES = {
     "gcmc": ("Büyük kanonik Monte Carlo (GCMC)", "Grand-canonical Monte Carlo (GCMC)"),
     "ce": ("Küme açılımı + MC (icet)", "Cluster expansion + MC (icet)"),
     "hull": ("Oluşum enerjisi / zarf üstü enerji", "Formation energy / energy above hull"),
+    "defect": ("Kusur oluşum enerjisi (μ)", "Defect formation energy (μ)"),
 }
 
 
@@ -3956,6 +4113,9 @@ def headline(sid, r):
             return f"γ = {r['gamma_j_m2']:.3f} J/m²"
         if sid == "vac":
             return f"E_f({r['removed_element']}) = {r['e_vacancy_ev']:.3f} eV"
+        if sid == "defect":
+            ch = " ".join(f"{e}{v:+d}" for e, v in r["change"].items())
+            return f"{ch}: E_f = {r['e_f_min_ev']:.3f} … {r['e_f_max_ev']:.3f} eV"
         if sid == "hull":
             return (f"ΔH_f = {r['formation_energy_ev_atom']:.3f} eV/atom, E_hull = {r['e_above_hull_ev_atom']:.3f} eV/atom"
                     + (", " + L("kararlı", "stable") if r.get("stable") else ""))
@@ -4036,6 +4196,7 @@ def run_workflow(spec, out_path):
         srec = {"name": stem, "path": str(path), "kind": kind, "formula": a0.get_chemical_formula(), "natoms": len(a0), "steps": []}
         log(f"[STRUCTURE {s_i + 1}/{len(structures)}] {stem} ({a0.get_chemical_formula()}, {len(a0)} atoms, {kind})")
         ctx.reset_structure()
+        ctx.spec["_current_structure_path"] = str(path)     # the defect step looks for its host beside this file
         cur = a0.copy()  # main line: cell/opt/MD results
         branch = None  # adsorption configuration or transition state, used by freq/IR/TS
         broken = False

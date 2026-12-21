@@ -534,6 +534,25 @@ def render_vac(p: StepPage, r: dict, step: dict) -> None:
     p.note(bb, t("r_note_vac"))
 
 
+def render_defect(p: StepPage, r: dict, step: dict) -> None:
+    """Neutral point-defect formation energy over the chemical-potential limits (stage 34)."""
+    ch = " ".join(f"{e}{v:+d}" for e, v in (r.get("change") or {}).items())
+    p.cards([(t("r_c_def_range"), f"{_fmt(r.get('e_f_min_ev'))} … {_fmt(r.get('e_f_max_ev'))}", "eV", BLUE),
+             (t("r_c_def_mu0"), f"{_fmt(r.get('e_f_elements_ev'))} eV", "Δμ = 0", None),
+             (t("r_c_def_change"), ch or "—", t("r_c_def_atoms", h=r.get("host_natoms", "—"), d=r.get("defect_natoms", "—")), None),
+             (t("r_c_def_host_dh"), f"{_fmt(r.get('host_formation_ev_atom'))}", "eV/" + t("r_atom_short"), None)])
+    rows = []
+    els = sorted({e for x in r.get("limits") or [] for e in x["dmu"]})
+    for x in r.get("limits") or []:
+        rows.append([x["limit"]] + [x["dmu"].get(e) for e in els] + [x["e_f_ev"]])
+    bb = p.box(p.area, t("r_b_def_limits"))
+    p.table(bb, "defect_limits", [t("r_col_limit")] + [f"Δμ({e}) eV" for e in els] + ["E_f (eV)"], rows,
+            [170] + [100] * len(els) + [100], height=8)
+    fb = p.box(p.area, t("r_b_formula"), expand=False)
+    label(fb, "E_f = E(defect) − E(host) − Σ nᵢ (μᵢ° + Δμᵢ)", 11, True).pack(anchor="w")
+    p.note(fb, t("r_note_defect"))
+
+
 def render_hull(p: StepPage, r: dict, step: dict) -> None:
     """Formation energy and energy above the hull (stage 33); for two elements also the hull plot."""
     stable = bool(r.get("stable"))
@@ -907,7 +926,7 @@ def render_generic(p: StepPage, r: dict, step: dict) -> None:
 RENDERERS: dict[str, Callable] = {"opt": render_opt, "cell": render_opt, "sp": render_sp, "eos": render_eos, "elastic": render_elastic,
                                   "phon": render_phon, "freq": render_freq, "ir": render_ir, "neb": render_neb, "ts": render_ts,
                                   "ads": render_ads, "surf": render_surf, "vac": render_vac, "nve": render_md, "nvt": render_md,
-                                  "npt": render_md, "mc": render_mc, "gcmc": render_gcmc, "ce": render_ce, "hull": render_hull}
+                                  "npt": render_md, "mc": render_mc, "gcmc": render_gcmc, "ce": render_ce, "hull": render_hull, "defect": render_defect}
 
 
 EB_NAMES = {"energy_per_atom_ev": ("r_eb_e_atom", "eV"), "pressure_gpa": ("r_eb_p", "GPa"), "v0_a3": ("r_c_v0", "Å³"),

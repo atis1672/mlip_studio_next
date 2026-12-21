@@ -45,6 +45,8 @@ SECTIONS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
             ("ss_sec_sites", ("site_types", "max_sites")), ("ss_sec_reference", ("reference", "ref_energy")),
             ("ss_sec_fix_opt", ("fix", "fix_value", "fmax", "steps"))],
     "surf": [("ss_sec_surface", ("hkl", "layers", "vacuum_a", "bulk_file")), ("ss_sec_relax", ("relax_slab", "fmax"))],
+    "defect": [("ss_sec_defect_host", ("host_file",)), ("ss_sec_mu", ("mu_mode", "ref_dir", "mu_text")),
+               ("ss_sec_relax", ("relax", "fmax", "steps"))],
     "hull": [("ss_sec_hull_refs", ("refs", "ref_dir")), ("ss_sec_relax", ("relax", "relax_refs", "fmax", "steps"))],
     "vac": [("ss_sec_vacancy", ("index", "supercell")), ("ss_sec_mu", ("mu", "mu_value")), ("ss_sec_relax", ("relax", "fmax"))],
 }
