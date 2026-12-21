@@ -247,6 +247,8 @@ SCREEN_STRINGS: dict[str, dict[str, str]] = {
     "r_col_conv": _s("Yakınsadı", "Converged"),
     "r_col_file": _s("Dosya", "File"),
     "r_space_group": _s("Uzay grubu", "Space group"),
+    "r_space_group_tol": _s("Uzay grubu (0,01 Å)", "Space group (0.01 Å)"),
+    "r_space_group_tight": _s("Uzay grubu (0,001 Å)", "Space group (0.001 Å)"),
     "r_eigenvalues": _s("Özdeğerler (GPa)", "Eigenvalues (GPa)"),
     "r_lbl_mlip": _s("MLIP", "MLIP"),
     "r_lbl_all": _s("tümü", "all"),

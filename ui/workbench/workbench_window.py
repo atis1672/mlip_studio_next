@@ -24,7 +24,7 @@ from core.models.model_catalog import ModelLicenseHub, variant_dataset, variant_
 from core.project.project_model import Project, current_user_name, list_projects, load_project, safe_folder_name
 from core.project_dialogs import ask_new_project, ask_open_project
 from core.project.recent_manager import RecentManager
-from core.results.result_models import EOSResult, GenericResult, MDResult, MSDResult, RDFResult
+from core.results.result_models import EOSResult, GenericResult, MDResult, MSDResult, OptResult, RDFResult
 from core.workspace.workspace_manager import WorkspaceContext
 from services.calculators.job_runner import SimulationJobRunner
 from services.comparison.comparison_engine import ComparisonEngine
@@ -78,6 +78,24 @@ try:
     HAS_CUDA = bool(torch.cuda.is_available())
 except Exception:
     HAS_CUDA = False
+
+
+def _ins_line(key: str, value: Any) -> str:
+    """One "label : value" line of the Inspector in the interface language."""
+    return f"{i18n.t('ins_f_' + key):<10}: {value}"
+
+
+def _ins_field(key: str, value: Any) -> str:
+    """A result quantity with its translated name; one without a translation keeps its own key."""
+    label = i18n.t("ins_q_" + key)
+    return f"{key if label == 'ins_q_' + key else label}: {value}"
+
+
+def _ins_kind(kind: Any) -> str:
+    """The calculation's name as Compute Setup shows it ("OPT" -> "Geometry optimisation")."""
+    key = "calc_" + str(kind).lower()
+    label = i18n.t(key)
+    return str(kind) if label == key else label
 
 
 class MaterialsWorkbenchApp:
@@ -1277,35 +1295,35 @@ class MaterialsWorkbenchApp:
             s = self.structures.get(item_id)
             if s:
                 txt = "\n".join([
-                    f"Structure : {item_id}",
-                    f"File      : {s.get('file', '-')}",
-                    f"Formula   : {s.get('formula', '-')}",
-                    f"Atoms     : {s.get('atoms', '-')}",
-                    f"Elements  : {s.get('elements', '-')}",
-                    f"Volume    : {s.get('volume_a3', '-')} Å³",
-                    f"Density   : {s.get('density_gcm3', '-')} g/cm³",
-                    f"Cell (Å)  : {s.get('cell_lengths_a', '-')}",
+                    _ins_line("structure", item_id),
+                    _ins_line("file", s.get("file", "-")),
+                    _ins_line("formula", s.get("formula", "-")),
+                    _ins_line("atoms", s.get("atoms", "-")),
+                    _ins_line("elements", s.get("elements", "-")),
+                    _ins_line("volume", f"{s.get('volume_a3', '-')} Å³"),
+                    _ins_line("density", f"{s.get('density_gcm3', '-')} g/cm³"),
+                    _ins_line("cell", s.get("cell_lengths_a", "-")),
                 ])
             else:
                 fields = self.get_structure_inspector_fields(item_id)
                 txt = "\n".join(f"{k}: {v}" for k, v in fields.items()) or f"Structure: {item_id}"
-            self.right_panel.set_inspector_content(f"Structure Inspector — {item_id}", txt)
+            self.right_panel.set_inspector_content(f"{i18n.t('ins_structure')} — {item_id}", txt)
             return
 
         if kind == "Model":
             m = self.models.get(item_id) or next(iter(self.models.values()))
             txt = "\n".join([
-                f"Model     : {m['id']}",
-                f"Dataset   : {m['training_dataset']}",
-                f"Version   : {m['version']}",
-                f"License   : {m['license']}",
+                _ins_line("model", m["id"]),
+                _ins_line("dataset", m["training_dataset"]),
+                _ins_line("version", m["version"]),
+                _ins_line("license", m["license"]),
                 *self._selected_variant_license_lines(str(m['id'])),
-                f"Elements  : {m['elements']}",
-                f"Checkpoint: {m['checkpoint']}",
-                f"RMSE      : {m['rmse']}",
-                f"Backend   : {m['backend']} ({m['device']})",
+                _ins_line("elements", m["elements"]),
+                _ins_line("checkpoint", m["checkpoint"]),
+                _ins_line("rmse", m["rmse"]),
+                _ins_line("backend", f"{m['backend']} ({m['device']})"),
             ])
-            self.right_panel.set_inspector_content(f"Model Inspector — {m['id']}", txt)
+            self.right_panel.set_inspector_content(f"{i18n.t('ins_model')} — {m['id']}", txt)
             return
 
         if kind == "Job":
@@ -1316,7 +1334,7 @@ class MaterialsWorkbenchApp:
         if kind == "Report":
             fields = self.get_report_inspector_fields(item_id)
             txt = "\n".join(f"{k}: {v}" for k, v in fields.items()) or f"Report: {item_id}\nProject: {self.project.name}"
-            self.right_panel.set_inspector_content(f"Report Inspector — {item_id}", txt)
+            self.right_panel.set_inspector_content(f"{i18n.t('ins_report')} — {item_id}", txt)
             return
 
         # Default: Result Inspector
@@ -1324,39 +1342,39 @@ class MaterialsWorkbenchApp:
         if rid not in self.results:
             rid = next(iter(self.results.keys()), None)
         if rid is None:
-            self.right_panel.set_inspector_content("Result Inspector", "No results yet.\nRun a calculation (Compute Setup > Run) and the result appears here.")
+            self.right_panel.set_inspector_content(i18n.t("ins_result"), i18n.t("ins_result_none"))
             self.right_panel.set_opt_steps([])
             return
         r = self.results[rid]
         cond = getattr(r, "conditions", {}) or {}
         lines = [
-            f"Result    : {rid}",
-            f"Type      : {getattr(r, 'kind', '')}",
-            f"Model     : {getattr(r, 'model_name', '')}",
-            f"Backend   : {getattr(r, 'backend', '')} ({getattr(r, 'device', 'cpu')})",
-            f"Created   : {getattr(r, 'created_at', '-')}",
+            _ins_line("result", rid),
+            _ins_line("type", _ins_kind(getattr(r, "kind", ""))),
+            _ins_line("model", getattr(r, "model_name", "")),
+            _ins_line("device", getattr(r, "device", "cpu")),
+            _ins_line("created", str(getattr(r, "created_at", "-")).replace("T", " ")),
             "",
         ]
         for k, v in r.summary_dict().items():
             if k not in ("id", "kind", "model", "backend", "device"):
-                lines.append(f"{k}: {v}")
+                lines.append(_ins_field(k, v))
         if cond:
             lines.append("")
             for ck, cv in cond.items():
                 if not isinstance(cv, list):
-                    lines.append(f"{ck}: {cv}")
+                    lines.append(_ins_field(ck, _ins_kind(cv) if ck == "step" else cv))
             opt_steps = cond.get("opt_steps") or []
             if isinstance(opt_steps, list) and opt_steps:
                 lines.append("")
-                lines.append(f"Optimization Steps ({len(opt_steps)}):")
+                lines.append(i18n.t("ins_opt_steps", n=len(opt_steps)))
                 for st in opt_steps:
                     lines.append(
-                        f"  Step {st.get('step', '?'):>3}: "
+                        f"  {i18n.t('ins_step')} {st.get('step', '?'):>3}: "
                         f"E={st.get('energy_ev', '-')} eV | "
-                        f"fmax={st.get('fmax_ev_a', '-')} eV/A | "
-                        f"V={st.get('volume_a3', '-')} A^3"
+                        f"fmax={st.get('fmax_ev_a', '-')} eV/Å | "
+                        f"V={st.get('volume_a3', '-')} Å³"
                     )
-        self.right_panel.set_inspector_content(f"Result Inspector — {rid}", "\n".join(lines))
+        self.right_panel.set_inspector_content(f"{i18n.t('ins_result')} — {rid}", "\n".join(lines))
         opt_steps_cur = cond.get("opt_steps") or []
         if isinstance(opt_steps_cur, list) and opt_steps_cur:
             self.right_panel.set_opt_steps(opt_steps_cur)
@@ -1770,19 +1788,19 @@ class MaterialsWorkbenchApp:
             opt_file = str(data.get("output_file", ""))
             if opt_file and Path(opt_file).exists():
                 self.load_structure(opt_file)
-            res = EOSResult(
+            res = OptResult(
                 rid,
                 model_name=model,
                 backend="mace_env",
                 device=dev,
-                bulk_modulus_gpa=0.0,
-                v0_a3=float(data.get("volume_a3", 0.0)),
-                e0_ev=float(data.get("final_energy_ev", 0.0)),
+                final_energy_ev=float(data.get("final_energy_ev", 0.0)),
+                volume_a3=float(data.get("volume_a3", 0.0) or 0.0),
+                fmax_ev_a=float(data.get("fmax_ev_a", 0.0) or 0.0),
                 conditions={
                     "source_job": jid,
                     "steps": data.get("steps", 0),
-                    "fmax_ev_a": data.get("fmax_ev_a", 0.0),
                     "space_group": data.get("space_group", "-"),
+                    **({"space_group_tight": data["space_group_tight"]} if data.get("space_group_tight") else {}),
                     "delta_e_ev": data.get("delta_e_ev", 0.0),
                     "opt_steps": data.get("opt_steps", []),
                 },
@@ -1844,10 +1862,12 @@ class MaterialsWorkbenchApp:
                 cond = {"source_job": jid, "structure": s.get("name"), "step": sid, "headline": r.get("headline", "")}
                 try:
                     if sid in ("opt", "cell"):
-                        obj = EOSResult(rid, model_name=model, backend=sid, device=dev, bulk_modulus_gpa=0.0,
-                                        v0_a3=float(res.get("volume_a3", 0.0)), e0_ev=float(res.get("final_energy_ev", 0.0)),
-                                        conditions={**cond, "steps": res.get("steps", 0), "fmax_ev_a": res.get("fmax_ev_a", 0.0),
-                                                    "space_group": res.get("space_group", "-"), "delta_e_ev": res.get("delta_e_ev", 0.0),
+                        tight = {"space_group_tight": res["space_group_tight"]} if res.get("space_group_tight") else {}
+                        obj = OptResult(rid, kind="CELL" if sid == "cell" else "OPT", model_name=model, backend=sid, device=dev,
+                                        final_energy_ev=float(res.get("final_energy_ev", 0.0)),
+                                        volume_a3=float(res.get("volume_a3", 0.0) or 0.0), fmax_ev_a=float(res.get("fmax_ev_a", 0.0) or 0.0),
+                                        conditions={**cond, "steps": res.get("steps", 0),
+                                                    "space_group": res.get("space_group", "-"), **tight, "delta_e_ev": res.get("delta_e_ev", 0.0),
                                                     "opt_steps": res.get("opt_steps", [])})
                     elif sid == "eos":
                         obj = EOSResult(rid, model_name=model, backend="eos", device=dev,

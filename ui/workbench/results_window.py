@@ -238,7 +238,8 @@ def render_opt(p: StepPage, r: dict, step: dict) -> None:
         p.table(bb, "cell", [t("r_col_param"), t("r_col_value")],
                 [["a (Å)", f"{L[0]:.5f}"], ["b (Å)", f"{L[1]:.5f}"], ["c (Å)", f"{L[2]:.5f}"], ["α (°)", f"{A[0]:.3f}"],
                  ["β (°)", f"{A[1]:.3f}"], ["γ (°)", f"{A[2]:.3f}"], ["V (Å³)", f"{r['volume_a3']:.4f}"],
-                 [t("r_space_group"), str(r.get("space_group", "—"))]], [140, 120])
+                 [t("r_space_group_tol" if r.get("space_group_symprec_a") else "r_space_group"), str(r.get("space_group", "—"))]]
+                + ([[t("r_space_group_tight"), str(r["space_group_tight"])]] if r.get("space_group_tight") else []), [140, 120])
     if steps:
         p.tables.append(("steps", [t("r_ax_step"), "E (eV)", "fmax (eV/Å)"], [[x["step"], x["energy_ev"], x["fmax_ev_a"]] for x in steps]))
         if not r.get("cell_lengths_a"):

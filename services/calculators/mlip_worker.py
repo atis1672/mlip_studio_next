@@ -911,15 +911,27 @@ def cell_mask_for_slab(axis):
     return [0 if axis in p else 1 for p in pairs]
 
 
-def spacegroup(atoms):
+SYMPREC, SYMPREC_TIGHT = 1e-2, 1e-3   # Å; a relaxed structure is symmetric only to about its leftover forces
+
+
+def spacegroup(atoms, symprec=SYMPREC):
     if not is_periodic(atoms):
         return "-"
     try:
         import spglib
         cell = (atoms.cell.array, atoms.get_scaled_positions(), atoms.get_atomic_numbers())
-        return spglib.get_spacegroup(cell, symprec=1e-3) or "-"
+        return spglib.get_spacegroup(cell, symprec=symprec) or "-"
     except Exception:
         return "-"
+
+
+def spacegroup_fields(atoms):
+    """The space group within 0.01 Å, and the one within 0.001 Å too when it is another (a small distortion is not hidden)."""
+    out = {"space_group": spacegroup(atoms), "space_group_symprec_a": SYMPREC}
+    tight = spacegroup(atoms, SYMPREC_TIGHT)
+    if tight != out["space_group"]:
+        out["space_group_tight"] = tight
+    return out
 
 
 def save_structure(atoms, folder, stem, poscar=True):
@@ -1407,7 +1419,7 @@ def step_opt(ctx, atoms, p, kind, vac, d, cell=False):
     if is_periodic(atoms):
         res.update(volume_a3=round(v1, 4), delta_vol_pct=round((v1 - v0) / v0 * 100.0, 3) if v0 > 0 else 0.0,
                    cell_lengths_a=np.round(atoms.cell.lengths(), 5).tolist(),
-                   cell_angles_deg=np.round(atoms.cell.angles(), 4).tolist(), space_group=spacegroup(atoms))
+                   cell_angles_deg=np.round(atoms.cell.angles(), 4).tolist(), **spacegroup_fields(atoms))
     files = save_structure(atoms, d, "relaxed" if cell else "optimized")
     return dict(results=res, files=files, out_atoms=atoms, warnings=warnings)
 
@@ -4528,7 +4540,7 @@ def get_spacegroup_name(atoms):
     try:
         import spglib
         cell = (atoms.cell.array, atoms.get_scaled_positions(), atoms.get_atomic_numbers())
-        return spglib.get_spacegroup(cell, symprec=1e-3) or "-"
+        return spglib.get_spacegroup(cell, symprec=SYMPREC) or "-"
     except Exception:
         return "-"
 

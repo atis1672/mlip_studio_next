@@ -572,7 +572,7 @@ MLIP_DEMO_DATA=1 ile gösterilir.
 
 İş klasörleri, Özellikler ve İşler paneli
 * Proje Gezgini'nde "İşler" altında her iş kendi klasörüyle görünür, örneğin
-  "✓ 001 MACE-MP-0b3 medium · Geometri optimizasyonu (+1)". Baştaki işaret
+  "✓ 001 MACE-MP-0b3 medium · Yapı optimizasyonu (+1)". Baştaki işaret
   durumu gösterir: ✓ tamamlandı, ⚠ başarısız adımla tamamlandı, ✗ başarısız,
   ▶ çalışıyor, ⏳ kuyrukta, ■ durduruldu. Gezgin önce Yapılar ve İşler'i
   gösterir; Modeller kapalı gelir, Sonuçlar ve Raporlar boşken görünmez.

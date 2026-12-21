@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import math
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Callable
@@ -11,6 +10,8 @@ try:
     HAS_MPL = True
 except Exception:
     HAS_MPL = False
+
+from services.i18n.i18n import t
 
 
 class ComparisonChartWorkspace(ttk.Frame):
@@ -110,7 +111,7 @@ class ComparisonChartWorkspace(ttk.Frame):
 
     def _extract_curve(self, res: Any) -> tuple[list[float], list[float], str, str, str]:
         if res is None:
-            return [], [], "x", "y", "No Data"
+            return self._no_curve("—")
         cond = getattr(res, "conditions", {}) or {}
         rid = getattr(res, "result_id", "Result")
         kind = getattr(res, "kind", "")
@@ -120,29 +121,21 @@ class ComparisonChartWorkspace(ttk.Frame):
             enes = cond.get("energies")
             if isinstance(vols, list) and isinstance(enes, list) and len(vols) == len(enes) and len(vols) >= 3:
                 return [float(x) for x in vols], [float(y) for y in enes], "Volume (Å³)", "Energy (eV)", f"{rid} (B0={res.bulk_modulus_gpa:.1f} GPa)"
-            # Smooth Birch-Murnaghan-like quadratic approximation from (V0, E0, B0)
-            v0 = float(getattr(res, "v0_a3", 140.0) or 140.0)
-            e0 = float(getattr(res, "e0_ev", -107.0) or -107.0)
-            b0_ev_a3 = float(getattr(res, "bulk_modulus_gpa", 200.0) or 200.0) / 160.21766
-            xs = [v0 * (0.94 + 0.12 * i / 24.0) for i in range(25)]
-            ys = [e0 + 0.5 * b0_ev_a3 * ((x - v0) ** 2) / max(v0, 1.0) for x in xs]
-            return xs, ys, "Volume (Å³)", "Energy (eV)", f"{rid} (B0={res.bulk_modulus_gpa:.1f} GPa, fit)"
+            return self._no_curve(rid)
+
+        if kind in ("OPT", "CELL"):
+            steps = [x for x in (cond.get("opt_steps") or []) if x.get("energy_ev") is not None]
+            if len(steps) >= 2:
+                return ([float(x.get("step", i)) for i, x in enumerate(steps)], [float(x["energy_ev"]) for x in steps],
+                        t("cmp_ax_step"), "E (eV)", f"{rid} (E={res.final_energy_ev:.5f} eV)")
+            return self._no_curve(rid)
 
         if kind == "RDF":
             rv = cond.get("r_vals")
             gv = cond.get("g_vals")
             if isinstance(rv, list) and isinstance(gv, list) and len(rv) == len(gv) and len(rv) >= 3:
                 return [float(x) for x in rv], [float(y) for y in gv], "r (Å)", "g(r)", f"{rid} (peak={res.peak_position_a:.2f} Å)"
-            r_peak = float(getattr(res, "peak_position_a", 3.82) or 3.82)
-            h_peak = float(getattr(res, "peak_height", 2.1) or 2.1)
-            rmax = float(getattr(res, "rmax_a", 8.0) or 8.0)
-            xs = [0.5 + (rmax - 0.5) * i / 60.0 for i in range(61)]
-            ys = [
-                1.0 + (h_peak - 1.0) * math.exp(-((x - r_peak) / 0.25) ** 2)
-                + 0.45 * h_peak * math.exp(-((x - r_peak * 0.52) / 0.20) ** 2)
-                for x in xs
-            ]
-            return xs, ys, "r (Å)", "g(r)", f"{rid} (peak={r_peak:.2f} Å, model)"
+            return self._no_curve(rid)
 
         if kind == "MD":
             ts = cond.get("times")
@@ -156,7 +149,12 @@ class ComparisonChartWorkspace(ttk.Frame):
             if isinstance(ts, list) and isinstance(msds, list) and len(ts) == len(msds) and len(ts) >= 2:
                 return [float(x) for x in ts], [float(y) for y in msds], "Time (fs)", "MSD (Å²)", f"{rid} (D={res.diffusion_coeff_cm2_s:.2e})"
 
-        return [0.0, 1.0], [0.0, 0.0], "Index", "Value", rid
+        return self._no_curve(rid)
+
+    @staticmethod
+    def _no_curve(rid: str) -> tuple[list[float], list[float], str, str, str]:
+        """Only calculated points are ever drawn: a result without them gets an empty plot that says so."""
+        return [], [], "", "", rid
 
     def redraw(self) -> None:
         if not HAS_MPL:
@@ -164,6 +162,12 @@ class ComparisonChartWorkspace(ttk.Frame):
         self.fig.clear()
         lx, ly, xl, yl, l_title = self._extract_curve(self._last_left)
         rx, ry, xr, yr, r_title = self._extract_curve(self._last_right)
+
+        def _curve(ax, xs, ys, *style, **kw) -> None:
+            if xs:
+                ax.plot(xs, ys, *style, **kw)
+            else:
+                ax.text(0.5, 0.5, t("cmp_no_curve"), transform=ax.transAxes, ha="center", va="center", color="#cbd5e1", fontsize=9)
 
         def _style_ax(ax, xlabel: str, ylabel: str, title: str) -> None:
             ax.set_facecolor("#0f172a")
@@ -175,7 +179,7 @@ class ComparisonChartWorkspace(ttk.Frame):
             ax.set_title(title, color="#f8fafc", fontsize=10, fontweight="bold", pad=8)
             ax.grid(True, color="#1e293b", linestyle="--", alpha=0.8)
 
-        if self.overlay_var.get():
+        if self.overlay_var.get() and lx and rx and (xl, yl) == (xr, yr):   # one pair of axes needs one quantity
             ax = self.fig.add_subplot(111)
             ax.plot(lx, ly, "-o", ms=3, lw=2.0, color="#38bdf8", label=l_title)
             ax.plot(rx, ry, "--s", ms=3, lw=2.0, color="#f97316", label=r_title)
@@ -185,9 +189,9 @@ class ComparisonChartWorkspace(ttk.Frame):
         else:
             ax1 = self.fig.add_subplot(121)
             ax2 = self.fig.add_subplot(122)
-            ax1.plot(lx, ly, "-o", ms=3, lw=2.0, color="#38bdf8")
+            _curve(ax1, lx, ly, "-o", ms=3, lw=2.0, color="#38bdf8")
             _style_ax(ax1, xl, yl, l_title)
-            ax2.plot(rx, ry, "-s", ms=3, lw=2.0, color="#f97316")
+            _curve(ax2, rx, ry, "-s", ms=3, lw=2.0, color="#f97316")
             _style_ax(ax2, xr, yr, r_title)
 
         self.fig.tight_layout(pad=1.6)

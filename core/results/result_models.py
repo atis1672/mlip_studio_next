@@ -76,6 +76,24 @@ class EOSResult(BaseResult):
 
 
 @dataclass
+class OptResult(BaseResult):
+    """A geometry optimisation ("OPT") or a cell + ion relaxation ("CELL"). It has no E(V) curve and no bulk modulus."""
+
+    kind: str = "OPT"
+    final_energy_ev: float = 0.0
+    volume_a3: float = 0.0      # 0: not periodic
+    fmax_ev_a: float = 0.0
+
+    def summary_dict(self) -> dict[str, Any]:
+        base = super().summary_dict()
+        base["final_energy_ev"] = self.final_energy_ev
+        if self.volume_a3 > 0:
+            base["volume_a3"] = self.volume_a3
+        base["fmax_ev_a"] = self.fmax_ev_a
+        return base
+
+
+@dataclass
 class MDResult(BaseResult):
     kind: str = "MD"
     avg_temp_k: float = 0.0
