@@ -547,7 +547,7 @@ class MaterialsWorkbenchApp:
             h = left_split.winfo_height()
             if h > 60:
                 try:
-                    left_split.sashpos(0, max(80, min(int(h * 0.55), h - 165)))
+                    left_split.sashpos(0, max(80, min(int(h * 0.55), h - 175)))
                 except tk.TclError:
                     pass
 
@@ -1012,8 +1012,8 @@ class MaterialsWorkbenchApp:
                 size = (max(720, int(area[2] * 0.7)), max(520, int(area[3] * 0.8)))
             else:
                 size = (720, 520)
-            x, y, w, h = window_layout.cascade(n, area, size=size)[-1]
-            win.geometry(f"{w}x{h}+{x}+{y}")
+            from ui.workbench.child_windows import place
+            place(win, window_layout.cascade(n, area, size=size)[-1])     # frame included, as Cascade does
         except Exception:
             pass
         return fw
@@ -1866,8 +1866,8 @@ class MaterialsWorkbenchApp:
             if h < 520:
                 h = min(520, wy + wh - y)
             n = len(self.child_windows.windows()) - 1
-            x, y, w, h = window_layout.cascade(n + 1, (x, y, w, h), size=(w - 28 * min(n, 3), h - 28 * min(n, 3)))[-1]
-            win.geometry(f"{w}x{h}+{x}+{y}")
+            from ui.workbench.child_windows import place
+            place(win, window_layout.cascade(n + 1, (x, y, w, h), size=(w - 28 * min(n, 3), h - 28 * min(n, 3)))[-1])
         except Exception:
             pass
 

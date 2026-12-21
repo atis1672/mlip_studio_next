@@ -184,16 +184,8 @@ class ChildWindows:
         return window_layout.visible_area((x, y + top, w, h - top), (r.winfo_screenwidth(), r.winfo_screenheight()), margin=8)
 
     def _place(self, rects) -> None:
-        # a window's frame (title bar, border) is outside its geometry; leave room for it
-        for win, (x, y, w, h) in zip(self.windows(), rects):
-            try:
-                win.deiconify()
-                win.geometry(f"{max(200, w - 8)}x{max(120, h - 30)}+{x}+{y}")
-                # some X window managers apply the new size and keep the old place: set the place once more
-                win.after(60, lambda w_=win, p=f"+{x}+{y}": w_.winfo_exists() and w_.geometry(p))
-                win.lift()
-            except tk.TclError:
-                pass
+        for win, rect in zip(self.windows(), rects):
+            place(win, rect)
 
     def cascade(self) -> None:
         wins = self.windows()
@@ -221,6 +213,23 @@ class ChildWindows:
             self.app._popup_windows.pop(key, None)
 
 
+FRAME_W, FRAME_H = 8, 30     # room for a window's frame (border, title bar), which lies outside its geometry
+
+
+def place(win: tk.Toplevel, rect: tuple[int, int, int, int]) -> None:
+    """Put a child window in ``rect`` with its frame included (on Windows the title bar adds about 30 px), so the
+    window's bottom edge does not run over the Jobs panel."""
+    x, y, w, h = rect
+    try:
+        win.deiconify()
+        win.geometry(f"{max(200, w - FRAME_W)}x{max(120, h - FRAME_H)}+{x}+{y}")
+        # some X window managers apply the new size and keep the old place: set the place once more
+        win.after(60, lambda p=f"+{x}+{y}": win.winfo_exists() and win.geometry(p))
+        win.lift()
+    except tk.TclError:
+        pass
+
+
 def toggle_fill(win: tk.Toplevel, area_fn, button: tk.Widget | None = None) -> bool:
     """One click: the child window fills the work area (``area_fn()`` gives it); the next click puts back the size
     and place it had. Returns True when the window now fills the area."""
@@ -238,9 +247,7 @@ def toggle_fill(win: tk.Toplevel, area_fn, button: tk.Widget | None = None) -> b
             x, y, w, h = area_fn()
         except Exception:
             x, y, w, h = 0, 0, win.winfo_screenwidth(), win.winfo_screenheight() - 60
-        # a window's frame (title bar, border) is outside its geometry; leave room for it, as Cascade does
-        win.geometry(f"{max(200, w - 8)}x{max(120, h - 30)}+{x}+{y}")
-        win.after(60, lambda p=f"+{x}+{y}": win.winfo_exists() and win.geometry(p))
+        place(win, (x, y, w, h))
         filled = True
     win.lift()
     if button is not None:

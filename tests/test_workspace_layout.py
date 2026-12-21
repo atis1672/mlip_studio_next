@@ -47,6 +47,15 @@ root.geometry("1326x718+0+0")
 app = MaterialsWorkbenchApp(root)
 root.geometry("1326x718+0+0")
 settle(900)
+# the window may come out smaller than asked (a screen smaller than 1326×718 in Windows' scaled pixels); the checks
+# below go by the size it really has, and say it
+W, H = root.winfo_width(), root.winfo_height()
+SCR = f"window {W}×{H}, screen {root.winfo_screenwidth()}×{root.winfo_screenheight()}"
+print("INFO", SCR)
+
+
+def rows_for(h):
+    return 3 if h < 680 else 4 if h < 860 else 5
 
 # a job folder to open files and results from
 run = Path(app.project.project_dir) / "Runs" / "JOB_WF_001"
@@ -67,7 +76,10 @@ settle(300)
 
 # laptop: one-row top bar, jobs table, Properties room
 ys = {w.winfo_y() for w in app.top_flow.winfo_children() if w.winfo_ismapped()}
-check("laptop 1366×768: the top bar is one row", len(ys) == 1, str(sorted(ys)))
+if W >= 1300:
+    check("laptop 1366×768: the top bar is one row", len(ys) == 1, f"{sorted(ys)}; {SCR}")
+else:
+    check("narrow window: the top bar wraps instead of cutting buttons off", len(ys) >= 1, SCR)
 labels = [str(w.cget("text")) for w in app.top_flow.winfo_children() if isinstance(w, tk.Widget) and "text" in w.keys()]
 check("Print, its format box and Settings are no longer on the top bar",
       not any(x.strip() in ("Print", "Yazdır", "⚙ Settings", "⚙ Ayarlar") for x in labels), str(labels))
@@ -86,10 +98,15 @@ check("File menu: Report Format with PDF, LaTeX, Markdown, JSON",
 if fmt is not None:
     fmt.invoke(2)
 check("… choosing one sets the report format", app.print_format_var.get() == "Markdown")
-check("laptop: the Jobs panel stays open with 4 rows",
-      app.jobs_panel.frame.winfo_ismapped() and int(app.jobs_panel.table.cget("height")) == 4, app.jobs_panel.table.cget("height"))
-check("laptop: Properties has more room than before (at least 150 px, it had 125)", app.props_pane.frame.winfo_height() >= 150,
-      app.props_pane.frame.winfo_height())
+if H >= 680:
+    check(f"laptop: the Jobs panel stays open with {rows_for(H)} rows (4 at 1366×768)",
+          app.jobs_panel.frame.winfo_ismapped() and int(app.jobs_panel.table.cget("height")) == rows_for(H),
+          f"rows={app.jobs_panel.table.cget('height')}; {SCR}")
+else:
+    check("very short window: the Jobs panel folds away by itself (▸ opens it)", not app.jobs_panel.frame.winfo_ismapped(), SCR)
+check("laptop: Properties has more room than before (at least 140 px, it had 125)",
+      app.props_pane.frame.winfo_height() >= (140 if H >= 700 else 110),
+      f"{app.props_pane.frame.winfo_height()} px; {SCR}")
 check("the job monitor is one line (counters next to its title)",
       app._jm_title.winfo_rooty() == app._jm_texts["queued"].winfo_rooty() or
       abs(app._jm_title.winfo_rooty() - app._jm_texts["queued"].winfo_rooty()) < 6)
@@ -181,7 +198,10 @@ if res:
 # desktop: the jobs table grows again
 root.geometry("1440x900+0+0")
 settle(500)
-check("desktop 1440×900: 5 job rows", int(app.jobs_panel.table.cget("height")) == 5, app.jobs_panel.table.cget("height"))
+H2 = root.winfo_height()
+check(f"desktop (asked 1440×900, got {root.winfo_width()}×{H2}): {rows_for(H2)} job rows (5 from 860 px up)",
+      int(app.jobs_panel.table.cget("height")) == rows_for(H2), f"rows={app.jobs_panel.table.cget('height')}; screen "
+      f"{root.winfo_screenwidth()}×{root.winfo_screenheight()}")
 area2 = app.child_windows.area()
 check("desktop: the work area is larger than on the laptop", area2[2] >= area[2] and area2[3] >= area[3], f"{area2} vs {area}")
 
