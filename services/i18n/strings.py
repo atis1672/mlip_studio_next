@@ -997,3 +997,43 @@ DEFECT_STRINGS = {
                           "Saved: {f} and the host {h}. The 'Defect formation energy' step finds the host by itself."),
 }
 STRINGS.update(DEFECT_STRINGS)
+
+
+# Batch screening: a folder of structures through the current setup, one CSV (plan stage 35)
+SCREEN_STRINGS = {
+    "bs_title": _s("Toplu tarama", "Batch screening"),
+    "bs_box_input": _s("1 · Yapılar ve hesaplar", "1 · Structures and calculations"),
+    "bs_box_results": _s("2 · Sonuç tablosu (yapı başına bir satır)", "2 · Results table (one row per structure)"),
+    "bs_folder": _s("Klasör:", "Folder:"),
+    "bs_pick": _s("Seç...", "Choose..."),
+    "bs_recursive": _s("alt klasörler de", "include subfolders"),
+    "bs_count": _s("{n} yapı dosyası", "{n} structure files"),
+    "bs_setup": _s("Hesap kurulumundaki seçim kullanılır: {model} · {steps}. Değiştirmek için 'Hesap kurulumu'nu açın.",
+                   "The choice in the calculation setup is used: {model} · {steps}. Open 'Calculation setup' to change it."),
+    "bs_no_steps": _s("hesap seçilmedi", "no calculation chosen"),
+    "bs_queue": _s("Seçili yapıları kuyruğa ekle", "Queue the selected structures"),
+    "bs_queue_many": _s("Birkaç modelle kuyruğa ekle...", "Queue for several models..."),
+    "bs_open_setup": _s("Hesap kurulumu", "Calculation setup"),
+    "bs_run_queue": _s("Kuyruğu çalıştır", "Run the queue"),
+    "bs_hint": _s("Bir klasör seçin ya da pencereye sürükleyin. Listedeki seçili yapılar, hesap kurulumunda seçili hesaplarla "
+                  "tek bir iş olarak kuyruğa girer; iş bitince sonuç klasöründe screening.csv yazılır (yapı başına bir satır, "
+                  "her hesap sonucu bir sütun). Bitmiş işleri aşağıda açıp sıralayabilirsiniz.",
+                  "Choose a folder or drop it on the window. The selected structures go into the queue as one job with the "
+                  "calculations chosen in the calculation setup; when it finishes, screening.csv is written in its folder "
+                  "(one row per structure, one column per result). Open and sort finished jobs below."),
+    "bs_no_files": _s("Önce yapı dosyası içeren bir klasör seçin.", "Choose a folder with structure files first."),
+    "bs_no_steps_msg": _s("Hesap kurulumunda en az bir hesap seçin.", "Choose at least one calculation in the calculation setup."),
+    "bs_queued": _s("{n} yapı, {jobs} iş olarak kuyruğa eklendi.", "{n} structures queued as {jobs} job(s)."),
+    "bs_not_queued": _s("Kuyruğa eklenmedi (ön kontrol iptal edildi ya da engelledi).", "Not queued (the pre-run check was cancelled or blocked)."),
+    "bs_skipped": _s("{n} model atlandı.", "{n} model(s) skipped."),
+    "bs_job": _s("İş:", "Job:"),
+    "bs_pick_results": _s("results.json seç...", "Choose results.json..."),
+    "bs_sort": _s("Sırala:", "Sort by:"),
+    "bs_desc": _s("büyükten küçüğe", "largest first"),
+    "bs_save_csv": _s("CSV kaydet", "Save CSV"),
+    "bs_open_folder": _s("Klasörü aç", "Open folder"),
+    "bs_loaded": _s("{n} yapı, {c} sütun: {d}", "{n} structures, {c} columns: {d}"),
+    "bs_load_failed": _s("Açılamadı: {e}", "Could not open: {e}"),
+    "bs_saved": _s("Kaydedildi: {f}", "Saved: {f}"),
+}
+STRINGS.update(SCREEN_STRINGS)

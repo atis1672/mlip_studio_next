@@ -237,6 +237,8 @@ class ComputeSetupPanel(ttk.Frame):
 
     # ------------------------------------------------------------------ jobs
     def _structure_paths(self) -> list[str]:
+        if getattr(self, "_structures_override", None):      # batch screening (stage 35)
+            return list(self._structures_override)
         if self.structures_mode == "all" and self.structures_provider is not None:
             paths = [p for p in self.structures_provider() if p and Path(p).exists()]
             if paths:
@@ -390,6 +392,31 @@ class ComputeSetupPanel(ttk.Frame):
             except tk.TclError:
                 pass
         return done, skipped
+
+    def queue_batch(self, paths: list[str], keys: list[str] | None = None, name: str = "",
+                    parent: tk.Misc | None = None) -> tuple[list[str], list[tuple[str, str]]]:
+        """Stage 35: queue the current calculations for every structure in ``paths`` as one "Screening" job (one row per
+        structure in screening.csv), once for the panel's model or once for each model in ``keys``."""
+        if self.on_queue_job is None or not paths:
+            return [], []
+        if not self.plan.steps:
+            return [], [(self.model_key, "no_calcs")]
+        orig = self.on_queue_job
+
+        def tag(spec):
+            spec = dict(spec, workflow="Screening", structure_name=name or f"{len(paths)} structures",
+                        structure_path=str(paths[0]))
+            return orig(spec)
+        self._structures_override = [str(p) for p in paths]
+        self.on_queue_job = tag
+        try:
+            if keys:
+                return self.queue_models(keys, parent)
+            ok = self.queue(parent)
+            return ([self.model_key], []) if ok else ([], [(self.model_key, "preflight")])
+        finally:
+            self.on_queue_job = orig
+            self._structures_override = None
 
     def queue_many(self, parent: tk.Misc | None = None) -> tuple[list[str], list[tuple[str, str]]]:
         """Tick several models in a small window and queue the current setup once for each."""

@@ -384,6 +384,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Pore Analysis (MOF)...", command=self.open_pores)
         m_tools.add_command(label="Competing Phases (Materials Project)...", command=self.open_mp_refs)
         m_tools.add_command(label="Slab and Defect Builder...", command=self.open_builder)
+        m_tools.add_command(label="Batch Screening...", command=self.open_screening)
         m_tools.add_command(label="Kinetic Monte Carlo (NEB barriers)...", command=self.open_kmc)
         m_tools.add_separator()
         m_tools.add_command(label="Compute Setup...", command=lambda: self.compute_panel.open_setup_window())
@@ -1719,6 +1720,17 @@ class MaterialsWorkbenchApp:
                 self.compute_panel.append_log(f"\n[WARN] methods.txt: {exc}\n")
             except Exception:
                 pass
+        # stage 35: a job with several structures gets one row per structure in screening.csv
+        try:
+            from core.reports import screening
+            p = screening.write_for_results(data, Path(str(data.get("output_dir") or self._run_dir(jid))))
+            if p is not None:
+                self.compute_panel.append_log(f"\n[INFO] screening.csv: {p}\n")
+        except Exception as exc:
+            try:
+                self.compute_panel.append_log(f"\n[WARN] screening.csv: {exc}\n")
+            except Exception:
+                pass
         # stage 29: the weight files this job read are on disk now, so the model can run offline
         try:
             from core.models import weights as _weights
@@ -2219,6 +2231,17 @@ class MaterialsWorkbenchApp:
             structure = str(self.structures[self.active_structure_id].get("path") or "")
         win = PoresWindow(self.root, self.project.project_dir, structure, app=self)
         self._popup_windows["pores"] = win
+        return win
+
+    def open_screening(self):
+        """Many structures through the current setup, one CSV (stage 35)."""
+        from ui.workbench.screening_window import ScreeningWindow
+        old = self._popup_windows.get("screening")
+        if old is not None and old.winfo_exists():
+            old.lift()
+            return old
+        win = ScreeningWindow(self.root, self.project.project_dir, app=self)
+        self._popup_windows["screening"] = win
         return win
 
     def open_builder(self, structure: str = ""):

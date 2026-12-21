@@ -127,6 +127,12 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   kaldığı bölgenin uçlarında (her element için zengin/fakir) verilir; rakip
   fazlar klasörden eklenebilir ya da μ elle yazılabilir. Yalnız nötr kusurlar:
   yüklü kusurlar için DFT gerekir.
+* Toplu tarama (Araçlar): bir klasördeki yapıları (alt klasörler isteğe bağlı)
+  hesap kurulumunda seçili hesaplarla tek bir iş olarak ya da birkaç modelle
+  ayrı işler olarak kuyruğa ekler. İş bitince sonuç klasöründe screening.csv
+  yazılır: yapı başına bir satır, her hesap sonucu bir sütun ("eos.bulk_modulus_gpa",
+  "hull.e_above_hull_ev_atom" ...), hata çubukları "±" sütunlarında. Pencerede
+  bitmiş bir işi açıp herhangi bir sütuna göre sıralayıp CSV kaydedebilirsiniz.
 
 5. AKTİF ÖĞRENME SEKMESİ VE ALT PENCERELER
 ---------------------------------------------------------------------------------
@@ -458,6 +464,14 @@ pencerede) ya da başlangıç ekranındaki "Modeli DFT ile iyileştir" kartı.
 
 19. UYARI
 ---------------------------------------------------------------------------------
+MLIP'in veremedikleri: bir MLIP yalnız enerji, kuvvet ve gerilme verir; elektron
+yoktur. Bu yüzden bant yapısı, durum yoğunluğu (DOS), bant aralığı, yüklü
+kusurlar ve kusur geçiş düzeyleri, Fermi düzeyine bağlılık, optik ve uyarılmış
+durumlar, yük dağılımı, iş fonksiyonu, NMR/XPS gibi elektronik özellikler bu
+programdan çıkmaz. Bunlar için DFT paketini kullanın (Aktif Öğrenme → DFT:
+CASTEP, VASP, Quantum ESPRESSO, DMol³ girdileri; büyük hücrelerde HPC paketi).
+Eğitim verisinin dışındaki kimya, basınç ya da bağ kırılması için hata çubuğu
+ve "eğitim verisinin dışında olabilir" uyarısına bakın ve DFT ile doğrulayın.
 MLIP sonuçları, özellikle reaksiyon bariyerleri ve adsorpsiyon enerjileri, DFT
 ile doğrulanmalıdır. Isıl iletkenlik (BTE) bu sürümde yoktur; ince ayar bu
 çalışma alanında değil, Active Learning programındadır.
@@ -596,6 +610,13 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   Σ nᵢμᵢ, given at the ends of the region where the host stays stable (rich and
   poor for every element); competing phases can come from a folder, or μ can be
   typed. Neutral defects only: charged defects need DFT.
+* Batch Screening (Tools): queues the structures of a folder (optionally with
+  subfolders) with the calculations chosen in the calculation setup, as one job
+  or as one job per model. When the job finishes, screening.csv is written in
+  its folder: one row per structure, one column per result
+  ("eos.bulk_modulus_gpa", "hull.e_above_hull_ev_atom" ...), error bars in the
+  "±" columns. In the window, open a finished job, sort by any column and save
+  the CSV.
 
 5. THE ACTIVE LEARNING TAB AND CHILD WINDOWS
 ---------------------------------------------------------------------------------
@@ -933,6 +954,15 @@ start screen.
 
 19. NOTE
 ---------------------------------------------------------------------------------
+What an MLIP cannot give: an MLIP gives energies, forces and stresses only; it has
+no electrons. So band structures, the density of states (DOS), band gaps, charged
+defects and defect transition levels, Fermi-level dependence, optical and excited
+states, charge distributions, work functions and electronic properties such as
+NMR or XPS do not come out of this program. Use the DFT package for them (Active
+Learning → DFT: CASTEP, VASP, Quantum ESPRESSO, DMol³ inputs; the HPC package for
+large cells). For chemistry, pressures or bond breaking outside the training data,
+look at the error bars and the "may lie outside the training data" warning, and
+check with DFT.
 MLIP results, especially reaction barriers and adsorption energies, should be
 validated with DFT. Thermal conductivity (BTE) is not in this version; fine-tuning is
 not in this workbench but in the Active Learning program.
