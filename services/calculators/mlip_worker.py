@@ -45,8 +45,17 @@ def L(tr, en):
     return tr if LANG == "tr" else en
 
 
+LOG_FH = None      # job.log in the job folder (stage 36): the same lines the program shows, kept with the results
+
+
 def log(msg):
     print(msg, flush=True)
+    if LOG_FH is not None:
+        try:
+            LOG_FH.write(f"{time.strftime('%H:%M:%S')} {msg}\n")
+            LOG_FH.flush()
+        except Exception:
+            pass
 
 
 # ---------------------------------------------------------------------------
@@ -4150,10 +4159,18 @@ def headline(sid, r):
 
 
 def run_workflow(spec, out_path):
-    global LANG
+    global LANG, LOG_FH
     LANG = spec.get("lang", "tr") if spec.get("lang") in ("tr", "en") else "tr"
     out_root = Path(spec.get("output_dir") or Path(spec["structure_path"]).parent)
     out_root.mkdir(parents=True, exist_ok=True)
+    # stage 36: the job keeps its own settings and log, so the folder alone shows what was run and how it went
+    try:
+        (out_root / "job_spec.json").write_text(json.dumps({k: v for k, v in spec.items() if not str(k).startswith("_")},
+                                                           indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+        LOG_FH = open(out_root / "job.log", "a", encoding="utf-8")
+        LOG_FH.write(f"===== {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n")
+    except Exception:
+        LOG_FH = None
     structures = spec.get("structures") or [spec["structure_path"]]
     steps = spec.get("steps") or []
     chain = bool(spec.get("chain", True))
@@ -4304,6 +4321,7 @@ def run_workflow(spec, out_path):
                     if extra:
                         rec["results"]["extras"] = extra
                     rec["headline"] = headline(sid, rec["results"])
+                    rec["files"] = list(rec["files"]) + write_step_data(sid, rec["results"], d)
                     for w in rec["warnings"]:
                         log(f"[WARN] {w}")
                 except Exception as exc:
@@ -4382,6 +4400,100 @@ def load_progress(res_dir, structures, steps):
             log("[RESUME] the saved progress is for other structures or steps; starting from the beginning")
             return None
     return data
+
+
+# ---------------------------------------------------------------------------
+# Data and plot files in each step folder (stage 36): what the results window draws, also as CSV + PNG files,
+# so the job folder holds its curves like a Materials Studio job (Energies, Convergence ...)
+# ---------------------------------------------------------------------------
+
+def _csv(path, cols):
+    """cols: [(name, list)] of equal length (shorter lists are padded with blanks)."""
+    n = max((len(v) for _k, v in cols), default=0)
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        fh.write(",".join(k for k, _v in cols) + "\n")
+        for i in range(n):
+            fh.write(",".join("" if i >= len(v) or v[i] is None else str(v[i]) for _k, v in cols) + "\n")
+    return str(path)
+
+
+def _png(path, panels, title=""):
+    """panels: [(xlabel, ylabel, [(x, y, label)])], side by side. Needs matplotlib (it comes with ASE)."""
+    try:
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        from matplotlib.figure import Figure
+    except Exception:
+        return None
+    fig = Figure(figsize=(5.2 * len(panels), 3.6), dpi=110, layout="constrained")
+    FigureCanvasAgg(fig)
+    for i, (xl, yl, lines) in enumerate(panels):
+        ax = fig.add_subplot(1, len(panels), i + 1)
+        for x, y, lab in lines:
+            ax.plot(x, y, "-o" if len(x) < 30 else "-", ms=3, lw=1.2, label=lab)
+        ax.set_xlabel(xl)
+        ax.set_ylabel(yl)
+        if any(lab for _x, _y, lab in lines):
+            ax.legend(fontsize=7)
+    if title:
+        fig.suptitle(title, fontsize=10)
+    fig.savefig(path)
+    return str(path)
+
+
+def write_step_data(sid, res, d):
+    """CSV + PNG of a step's curves in its folder; returns the files written."""
+    files = []
+    try:
+        Path(d).mkdir(parents=True, exist_ok=True)
+        if sid in ("opt", "cell") and res.get("opt_steps"):
+            fr = res["opt_steps"]
+            st = [f["step"] for f in fr]
+            cols = [("step", st), ("energy_ev", [f["energy_ev"] for f in fr]), ("fmax_ev_a", [f["fmax_ev_a"] for f in fr])]
+            if any(f.get("volume_a3") for f in fr):
+                cols.append(("volume_a3", [f["volume_a3"] for f in fr]))
+            files.append(_csv(Path(d) / "convergence.csv", cols))
+            files.append(_png(Path(d) / "convergence.png", [(L("adım", "step"), "E (eV)", [(st, cols[1][1], "")]),
+                                                            (L("adım", "step"), "fmax (eV/Å)", [(st, cols[2][1], "")])],
+                              L("Yakınsama", "Convergence")))
+        elif sid == "eos" and res.get("volumes"):
+            v, e = res["volumes"], res["energies"]
+            files.append(_csv(Path(d) / "eos_curve.csv", [("volume_a3", v), ("energy_ev", e)]))
+            files.append(_png(Path(d) / "eos_curve.png", [("V (Å³)", "E (eV)", [(v, e, f"V0 = {res.get('v0_a3')} Å³, B = {res.get('bulk_modulus_gpa')} GPa")])],
+                              "EOS"))
+        elif sid in ("nve", "nvt", "npt") and res.get("series"):
+            ser = res["series"]
+            t = ser.get("time_fs") or list(range(len(next(iter(ser.values())))))
+            files.append(_csv(Path(d) / "md_series.csv", [(k, v) for k, v in ser.items() if isinstance(v, list)]))
+            pans = []
+            if ser.get("temperature_k"):
+                pans.append(("t (fs)", "T (K)", [(t, ser["temperature_k"], "")]))
+            ens = [(t, ser[k], k) for k in ("epot_ev_atom", "etot_ev_atom") if ser.get(k)]
+            if ens:
+                pans.append(("t (fs)", "E (eV/atom)", ens))
+            if pans:
+                files.append(_png(Path(d) / "md_series.png", pans, sid.upper()))
+            msd = res.get("msd") or {}
+            if msd.get("lag_fs") and msd.get("msd_a2"):
+                cols = [("lag_fs", msd["lag_fs"]), ("msd_all_a2", msd["msd_a2"])] + \
+                       [(f"msd_{el}_a2", v.get("msd_a2", [])) for el, v in (msd.get("per_element") or {}).items()]
+                files.append(_csv(Path(d) / "msd.csv", cols))
+                files.append(_png(Path(d) / "msd.png", [("t (fs)", "MSD (Å²)", [(msd["lag_fs"], c[1], c[0]) for c in cols[1:]])],
+                                  f"D = {msd.get('D_cm2_s')} cm²/s"))
+            rdf = res.get("rdf") or {}
+            if rdf.get("r_a") and rdf.get("g_total"):
+                cols = [("r_a", rdf["r_a"]), ("g_total", rdf["g_total"])] + [(f"g_{k}", v) for k, v in (rdf.get("partials") or {}).items()]
+                files.append(_csv(Path(d) / "rdf.csv", cols))
+                files.append(_png(Path(d) / "rdf.png", [("r (Å)", "g(r)", [(rdf["r_a"], c[1], c[0]) for c in cols[1:]])], "RDF"))
+        elif isinstance(res.get("series"), dict) and res["series"]:
+            ser = {k: v for k, v in res["series"].items() if isinstance(v, list) and v}
+            if ser:
+                files.append(_csv(Path(d) / f"{sid}_series.csv", list(ser.items())))
+                keys = list(ser)
+                if len(keys) >= 2:
+                    files.append(_png(Path(d) / f"{sid}_series.png", [(keys[0], k, [(ser[keys[0]], ser[k], "")]) for k in keys[1:3]], sid.upper()))
+    except Exception as exc:
+        log(f"[WARN] {L('Veri/grafik dosyası yazılamadı', 'Data/plot file not written')}: {exc}")
+    return [f for f in files if f]
 
 
 def write_summary(out, root):

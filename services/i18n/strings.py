@@ -634,6 +634,7 @@ JOB_FILE_STRINGS = {
     "jf_kind_text": _s("metin", "text"),
     "jf_kind_other": _s("dosya", "file"),
     "jf_p_desc": _s("Açıklama", "Description"),
+    "jf_no_results": _s("Bu işin sonucu (results.json) henüz yok.", "This job has no results (results.json) yet."),
     "jf_p_id": _s("İş no", "Job id"),
     "jf_p_status": _s("Durum", "Status"),
     "jf_p_model": _s("Model", "Model"),

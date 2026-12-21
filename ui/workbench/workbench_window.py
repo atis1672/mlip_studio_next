@@ -963,9 +963,28 @@ class MaterialsWorkbenchApp:
         node = self.tree.identify_row(event.y) if event is not None else self.tree.focus()
         vals = self.tree.item(node, "values") if node else ()
         if len(vals) >= 2 and str(vals[0]) == "JobFile":
+            if Path(str(vals[1])).name == "results.json":       # stage 36: the job's results, not the raw file
+                if self.open_job_results(str(Path(str(vals[1])).parent)):
+                    return "break"
             self.open_file_window(str(vals[1]))
             return "break"
+        if len(vals) >= 2 and str(vals[0]) == "Job":             # stage 36: a job opens its results window
+            if self.open_job_results(str(self._run_dir(str(vals[1])))):
+                return "break"
         return None
+
+    def open_job_results(self, run_dir: str) -> bool:
+        """The results window of a finished job folder (results.json); False when the job has none yet."""
+        rj = Path(run_dir) / "results.json"
+        if not rj.exists():
+            self.status_var.set(i18n.t("jf_no_results"))
+            return False
+        try:
+            self.open_workflow_results(load_results(str(rj)))
+            return True
+        except Exception as exc:
+            messagebox.showerror(i18n.t("r_title"), str(exc))
+            return False
 
     def open_file_window(self, path: str):
         """A job file in its own child window (text, picture or a 3D view), cascaded like the other child windows."""

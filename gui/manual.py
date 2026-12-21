@@ -387,6 +387,10 @@ MLIP_DEMO_DATA=1 ile gösterilir.
   Runs/<iş> klasöründeki dosyalar listelenir: adım klasörleri, giriş ve sonuç
   yapıları, log ve tablo dosyaları, grafikler. Önceki oturumlardan kalan iş
   klasörleri de buraya gelir.
+* Her iş klasöründe job_spec.json (işin ayarları) ve job.log (işin günlüğü)
+  bulunur; adım klasörlerinde eğriler CSV + PNG olarak durur: convergence
+  (gevşetme), eos_curve, md_series, msd, rdf. İşe ya da results.json'a çift
+  tıklamak işin sonuç penceresini açar.
 * Bir dosyaya çift tıklamak onu kendi alt penceresinde açar: metin dosyaları
   (log, md, json, csv) okunur bir metin penceresinde, grafikler (png) resim
   penceresinde, yapılar (cif, xyz, POSCAR...) 3B pencerede. Pencereler diğer alt
@@ -875,6 +879,10 @@ Job folders, Properties and the Jobs panel
   Opening the node lists the files in Runs/<job>: step folders, input and result
   structures, logs and tables, plots. Job folders from earlier sessions appear
   here too.
+* Every job folder holds job_spec.json (the job's settings) and job.log (its log);
+  the step folders keep the curves as CSV + PNG: convergence (relaxation),
+  eos_curve, md_series, msd, rdf. Double-clicking a job, or its results.json,
+  opens the job's results window.
 * Double-clicking a file opens it in its own child window: text files (log, md,
   json, csv) in a read-only text window, plots (png) in a picture window,
   structures (cif, xyz, POSCAR...) in a 3D window. They cascade with the other
