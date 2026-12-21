@@ -86,7 +86,7 @@ class StepSettingsDialog(tk.Toplevel):
             fr.grid(row=r, column=1, sticky="ew", pady=3)
             fr.columnconfigure(0, weight=1)
             ttk.Entry(fr, textvariable=var, width=40).grid(row=0, column=0, sticky="ew")
-            ttk.Button(fr, text=t("ui_browse"), command=lambda v=var: self._browse(v)).grid(row=0, column=1, padx=(4, 0))
+            ttk.Button(fr, text=t("ui_browse"), command=lambda v=var, f=p.name.endswith("_dir"): self._browse(v, f)).grid(row=0, column=1, padx=(4, 0))
             w = fr
         else:
             var = tk.StringVar(value=str(val))
@@ -97,8 +97,8 @@ class StepSettingsDialog(tk.Toplevel):
         self.vars[p.name] = var
         self.rows[p.name] = widgets
 
-    def _browse(self, var: tk.StringVar) -> None:
-        path = filedialog.askopenfilename(parent=self, filetypes=FILE_TYPES)
+    def _browse(self, var: tk.StringVar, folder: bool = False) -> None:
+        path = filedialog.askdirectory(parent=self) if folder else filedialog.askopenfilename(parent=self, filetypes=FILE_TYPES)
         if path:
             var.set(path)
 

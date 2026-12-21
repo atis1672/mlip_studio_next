@@ -991,12 +991,12 @@ class Ctx:
 # ---------------------------------------------------------------------------
 EB_F_WARN = 0.15     # eV/Å: per-atom force spread over the committee above which the structure looks unfamiliar
 EB_E_WARN = 0.025    # eV/atom: energy spread over the committee, same meaning
-EB_STEPS = ("sp", "opt", "cell", "eos", "elastic", "ads", "surf", "vac")
+EB_STEPS = ("sp", "opt", "cell", "eos", "elastic", "ads", "surf", "vac", "hull")
 EB_LABELS = {"energy_per_atom_ev": ("E/atom", "eV"), "pressure_gpa": ("P", "GPa"), "v0_a3": ("V0", "Å³"),
              "bulk_modulus_gpa": ("B", "GPa"), "c11_gpa": ("C11", "GPa"), "c12_gpa": ("C12", "GPa"),
              "c44_gpa": ("C44", "GPa"), "k_hill_gpa": ("K_H", "GPa"), "g_hill_gpa": ("G_H", "GPa"),
              "young_gpa": ("E", "GPa"), "best_e_ads_ev": ("E_ads", "eV"), "gamma_j_m2": ("γ", "J/m²"),
-             "e_vacancy_ev": ("E_f", "eV")}
+             "e_vacancy_ev": ("E_f", "eV"), "formation_energy_ev_atom": ("ΔH_f", "eV/atom")}
 
 
 class ErrBars:
@@ -1184,7 +1184,7 @@ def errorbars_for_step(ctx, sid, r, geom):
                     main = res["c_gpa"][a][b]
                 out["values"][name] = _bar(main, [d[name] for d in per], labels, 2)
         fspread, espread, w = _ood(E, F, geoms, L("Elastik", "Elastic"))
-    elif sid in ("ads", "surf", "vac"):
+    elif sid in ("ads", "surf", "vac", "hull"):
         terms = eb.terms.get(sid) or []
         if not terms:
             return None
@@ -1192,10 +1192,11 @@ def errorbars_for_step(ctx, sid, r, geom):
         E, F, _S = eb.evaluate(geoms)
         coef = np.array([c for _g, c in terms])
         vals = E @ coef                                        # the property for each model, without its constants
-        name, unit_nd = {"ads": ("best_e_ads_ev", 4), "surf": ("gamma_j_m2", 4), "vac": ("e_vacancy_ev", 4)}[sid]
+        name, unit_nd = {"ads": ("best_e_ads_ev", 4), "surf": ("gamma_j_m2", 4), "vac": ("e_vacancy_ev", 4),
+                         "hull": ("formation_energy_ev_atom", 4)}[sid]
         out["values"][name] = _bar(res.get(name), vals - vals[0] + float(res.get(name) or 0.0), labels, unit_nd)
         fspread, espread, w = _ood(E, F, geoms, {"ads": L("Adsorpsiyon", "Adsorption"), "surf": L("Yüzey", "Surface"),
-                                                  "vac": L("Boşluk", "Vacancy")}[sid])
+                                                  "vac": L("Boşluk", "Vacancy"), "hull": L("Oluşum", "Formation")}[sid])
     else:
         return None
     out["force_spread_max_ev_a"] = fspread
@@ -2463,6 +2464,170 @@ def step_vac(ctx, atoms, p, kind, vac, d):
 
 
 # ---------------------------------------------------------------------------
+# Formation energy and energy above the convex hull (Workbench step "hull", plan stage 33)
+# ---------------------------------------------------------------------------
+# Every reference is computed with the same model as the structure, so the energies are on one scale. MLIP energies
+# are raw (like the DFT data the model learned from): Materials Project's tabulated formation energies include
+# empirical corrections (for O₂, for +U elements ...) and are not on this scale. Gas elements (H, N, O, F, Cl) use
+# ½ E(X₂) of a molecule in a box.
+
+HULL_STRUCT_EXT = (".cif", ".vasp", ".poscar", ".xyz", ".extxyz", ".traj", ".json")
+
+
+def _comp(atoms):
+    from collections import Counter
+    c = Counter(atoms.get_chemical_symbols())
+    n = sum(c.values())
+    return {k: v / n for k, v in c.items()}, n
+
+
+def hull_energy(target_frac, entries, elements):
+    """Lowest energy per atom a mixture of ``entries`` reaches at the composition ``target_frac``.
+    entries: [(name, {el: fraction}, e_per_atom)]. Returns (energy, [(name, atom fraction)]) or (None, [])."""
+    from scipy.optimize import linprog
+    if not entries:
+        return None, []
+    A = np.array([[e[1].get(el, 0.0) for e in entries] for el in elements])
+    b = np.array([target_frac.get(el, 0.0) for el in elements])
+    c = np.array([e[2] for e in entries])
+    res = linprog(c, A_eq=A, b_eq=b, bounds=[(0, None)] * len(entries), method="highs")
+    if not res.success:
+        return None, []
+    mix = [(entries[i][0], float(x)) for i, x in enumerate(res.x) if x > 1e-6]
+    return float(res.fun), mix
+
+
+def _hull_relax(ctx, atoms, fmax, steps, relax):
+    ctx.prep(atoms, neutral=True)
+    if relax:
+        if is_periodic(atoms):
+            run_optimizer(CellFilter(atoms), "BFGS", fmax, steps)
+        else:
+            run_optimizer(atoms, "BFGS", fmax, steps)
+    return float(atoms.get_potential_energy())
+
+
+def read_reference_folder(folder, elements):
+    """Structures in ``folder`` whose elements are all in ``elements``. Returns (list of (name, atoms), skipped names)."""
+    out, skipped = [], []
+    if not folder:
+        return out, skipped
+    root = Path(folder)
+    files = [root] if root.is_file() else sorted(f for f in root.iterdir() if f.is_file() and (
+        f.suffix.lower() in HULL_STRUCT_EXT or f.name.upper().startswith(("POSCAR", "CONTCAR"))))
+    for f in files:
+        try:
+            a = read(str(f))
+        except Exception:
+            skipped.append(f.name)
+            continue
+        if not set(a.get_chemical_symbols()) <= set(elements) or not is_periodic(a):
+            skipped.append(f.name)
+            continue
+        out.append((f.stem, a))
+    return out, skipped
+
+
+def step_hull(ctx, atoms, p, kind, vac, d):
+    fmax = float(p.get("fmax", 0.02))
+    nsteps = int(float(p.get("steps", 500)))
+    relax = str(p.get("relax", True)).lower() in ("true", "1")
+    relax_refs = str(p.get("relax_refs", True)).lower() in ("true", "1")
+    warns = []
+    target = atoms.copy()
+    e_t = _hull_relax(ctx, target, fmax, nsteps, relax)
+    frac_t, n_t = _comp(target)
+    elements = sorted(frac_t)
+    e_t_atom = e_t / n_t
+    log(f"[HULL] {target.get_chemical_formula()}: E = {e_t_atom:.5f} eV/atom")
+
+    # references: built-in elements + the user's folder, every one with this model
+    refs = []          # dict(name, formula, source, frac, n, e_atom, atoms)
+    for el in elements:
+        try:
+            mu, src = elemental_mu(ctx, el)
+            g = ctx.gas_geom.get(f"mu_{el}")
+            gas = el in ("H", "N", "O", "F", "Cl")
+            refs.append(dict(name=f"{el} (½ {el}₂)" if gas else el, formula=el, source="builtin", frac={el: 1.0},
+                             n=len(g[0]) if g else 1, e_atom=float(mu), atoms=g[0] if g else None, gas=gas))
+        except Exception as exc:
+            log(f"[WARN] {el}: " + L(f"hazır element referansı yok ({exc})", f"no built-in element reference ({exc})"))
+    skipped = []
+    if str(p.get("refs", "elements")) == "folder":
+        found, skipped = read_reference_folder(p.get("ref_dir", ""), elements)
+        if not found:
+            warns.append(L("Referans klasöründe bu elementlerden oluşan yapı bulunamadı.",
+                           "No structure made of these elements was found in the reference folder."))
+        for name, a in found:
+            try:
+                e = _hull_relax(ctx, a, fmax, nsteps, relax_refs)
+            except Exception as exc:
+                warns.append(L(f"{name} hesaplanamadı: {exc}", f"{name} could not be computed: {exc}"))
+                continue
+            fr, n = _comp(a)
+            refs.append(dict(name=name, formula=a.get_chemical_formula(mode="reduce"), source="folder", frac=fr, n=n,
+                             e_atom=e / n, atoms=a, gas=False))
+            log(f"[HULL] {name} ({a.get_chemical_formula()}): E = {e / n:.5f} eV/atom")
+        if skipped:
+            warns.append(L("Başka element içerdiği ya da okunamadığı için atlanan dosyalar: ",
+                           "Files skipped (other elements or unreadable): ") + ", ".join(skipped[:12]) + (" …" if len(skipped) > 12 else ""))
+    mu = {}
+    for el in elements:
+        cands = [r for r in refs if r["frac"] == {el: 1.0}]
+        if not cands:
+            raise ValueError(L(f"{el} için element referansı yok: referans klasörüne {el} kristali koyun.",
+                               f"No reference for element {el}: put a {el} crystal in the reference folder."))
+        best = min(cands, key=lambda r: r["e_atom"])
+        mu[el] = (best["e_atom"], best["name"], best)
+
+    def form(frac, e_atom):
+        return e_atom - sum(x * mu[el][0] for el, x in frac.items())
+
+    entries = [(r["name"], r["frac"], r["e_atom"]) for r in refs]
+    e_hull, mix = hull_energy(frac_t, entries, elements)
+    if e_hull is None:
+        raise ValueError(L("Dışbükey zarf kurulamadı.", "The convex hull could not be built."))
+    e_decomp = e_t_atom - e_hull
+    ref_rows = []
+    for r in refs:
+        others = [e for e in entries if e[0] != r["name"]] + [("target", frac_t, e_t_atom)]
+        eh, _m = hull_energy(r["frac"], others, elements)
+        ref_rows.append(dict(name=r["name"], formula=r["formula"], source=r["source"],
+                             composition={k: round(v, 6) for k, v in r["frac"].items()},
+                             e_per_atom_ev=round(r["e_atom"], 6), formation_energy_ev_atom=round(form(r["frac"], r["e_atom"]), 6),
+                             # nothing else reaches this composition: it is a corner of the hull
+                             e_above_hull_ev_atom=round(max(0.0, r["e_atom"] - eh), 6) if eh is not None else 0.0))
+    ef = form(frac_t, e_t_atom)
+    only_elements = not any(r["source"] != "builtin" and len(r["frac"]) > 1 for r in refs) and len(elements) > 1
+    if only_elements:
+        warns.append(L("Yalnız elementler referans: sonuç yalnız elementlere göre kararlılığı söyler. Rakip bileşikler "
+                       "(ör. başka oksitler) için referans klasörü seçin.",
+                       "Only the elements are references: the result only says whether it is stable against the "
+                       "elements. Choose a reference folder with the competing compounds (e.g. other oxides)."))
+    if any(r.get("gas") for r in refs):
+        warns.append(L("Gaz elementleri (H, N, O, F, Cl) kutudaki molekülden alındı; Materials Project'in düzeltilmiş "
+                       "oluşum enerjileriyle doğrudan karşılaştırmayın (MLIP enerjileri düzeltmesizdir).",
+                       "Gas elements (H, N, O, F, Cl) come from a molecule in a box; do not compare directly with "
+                       "Materials Project's corrected formation energies (MLIP energies carry no corrections)."))
+    # error bars (stage 30): formation energy = E(target)/N - sum x_el E(ref_el)/n_el
+    ctx.eb.term("hull", target, 1.0 / n_t)
+    for el, x in frac_t.items():
+        b = mu[el][2]
+        if b.get("atoms") is not None:
+            ctx.eb.term("hull", b["atoms"], -x / b["n"])
+    res = dict(formula=target.get_chemical_formula(mode="reduce"), natoms=n_t, elements=elements,
+               composition={k: round(v, 6) for k, v in frac_t.items()},
+               e_per_atom_ev=round(e_t_atom, 6), formation_energy_ev_atom=round(ef, 5),
+               e_above_hull_ev_atom=round(max(0.0, e_decomp), 5), decomposition_energy_ev_atom=round(e_decomp, 5),
+               stable=bool(e_decomp <= 1e-6), decomposition=[dict(phase=n, fraction=round(x, 4)) for n, x in mix],
+               mu={el: dict(e_per_atom_ev=round(v[0], 6), reference=v[1]) for el, v in mu.items()},
+               references=ref_rows, n_folder_refs=sum(1 for r in refs if r["source"] == "folder"),
+               skipped=skipped, only_elements=only_elements)
+    log(f"[HULL] ΔH_f = {ef:.4f} eV/atom, E_hull = {max(0.0, e_decomp):.4f} eV/atom")
+    return dict(results=res, files=save_structure(target, d, "hull_relaxed"), out_atoms=None, warnings=warns)
+
+
+# ---------------------------------------------------------------------------
 # Monte Carlo (Workbench step "mc", plan item 4b)
 # ---------------------------------------------------------------------------
 # The chain below makes the same moves, in the same order of random numbers, as Active Learning's chain
@@ -3725,11 +3890,11 @@ STEP_FUNCS = {
     "nve": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "nve", an),
     "nvt": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "nvt", an),
     "npt": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "npt", an),
-    "mc": step_mc, "gcmc": step_gcmc, "ce": step_ce,
+    "mc": step_mc, "gcmc": step_gcmc, "ce": step_ce, "hull": step_hull,
 }
 STRUCTURE_STEPS = {"cell", "opt", "ads", "neb", "ts", "npt", "nvt", "nve"}
 BRANCH_STEPS = {"ads", "neb", "ts"}  # their structure feeds only freq / IR / TS, not the main line
-PERIODIC_STEPS = {"cell", "eos", "elastic", "phon", "npt", "ads", "surf", "vac", "gcmc", "ce"}
+PERIODIC_STEPS = {"cell", "eos", "elastic", "phon", "npt", "ads", "surf", "vac", "gcmc", "ce", "hull"}
 STEP_NAMES = {
     "sp": ("Tek nokta enerji", "Single point"), "opt": ("Yapı optimizasyonu", "Geometry optimisation"),
     "cell": ("Hücre + iyon gevşetme", "Cell + ion relaxation"), "eos": ("EOS", "EOS"),
@@ -3741,6 +3906,7 @@ STEP_NAMES = {
     "mc": ("Monte Carlo", "Monte Carlo"),
     "gcmc": ("Büyük kanonik Monte Carlo (GCMC)", "Grand-canonical Monte Carlo (GCMC)"),
     "ce": ("Küme açılımı + MC (icet)", "Cluster expansion + MC (icet)"),
+    "hull": ("Oluşum enerjisi / zarf üstü enerji", "Formation energy / energy above hull"),
 }
 
 
@@ -3790,6 +3956,9 @@ def headline(sid, r):
             return f"γ = {r['gamma_j_m2']:.3f} J/m²"
         if sid == "vac":
             return f"E_f({r['removed_element']}) = {r['e_vacancy_ev']:.3f} eV"
+        if sid == "hull":
+            return (f"ΔH_f = {r['formation_energy_ev_atom']:.3f} eV/atom, E_hull = {r['e_above_hull_ev_atom']:.3f} eV/atom"
+                    + (", " + L("kararlı", "stable") if r.get("stable") else ""))
         if sid == "mc":
             s = L("kabul", "acceptance") + f" {r['acceptance_prod']:.2f}, " + L("etkin örnek", "effective samples") + f" {r['ess_saved']:.1f}/{r['n_saved']}"
             if r.get("uncertainty"):

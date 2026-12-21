@@ -534,6 +534,51 @@ def render_vac(p: StepPage, r: dict, step: dict) -> None:
     p.note(bb, t("r_note_vac"))
 
 
+def render_hull(p: StepPage, r: dict, step: dict) -> None:
+    """Formation energy and energy above the hull (stage 33); for two elements also the hull plot."""
+    stable = bool(r.get("stable"))
+    eah = r.get("e_above_hull_ev_atom", 0.0)
+    p.cards([(t("r_c_hull_ef"), f"{r.get('formation_energy_ev_atom', 0):.4f}", "eV/" + t("r_atom_short"), BLUE),
+             (t("r_c_hull_eah"), f"{eah:.4f}", "eV/" + t("r_atom_short"), GREEN if stable else (ORANGE if eah < 0.1 else RED)),
+             (t("r_c_hull_ed"), f"{r.get('decomposition_energy_ev_atom', 0):+.4f}", t("r_hull_stable") if stable else t("r_hull_unstable"), None),
+             (t("r_c_hull_refs"), str(len(r.get("references") or [])), t("r_hull_from_folder", n=r.get("n_folder_refs", 0)), None)])
+    dec = r.get("decomposition") or []
+    bb = p.box(p.area, t("r_b_hull_decomp"), expand=False)
+    label(bb, " + ".join(f"{d['fraction']:.3f} × {d['phase']}" for d in dec) or "—", 10, True).pack(anchor="w")
+    label(bb, "  ".join(f"μ({el}) = {v['e_per_atom_ev']:.4f} eV · {v['reference']}" for el, v in (r.get("mu") or {}).items()), 9).pack(anchor="w", pady=(4, 0))
+    p.note(bb, t("r_note_hull"))
+    refs = r.get("references") or []
+    rows = [[x["name"], x["formula"], t("r_hull_src_" + x.get("source", "folder")), x["e_per_atom_ev"], x["formation_energy_ev_atom"],
+             x["e_above_hull_ev_atom"]] for x in refs]
+    tags = ["best" if (x.get("e_above_hull_ev_atom") or 0) <= 1e-6 else "" for x in refs]
+    tb = p.box(p.area, t("r_b_hull_refs"))
+    p.table(tb, "hull_references", [t("r_col_phase"), t("r_col_formula"), t("r_col_source"), "E (eV/atom)", "ΔH_f (eV/atom)",
+                                     "E_hull (eV/atom)"], rows, [170, 80, 100, 100, 110, 110], height=8, tags=tags)
+    els = r.get("elements") or []
+    if len(els) == 2:
+        f1 = p.tab(t("r_t_hull_plot"))
+        fig = p.figure(f1, "hull", 7.6, 4.2)
+        if fig is not None:
+            b = els[1]
+            ax = fig.add_subplot(111)
+            pts = [(x["composition"].get(b, 0.0), x["formation_energy_ev_atom"], x["name"], x["e_above_hull_ev_atom"] or 0.0) for x in refs]
+            on = sorted((q for q in pts if q[3] <= 1e-6), key=lambda q: q[0])
+            if on:
+                ax.plot([q[0] for q in on], [q[1] for q in on], "-", color=GREY, lw=1)
+            for x, y, name, e in sorted(pts, key=lambda q: q[3] <= 1e-6):   # points on the hull drawn last
+                ax.plot(x, y, "o", color=GREEN if e <= 1e-6 else GREY, ms=6)
+                if e <= 1e-6:                       # names on the hull only, so stacked points stay readable
+                    ax.annotate(name, (x, y), textcoords="offset points", xytext=(4, 4), fontsize=7)
+            xt = r["composition"].get(b, 0.0)
+            ax.plot(xt, r["formation_energy_ev_atom"], "*", color=BLUE if r.get("stable") else RED, ms=13, label=r.get("formula", ""))
+            ax.axhline(0, color=GREY, lw=0.6, ls=":")
+            ax.set_xlim(-0.03, 1.03)
+            ax.set_xlabel(t("r_hull_x", el=b))
+            ax.set_ylabel("ΔH_f (eV/atom)")
+            ax.legend(loc="best", fontsize=8)
+            p.show(fig, f1)
+
+
 def render_md(p: StepPage, r: dict, step: dict) -> None:
     sid = step["id"]
     items = [(t("r_c_avg", q="T"), f"{r.get('avg_temperature_k', 0):.1f} K", f"σ = {r.get('std_temperature_k', 0):.1f} K", BLUE),
@@ -862,7 +907,7 @@ def render_generic(p: StepPage, r: dict, step: dict) -> None:
 RENDERERS: dict[str, Callable] = {"opt": render_opt, "cell": render_opt, "sp": render_sp, "eos": render_eos, "elastic": render_elastic,
                                   "phon": render_phon, "freq": render_freq, "ir": render_ir, "neb": render_neb, "ts": render_ts,
                                   "ads": render_ads, "surf": render_surf, "vac": render_vac, "nve": render_md, "nvt": render_md,
-                                  "npt": render_md, "mc": render_mc, "gcmc": render_gcmc, "ce": render_ce}
+                                  "npt": render_md, "mc": render_mc, "gcmc": render_gcmc, "ce": render_ce, "hull": render_hull}
 
 
 EB_NAMES = {"energy_per_atom_ev": ("r_eb_e_atom", "eV"), "pressure_gpa": ("r_eb_p", "GPa"), "v0_a3": ("r_c_v0", "Å³"),

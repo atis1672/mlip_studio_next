@@ -851,3 +851,75 @@ PORE_STRINGS = {
     "po_bad_spacing": _s("Izgara aralığı 0,08 ile 1 Å arasında olmalı.", "The grid spacing must be between 0.08 and 1 Å."),
 }
 STRINGS.update(PORE_STRINGS)
+
+
+# Formation energy and energy above the convex hull (plan stage 33)
+HULL_STRINGS = {
+    "calc_hull": _s("Oluşum enerjisi / zarf üstü enerji", "Formation energy / energy above hull"),
+    "cap_hull_ok": _s("Aynı modelle hesaplanan referanslara göre oluşum enerjisi ve kararlılık.",
+                      "Formation energy and stability against references computed with the same model."),
+    "cap_slab_no_hull": _s("Oluşum enerjisi ve zarf hacim (kristal) içindir; yüzeyde anlamsızdır.",
+                           "Formation energy and the hull are for bulk crystals, not slabs."),
+    "p_refs": _s("Referanslar", "References"),
+    "p_ref_dir": _s("Referans klasörü (rakip fazlar)", "Reference folder (competing phases)"),
+    "p_relax_refs": _s("Referansları gevşet", "Relax the references"),
+    "c_refs_elements": _s("yalnız elementler (hazır)", "elements only (built in)"),
+    "c_refs_folder": _s("elementler + klasördeki rakip fazlar", "elements + competing phases in a folder"),
+    "ss_sec_hull_refs": _s("Referans fazlar (aynı modelle hesaplanır)", "Reference phases (computed with the same model)"),
+    "r_c_hull_ef": _s("Oluşum enerjisi ΔH_f", "Formation energy ΔH_f"),
+    "r_c_hull_eah": _s("Zarf üstü enerji", "Energy above hull"),
+    "r_c_hull_ed": _s("Ayrışma enerjisi", "Decomposition energy"),
+    "r_c_hull_refs": _s("Referans sayısı", "References"),
+    "r_hull_stable": _s("kararlı", "stable"),
+    "r_hull_unstable": _s("zarfın üstünde", "above the hull"),
+    "r_hull_from_folder": _s("{n} tanesi klasörden", "{n} from the folder"),
+    "r_b_hull_decomp": _s("Zarf üzerindeki karışım (aynı bileşim)", "Mixture on the hull (same composition)"),
+    "r_b_hull_refs": _s("Referans fazlar", "Reference phases"),
+    "r_note_hull": _s("Bütün referanslar aynı modelle gevşetildi; enerjiler aynı ölçekte. Ayrışma enerjisi negatifse yapı "
+                      "verilen fazlardan daha kararlıdır. Sonuç yalnız verilen referanslar kadar iyidir: rakip bileşikleri "
+                      "referans klasörüne koyun. Materials Project'in oluşum enerjileri ampirik düzeltme içerir, MLIP "
+                      "enerjileri içermez; aynı ölçekteki değerleri karşılaştırın.",
+                      "Every reference was relaxed with the same model, so the energies share one scale. A negative "
+                      "decomposition energy means the structure is more stable than the given phases. The result is only "
+                      "as good as the references: put the competing compounds in the reference folder. Materials Project's "
+                      "formation energies include empirical corrections and MLIP energies do not; compare values on the same scale."),
+    "r_col_phase": _s("Faz", "Phase"),
+    "r_col_formula": _s("Formül", "Formula"),
+    "r_col_source": _s("Kaynak", "Source"),
+    "r_hull_src_builtin": _s("hazır element", "built-in element"),
+    "r_hull_src_folder": _s("klasör", "folder"),
+    "r_t_hull_plot": _s("Zarf grafiği", "Hull plot"),
+    "r_hull_x": _s("{el} oranı (atom)", "Fraction of {el} (atoms)"),
+}
+STRINGS.update(HULL_STRINGS)
+
+
+# Competing phases from the Materials Project for the hull step (plan stage 33, optional)
+MP_STRINGS = {
+    "mp_title": _s("Rakip fazlar (Materials Project)", "Competing phases (Materials Project)"),
+    "mp_key": _s("API anahtarı:", "API key:"),
+    "mp_save_key": _s("Anahtarı kaydet", "Save key"),
+    "mp_key_saved": _s("Anahtar bu bilgisayarda kaydedildi.", "The key was saved on this computer."),
+    "mp_elements": _s("Elementler:", "Elements:"),
+    "mp_ehull": _s("MP E_hull en çok (eV/atom):", "MP E_hull at most (eV/atom):"),
+    "mp_fetch": _s("Yapıları indir", "Download structures"),
+    "mp_open_folder": _s("Klasörü aç", "Open folder"),
+    "mp_hint": _s("İsteğe bağlı. Materials Project'teki kararlı ve kararlıya yakın fazların yapıları bir klasöre indirilir; "
+                  "'Oluşum enerjisi / zarf üstü enerji' adımında referans klasörü olarak bu klasörü seçin. Adım her yapıyı "
+                  "sizin modelinizle gevşetir; MP enerjileri kullanılmaz. Ücretsiz anahtar: materialsproject.org hesabınız. "
+                  "Gönderilen tek bilgi element adlarıdır.",
+                  "Optional. Downloads the structures of the stable and nearly stable phases from the Materials Project "
+                  "into a folder; choose that folder as the reference folder in the 'Formation energy / energy above hull' "
+                  "step. The step relaxes every structure with your model; MP energies are not used. Free key: your "
+                  "materialsproject.org account. Only the element names are sent."),
+    "mp_working": _s("İndiriliyor...", "Downloading..."),
+    "mp_failed": _s("İndirilemedi: {e}", "Download failed: {e}"),
+    "mp_done": _s("{n} yapı indirildi: {d}", "{n} structures downloaded: {d}"),
+    "mp_no_key": _s("Önce Materials Project API anahtarınızı yazın.", "Type your Materials Project API key first."),
+    "mp_bad_elements": _s("Element adları anlaşılmadı: {e}", "Element names not understood: {e}"),
+    "mp_col_file": _s("Dosya", "File"),
+    "mp_col_id": _s("MP kimliği", "MP id"),
+    "mp_col_eh": _s("MP E_hull (eV/atom)", "MP E_hull (eV/atom)"),
+    "mp_col_ef": _s("MP ΔH_f (eV/atom)", "MP ΔH_f (eV/atom)"),
+}
+STRINGS.update(MP_STRINGS)

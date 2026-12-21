@@ -107,6 +107,14 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   küçükse sonda kanallardan geçemez ve "erişilebilir" değerler sıfır çıkar.
   Program kendi ızgara kodunu kullanır (ek kurulum yok); Zeo++ ile birkaç yüzde
   fark beklenir. Deneysel BET alanı numuneye bağlıdır. Rapor Reports/pores_<tarih>/.
+* Oluşum enerjisi / zarf üstü enerji (hesap adımı): yapı ve bütün referanslar AYNI
+  modelle gevşetilir, böylece enerjiler aynı ölçektedir. Elementler hazırdır (gaz
+  elementleri H, N, O, F, Cl kutudaki molekülün yarısı); rakip bileşikleri (ör.
+  başka oksitler) bir klasöre koyup "referans klasörü" olarak seçin. Sonuç: ΔH_f,
+  zarf üstü enerji, ayrışma enerjisi (negatifse verilen fazlardan kararlı) ve
+  zarf üzerindeki karışım; iki elementte zarf grafiği. Araçlar > Rakip fazlar
+  (Materials Project) kendi API anahtarınızla bu klasörü doldurabilir; MP
+  enerjileri kullanılmaz (ampirik düzeltme içerirler, MLIP enerjileri içermez).
 
 5. AKTİF ÖĞRENME SEKMESİ VE ALT PENCERELER
 ---------------------------------------------------------------------------------
@@ -554,6 +562,15 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   code (nothing extra to install); a few per cent difference from Zeo++ is
   expected. A measured BET area depends on the sample. Report in
   Reports/pores_<date>/.
+* Formation energy / energy above hull (calculation step): the structure and all
+  references are relaxed with the SAME model, so the energies share one scale.
+  Elements are built in (the gas elements H, N, O, F, Cl as half a molecule in a
+  box); put the competing compounds (e.g. other oxides) in a folder and choose
+  it as the "reference folder". Result: ΔH_f, energy above hull, decomposition
+  energy (negative = more stable than the given phases) and the mixture on the
+  hull; for two elements a hull plot. Tools > Competing Phases (Materials
+  Project) can fill that folder with your own API key; MP energies are not used
+  (they include empirical corrections, MLIP energies do not).
 
 5. THE ACTIVE LEARNING TAB AND CHILD WINDOWS
 ---------------------------------------------------------------------------------

@@ -45,6 +45,7 @@ SECTIONS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
             ("ss_sec_sites", ("site_types", "max_sites")), ("ss_sec_reference", ("reference", "ref_energy")),
             ("ss_sec_fix_opt", ("fix", "fix_value", "fmax", "steps"))],
     "surf": [("ss_sec_surface", ("hkl", "layers", "vacuum_a", "bulk_file")), ("ss_sec_relax", ("relax_slab", "fmax"))],
+    "hull": [("ss_sec_hull_refs", ("refs", "ref_dir")), ("ss_sec_relax", ("relax", "relax_refs", "fmax", "steps"))],
     "vac": [("ss_sec_vacancy", ("index", "supercell")), ("ss_sec_mu", ("mu", "mu_value")), ("ss_sec_relax", ("relax", "fmax"))],
 }
 _MC_CHECK = ("uncertainty_model", "uncertainty_custom", "uncertainty_every", "uncertainty_threshold")
@@ -275,7 +276,7 @@ class StepScreen(tk.Toplevel):
                 row_ = tk.Frame(box, bg=C["card"])
                 row_.pack(anchor="w")
                 tk.Entry(row_, textvariable=var, width=52, font=(FONT, 9), relief="solid", bd=1).pack(side="left")
-                button(row_, t("ui_browse"), lambda v=var: self._browse(v), small=True).pack(side="left", padx=(6, 0))
+                button(row_, t("ui_browse"), lambda v=var, f=name.endswith("_dir"): self._browse(v, f), small=True).pack(side="left", padx=(6, 0))
             else:
                 var = tk.StringVar(value=str(val))
                 w = 10 if p.kind in ("int", "float", "supercell", "grid", "hkl") else 22
@@ -509,8 +510,8 @@ class StepScreen(tk.Toplevel):
         """Hook: redraw the preview."""
 
     # -------------------------------------------------------------- actions
-    def _browse(self, var: tk.StringVar) -> None:
-        path = filedialog.askopenfilename(parent=self, filetypes=FILE_TYPES)
+    def _browse(self, var: tk.StringVar, folder: bool = False) -> None:
+        path = filedialog.askdirectory(parent=self) if folder else filedialog.askopenfilename(parent=self, filetypes=FILE_TYPES)
         if path:
             var.set(path)
 

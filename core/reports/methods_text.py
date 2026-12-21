@@ -192,6 +192,9 @@ def step_sentence(step: dict, res: dict | None = None) -> str:
     names = {"ads": "Adsorption energies were computed on the relaxed surface sites.",
              "surf": "Surface energies were computed from relaxed slabs and the bulk reference.",
              "vac": "Vacancy formation energies were computed in a supercell with relaxed atomic positions.",
+             "hull": "Formation energies and energies above the convex hull were computed with every reference phase "
+                     "relaxed with the same model; gas elements were referenced to half the energy of the isolated "
+                     "molecule, and no empirical energy corrections were applied.",
              "mc": "Monte Carlo sampling was performed with the Metropolis algorithm.",
              "gcmc": "Grand-canonical Monte Carlo sampling was performed for the guest molecules.",
              "ce": "A cluster expansion was fitted with icet and sampled with Monte Carlo."}

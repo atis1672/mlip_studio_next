@@ -382,6 +382,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Compare Models with a Reference...", command=self.open_reference_compare)
         m_tools.add_command(label="Powder XRD...", command=self.open_xrd)
         m_tools.add_command(label="Pore Analysis (MOF)...", command=self.open_pores)
+        m_tools.add_command(label="Competing Phases (Materials Project)...", command=self.open_mp_refs)
         m_tools.add_command(label="Kinetic Monte Carlo (NEB barriers)...", command=self.open_kmc)
         m_tools.add_separator()
         m_tools.add_command(label="Compute Setup...", command=lambda: self.compute_panel.open_setup_window())
@@ -2217,6 +2218,25 @@ class MaterialsWorkbenchApp:
             structure = str(self.structures[self.active_structure_id].get("path") or "")
         win = PoresWindow(self.root, self.project.project_dir, structure, app=self)
         self._popup_windows["pores"] = win
+        return win
+
+    def open_mp_refs(self):
+        """Structures of competing phases from the Materials Project for the hull step (stage 33, optional)."""
+        from ui.workbench.mp_refs_window import MPRefsWindow
+        old = self._popup_windows.get("mp_refs")
+        if old is not None and old.winfo_exists():
+            old.lift()
+            return old
+        els = ()
+        try:
+            path = str(self.structures[self.active_structure_id].get("path") or "")
+            if path:
+                from ase.io import read
+                els = tuple(read(path).get_chemical_symbols())
+        except Exception:
+            pass
+        win = MPRefsWindow(self.root, self.project.project_dir, els, app=self)
+        self._popup_windows["mp_refs"] = win
         return win
 
     def open_weights_window(self):

@@ -336,6 +336,14 @@ PARAMS: dict[str, tuple[ParamDef, ...]] = {
         ParamDef("relax_slab", "bool", True),
         ParamDef("fmax", "float", 0.03, min=1e-4, max=5.0, unit="eV/Å"),
     ),
+    "hull": (
+        ParamDef("relax", "bool", True),
+        ParamDef("refs", "choice", "elements", ("elements", "folder")),
+        ParamDef("ref_dir", "file", "", show_if=_eq("refs", "folder")),
+        ParamDef("relax_refs", "bool", True),
+        ParamDef("fmax", "float", 0.02, min=1e-4, max=5.0, unit="eV/Å"),
+        ParamDef("steps", "int", 500, min=1, max=100000),
+    ),
     "vac": (
         ParamDef("index", "int", 1, min=1),
         ParamDef("supercell", "supercell", "1x1x1"),

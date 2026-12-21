@@ -17,10 +17,10 @@ from core.workflow.calc_catalog import CALC_BY_ID
 
 OK, WARN, NO = "ok", "warn", "no"
 
-PERIODIC_ONLY = {"cell", "eos", "elastic", "phon", "bte", "npt", "ads", "surf", "vac", "rdf", "gcmc", "ce"}
-NEEDS_STRESS = {"cell", "eos", "elastic", "npt"}
+PERIODIC_ONLY = {"cell", "eos", "elastic", "phon", "bte", "npt", "ads", "surf", "vac", "rdf", "gcmc", "ce", "hull"}
+NEEDS_STRESS = {"cell", "eos", "elastic", "npt", "hull"}
 DIRECT_SENSITIVE = {"elastic", "nve", "freq", "phon", "neb", "ts", "ir"}
-INORGANIC_ONLY = {"eos", "elastic", "phon", "bte", "ads", "surf", "vac"}
+INORGANIC_ONLY = {"eos", "elastic", "phon", "bte", "ads", "surf", "vac", "hull"}
 
 
 @dataclass(frozen=True)
@@ -76,6 +76,8 @@ def capability(calc_id: str, model: ModelEntry, kind: str = "bulk", custom_type:
     if kind == "slab":
         if calc_id == "eos":
             return Capability(NO, "cap_slab_no_eos")
+        if calc_id == "hull":
+            return Capability(NO, "cap_slab_no_hull")
     if model.molecular and calc_id in INORGANIC_ONLY:
         return Capability(NO, "cap_molecular_model")
     if not model.stress and calc_id in NEEDS_STRESS:
@@ -102,4 +104,4 @@ def capability(calc_id: str, model: ModelEntry, kind: str = "bulk", custom_type:
 
 
 _OK_KEYS = {"sp", "opt", "cell", "eos", "elastic", "nve", "nvt", "npt", "msd", "rdf", "freq", "phon",
-            "ads", "surf", "vac", "mc", "gcmc", "ce"}
+            "ads", "surf", "vac", "mc", "gcmc", "ce", "hull"}
