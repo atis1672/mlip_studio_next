@@ -356,6 +356,7 @@ class MaterialsWorkbenchApp:
         style.map("TEntry", fieldbackground=[("readonly", t["bg"])], foreground=[("readonly", t["ink"])])
         style.configure("TSpinbox", fieldbackground=t["surface"], foreground=t["ink"], bordercolor=t["line"],
                         arrowcolor=t["muted"], insertcolor=t["ink"])
+        _theme.combobox_lists(self.root)          # the drop-down lists of comboboxes follow the theme too
 
     def _build_menu(self) -> None:
         menubar = tk.Menu(self.root)
@@ -3107,7 +3108,7 @@ class MaterialsWorkbenchApp:
 
     def open_help_window(self, tab: str | None = None, check_updates: bool = False) -> None:
         """Help window: guide, physics & maths, installation, FAQ, licences, about / updates."""
-        win, created = self._focus_or_create_popup("help", "MLIP Workbench — Help", "1000x740")
+        win, created = self._focus_or_create_popup("help", "MLIP Workbench — Help", "1060x740")
         if created:
             from gui.help_window import populate_help
 

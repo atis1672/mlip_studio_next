@@ -149,9 +149,9 @@ class HelpWindow:
         self.lbl_search = ttk.Label(bar, font=(self.ui, 9, "bold"))
         self.lbl_search.pack(side="left", padx=(0, 6))
         self.q = tk.StringVar()
-        self.entry = ttk.Entry(bar, textvariable=self.q, width=28)
+        self.entry = ttk.Entry(bar, textvariable=self.q, width=18)
         self.entry.pack(side="left", padx=(0, 6))
-        self.btn_next = ttk.Button(bar, width=10, command=self._next_hit)
+        self.btn_next = ttk.Button(bar, width=9, command=self._next_hit)
         self.btn_next.pack(side="left", padx=(0, 4))
         try:
             from ui.widgets import Tooltip
@@ -162,8 +162,19 @@ class HelpWindow:
             pass
         self.btn_clear = ttk.Button(bar, width=8, command=lambda: self.q.set(""))
         self.btn_clear.pack(side="left", padx=(0, 10))
+        # contents: the headings of the open tab; choosing one scrolls it to the top of the page
+        self.lbl_sec = ttk.Label(bar)
+        self.lbl_sec.pack(side="left", padx=(0, 4))
+        self.sec_var = tk.StringVar()
+        # the list opens wider than the box, so long headings are read whole
+        ttk.Style(win).configure("HelpSection.TCombobox", postoffset=(0, 0, 230, 0))
+        self.cb_sec = ttk.Combobox(bar, textvariable=self.sec_var, state="readonly", width=24, height=24,
+                                   style="HelpSection.TCombobox")
+        self.cb_sec.pack(side="left", padx=(0, 10))
+        self.cb_sec.bind("<<ComboboxSelected>>", lambda _e: self.goto_section(self.cb_sec.current()))
+        self._sec_pos: list[str] = []
         self.hit_lbl = tk.StringVar()
-        ttk.Label(bar, textvariable=self.hit_lbl).pack(side="left")
+        ttk.Label(bar, textvariable=self.hit_lbl, width=15).pack(side="left")
         self.lang_var = tk.StringVar(value="Türkçe" if self.lang == "tr" else "English")
         cb = ttk.Combobox(bar, textvariable=self.lang_var, values=["Türkçe", "English"], state="readonly", width=9)
         cb.pack(side="right")
@@ -261,6 +272,7 @@ class HelpWindow:
         self.lbl_search.configure(text=L("Ara:", "Search:"))
         self.btn_next.configure(text=L("Sonraki", "Next"))
         self.btn_clear.configure(text=L("Temizle", "Clear"))
+        self.lbl_sec.configure(text=L("Bölüm:", "Section:"))
         for key in TABS:
             self.nb.tab(self.frames[key], text=TAB_LABELS[key][_lang_idx(self.lang)])
         # about tab
@@ -341,7 +353,36 @@ class HelpWindow:
     def _on_tab(self) -> None:
         key = self._current_key()
         self._render(key)
+        self._refresh_sections(key)
         self._search()
+
+    def _headings(self, st) -> list[str]:
+        """Start index of every heading line of a page (sections and sub-headings), in page order."""
+        heads = [str(r) for tag in ("h1", "h2") for r in list(st.tag_ranges(tag))[0::2]]
+        heads.sort(key=lambda ix: tuple(int(x) for x in ix.split(".")))
+        return heads
+
+    def _refresh_sections(self, key: str) -> None:
+        """The "Section" list shows the headings of the open tab (empty and quiet on the About tab)."""
+        st = self._texts.get(key)
+        self._sec_pos = self._headings(st) if st is not None else []
+        names = [st.get(ix, f"{ix} lineend").strip() for ix in self._sec_pos] if st is not None else []
+        self.cb_sec.configure(values=names, state="readonly" if names else "disabled")
+        self.sec_var.set("")
+
+    def section_names(self) -> list[str]:
+        return list(self.cb_sec.cget("values") or ())
+
+    def goto_section(self, index: int) -> None:
+        """Scrolls the open page so the chosen heading is at the top."""
+        st = self._texts.get(self._current_key())
+        if st is None or not (0 <= index < len(self._sec_pos)):
+            return
+        pos = self._sec_pos[index]
+        st.see("end")
+        st.see(pos)
+        st.yview(pos)
+        self.hit_lbl.set("")                # the list itself shows where we are
 
     def show(self, tab: str, check_updates: bool = False) -> None:
         if tab in TABS:
@@ -401,8 +442,7 @@ class HelpWindow:
 
     def _next_section(self, st) -> None:
         """Next with an empty search box: jump to the next heading of the page (and back to the top after the last)."""
-        heads = [str(r) for tag in ("h1", "h2") for r in list(st.tag_ranges(tag))[0::2]]
-        heads.sort(key=lambda ix: tuple(int(x) for x in ix.split(".")))
+        heads = self._headings(st)
         if not heads:
             self.hit_lbl.set(self._L("Önce aranacak sözcüğü yazın", "Type a word to search first"))
             return

@@ -175,6 +175,39 @@ def apply_ttk(root, pal: dict | None = None) -> None:
     st.configure("TSpinbox", fieldbackground=p["field"], foreground=p["ink"], bordercolor=p["line"], arrowcolor=p["muted"])
     for name in ("TEntry", "TCombobox", "TSpinbox"):      # clam's inner bevel is white: use the theme's line colour
         st.configure(name, lightcolor=p["line"], darkcolor=p["line"])
+    combobox_lists(root, p)
+
+
+def combobox_lists(root, p: dict | None = None) -> None:
+    """The drop-down list of a combobox is a plain Tk listbox that Tk builds on the first click: the option database
+    gives new ones the theme's colours, and the lists already built are recoloured here (white lists in the dark theme
+    otherwise)."""
+    import tkinter as tk
+
+    p = p or palette()
+    opts = {"background": p["surface"], "foreground": p["ink"], "selectBackground": p["sel"], "selectForeground": p["ink"]}
+    for k, v in opts.items():
+        try:
+            root.option_add(f"*TCombobox*Listbox.{k}", v, "interactive")
+        except tk.TclError:
+            pass
+
+    def walk(path: str) -> None:
+        try:
+            kids = root.tk.splitlist(root.tk.call("winfo", "children", path))
+        except tk.TclError:
+            return
+        for ch in kids:
+            ch = str(ch)
+            if ch.endswith(".popdown.f.l"):
+                try:
+                    root.tk.call(ch, "configure", "-background", p["surface"], "-foreground", p["ink"],
+                                 "-selectbackground", p["sel"], "-selectforeground", p["ink"])
+                except tk.TclError:
+                    pass
+            walk(ch)
+
+    walk(".")
 
 
 def keep(widget):

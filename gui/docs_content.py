@@ -193,7 +193,103 @@ Komite (MACE) farklı ağırlıklı modellerin tahmin yayılımını verir (σ_E
 Orb-v3 atom başına belirsizlik tahmini üretir. Yüksek belirsizlik, yapının eğitim
 verisinden uzak olduğunu gösterir; sonuca güvenmeden önce DFT ile kontrol edin.
 
-14. İYİ UYGULAMA
+14. DİSPERSİYON (D3)
+---------------------------------------------------------------------------------
+    E = E_MLIP + E_D3 ,   E_D3 = − Σ_(i<j) Σ_(n=6,8) s_n · C_n,ij / r_ij^n · f_damp(r_ij)
+
+PBE verisiyle eğitilmiş modeller, PBE'nin kendisi gibi, van der Waals çekimini
+eksik verir. Grimme D3 bunu atom çiftleri üzerinden ekler; C6 katsayıları
+atomların koordinasyonuna bağlıdır. Sönümleme f_damp kısa mesafede çift saymayı
+önler: Becke–Johnson (bj) ya da sıfır (zero) sönümleme, PBE parametreleriyle.
+Katmanlı yapılarda, MOF'larda, moleküler kristallerde ve adsorpsiyonda önemlidir.
+Eğitim verisi dispersiyonu zaten içeren modellere eklenmez (çift sayılırdı).
+
+15. MONTE CARLO, PARALEL TAVLAMA VE ISI SIĞASI
+---------------------------------------------------------------------------------
+    Metropolis kabulü      : P = min(1, exp(−ΔE / k_B T))
+    Isı sığası (yapılanma) : C = (⟨E²⟩ − ⟨E⟩²) / (k_B T²)        (programda k_B / atom)
+    Paralel tavlama takası : P = min(1, exp[(β_i − β_j)(E_i − E_j)]),  β = 1 / (k_B T)
+    Sıcaklık merdiveni     : T_i = T_min (T_max / T_min)^(i/(n−1))
+
+MC zaman vermez; dengedeki ortalamaları verir. Ardışık örnekler bağımsız
+değildir: özilinti süresi τ ile etkin örnek sayısı N/τ olur, hata çubukları blok
+ortalamalarından gelir. Adım boyu dengeleme sırasında kabul oranı 0,3–0,5 olacak
+biçimde ayarlanır, sonra sabitlenir. MC yalnız potansiyel enerjiyi örnekler:
+klasik toplam ısı sığası için atom başına 3/2 k_B ekleyin; Debye sıcaklığının
+altındaki kuantum etkileri yoktur. Paralel tavlama, düşük sıcaklıktaki zincirin
+enerji engellerinde takılmasını yüksek sıcaklıklarla takas ederek önler.
+
+16. BÜYÜK KANONİK MONTE CARLO (GCMC) VE ADSORPSİYON İZOTERMİ
+---------------------------------------------------------------------------------
+    Ekleme : P = min(1, β f V / (N+1) · exp(−β (U_yeni − U_eski − E_mol)))
+    Silme  : P = min(1, N / (β f V) · exp(−β (U_yeni + E_mol − U_eski)))
+    İzosterik ısı : q_st = k_B T − [⟨U N⟩ − ⟨U⟩⟨N⟩] / [⟨N²⟩ − ⟨N⟩²]
+
+T, hacim V ve kimyasal potansiyel sabittir; μ, aynı katı molekülün ideal bir
+deposundaki kaçışkanlık f ile verilir (ideal gazda f = P; doygunluğa yakın
+basınçlarda kaçışkanlığı kendiniz girin). Çatı sabit tutulur, moleküller katı
+cisim olarak eklenir, silinir, kaydırılır ve döndürülür. Her basınçtaki ⟨N⟩
+izoterm noktasıdır (mmol/g). Sonuç modelin molekül–çatı etkileşimi kadar iyidir.
+
+17. KİNETİK MONTE CARLO (KMC)
+---------------------------------------------------------------------------------
+    Hız (harmonik geçiş durumu kuramı) : k = m · ν · exp(−E_a / k_B T)
+    Zaman adımı : Δt = −ln(u) / R ,  R = Σ k   (u ∈ (0,1] rastgele)
+    Difüzyon    : D = ⟨Δr²⟩ / (2 d t)   (d: boyut sayısı)
+    Arrhenius   : D(T) = D₀ exp(−E_a,etkin / k_B T)
+
+Reddetmesiz algoritma (Bortz–Kalos–Lebowitz / Gillespie): her adımda bir olay
+k/R olasılıkla seçilir, saat −ln(u)/R ilerler. Tek parçacık, boş ağ (seyreltik
+sınır): parçacıklar arası etkileşim ve yer kapma yoktur. ν hesaplanmaz (varsayılan
+10 THz). E_a'daki 0,05 eV hata, 300 K'de hızı yaklaşık 2 kat değiştirir.
+
+18. KÜME AÇILIMI (CLUSTER EXPANSION)
+---------------------------------------------------------------------------------
+    E(σ) = J₀ + Σ_α m_α J_α ⟨Π_(i∈α) σ_i⟩
+
+Bir alt örgüdeki yerleşim (σ_i: hangi element ya da boşluk) çiftler, üçlüler ...
+üzerinden etkin küme etkileşimleri J_α ile açılır. J_α, MLIP ile gevşetilmiş
+eğitim yapılarına çapraz doğrulamayla uydurulur (icet; CV hatası raporda);
+sonra Monte Carlo milyonlarca yerleşimi hızla dener: kanonik (bileşim sabit, kısa
+erim düzeni) ya da yarı büyük kanonik (Δμ sabit, bileşim değişir). Doğruluk CV
+hatası ve kesme yarıçaplarıyla sınırlıdır.
+
+19. TOZ X-IŞINI KIRINIMI (XRD)
+---------------------------------------------------------------------------------
+    Bragg : n λ = 2 d_hkl sin θ
+    Şiddet: I_hkl ∝ |F_hkl|² · p_hkl · Lp(θ) ,   F_hkl = Σ_j f_j(θ) exp(2πi (h x_j + k y_j + l z_j)) · e^(−B_j s²)
+
+Pik konumları hücreden, şiddetler atomların yerinden ve saçılma
+çarpanlarından gelir (pymatgen). MLIP hücreleri çoğu zaman %0,5–2 büyük çıkar:
+program önce ortak bir hücre ölçeği ve sıfır kayması bulur, sonra pikleri
+eşleştirir. Tercihli yönelim, tane boyutu ve gerinim genişlemesi hesaba katılmaz.
+
+20. GÖZENEK GEOMETRİSİ (LCD, PLD, BOŞLUK ORANI, YÜZEY ALANI)
+---------------------------------------------------------------------------------
+    d(x) = min_j ( |x − R_j| − r_vdW,j )        (bir noktanın en yakın atom yüzeyine uzaklığı)
+    LCD = 2 · max d(x) ;   PLD = periyodik yapıyı boydan boya geçen en büyük sonda çapı
+
+Sonda merkezi d ≥ r_sonda olan yerlere sığar. Erişilebilir hacim yapıyı boydan
+boya geçen bölgelerdir; kapalı cepler ayrı sayılır. Erişilebilir yüzey alanı,
+r_vdW + r_sonda yarıçaplı kürelerin dışarıda kalan noktalarından bulunur
+(Shrake–Rupley); gözenek boyutu dağılımı Gelb–Gubbins tanımıyladır. Izgara
+yöntemidir: Zeo++ ile birkaç yüzde fark beklenir.
+
+21. OLUŞUM ENERJİSİ, KONVEKS ZARF VE KUSUR KİMYASAL POTANSİYELLERİ
+---------------------------------------------------------------------------------
+    ΔH_f = [ E(bileşik) − Σ_i n_i μ_i° ] / N                 (eV/atom; μ_i°: element referansı)
+    E_zarf üstü = E/atom − min Σ_k x_k E_k/atom   (aynı bileşime ulaşan faz karışımlarının en düşüğü)
+    Kusur : E_f = E(kusurlu) − E(ev sahibi) − Σ_i n_i μ_i ,   μ_i = μ_i° + Δμ_i
+    Kararlılık bölgesi : Σ_i x_i Δμ_i = ΔH_f(ev sahibi),  her rakip faz için Σ x_i Δμ_i ≤ ΔH_f(faz)
+
+Bütün enerjiler AYNI modelle hesaplanır; Materials Project'in çizelgedeki
+enerjileri ampirik düzeltme içerdiği için bu ölçekte değildir. Zarf en düşük
+enerjili karışım doğrusal programlamayla bulunur; zarf üstü enerji 0 ise faz
+verilen rakipler arasında kararlıdır. Kusur enerjisi Δμ bölgesinin uçlarında
+(element zengin / fakir) verilir. Yüklü kusurlar (Fermi düzeyi, görüntü yük
+düzeltmesi) MLIP ile hesaplanamaz.
+
+22. İYİ UYGULAMA
 ---------------------------------------------------------------------------------
 * Önce yapıyı ve hücreyi gevşetin, sonra özellik hesaplayın (program ön adımları
   kendisi ekler).
@@ -390,7 +486,107 @@ weights (σ_E, σ_F); Orb-v3 produces a per-atom uncertainty estimate. High
 uncertainty means the structure is far from the training data; check with DFT
 before trusting the result.
 
-14. GOOD PRACTICE
+14. DISPERSION (D3)
+---------------------------------------------------------------------------------
+    E = E_MLIP + E_D3 ,   E_D3 = − Σ_(i<j) Σ_(n=6,8) s_n · C_n,ij / r_ij^n · f_damp(r_ij)
+
+Models trained on PBE data miss van der Waals attraction, like PBE itself.
+Grimme's D3 adds it over atom pairs; the C6 coefficients depend on the atoms'
+coordination. The damping f_damp avoids double counting at short range:
+Becke–Johnson (bj) or zero damping, with PBE parameters. It matters for layered
+structures, MOFs, molecular crystals and adsorption. It is not added to models
+whose training data already contain dispersion (that would count it twice).
+
+15. MONTE CARLO, PARALLEL TEMPERING AND HEAT CAPACITY
+---------------------------------------------------------------------------------
+    Metropolis acceptance      : P = min(1, exp(−ΔE / k_B T))
+    Heat capacity (configur.)  : C = (⟨E²⟩ − ⟨E⟩²) / (k_B T²)        (in k_B per atom)
+    Parallel tempering swap    : P = min(1, exp[(β_i − β_j)(E_i − E_j)]),  β = 1 / (k_B T)
+    Temperature ladder         : T_i = T_min (T_max / T_min)^(i/(n−1))
+
+MC gives no time; it gives equilibrium averages. Successive samples are not
+independent: with the autocorrelation time τ the effective number of samples is
+N/τ, and error bars come from block averages. The step size is tuned during
+equilibration towards an acceptance of 0.3–0.5 and then frozen. MC samples only
+the potential energy: for the classical total heat capacity add 3/2 k_B per atom;
+quantum effects below the Debye temperature are not included. Parallel tempering
+keeps the low-temperature chain from getting stuck behind energy barriers by
+swapping with hotter chains.
+
+16. GRAND-CANONICAL MONTE CARLO (GCMC) AND ADSORPTION ISOTHERMS
+---------------------------------------------------------------------------------
+    Insertion : P = min(1, β f V / (N+1) · exp(−β (U_new − U_old − E_mol)))
+    Deletion  : P = min(1, N / (β f V) · exp(−β (U_new + E_mol − U_old)))
+    Isosteric heat : q_st = k_B T − [⟨U N⟩ − ⟨U⟩⟨N⟩] / [⟨N²⟩ − ⟨N⟩²]
+
+T, the volume V and the chemical potential are fixed; μ is set by the fugacity f
+of an ideal reservoir of the same rigid molecule (f = P for an ideal gas; near
+saturation enter fugacities yourself). The framework is kept fixed; molecules are
+inserted, deleted, moved and rotated as rigid bodies. ⟨N⟩ at each pressure is a
+point of the isotherm (mmol/g). The result is as good as the model's
+molecule–framework interaction.
+
+17. KINETIC MONTE CARLO (KMC)
+---------------------------------------------------------------------------------
+    Rate (harmonic transition-state theory) : k = m · ν · exp(−E_a / k_B T)
+    Time step : Δt = −ln(u) / R ,  R = Σ k   (u random in (0,1])
+    Diffusion : D = ⟨Δr²⟩ / (2 d t)   (d: number of dimensions)
+    Arrhenius : D(T) = D₀ exp(−E_a,eff / k_B T)
+
+Rejection-free algorithm (Bortz–Kalos–Lebowitz / Gillespie): each step picks one
+event with probability k/R and the clock moves by −ln(u)/R. One tracer in an
+empty network (dilute limit): no interactions between particles and no site
+blocking. ν is not computed (10 THz by default). A 0.05 eV error in E_a changes
+the rate by about a factor 2 at 300 K.
+
+18. CLUSTER EXPANSION
+---------------------------------------------------------------------------------
+    E(σ) = J₀ + Σ_α m_α J_α ⟨Π_(i∈α) σ_i⟩
+
+The occupation of a sublattice (σ_i: which element or a vacancy) is expanded over
+pairs, triplets ... with effective cluster interactions J_α. The J_α are fitted
+with cross-validation (icet; the CV error is in the report) to training
+structures relaxed with the MLIP; Monte Carlo then tries millions of occupations
+quickly: canonical (fixed composition, short-range order) or semi-grand-canonical
+(fixed Δμ, the composition changes). Accuracy is limited by the CV error and the
+cutoffs.
+
+19. POWDER X-RAY DIFFRACTION (XRD)
+---------------------------------------------------------------------------------
+    Bragg     : n λ = 2 d_hkl sin θ
+    Intensity : I_hkl ∝ |F_hkl|² · p_hkl · Lp(θ) ,   F_hkl = Σ_j f_j(θ) exp(2πi (h x_j + k y_j + l z_j)) · e^(−B_j s²)
+
+Peak positions come from the cell, intensities from the atom positions and the
+scattering factors (pymatgen). MLIP cells are often 0.5–2 % too large: the program
+first finds a common cell scale and a zero shift, then matches the peaks.
+Preferred orientation, crystallite size and strain broadening are not included.
+
+20. PORE GEOMETRY (LCD, PLD, VOID FRACTION, SURFACE AREA)
+---------------------------------------------------------------------------------
+    d(x) = min_j ( |x − R_j| − r_vdW,j )        (distance of a point to the nearest atom surface)
+    LCD = 2 · max d(x) ;   PLD = largest probe diameter that still runs through the periodic structure
+
+A probe centre fits where d ≥ r_probe. The accessible volume is the region that
+runs through the structure; closed pockets are counted apart. The accessible
+surface area comes from the points of spheres of radius r_vdW + r_probe that stay
+outside the others (Shrake–Rupley); the pore size distribution follows Gelb and
+Gubbins. It is a grid method: expect a few per cent difference from Zeo++.
+
+21. FORMATION ENERGY, CONVEX HULL AND DEFECT CHEMICAL POTENTIALS
+---------------------------------------------------------------------------------
+    ΔH_f = [ E(compound) − Σ_i n_i μ_i° ] / N              (eV/atom; μ_i°: elemental reference)
+    E_above hull = E/atom − min Σ_k x_k E_k/atom   (the lowest mixture of phases with the same composition)
+    Defect : E_f = E(defect) − E(host) − Σ_i n_i μ_i ,   μ_i = μ_i° + Δμ_i
+    Stability region : Σ_i x_i Δμ_i = ΔH_f(host),  for every competing phase Σ x_i Δμ_i ≤ ΔH_f(phase)
+
+All energies come from the SAME model; Materials Project's tabulated energies
+contain empirical corrections and are not on this scale. The lowest mixture is
+found by linear programming; an energy above the hull of 0 means the phase is
+stable against the competing phases given. Defect energies are given at the
+corners of the Δμ region (element-rich / element-poor). Charged defects (Fermi
+level, image-charge corrections) cannot be computed with an MLIP.
+
+22. GOOD PRACTICE
 ---------------------------------------------------------------------------------
 * Relax the structure and cell first, then compute properties (the program adds
   the required steps itself).
@@ -463,6 +659,37 @@ için ilgili model ortamına CUDA'lı PyTorch kurulmalıdır (gelişmiş kullan�
 ---------------------------------------------------------------------------------
 Sürüm 1.4.0 ve sonrasında fare tekerleği Linux'ta da desteklenir. Eski bir
 sürümdeyseniz Help > Güncellemeleri denetle.
+
+SESLİ KOMUT ÇALIŞMIYOR
+---------------------------------------------------------------------------------
+* Araçlar > Sesli komut: motor "Kapalı" mı? Model indirildi mi ("Model hazır")?
+* "Dene" düğmesine basıp konuşun: bir şey yazmıyorsa mikrofon gelmiyordur. Windows
+  Ses ayarları > Giriş'te varsayılan mikrofonu ve Gizlilik > Mikrofon iznini
+  denetleyin.
+* "Bu motorun paketleri kurulu değil" diyorsa Install.bat'i yeniden çalıştırın. Kurulum sihirbazı
+  (setup .exe) sürümünde sesli komut yoktur.
+* Yanlış anlıyorsa: Vosk yerine Whisper (base ya da small) seçin, komutu kısa ve
+  tam söyleyin; komut listesindeki sözcükleri kullanın.
+
+PROGRAM HESAP SIRASINDA KAPANDI
+---------------------------------------------------------------------------------
+Bir dahaki açılışta "yarıda kalan işler" penceresi çıkar: "Şimdi sürdür" bitmiş
+adımları korur, gevşetme son kayıt noktasından sürer. Pencereyi kapattıysanız
+İşler panelinde işe sağ tık > "Kaldığı yerden sürdür".
+
+İNTERNET OLMAYAN BİR YERDE ÇALIŞACAĞIM
+---------------------------------------------------------------------------------
+Önceden Araçlar > Model ağırlıkları (çevrimdışı kullanım) penceresinden
+kullanacağınız modelleri indirin ve "Seçilenler internetsiz çalışıyor mu?" ile
+deneyin.
+Sesli komut modeli de bir kez indirildikten sonra internetsiz çalışır.
+
+DİZÜSTÜNDE PENCERELER SIĞMIYOR
+---------------------------------------------------------------------------------
+Ekran 700 pikselden kısaysa İşler paneli kendiliğinden kapanır (İş İzleyici'deki
+▾ ile açılır). Alt pencereler çalışma alanında açılır; "⤢ Büyüt" bir pencereyi bu
+alanı dolduracak kadar büyütür, Pencere > Basamakla hepsini dizer. Windows
+ölçeklemesi %150 ise %125 daha çok yer bırakır.
 
 AYARLAR VE KAYITLAR NEREDE?
 ---------------------------------------------------------------------------------
@@ -541,6 +768,37 @@ ZOOM DOES NOT WORK IN THE 3D VIEW (Linux)
 ---------------------------------------------------------------------------------
 From version 1.4.0 the mouse wheel is supported on Linux too. If you have an older
 version, use Help > Check for Updates.
+
+VOICE COMMANDS DO NOT WORK
+---------------------------------------------------------------------------------
+* Tools > Voice Commands: is the engine "Off"? Is the model downloaded ("Model
+  ready")?
+* Speak with "Try": if nothing appears, no sound arrives. Check the default
+  microphone in Windows Sound settings > Input and the permission in Privacy >
+  Microphone.
+* If it says the engine's packages are not installed, run Install.bat again. The setup wizard
+  version (setup .exe) has no voice commands.
+* If it mishears: choose Whisper (base or small) instead of Vosk, say the command
+  short and whole, and use the words in the command list.
+
+THE PROGRAM CLOSED DURING A CALCULATION
+---------------------------------------------------------------------------------
+At the next start an "unfinished jobs" window appears: "Resume now" keeps the
+finished steps, a relaxation goes on from its last save point. If you closed that
+window: right-click the job in the Jobs panel > "Resume where it stopped".
+
+I WILL WORK WHERE THERE IS NO INTERNET
+---------------------------------------------------------------------------------
+Beforehand, download the models you will use in Tools > Model Weights (Offline
+Use) and test them with "Do the selected run offline?". A voice model also works offline
+once downloaded.
+
+WINDOWS DO NOT FIT ON A LAPTOP
+---------------------------------------------------------------------------------
+When the window is shorter than 700 pixels the Jobs panel folds by itself (▾ in
+the Job Monitor opens it). Child windows open in the work area; "⤢ Enlarge" makes
+one fill that area and Window > Cascade arranges them all. A Windows scaling of
+125 % leaves more room than 150 %.
 
 WHERE ARE SETTINGS AND FILES?
 ---------------------------------------------------------------------------------

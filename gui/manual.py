@@ -44,7 +44,10 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 ---------------------------------------------------------------------------------
 * Üst çubuk: projenin klasör adı (tam yol ipucunda), "⚙ Hesap kurulumu", yeşil
   "▶ Çalıştır", kırmızı "⏹ Durdur" (çalışan iş yokken sönük), "⏭ Kuyruk" (sıradaki
-  işleri art arda çalıştırır) ve "⚙ Ayarlar".
+  işleri art arda çalıştırır) ve sesli komut açıksa "◉ Dinle" (bölüm 16).
+  Ayarlar Araçlar menüsünde, rapor yazdırma ve rapor biçimi Dosya menüsündedir.
+* Altta tek satırlık İş İzleyici (çalışan işin adı, adımı, ilerlemesi; ▾ / ▸
+  İşler panelini açıp kapatır) ve durum satırı (son yapılan iş, uyarılar).
 * Adım şeridi: 1 Yapı yükle · 2 Gevşet · 3 Kısa MD · 4 Aktif Öğrenme'ye gönder ·
   5 Makale hesapları. Her adım tıklanır ve ilgili yere götürür.
 * "Şu an ne yapmalıyım?" kutusu boş projede açıktır ve sıradaki işi "Yap"
@@ -60,17 +63,16 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   düğmeler: Sonucu yorumla, Bunu yapay zekâya sor, Lisans kontrolü, Bağlamı kopyala.
 * Hesap kurulumunda "Eğitim verisi · düzey" sütunu, Aygıt / Hassasiyet / D3
   dispersiyonu tek satırda, hazır ayar düğmeleri ve her hesap için Var / Dikkat /
-  Yok rozetleri vardır.
+  Yok rozetleri vardır. "Birkaç modelle kuyruğa ekle…" aynı hesapları,
+  işaretlenen her model için ayrı bir iş olarak kuyruğa ekler; işler "⏭ Kuyruk"
+  ile sırayla çalışır (çok modelli karşılaştırma için).
 * D3 dispersiyonu PBE verisiyle eğitilmiş tüm modellere eklenebilir: MACE-MP,
   SevenNet, ORB, MatterSim, CHGNet ve özel model. Hepsinde aynı Grimme D3 (PBE
   parametreleri, torch-dftd) kullanılır; çok modelli karşılaştırma bu yüzden eşit
   koşullarda yapılır. Eğitim verisi PBE olmayan ya da dağılımı zaten içeren
   modellerde (ORB d3 ve omol, CHGNet r2scan, SevenNet'in molekül kanalları) D3
   eklenmez; nedeni iş günlüğüne ve methods.txt dosyasına yazılır.
-* Klavye kısayolları (ana pencerede): Ctrl+O yapı yükle; Ctrl+S kaydedilmemişleri
-  kaydet (3B'de düzenlenen yapı yeni dosya olarak, proje notu, proje belleği);
-  F5 kurulan hesabı çalıştır; Esc çalışan işi durdur (önce sorar, bitmiş adımlar
-  korunur); F1 Yardım; Ctrl+/ kısayol listesi (Yardım > Klavye kısayolları).
+* Klavye ve fare kısayollarının tamamı bölüm 6'dadır.
 * Sürükle-bırak: Gezgin'den ana pencereye bırakılan yapı dosyaları ve VASP / QE /
   CASTEP çıktıları yapı olarak yüklenir (çıktının son yapısı), metin ve resimler
   bir pencerede açılır, iş klasörü sonuçlarını açar. Referansla kıyas penceresinde
@@ -134,7 +136,102 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   "hull.e_above_hull_ev_atom" ...), hata çubukları "±" sütunlarında. Pencerede
   bitmiş bir işi açıp herhangi bir sütuna göre sıralayıp CSV kaydedebilirsiniz.
 
-5. AKTİF ÖĞRENME SEKMESİ VE ALT PENCERELER
+5. MENÜLER
+---------------------------------------------------------------------------------
+Menü adları programın diline göre değişir; burada Türkçe adlar, ne yaptıkları ve
+anlatıldıkları bölüm verilir.
+
+Dosya
+  Yeni proje / Proje aç...          : boş bir proje klasörü kurar ya da var olanı açar
+                                      (klasör düzeni bölüm 19).
+  Yapı yükle (CIF/XYZ/POSCAR)...    : yapı dosyası ya da VASP / QE / CASTEP çıktısının
+                                      son yapısı (Ctrl+O).
+  Kaydet                            : kaydedilmemiş her şeyi kaydeder (Ctrl+S).
+  Defter notunu kaydet              : Bilgi sekmesindeki not defterini
+                                      Notes/project_notebook.md dosyasına yazar.
+  Rapor yazdır...                   : proje raporunu (proje ve yapı, İnceleyici, bilgi
+                                      notları, defter) Reports klasörüne yazar.
+  Rapor biçimi                      : PDF, LaTeX, Markdown ya da JSON.
+  Çıkış                             : programı kapatır.
+Araçlar
+  İşi çalıştır / İşi durdur...      : F5 / Esc (durdurmadan önce sorar).
+  Bağlamı panoya kopyala            : İnceleyici özetini ve bilgi notlarını kopyalar
+                                      (başka bir programa ya da yapay zekâya
+                                      vermek için).
+  Obsidian / Markdown ile eşitle    : proje özetini bir Markdown notu olarak
+                                      Exports klasörüne (ya da OBSIDIAN_VAULT_DIR'deki
+                                      kasaya) yazar.
+  Simülasyon ve çalışma alanı ayarları...
+                                    : dil, çalışma alanı kipi, CUDA (ekran kartı)
+                                      durumu, tema ve yapay zekâ ayarları düğmesi.
+  Yapay zekâ ayarları...            : bölüm 8.
+  MD / EOS / RDF / MSD grafikleri...: Hesap kurulumu sekmesindeki karşılaştırma alanı.
+  İş akışı sonuçları...             : son iş akışının sonuç penceresi (bölüm 14).
+  Geometri kıyas raporu...          : bölüm 14.
+  Modelleri referansla kıyasla...   : bölüm 14.
+  Toz XRD deseni...                 : bölüm 4.
+  Gözenek analizi (MOF)...          : bölüm 4.
+  Rakip fazlar (Materials Project)...
+                                    : bölüm 4 (oluşum enerjisi).
+  Yüzey ve kusur kurucu...          : bölüm 4.
+  Toplu tarama...                   : bölüm 4.
+  Kinetik Monte Carlo (NEB bariyerleri)...
+                                    : bölüm 14.
+  Hesap kurulumu...                 : bölüm 4 ve 12.
+  Model kataloğu...                 : bölüm 9.
+  Model ağırlıkları (çevrimdışı kullanım)...
+                                    : bölüm 4.
+  Sesli komut...                    : bölüm 16.
+  Uyumluluk tablosu...              : bölüm 9.
+  Aktif Öğrenme Stüdyosu            : ortadaki Aktif Öğrenme sekmesi (bölüm 7).
+  Aktif Öğrenme (ayrı pencerede)... : aynı program kendi penceresinde (bölüm 21).
+  Yapıları Aktif Öğrenme'ye gönder...
+                                    : yüklü yapıları yeni ya da var olan bir Aktif
+                                      Öğrenme projesinin havuzuna ekler.
+Pencere
+  Aktif Öğrenme çalışma alanı, Aktif Öğrenme pencereleri (basamaklı), Aktif Öğrenme
+  görünümleri (Havuz, Model, Belirsizlik, Seçim, DFT, İnce ayar, Rapor, Kayıt),
+  Basamakla, Yatay döşe, Dikey döşe, Tümünü kapat: bölüm 7.
+Dil / Language
+  Türkçe / English: bütün pencereler hemen değişir; seçim saklanır.
+Yardım
+  Bölüm 20.
+
+6. KLAVYE VE FARE KISAYOLLARI
+---------------------------------------------------------------------------------
+Ana pencere
+  Ctrl+O        yapı yükle
+  Ctrl+S        kaydedilmemişleri kaydet (3B'de düzenlenen yapı yeni dosya olarak,
+                proje notu, proje belleği)
+  F5            kurulan hesabı çalıştır
+  Esc           çalışan işi durdur (önce sorar, bitmiş adımlar korunur)
+  F1            Yardım (bu kılavuz)
+  Ctrl+/        kısayol listesi (Yardım > Klavye kısayolları)
+  F9            basılı tutup konuşun: sesli komut (açıksa; bölüm 16)
+  Bir yazı kutusunun içindeyken Ctrl+O ve Ctrl+S o kutuya aittir; kısayollar
+  çalışmaz.
+3B görünüm
+  sürükle                 döndür
+  Shift+sürükle / sağ tuşla sürükle   kaydır
+  tekerlek                yakınlaştır / uzaklaştır
+  atoma tık               seç (iki atomda mesafe, üçte açı)
+  boş yere çift tık       seçimi temizle
+  sağ tık                 Projeksiyon ve yarım bağ menüsü
+  Düzenleme açıkken: Del sil, Ctrl+Z geri al, Ctrl+Y yinele (bölüm 18)
+Alt pencereler ve tablolar
+  başlığa çift tık        ⤢ Büyüt / ⤡ Geri al
+  sütun başlığına tık     o sütuna göre sırala (ikinci tık ters çevirir)
+  Özellikler'de Ctrl+C    görünen satırları kopyala
+  Proje gezgininde çift tık  iş: sonuç penceresi; dosya: kendi penceresinde açar
+Yardım penceresi
+  Enter / F3              sonraki eşleşme (arama boşken sonraki bölüm)
+Başlangıç ekranı
+  Tab                     kartlar arasında gez
+  Enter                   seçili kartı aç
+Sürükle-bırak
+  Dosya yöneticisinden bırakılan dosyalar: bölüm 4.
+
+7. AKTİF ÖĞRENME SEKMESİ VE ALT PENCERELER
 ---------------------------------------------------------------------------------
 * Aktif Öğrenme, Workbench'in ortasında bir sekmedir (aynı pencere, ayrı program
   değil). Adım şeridindeki "4 Aktif Öğrenme'ye gönder", Araçlar > Aktif Öğrenme
@@ -149,10 +246,14 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 * Pencere > Aktif Öğrenme pencereleri (basamaklı): sekmeyi ve dört ana görünümü
   Workbench'in üstüne basamaklı açar.
 * Pencere > Basamakla, Yatay döşe, Dikey döşe, Tümünü kapat: Workbench'in açık
-  bütün alt pencerelerini (sonuç, ayar, görünüm) düzenler. Hiçbir pencere ekran
-  dışına taşmaz; Proje gezgini ve 3B görünüm yerinde kalır.
+  bütün alt pencerelerini (sonuç, ayar, görünüm, açılan dosyalar) düzenler.
+  Pencereler gezginin sağındaki ve İşler panelinin üstündeki çalışma alanında
+  açılır; Basamakla her pencereyi bu alanın yaklaşık %75 × %80'i boyunda dizer.
+  Hiçbir pencere ekran dışına taşmaz; Proje gezgini ve 3B görünüm yerinde kalır.
+  Bir pencereyi alanı dolduracak kadar büyütmek için başlığındaki "⤢ Büyüt"
+  (bölüm 19).
 
-6. YAPAY ZEKÂ YARDIMCISI VE SONUCU YORUMLA
+8. YAPAY ZEKÂ YARDIMCISI VE SONUCU YORUMLA
 ---------------------------------------------------------------------------------
 * Yapay zekâ varsayılan olarak KAPALIDIR; kapalıyken hiçbir yere bir şey
   gönderilmez.
@@ -190,7 +291,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 * Yapay zekâ yanıtı bir öneridir; yayına girecek sayıları DFT ya da deneyle
   kontrol edin.
 
-7. MODELLER
+9. MODELLER
 ---------------------------------------------------------------------------------
 * Kurulu paketlerdeki 55 hazır model: MACE 25, SevenNet 9, ORB 15, MatterSim 2,
   CHGNet 3. Tabloda eğitim verisi, DFT düzeyi, kuvvet türü ve lisans görünür.
@@ -208,7 +309,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 * ASL lisanslı modeller yalnızca akademik, ticari olmayan kullanım içindir;
   ilk kullanımda lisans onayı istenir.
 
-8. HESAPLARIN UYGUNLUĞU (Var / Dikkat / Yok)
+10. HESAPLARIN UYGUNLUĞU (Var / Dikkat / Yok)
 ---------------------------------------------------------------------------------
 * Yapı türü otomatik algılanır: kristal, yüzey / 2B katman (bir eksende vakum),
   molekül. Gerekirse "Yapı türü" listesinden değiştirilir.
@@ -217,7 +318,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   düzlem içinde gevşetilir; doğrudan kuvvetli modelle elastik).
 * Bir hesabın üstüne tıklayınca nedeni "Hesap bilgisi" kutusunda yazar.
 
-9. İŞ AKIŞI
+11. İŞ AKIŞI
 ---------------------------------------------------------------------------------
 * Sıra programca kurulur: hücre → optimizasyon → tek nokta → EOS → elastik →
   fonon → adsorpsiyon → yüzey → boşluk → NEB → TS → frekans → IR → NPT → NVT → NVE.
@@ -233,7 +334,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   adım o yapıda atlanır ve raporda yazılır.
 * Hata politikası: "Dur" ya da "Atla, bağımsız adımlarla devam et".
 
-10. HESAPLAR: GİRDİLER VE ÇIKTILAR
+12. HESAPLAR: GİRDİLER VE ÇIKTILAR
 ---------------------------------------------------------------------------------
 Tek nokta        : -                                 | E, E/atom, fmax, gerilme, basınç
 Optimizasyon     : optimizer, fmax, adım, sabit atom | optimize yapı (CIF/XYZ/POSCAR), yakınsama
@@ -269,7 +370,7 @@ GCMC (deneysel)  : molekül (su, CO₂, CH₄, N₂, H₂, Ar | basınç başın
                    (kPa, ';' ile), en kısa mesafe,   | oranları, izosterik ısı, yoğunluk haritası
                    yerleştirme bölgesi, ikinci model | (.cube), gcmc_frames.extxyz, eşik üstü kareler
 
-11. GİRİŞ EKRANLARI
+13. GİRİŞ EKRANLARI
 ---------------------------------------------------------------------------------
 * Her hesabın kendi ekranı vardır: solda numaralı bölümler, sağda özet (hesap
   sayısı, atom sayısı, süre) ve uyarılar; bazılarında önizleme.
@@ -281,7 +382,7 @@ GCMC (deneysel)  : molekül (su, CO₂, CH₄, N₂, H₂, Ar | basınç başın
 * MD: topluluk (NVE / NVT / NPT), toplam süre (ps), kare sayısı, MSD / RDF ayarları.
 * Elastik: hesap sayısı ve gerinim düzeyleri; yüzeyde 2B notu.
 
-12. SONUÇLAR
+14. SONUÇLAR
 ---------------------------------------------------------------------------------
 * Her adım ayrı bir klasöre yazılır (Runs/JOB_WF_xxx/...). summary.md ve
   results.json iş klasöründedir.
@@ -316,13 +417,15 @@ GCMC (deneysel)  : molekül (su, CO₂, CH₄, N₂, H₂, Ar | basınç başın
   verir; CSV, grafik ve rapor kaydedilir. Seyreltik sınır (tek parçacık); ν
   hesaplanmaz, varsayılan 10 THz.
 
-13. DİL VE TEMA
+15. DİL VE TEMA
 ---------------------------------------------------------------------------------
 Üst menüde "Dil / Language" > Türkçe / English. Tema (Açık / Koyu / Sistem)
-Ayarlar penceresinden ya da başlangıç ekranındaki "Ayarlar"dan seçilir. İkisi de
-saklanır ve bütün pencerelerde (Workbench, Aktif Öğrenme) ortaktır.
+Araçlar > Simülasyon ve çalışma alanı ayarları penceresinden ya da başlangıç
+ekranındaki "Ayarlar"dan seçilir. İkisi de saklanır ve bütün pencerelerde
+(Workbench, Aktif Öğrenme) ortaktır.
 
-Sesli komut (isteğe bağlı, varsayılan kapalı)
+16. SESLİ KOMUT (İSTEĞE BAĞLI)
+---------------------------------------------------------------------------------
 * Araçlar > Sesli komut: tanıma motoru Kapalı, Vosk (hızlı, küçük; dil başına
   ~40 MB) ya da Whisper (daha doğru, daha büyük; tiny ~75 MB, base ~145 MB,
   small ~485 MB). Dil arayüz diliyle aynıdır (Türkçe ya da İngilizce).
@@ -337,8 +440,14 @@ Sesli komut (isteğe bağlı, varsayılan kapalı)
   gösterir, hiçbir şey yapmaz.
 * Gereken paketler (vosk, sounddevice, faster-whisper) Install.bat ile arayüz
   ortamına kurulur. Linux'ta mikrofon için ayrıca libportaudio2 gerekir.
+* Mikrofon seçimi Windows'un varsayılan kayıt aygıtıdır (Ses ayarları > Giriş).
+  Bir şey duyulmuyorsa önce oradan mikrofonu ve izni denetleyin.
+* Kurulum sihirbazıyla (setup .exe) gelen sürümde sesli komut yoktur; kaynak
+  koddan kurulumda (Install.bat) vardır. Pencere bu durumu kendisi yazar.
+* Lisanslar: Vosk ve modelleri Apache-2.0, faster-whisper ve Whisper modelleri MIT
+  (ayrıntılar Lisanslar sekmesinde).
 
-14. 3B GÖRÜNÜM
+17. 3B GÖRÜNÜM
 ---------------------------------------------------------------------------------
 * Toplar ve çubuklar: atomlar gölgeli küreler (Jmol renkleri, boyut kovalent
   yarıçaptan), bağlar iki renkli (her yarı kendi atomunun renginde). Uzaktaki
@@ -372,7 +481,7 @@ Sesli komut (isteğe bağlı, varsayılan kapalı)
   satırı sarılır. Arka plan temaya uyar (açık / koyu). ~500 atomluk bir hücre de
   akıcı döner.
 
-15. YAPIYI ELLE DÜZENLEME
+18. YAPIYI ELLE DÜZENLEME
 ---------------------------------------------------------------------------------
 * 3B görünümde "✎ Düzenle" düzenleme çubuğunu açar. Atomlara tıklayıp seçin, sonra:
     Sil                : seçili atomları siler (klavyede Del de siler).
@@ -393,7 +502,7 @@ Sesli komut (isteğe bağlı, varsayılan kapalı)
   üstüne asla yazılmaz; kaydetmeden başka yapı yüklenirse düzenlemeler kaybolur.
 * Düzenlenen yapıyı hesaplamadan önce gevşetin (Hesap kurulumu > optimizasyon).
 
-16. PROJE KLASÖRLERİ VE DOSYALAR
+19. PROJE KLASÖRLERİ VE DOSYALAR
 ---------------------------------------------------------------------------------
 Bir proje klasörü şunları içerir: Structures (yapılar), Jobs (iş kayıtları), Runs
 (her hesabın çıktısı: summary.md, results.json, yapı ve yörünge dosyaları), Results,
@@ -477,23 +586,37 @@ Yöntem metni (methods.txt)
   metni sonuçlardan yeniden yazar ve açar (sürüm ve ağırlık bilgisi o işte
   kaydedilmediyse bu satırlar boş kalır).
 
-17. YARDIM, GÜNCELLEME VE SORUN BİLDİRME
+20. YARDIM, GÜNCELLEME VE SORUN BİLDİRME
 ---------------------------------------------------------------------------------
-* Help menüsü: Rehberi göster, Makaleye giden yol, Çalışma alanı yardımı (bu
-  kılavuz), Fizik ve matematik altyapısı, Kurulum rehberi, SSS / Sorun giderme,
-  Lisanslar ve Hakkında.
-* Help > Güncellemeleri denetle: GitHub'daki en yeni sürümü sorar; yeni sürüm varsa
+* Yardım menüsü: Rehberi göster, Makaleye giden yol, Çalışma alanı yardımı (F1,
+  bu kılavuz), Klavye kısayolları (Ctrl+/), Fizik ve matematik altyapısı, Kurulum
+  rehberi, SSS / Sorun giderme, Lisanslar, Güncellemeleri denetle, Sorun bildir ve
+  MLIP Workbench hakkında.
+* Yardım penceresi: üstte arama kutusu (bulunanlar sarı; Enter ya da F3 sonrakine
+  gider, kutu boşken "Sonraki" bir sonraki bölüme geçer), "Bölüm" listesi (seçilen
+  bölüme atlar) ve "Dil / Language" (kılavuzu öteki dilde okumak için; programın
+  dilini değiştirmez). Sekmeler: Kılavuz, Fizik ve matematik, Kurulum, SSS / Sorun
+  giderme, Lisanslar, Hakkında ve güncelleme.
+* Makaleye giden yol: bir yapıdan yayına önerilen adımlar ve her adımın hangi
+  pencerede yapıldığı: birkaç modelle gevşetip hücreyi deney / DFT ile kıyasla,
+  kısa MD, gerekirse MD karelerini Aktif Öğrenme'ye gönder, bir iki tur Aktif
+  Öğrenme ve ince ayar, yeni modeli Workbench'te kullan, makale hesapları ve
+  birkaç DFT kontrolü, Aktif Öğrenme'nin makale paketi.
+* Güncellemeleri denetle: GitHub'daki en yeni sürümü sorar; yeni sürüm varsa
   indirme / sürüm sayfası düğmesi çıkar. Hiçbir şey kendiliğinden indirilmez.
   Açılışta denetim "Hakkında" sekmesindeki kutuyla açılır (varsayılan kapalı).
+* Sorun bildir: sürüm, işletim sistemi ve hata günlüğünün son satırlarıyla bir
+  rapor hazırlar; okuyup düzeltebilir, kopyalayabilir, kaydedebilir ya da
+  GitHub'daki sorun formuna aktarabilirsiniz. Hiçbir şey kendiliğinden gönderilmez.
 * Sorun bildirirken Hakkında sekmesindeki "Sistem bilgisini kopyala" çıktısını ve
   install_log.txt dosyasını ekleyin.
 * Bilimsel çalışmada atıf için "Atıf metnini kopyala" düğmesini kullanın.
 
-18. MLIP ACTIVE LEARNING STUDIO (AKTİF ÖĞRENME PROGRAMI)
+21. MLIP ACTIVE LEARNING STUDIO (AKTİF ÖĞRENME PROGRAMI)
 ---------------------------------------------------------------------------------
 Potansiyeli en az DFT hesabıyla geliştirmek için hangi yapıların DFT ile
 hesaplanacağını seçer. Workbench'te ortadaki "★ Aktif Öğrenme çalışma alanı (AL)"
-sekmesinde açılır (bölüm 5); ayrı pencere için Araçlar > Aktif Öğrenme (ayrı
+sekmesinde açılır (bölüm 7); ayrı pencere için Araçlar > Aktif Öğrenme (ayrı
 pencerede) ya da başlangıç ekranındaki "Modeli DFT ile iyileştir" kartı.
 * Akış: havuz -> komite belirsizliği -> seçim (her satırda gerekçe) -> DFT girdileri
   -> DFT hesabı -> çıktıları yükleme -> ince ayar -> yeni tur.
@@ -507,7 +630,7 @@ pencerede) ya da başlangıç ekranındaki "Modeli DFT ile iyileştir" kartı.
   birkaç dakikada gösterir. Ayrıntılar için o programdaki "Yardım" düğmesine basın.
 * İnce ayar MACE ve SevenNet-0 içindir ve yalnızca Active Learning programındadır.
 
-19. UYARI
+22. UYARI
 ---------------------------------------------------------------------------------
 MLIP'in veremedikleri: bir MLIP yalnız enerji, kuvvet ve gerilme verir; elektron
 yoktur. Bu yüzden bant yapısı, durum yoğunluğu (DOS), bant aralığı, yüklü
@@ -564,7 +687,12 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
 ---------------------------------------------------------------------------------
 * Top bar: the project's folder name (full path in a tooltip), "⚙ Compute Setup",
   the green "▶ Run", the red "⏹ Stop" (quiet when nothing runs), "⏭ Queue" (runs
-  the queued jobs one after another) and "⚙ Settings".
+  the queued jobs one after another) and, when voice commands are on, "◉ Listen"
+  (section 16). Settings are in the Tools menu; printing a report and the
+  report format are in the File menu.
+* At the bottom: the one-line Job Monitor (the running job's name, step and
+  progress; ▾ / ▸ opens and closes the Jobs panel) and the status line (the last
+  thing done, warnings).
 * Step strip: 1 Load structure · 2 Relax · 3 Short MD · 4 Send to Active Learning ·
   5 Paper calculations. Every step can be clicked and takes you to the right place.
 * The "What should I do now?" box is open in an empty project and does the next
@@ -581,18 +709,16 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   License Check, Copy Context.
 * Compute Setup has a "Training data · level" column, Device / Precision / D3
   dispersion on one row, preset buttons and Yes / Caution / No badges for every
-  calculation.
+  calculation. "Queue with several models…" queues the same calculations as one
+  job for every model you tick; the jobs run one after another with "⏭ Queue"
+  (for a multi-model comparison).
 * D3 dispersion can be added to every model trained on PBE data: MACE-MP,
   SevenNet, ORB, MatterSim, CHGNet and a custom model. All use the same Grimme D3
   (PBE parameters, torch-dftd), so a multi-model comparison runs under equal
   conditions. Models whose training data are not PBE or already hold dispersion
   (ORB d3 and omol, CHGNet r2scan, SevenNet's molecular fidelities) get no D3; the
   reason is written to the job log and to methods.txt.
-* Keyboard shortcuts (in the main window): Ctrl+O load a structure; Ctrl+S save
-  what is not saved yet (the structure edited in 3D as a new file, the project
-  note and memory); F5 run the calculation set up; Esc stop the running job (asks
-  first, finished steps are kept); F1 Help; Ctrl+/ the list of shortcuts
-  (Help > Keyboard Shortcuts).
+* All keyboard and mouse shortcuts are in section 6.
 * Drag and drop: structure files and VASP / QE / CASTEP outputs dropped from
   Explorer onto the main window load as structures (the output's final
   structure), text and pictures open in a window, a job folder opens its results.
@@ -663,7 +789,104 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   "±" columns. In the window, open a finished job, sort by any column and save
   the CSV.
 
-5. THE ACTIVE LEARNING TAB AND CHILD WINDOWS
+5. MENUS
+---------------------------------------------------------------------------------
+Menu names follow the program's language; the English names are given here with
+what they do and the section that describes them.
+
+File
+  New Project / Open Project...     : sets up an empty project folder or opens one
+                                      (folder layout in section 19).
+  Load Structure (CIF/XYZ/POSCAR)...: a structure file, or the final structure of a
+                                      VASP / QE / CASTEP output (Ctrl+O).
+  Save                              : saves everything not saved yet (Ctrl+S).
+  Save Notebook Note                : writes the notebook on the Knowledge tab to
+                                      Notes/project_notebook.md.
+  Print Report...                   : writes the project report (project and
+                                      structure, Inspector, knowledge notes,
+                                      notebook) to the Reports folder.
+  Report Format                     : PDF, LaTeX, Markdown or JSON.
+  Exit                              : closes the program.
+Tools
+  Run Job / Stop Job...             : F5 / Esc (stopping asks first).
+  Copy Context to Clipboard         : copies the Inspector summary and knowledge
+                                      notes (to hand to another program or an AI).
+  Sync to Obsidian / Markdown       : writes a project summary as a Markdown note to
+                                      the Exports folder (or the vault in
+                                      OBSIDIAN_VAULT_DIR).
+  Simulation & Workspace Settings...: language, workspace mode, CUDA (graphics card)
+                                      status, theme and an AI settings button.
+  AI Settings...                    : section 8.
+  MD / EOS / RDF / MSD Plots...     : the comparison area on the Compute setup tab.
+  Workflow Results...               : the last workflow's results window (section 14).
+  Geometry Comparison Report...     : section 14.
+  Compare Models with a Reference...: section 14.
+  Powder XRD...                     : section 4.
+  Pore Analysis (MOF)...            : section 4.
+  Competing Phases (Materials Project)...
+                                    : section 4 (formation energy).
+  Slab and Defect Builder...        : section 4.
+  Batch Screening...                : section 4.
+  Kinetic Monte Carlo (NEB barriers)...
+                                    : section 14.
+  Compute Setup...                  : sections 4 and 12.
+  Model Catalogue...                : section 9.
+  Model Weights (Offline Use)...    : section 4.
+  Voice Commands...                 : section 16.
+  Compatibility Table...            : section 9.
+  Active Learning Studio            : the Active Learning tab in the middle
+                                      (section 7).
+  Active Learning in Its Own Window...
+                                    : the same program in its own window
+                                      (section 21).
+  Send Structures to Active Learning...
+                                    : adds the loaded structures to the pool of a
+                                      new or existing Active Learning project.
+Window
+  Active Learning Workspace, Active Learning Cascade, Active Learning Views (Pool,
+  Models, Uncertainty, Selection, DFT, Fine-tune, Report, Log), Cascade, Tile
+  Horizontally, Tile Vertically, Close All: section 7.
+Dil / Language
+  Türkçe / English: every window changes at once; the choice is saved.
+Help
+  Section 20.
+
+6. KEYBOARD AND MOUSE SHORTCUTS
+---------------------------------------------------------------------------------
+Main window
+  Ctrl+O        load a structure
+  Ctrl+S        save what is not saved yet (the structure edited in 3D as a new
+                file, the project note, the project memory)
+  F5            run the calculation set up
+  Esc           stop the running job (asks first, finished steps are kept)
+  F1            Help (this guide)
+  Ctrl+/        the list of shortcuts (Help > Keyboard Shortcuts)
+  F9            hold and speak: a voice command (when on; section 16)
+  Inside a text box Ctrl+O and Ctrl+S belong to that box; the shortcuts do not
+  run there.
+3D view
+  drag                    rotate
+  Shift+drag / right-drag pan
+  wheel                   zoom in / out
+  click an atom           select (two atoms: distance, three: angle)
+  double-click empty space clear the selection
+  right-click             Projection and half-bond menu
+  While editing: Del delete, Ctrl+Z undo, Ctrl+Y redo (section 18)
+Child windows and tables
+  double-click the header ⤢ Enlarge / ⤡ Restore
+  click a column header   sort by that column (a second click reverses)
+  Ctrl+C in Properties    copy the visible rows
+  double-click in the Project Explorer  a job: its results window; a file: opens
+                          it in its own window
+Help window
+  Enter / F3              next match (with an empty search: next section)
+Start screen
+  Tab                     move between the cards
+  Enter                   open the selected card
+Drag and drop
+  Files dropped from the file manager: section 4.
+
+7. THE ACTIVE LEARNING TAB AND CHILD WINDOWS
 ---------------------------------------------------------------------------------
 * Active Learning is a tab in the middle of the Workbench (the same window, not a
   separate program). "4 Send to Active Learning" on the step strip, Tools > Active
@@ -678,10 +901,13 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
 * Window > Active Learning Cascade opens the tab and the four main views cascaded
   over the Workbench.
 * Window > Cascade, Tile Horizontally, Tile Vertically, Close All arrange every
-  open child window of the Workbench (results, settings, views). No window goes
-  off the screen; the Project Explorer and the 3D view stay in place.
+  open child window of the Workbench (results, settings, views, opened files).
+  Windows open in the work area right of the explorer and above the Jobs panel;
+  Cascade sizes each window to about 75 % × 80 % of that area. No window goes
+  off the screen; the Project Explorer and the 3D view stay in place. To make a
+  window fill the area use "⤢ Enlarge" in its header (section 19).
 
-6. AI ASSISTANT AND INTERPRET RESULT
+8. AI ASSISTANT AND INTERPRET RESULT
 ---------------------------------------------------------------------------------
 * The AI is OFF by default; while it is off nothing is sent anywhere.
 * AI Settings: Tools > AI Settings, the Settings window, or the button on the AI
@@ -719,7 +945,7 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
 * An AI answer is a suggestion; check the numbers that go into a paper against DFT
   or experiment.
 
-7. MODELS
+9. MODELS
 ---------------------------------------------------------------------------------
 * All 55 pretrained checkpoints of the installed packages: MACE 25, SevenNet 9,
   ORB 15, MatterSim 2, CHGNet 3, with training data, DFT level, force type, licence.
@@ -737,7 +963,7 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
 * ASL-licensed models are for academic, non-commercial use; acceptance is asked
   on first use.
 
-8. AVAILABILITY (Yes / Caution / No)
+10. AVAILABILITY (Yes / Caution / No)
 ---------------------------------------------------------------------------------
 * The structure type is detected: bulk crystal, slab / 2D layer (vacuum along one
   axis) or molecule. Override it in "Structure type" if needed.
@@ -746,7 +972,7 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   for slabs, elastic constants with a direct-force model).
 * Click a calculation to see the reason in "Calculation info".
 
-9. WORKFLOW
+11. WORKFLOW
 ---------------------------------------------------------------------------------
 * Order is set by the program: cell → optimisation → single point → EOS → elastic
   → phonons → adsorption → surface → vacancy → NEB → TS → frequencies → IR → NPT
@@ -763,7 +989,7 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   not fit a structure are skipped for it and listed in the report.
 * Failure policy: "Stop" or "Skip, continue with independent steps".
 
-10. CALCULATIONS: INPUTS AND OUTPUTS
+12. CALCULATIONS: INPUTS AND OUTPUTS
 ---------------------------------------------------------------------------------
 Single point     : -                                 | E, E/atom, fmax, stress, pressure
 Optimisation     : optimizer, fmax, steps, fixed atoms| optimised structure (CIF/XYZ/POSCAR), convergence
@@ -799,7 +1025,7 @@ GCMC             : molecule (water, CO₂, CH₄, N₂, H₂,| mean molecule cou
                    (kPa, with ';'), shortest         | isosteric heat, density map (.cube),
                    distance, insertion region, model | gcmc_frames.extxyz, frames over the threshold
 
-11. INPUT SCREENS
+13. INPUT SCREENS
 ---------------------------------------------------------------------------------
 * Every calculation has its own screen: numbered sections on the left, a summary
   (number of calculations, atoms, duration) and notes on the right; some show a preview.
@@ -812,7 +1038,7 @@ GCMC             : molecule (water, CO₂, CH₄, N₂, H₂,| mean molecule cou
 * MD: ensemble (NVE / NVT / NPT), total time (ps), frames, MSD / RDF settings.
 * Elastic: number of calculations and strain levels; 2D note for slabs.
 
-12. RESULTS
+14. RESULTS
 ---------------------------------------------------------------------------------
 * Every step writes to its own folder (Runs/JOB_WF_xxx/...); summary.md and
   results.json are in the job folder.
@@ -847,13 +1073,14 @@ GCMC             : molecule (water, CO₂, CH₄, N₂, H₂,| mean molecule cou
   bar), the time fraction per site and the Arrhenius line; CSV, plot and report
   are saved. Dilute limit (one tracer); nu is not computed, 10 THz by default.
 
-13. LANGUAGE AND THEME
+15. LANGUAGE AND THEME
 ---------------------------------------------------------------------------------
 Top menu "Dil / Language" > Türkçe / English. The theme (Light / Dark / System) is
-chosen in the Settings window or under "Settings" on the start screen. Both are
-saved and shared by every window (Workbench, Active Learning).
+chosen in Tools > Simulation & Workspace Settings or under "Settings" on the start
+screen. Both are saved and shared by every window (Workbench, Active Learning).
 
-Voice commands (optional, off by default)
+16. VOICE COMMANDS (OPTIONAL)
+---------------------------------------------------------------------------------
 * Tools > Voice Commands: the recogniser is Off, Vosk (quick, small; ~40 MB per
   language) or Whisper (more accurate, larger; tiny ~75 MB, base ~145 MB, small
   ~485 MB). The language is the interface language (Turkish or English).
@@ -869,8 +1096,14 @@ Voice commands (optional, off by default)
 * The packages (vosk, sounddevice, faster-whisper) are installed into the
   interface environment by Install.bat. On Linux the microphone also needs
   libportaudio2.
+* The microphone is Windows' default recording device (Sound settings > Input).
+  If nothing is heard, check the microphone and its permission there first.
+* The version from the setup wizard (setup .exe) has no voice commands; an install
+  from source (Install.bat) has them. The window says which case applies.
+* Licences: Vosk and its models Apache-2.0, faster-whisper and the Whisper models
+  MIT (details on the Licences tab).
 
-14. 3D VIEW
+17. 3D VIEW
 ---------------------------------------------------------------------------------
 * Ball and stick: atoms are shaded spheres (Jmol colours, size from the covalent
   radius), bonds are two-tone (each half in its own atom's colour). Atoms further
@@ -904,7 +1137,7 @@ Voice commands (optional, off by default)
   and hint lines in the view wrap. The background follows the theme (light / dark).
   A cell of ~500 atoms still rotates smoothly.
 
-15. EDITING THE STRUCTURE BY HAND
+18. EDITING THE STRUCTURE BY HAND
 ---------------------------------------------------------------------------------
 * "✎ Edit" in the 3D view opens the edit bar. Click atoms to select them, then:
     Delete             : removes the selected atoms (the Del key does the same).
@@ -927,7 +1160,7 @@ Voice commands (optional, off by default)
 * Relax an edited structure before calculating with it (Compute Setup >
   optimisation).
 
-16. PROJECT FOLDERS AND FILES
+19. PROJECT FOLDERS AND FILES
 ---------------------------------------------------------------------------------
 A project folder contains: Structures, Jobs (job records), Runs (output of every
 calculation: summary.md, results.json, structure and trajectory files), Results,
@@ -1011,23 +1244,39 @@ Methods text (methods.txt)
   writes the text again from the results and opens it (versions and weight
   files stay empty if that job did not record them).
 
-17. HELP, UPDATES AND REPORTING PROBLEMS
+20. HELP, UPDATES AND REPORTING PROBLEMS
 ---------------------------------------------------------------------------------
-* Help menu: Show Guide, Path to a Paper, Workbench Help (this guide), Physics &
-  Mathematics Background, Installation Guide, FAQ / Troubleshooting, Licences and
-  About.
-* Help > Check for Updates asks GitHub for the newest version; if there is one, a
+* Help menu: Show Guide, Path to a Paper, Workbench Help (F1, this guide),
+  Keyboard Shortcuts (Ctrl+/), Physics & Mathematics Background, Installation
+  Guide, FAQ / Troubleshooting, Licences, Check for Updates, Report a Problem and
+  About MLIP Workbench.
+* The Help window: a search box at the top (matches in yellow; Enter or F3 goes
+  to the next one, with an empty box "Next" jumps to the next section), a
+  "Section" list (jumps to the chosen section) and "Dil / Language" (to read the
+  guide in the other language; it does not change the program's language). Tabs:
+  User guide, Physics & maths, Installation, FAQ / Troubleshooting, Licences,
+  About & updates.
+* Path to a Paper: the suggested steps from a structure to a publication and the
+  window each is done in: relax with a few models and compare the cell with
+  experiment / DFT, a short MD, if needed send MD frames to Active Learning, one
+  or two Active Learning rounds and fine-tuning, use the new model in the
+  Workbench, the paper calculations and a few DFT checks, Active Learning's paper
+  package.
+* Check for Updates asks GitHub for the newest version; if there is one, a
   download / release-page button appears. Nothing is downloaded automatically.
   The start-up check is switched on with the box on the About tab (off by default).
+* Report a Problem prepares a report with the version, the operating system and
+  the last lines of the error log; you can read and edit it, copy it, save it or
+  put it into GitHub's issue form. Nothing is sent by itself.
 * When reporting a problem attach the output of "Copy system info" on the About tab
   and the install_log.txt file.
 * For scientific work use the "Copy citation" button.
 
-18. MLIP ACTIVE LEARNING STUDIO
+21. MLIP ACTIVE LEARNING STUDIO
 ---------------------------------------------------------------------------------
 Chooses which structures to compute with DFT so the potential improves with as few
 DFT calculations as possible. In the Workbench it opens in the "★ Active Learning
-Workspace (AL)" tab in the middle (section 5); for a separate window use Tools >
+Workspace (AL)" tab in the middle (section 7); for a separate window use Tools >
 Active Learning in Its Own Window or the "Improve a model with DFT" card on the
 start screen.
 * Flow: pool -> committee uncertainty -> selection (with a reason per row) -> DFT
@@ -1042,7 +1291,7 @@ start screen.
   See the "Help" button in that program for details.
 * Fine-tuning is for MACE and SevenNet-0 and lives only in the Active Learning program.
 
-19. NOTE
+22. NOTE
 ---------------------------------------------------------------------------------
 What an MLIP cannot give: an MLIP gives energies, forces and stresses only; it has
 no electrons. So band structures, the density of states (DOS), band gaps, charged
@@ -1061,6 +1310,29 @@ The software is provided "as is"; see the Licences tab for details.
 }
 
 
+_TOC_TITLE = {"tr": "İÇİNDEKİLER", "en": "CONTENTS"}
+_TOC_HINT = {"tr": "(Yardım penceresinde üstteki \"Bölüm\" listesinden bir bölüme atlanır.)",
+             "en": "(In the Help window the \"Section\" list at the top jumps to a section.)"}
+
+
+def section_titles(text: str) -> list[str]:
+    """The numbered section headings of a manual text ("1. AMAÇ", ...), in order."""
+    import re
+
+    return [m.group(1) for m in re.finditer(r"^(\d+\. \S.*)\n-{20,}$", text, flags=re.M)]
+
+
+def _with_toc(text: str, lang: str) -> str:
+    """A contents list after the title block, built from the headings so it never falls behind the sections."""
+    heads = section_titles(text)
+    if not heads:
+        return text
+    rows = [f"  {h[:h.index('.')]:>2}. {h[h.index('.') + 2:]}" for h in heads]
+    block = f"{_TOC_TITLE[lang]}\n{'-' * 81}\n" + "\n".join(rows) + f"\n{_TOC_HINT[lang]}\n\n"
+    first = text.index(heads[0] + "\n")
+    return text[:first] + block + text[first:]
+
+
 def _with_version(text: str) -> str:
     """The title line shows the running version (core/version.py), so the manual never names an old release."""
     try:
@@ -1070,4 +1342,4 @@ def _with_version(text: str) -> str:
     return text.replace("__VERSION__", __version__)
 
 
-MANUAL = {lang: _with_version(text) for lang, text in MANUAL.items()}
+MANUAL = {lang: _with_toc(_with_version(text), lang) for lang, text in MANUAL.items()}
