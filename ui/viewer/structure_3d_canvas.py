@@ -185,7 +185,8 @@ class Structure3DViewer(ttk.Frame):
                "nb": "Neighbours", "nb_images": "image atoms", "nb_stubs": "half bonds", "nb_hide": "hidden",
                "lbl": "Labels", "lbl_off": "off", "lbl_element": "element", "lbl_index": "element + no.",
                "bond": "Bond ×", "bond_tip": "Bond when closer than this × the sum of the covalent radii (1.05–1.35)",
-               "nb_tip": "Bonds that leave the cell: to faded image atoms, as half bonds, or not drawn"},
+               "nb_tip": "Bonds that leave the cell: to faded image atoms, as half bonds, or not drawn",
+               "save": "Save", "save_png": "Save PNG (300 dpi)...", "save_ps": "Save PostScript...", "edit": "✎ Edit"},
         "tr": {"projection": "Projeksiyon", "perspective": "Perspektif", "orthographic": "Ortografik",
                "repeat": "Tekrar", "hint": "Sürükle: döndür  |  Shift+sürükle ya da sağ tuşla sürükle: kaydır  |  "
                                            "Tekerlek: yakınlaştır  |  Atomlara tıkla: mesafe / açı  |  Çift tık: temizle",
@@ -202,7 +203,8 @@ class Structure3DViewer(ttk.Frame):
                "nb": "Komşular", "nb_images": "görüntü atomları", "nb_stubs": "yarım bağ", "nb_hide": "gizle",
                "lbl": "Etiketler", "lbl_off": "kapalı", "lbl_element": "element", "lbl_index": "element + no.",
                "bond": "Bağ ×", "bond_tip": "Kovalent yarıçaplar toplamının bu katından yakınsa bağ çizilir (1,05–1,35)",
-               "nb_tip": "Hücreden çıkan bağlar: soluk görüntü atomlarına, yarım bağ olarak ya da hiç çizilmez"},
+               "nb_tip": "Hücreden çıkan bağlar: soluk görüntü atomlarına, yarım bağ olarak ya da hiç çizilmez",
+               "save": "Kaydet", "save_png": "PNG kaydet (300 dpi)...", "save_ps": "PostScript kaydet...", "edit": "✎ Düzenle"},
     }
 
     def __init__(self, master: tk.Misc, on_flags_changed: Callable[[dict[str, bool]], None] | None = None,
@@ -996,6 +998,13 @@ class Structure3DViewer(ttk.Frame):
             self._lbl_cb.configure(values=[self._txt("lbl_" + m) for m in self.LABELS])
             self._lbl_cb.current(self.LABELS.index(self.labels))
             self._bond_lbl.configure(text=self._txt("bond"))
+        # Save / Edit follow the language in every 3D view (a 3D file window was left in English)
+        if getattr(self, "_save_mb", None) is not None:
+            self._save_mb.configure(text=self._txt("save"))
+            self._save_menu.entryconfigure(0, label=self._txt("save_png"))
+            self._save_menu.entryconfigure(1, label=self._txt("save_ps"))
+        if getattr(self, "_edit_btn", None) is not None:
+            self._edit_btn.configure(text=self._txt("edit"))
 
     NEIGHBOURS = ("images", "stubs", "hide")
     LABELS = ("off", "element", "index")

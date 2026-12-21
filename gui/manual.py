@@ -382,8 +382,13 @@ Program varsayılan olarak boş bir projeyle açılır; örnek veriler yalnızca
 MLIP_DEMO_DATA=1 ile gösterilir.
 
 İş klasörleri, Özellikler ve İşler paneli
-* Proje Gezgini'nde "Jobs" altında her iş kendi klasörüyle görünür, örneğin
-  "001 MACE-MP-0b3 medium · Geometri optimizasyonu [Tamamlandı]". Düğümü açınca
+* Proje Gezgini'nde "İşler" altında her iş kendi klasörüyle görünür, örneğin
+  "✓ 001 MACE-MP-0b3 medium · Geometri optimizasyonu (+1)". Baştaki işaret
+  durumu gösterir: ✓ tamamlandı, ⚠ başarısız adımla tamamlandı, ✗ başarısız,
+  ▶ çalışıyor, ⏳ kuyrukta, ■ durduruldu. Gezgin önce Yapılar ve İşler'i
+  gösterir; Modeller kapalı gelir, Sonuçlar ve Raporlar boşken görünmez.
+  İşe tıklayınca ayarları Özellikler'de, adımların sonuçları (her adımın
+  ana sayıları) sağdaki İnceleyici'de görünür. Düğümü açınca
   Runs/<iş> klasöründeki dosyalar listelenir: adım klasörleri, giriş ve sonuç
   yapıları, log ve tablo dosyaları, grafikler. Önceki oturumlardan kalan iş
   klasörleri de buraya gelir.
@@ -881,7 +886,12 @@ with MLIP_DEMO_DATA=1.
 
 Job folders, Properties and the Jobs panel
 * In the Project Explorer every job under "Jobs" is shown with its own folder,
-  for example "001 MACE-MP-0b3 medium · Geometry optimisation [Completed]".
+  for example "✓ 001 MACE-MP-0b3 medium · Geometry optimisation (+1)". The mark
+  shows the status: ✓ completed, ⚠ completed with a failed step, ✗ failed,
+  ▶ running, ⏳ queued, ■ stopped. Structures and Jobs come first; Models is
+  folded, Results and Reports appear only when they have something in them.
+  Clicking a job shows its settings in Properties and its results (each step's
+  key numbers) in the Inspector on the right.
   Opening the node lists the files in Runs/<job>: step folders, input and result
   structures, logs and tables, plots. Job folders from earlier sessions appear
   here too.

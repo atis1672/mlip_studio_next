@@ -164,9 +164,9 @@ class MaterialsWorkbenchApp:
         self.lang_var.trace_add("write", lambda *_args: self._on_lang_change())
         self.mode_var = tk.StringVar(value="single_user")
         self.proj_name_var = tk.StringVar(value=self.project.name)
-        self.status_var = tk.StringVar(value=f"Project: {self._project_label()} | Ready")
+        self.status_var = tk.StringVar(value=i18n.t("sb_ready", p=self._project_label()))
         self.job_monitor_var = tk.StringVar(value="")
-        self.run_status_var = tk.StringVar(value="Job Runner: Ready")
+        self.run_status_var = tk.StringVar(value=i18n.t("rs_ready"))
 
         # Shared light / dark theme (ui/theme.py): same choice as the start screen and Active Learning window.
         # _T is filled in place, so the guide panel, which keeps a reference, follows a later change.
@@ -525,7 +525,7 @@ class MaterialsWorkbenchApp:
         self.main_paned.grid(row=2, column=0, sticky="nsew", padx=6, pady=2)
 
         # Left Pane: Full-height Project Explorer (Home Summary removed to eliminate duplication)
-        left_pane = ttk.Frame(self.main_paned, width=250)
+        left_pane = ttk.Frame(self.main_paned, width=290)
         left_pane.columnconfigure(0, weight=1)
         left_pane.rowconfigure(0, weight=1)
 
@@ -671,9 +671,10 @@ class MaterialsWorkbenchApp:
         except Exception:
             pass
 
-        self.main_paned.add(left_pane, minsize=210, stretch="never", width=250)
-        self.main_paned.add(center_pane, minsize=580, stretch="always")
-        self.main_paned.add(right_pane, minsize=290, stretch="never", width=330)   # the 3D view gets the rest
+        # the explorer a little wider (job and file names were cut), the right panel a little narrower
+        self.main_paned.add(left_pane, minsize=230, stretch="never", width=290)
+        self.main_paned.add(center_pane, minsize=560, stretch="always")
+        self.main_paned.add(right_pane, minsize=280, stretch="never", width=310)   # the 3D view gets the rest
 
         # 3. Bottom Job Monitor Bar (no prototype Step Progress button)
         # one line: the title, the counters, the ▾ button and the progress bar (a framed box took a line more)
@@ -875,9 +876,11 @@ class MaterialsWorkbenchApp:
                 return True
             return query in " ".join([label, *extra]).lower()
         self.tree.delete(*self.tree.get_children())
-        p_node = self.tree.insert("", "end", text=f"Project: {self._project_label()}", open=True, values=("Project", self.project.name))
+        # Structures and Jobs first (what a project is about); Models folded; Results, Reports only when there are any
+        p_node = self.tree.insert("", "end", text=i18n.t("ex_project", p=self._project_label()), open=True,
+                                  values=("Project", self.project.name))
 
-        s_node = self.tree.insert(p_node, "end", text="Structures", open=True)
+        s_node = self.tree.insert(p_node, "end", text=i18n.t("ex_structures"), open=True)
         if self.structures:
             for sid, sinfo in self.structures.items():
                 lbl = f"{sid} ({sinfo.get('formula', '')}, N={sinfo.get('atoms', '?')})"
@@ -887,17 +890,15 @@ class MaterialsWorkbenchApp:
             if _match("TiO2_Anatase_12atom (O8Ti4, N=12)", "TiO2_Anatase_12atom"):
                 self.tree.insert(s_node, "end", text="TiO2_Anatase_12atom (O8Ti4, N=12)", values=("Structure", "TiO2_Anatase_12atom"))
 
-        m_node = self.tree.insert(p_node, "end", text="Models", open=True)
-        for mid in self.models:
-            if _match(str(mid)):
-                self.tree.insert(m_node, "end", text=mid, values=("Model", mid))
-
-        j_node = self.tree.insert(p_node, "end", text="Jobs", open=True)
-        from ui.workbench.job_files import job_description
+        j_node = self.tree.insert(p_node, "end", text=i18n.t("ex_jobs"), open=True)
+        from ui.workbench.job_files import STATUS_ICON, job_description, status_text
         for job in self.all_jobs():
             st = str(job.get("status", ""))
-            j_lbl = f"{job_description(job)}  [{st}]"
-            if _match(j_lbl, str(job.get("id", "")), st):
+            key = st.split(" ")[0].lower()
+            # a short label: the status is its mark and colour (the full status is in Properties and the Jobs panel)
+            icon = STATUS_ICON.get(key, "·") if "with failures" not in st else "⚠"
+            j_lbl = f"{icon} {job_description(job, short=True)}"
+            if _match(j_lbl, str(job.get("id", "")), st, status_text(st), job_description(job)):
                 node = self.tree.insert(j_node, "end", text=j_lbl, values=("Job", job["id"]),
                                         tags=(f"st_{st.split(' ')[0]}",), open=False)
                 if self._run_dir(str(job["id"])).is_dir():          # its folder: files appear when the node is opened
@@ -907,23 +908,52 @@ class MaterialsWorkbenchApp:
                     else:
                         self.tree.insert(node, "end", text="…", values=("Placeholder", ""))
 
-        r_node = self.tree.insert(p_node, "end", text="Results", open=True)
-        for rid in self.results:
-            if _match(str(rid)):
+        m_node = self.tree.insert(p_node, "end", text=i18n.t("ex_models"), open=bool(query))
+        for mid in self.models:
+            if _match(str(mid)):
+                self.tree.insert(m_node, "end", text=mid, values=("Model", mid))
+
+        res_ids = [rid for rid in self.results if _match(str(rid))]
+        if res_ids:
+            r_node = self.tree.insert(p_node, "end", text=i18n.t("ex_results"), open=True)
+            for rid in res_ids:
                 self.tree.insert(r_node, "end", text=rid, values=("Result", rid))
 
-        rep_node = self.tree.insert(p_node, "end", text="Reports", open=True)
-        rep_ids = list(self.project_memory.reports.keys()) or (["Report_001"] if self._demo else [])
-        for rep_id in rep_ids:
-            if _match(str(rep_id)):
+        rep_ids = [r for r in (list(self.project_memory.reports.keys()) or (["Report_001"] if self._demo else [])) if _match(str(r))]
+        if rep_ids:
+            rep_node = self.tree.insert(p_node, "end", text=i18n.t("ex_reports"), open=True)
+            for rep_id in rep_ids:
                 self.tree.insert(rep_node, "end", text=rep_id, values=("Report", rep_id))
 
-        k_node = self.tree.insert(p_node, "end", text="Knowledge", open=False)
-        for sub in ("Findings", "Issues", "Decisions", "Next Steps"):
-            if _match(str(sub)):
-                self.tree.insert(k_node, "end", text=sub, values=("Knowledge", sub))
+        k_node = self.tree.insert(p_node, "end", text=i18n.t("ex_knowledge"), open=False)
+        for sub, key in (("Findings", "ex_k_findings"), ("Issues", "ex_k_issues"), ("Decisions", "ex_k_decisions"),
+                         ("Next Steps", "ex_k_next")):
+            if _match(str(sub), i18n.t(key)):
+                self.tree.insert(k_node, "end", text=i18n.t(key), values=("Knowledge", sub))
+        self._fit_tree_column()
 
     # ── Job folders, Properties and the Jobs panel (stage 24) ──────────────
+    def _job_results_text(self, job_id: str) -> str:
+        """One line per step: its name and headline (the step's key numbers), from the job's results.json."""
+        from ui.workbench.job_files import read_results, status_text
+        res = read_results(self._run_dir(job_id))
+        lines: list[str] = []
+        structs = res.get("structures") or []
+        for s_ in structs:
+            if len(structs) > 1:
+                lines.append(f"{s_.get('name', '')} ({s_.get('formula', '')})")
+            for i, st in enumerate(s_.get("steps") or [], 1):
+                mark = "✓" if st.get("status") == "ok" else ("✗" if st.get("status") == "failed" else "–")
+                head = st.get("headline") or (st.get("error") or "")
+                lines.append(f"{mark} {i}. {st.get('name', st.get('id', ''))}")
+                if head:
+                    lines.append(f"    {head}")
+        if not lines:
+            job = next((j for j in self.all_jobs() if str(j.get("id")) == job_id), {})
+            st = status_text(str(job.get("status", "")))
+            return (f"{st}\n\n" if st else "") + i18n.t("ins_job_none")
+        return "\n".join(lines) + "\n\n" + i18n.t("ins_job_more")
+
     def _run_dir(self, job_id: str) -> Path:
         return Path(self.project.project_dir) / "Runs" / str(job_id)
 
@@ -935,6 +965,27 @@ class MaterialsWorkbenchApp:
             return list(self.jobs) + disk_jobs(self.project.project_dir, known)
         except Exception:
             return list(self.jobs)
+
+    def _fit_tree_column(self) -> None:
+        """The explorer's column as wide as its longest open label, so a long job or file name is never cut: the
+        horizontal scroll bar reaches the rest when the explorer is narrower than that."""
+        try:
+            import tkinter.font as tkfont
+            spec = ttk.Style(self.root).lookup("Treeview", "font") or "TkDefaultFont"
+            font = tkfont.Font(root=self.root, font=spec)
+        except Exception:
+            return
+        need = 0
+
+        def walk(parent: str, depth: int) -> None:
+            nonlocal need
+            for c in self.tree.get_children(parent):
+                need = max(need, font.measure(self.tree.item(c, "text")) + 20 * (depth + 1) + 24)
+                if self.tree.item(c, "open"):
+                    walk(c, depth + 1)
+
+        walk("", 0)
+        self.tree.column("#0", minwidth=need, width=max(need, self.tree.winfo_width() - 2), stretch=True)
 
     def _fill_dir_node(self, node: str, folder: Path) -> None:
         from ui.workbench.job_files import file_kind, list_dir
@@ -958,6 +1009,7 @@ class MaterialsWorkbenchApp:
             self._fill_dir_node(node, self._run_dir(item))
         elif kind == "JobDir":
             self._fill_dir_node(node, Path(item))
+        self.root.after_idle(self._fit_tree_column)        # the opened node's labels count once it is open
 
     def _on_tree_close(self, _event=None) -> None:
         node = self.tree.focus()
@@ -1234,17 +1286,8 @@ class MaterialsWorkbenchApp:
             return
 
         if kind == "Job":
-            job = next((j for j in self.all_jobs() if j["id"] == item_id), None)
-            if job:
-                from ui.workbench.job_files import job_properties
-                rd = self._run_dir(item_id)
-                rows = job_properties(job, rd if rd.is_dir() else None)
-                wid = max(len(k) for k, _v in rows) if rows else 0
-                txt = "\n".join(f"{k.ljust(wid)} : {v}" for k, v in rows)
-            else:
-                fields = self.get_job_inspector_fields(item_id)
-                txt = "\n".join(f"{k}: {v}" for k, v in fields.items()) or f"Job: {item_id}"
-            self.right_panel.set_inspector_content(f"Job Inspector — {item_id}", txt)
+            # the job's settings and status are in Properties and the Jobs panel; the Inspector shows what came out
+            self.right_panel.set_inspector_content(i18n.t("ins_job_title", j=item_id), self._job_results_text(item_id))
             return
 
         if kind == "Report":
@@ -1443,7 +1486,7 @@ class MaterialsWorkbenchApp:
         self._refresh_explorer()
         self._refresh_overview_tab()
         self._refresh_job_monitor()
-        self.status_var.set(f"Queued {jid} ({wf} / {spec.get('model_family')})")
+        self.status_var.set(i18n.t("sb_queued", j=jid, w=wf, m=spec.get('model_family')))
         return jid
 
     def queue_compute_setup_job(self) -> str:
@@ -1500,7 +1543,7 @@ class MaterialsWorkbenchApp:
             self.compute_panel.set_progress(0, 1)
         except Exception:
             pass
-        self.run_status_var.set(f"Job Runner: Running ({jid})")
+        self.run_status_var.set(i18n.t("rs_running", j=jid))
         self.job_progress.configure(mode="indeterminate")
         self.job_progress.start(12)
         self.center_tabs.select(self.compute_panel)
@@ -1571,7 +1614,7 @@ class MaterialsWorkbenchApp:
     def stop_active_compute_job(self) -> None:
         self._queue_run = False  # Stop also ends the queue; the jobs not started stay Queued
         self.job_runner.stop()
-        self.run_status_var.set("Job Runner: Stopping...")
+        self.run_status_var.set(i18n.t("rs_stopping"))
 
     def _finish_job_ui(self, job_id: str, final_status: str) -> None:
         self._active_job_id = None
@@ -1581,7 +1624,8 @@ class MaterialsWorkbenchApp:
         self.btn_run_top.configure(state="normal")
         self.btn_stop_top.configure(state="disabled")
         self.compute_panel.set_running(False)
-        self.run_status_var.set(f"Job Runner: {final_status} ({job_id})")
+        from ui.workbench.job_files import status_text
+        self.run_status_var.set(i18n.t("rs_final", s=status_text(final_status), j=job_id))
         for j in self.jobs:
             if j["id"] == job_id:
                 j["status"] = final_status
@@ -1731,7 +1775,7 @@ class MaterialsWorkbenchApp:
         self._activity_items.append(f"{datetime.now().strftime('%d.%m %H:%M')} {wf} Completed ({jid} -> {rid})")
         self._finish_job_ui(jid, "Completed")
         self._refresh_inspector_panel()
-        self.status_var.set(f"Job {jid} completed -> {rid}")
+        self.status_var.set(i18n.t("sb_job_done", j=jid, r=rid))
 
     def _handle_workflow_finished(self, data: dict[str, Any]) -> None:
         """Register each finished step as a result and open the results window."""
@@ -1964,8 +2008,10 @@ class MaterialsWorkbenchApp:
         self._save_job_state()
         running = next((j for j in self.jobs if j["status"] == "Running"), None)
         queued_cnt = sum(1 for j in self.jobs if j["status"] == "Queued")
-        failed_cnt = sum(1 for j in self.jobs if j["status"] == "Failed")
-        done_cnt = sum(1 for j in self.jobs if j["status"] == "Completed")
+        # finished jobs of earlier sessions (job folders on disk) count too, as they are listed in the panel
+        everything = self.all_jobs()
+        failed_cnt = sum(1 for j in everything if str(j.get("status", "")).startswith("Failed"))
+        done_cnt = sum(1 for j in everything if str(j.get("status", "")).startswith("Completed"))
         if running:
             txt = (
                 f"🟢 Running: {running['id']} ({running.get('elapsed', '00:00:00')})   |   "
@@ -1977,13 +2023,15 @@ class MaterialsWorkbenchApp:
         self._fill_jobs_panel()
         try:
             T = self._T
-            self._jm_texts["run"].configure(text=(f"Running: {running['id']} ({running.get('elapsed', '00:00:00')})" if running else "Idle"))
+            self._jm_title.configure(text=i18n.t("jm_title"))
+            self._jm_texts["run"].configure(text=(i18n.t("jm_running", j=running['id'], t=running.get('elapsed', '00:00:00'))
+                                                  if running else i18n.t("jm_idle")))
             self._jm_dots["run"].configure(foreground=(T["accent"] if running else T["muted"]))
-            self._jm_texts["queued"].configure(text=f"Queued: {queued_cnt}")
+            self._jm_texts["queued"].configure(text=i18n.t("jm_queued", n=queued_cnt))
             self._jm_dots["queued"].configure(foreground=T["muted"])
-            self._jm_texts["done"].configure(text=f"Completed: {done_cnt}")
+            self._jm_texts["done"].configure(text=i18n.t("jm_done", n=done_cnt))
             self._jm_dots["done"].configure(foreground=(T["ok"] if done_cnt else T["muted"]))
-            self._jm_texts["failed"].configure(text=f"Failed: {failed_cnt}")
+            self._jm_texts["failed"].configure(text=i18n.t("jm_failed", n=failed_cnt))
             self._jm_dots["failed"].configure(foreground=(T["err"] if failed_cnt else T["muted"]))
         except Exception:
             pass
@@ -2221,7 +2269,7 @@ class MaterialsWorkbenchApp:
         self._refresh_explorer()
         self._refresh_overview_tab()
         self._refresh_inspector_panel()
-        self.status_var.set(f"Loaded structure: {p.name} ({info.get('formula', '')}, N={info.get('atoms', '?')})")
+        self.status_var.set(i18n.t("sb_loaded", f=p.name, fo=info.get('formula', ''), n=info.get('atoms', '?')))
         self._refresh_guide()
         return info
 
@@ -2479,9 +2527,9 @@ class MaterialsWorkbenchApp:
         )
         if ok:
             self.license_hub.accept_license(lic.key)
-            self.status_var.set(f"Licence accepted: {lic.name}")
+            self.status_var.set(i18n.t("sb_lic_ok", l=lic.name))
         else:
-            self.status_var.set(f"Licence not accepted: {lic.name}. Job not started.")
+            self.status_var.set(i18n.t("sb_lic_no", l=lic.name))
         return bool(ok)
 
     def check_model_license(self) -> tuple[bool, str]:
@@ -2514,7 +2562,7 @@ class MaterialsWorkbenchApp:
         out = notes_dir / "project_notebook.md"
         content = self.right_panel.notebook_text.get("1.0", "end").strip()
         out.write_text(content, encoding="utf-8")
-        self.status_var.set(f"Saved Note: {out}")
+        self.status_var.set(i18n.t("sb_note_saved", p=out))
         return out
 
     def copy_inspector_to_clipboard(self) -> str:
@@ -2527,7 +2575,7 @@ class MaterialsWorkbenchApp:
         )
         self.root.clipboard_clear()
         self.root.clipboard_append(txt)
-        self.status_var.set("Copied inspector context to clipboard.")
+        self.status_var.set(i18n.t("sb_copied"))
         return txt
 
     def generate_project_report_pdf(self) -> Path:
@@ -2612,7 +2660,7 @@ class MaterialsWorkbenchApp:
                 opened_msg = " (Opened)"
         except Exception as _open_exc:
             opened_msg = f" (Open skipped: {_open_exc})"
-        self.status_var.set(f"Printed ({chosen_fmt}) Report: {out_path}{opened_msg}")
+        self.status_var.set(i18n.t("sb_printed", f=chosen_fmt, p=out_path, o=opened_msg))
         return out_path
 
     def sync_to_obsidian(self, vault_dir: str | None = None) -> dict[str, object]:
@@ -2626,7 +2674,7 @@ class MaterialsWorkbenchApp:
             f"## Notebook\n{self.right_panel.notebook_text.get('1.0', 'end').strip()}\n"
         )
         res = self.connectors.sync_obsidian_note(self.project.name, body, vault_dir=target_dir)
-        self.status_var.set(f"Markdown Export: {res.get('path', res)}")
+        self.status_var.set(i18n.t("sb_md_export", p=res.get('path', res)))
         return res
 
     # ── Popups (Settings / Plots / Help / About) ─────────────────────────────
@@ -2866,7 +2914,7 @@ class MaterialsWorkbenchApp:
 
     def open_plots_window(self, kind: str = "EOS") -> None:
         self.center_tabs.select(self.comp_workspace)
-        self.status_var.set(f"Switched to Comparison & Plots Workspace ({kind})")
+        self.status_var.set(i18n.t("sb_compare", k=kind))
 
     def _project_label(self) -> str:
         """Short name for the top bar: the project folder's name, middle-shortened when long."""

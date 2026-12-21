@@ -72,12 +72,29 @@ def _calc_names(spec: dict) -> list[str]:
     return names
 
 
-def job_description(job: dict) -> str:
-    """'001 MACE-MP medium · Geometry optimisation + Equation of state' for a job of the Workbench."""
+STATUS_ICON = {"completed": "✓", "failed": "✗", "running": "▶", "queued": "⏳", "stopped": "■", "interrupted": "⏸"}
+
+
+def status_text(status: str) -> str:
+    """A job status in the interface language: 'Completed' → 'Tamamlandı'; 'Completed (with failures)' kept apart."""
+    st = str(status or "").strip()
+    if not st:
+        return ""
+    if "with failures" in st:
+        return t("jf_st_partial")
+    key = f"jf_st_{st.split(' ')[0].lower()}"
+    txt = t(key)
+    return st if txt == key else txt
+
+
+def job_description(job: dict, short: bool = False) -> str:
+    """'001 MACE-MP medium · Geometry optimisation + Equation of state' for a job of the Workbench (``short``: only the
+    first calculation and how many more, for the narrow Project Explorer)."""
     spec = job.get("spec") or {}
     model = str(spec.get("model_name") or spec.get("model_variant") or job.get("model") or "").strip()
     calcs = _calc_names(spec)
-    what = " + ".join(calcs[:2]) + (f" (+{len(calcs) - 2})" if len(calcs) > 2 else "")
+    keep = 1 if short else 2
+    what = " + ".join(calcs[:keep]) + (f" (+{len(calcs) - keep})" if len(calcs) > keep else "")
     num = job_number(str(job.get("id", "")))
     head = f"{num:03d}" if num else str(job.get("id", ""))
     return " · ".join(x for x in (f"{head} {model}".strip(), what) if x)
@@ -132,7 +149,7 @@ def job_properties(job: dict, run_dir: str | os.PathLike | None) -> list[tuple[s
     rows: list[tuple[str, str]] = [
         (t("jf_p_desc"), job_description(job)),
         (t("jf_p_id"), str(job.get("id", ""))),
-        (t("jf_p_status"), str(job.get("status", ""))),
+        (t("jf_p_status"), status_text(str(job.get("status", ""))) or "–"),
         (t("jf_p_model"), str(spec.get("model_name") or spec.get("model_variant") or job.get("model") or "–")),
         (t("jf_p_family"), str(spec.get("model_family") or job.get("model") or "–")),
         (t("jf_p_calcs"), ", ".join(_calc_names(spec)) or "–"),
@@ -343,7 +360,7 @@ class JobsPanel:
         start_s = time.strftime("%d.%m %H:%M", time.localtime(float(start))) if start else "–"
         folder = run_dir_of(jid)
         return (job_description(j), jid, str((j.get("spec") or {}).get("model_name") or j.get("model") or ""),
-                t(f"jf_st_{st.split(' ')[0].lower()}") if st else "", prog_s, start_s, str(folder) if folder.exists() else "–")
+                status_text(st), prog_s, start_s, str(folder) if folder.exists() else "–")
 
     def fill(self, jobs: list[dict], run_dir_of: Callable[[str], Path]) -> None:
         """Rows for ``jobs``; rows already there are updated in place (the table is refreshed twice a second while a
