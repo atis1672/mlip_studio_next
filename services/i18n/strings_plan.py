@@ -275,6 +275,7 @@ PLAN_STRINGS: dict[str, dict[str, str]] = {
 PLAN_UI_PAIRS: list[tuple[str, str]] = [
     ("Report Format", "Rapor biçimi"),
     ("Voice Commands...", "Sesli komut..."),
+    ("Claude Desktop Link...", "Claude masaüstü bağlantısı..."),
     ("Geometry Comparison Report...", "Geometri kıyas raporu..."),
     ("Compare Models with a Reference...", "Modelleri referansla kıyasla..."),
     ("Report a Problem...", "Sorun bildir..."),

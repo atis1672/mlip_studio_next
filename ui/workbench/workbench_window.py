@@ -178,6 +178,8 @@ class MaterialsWorkbenchApp:
         self.shortcuts = Shortcuts(self)
         from ui.workbench.voice import VoiceController
         self.voice = VoiceController(self)
+        from ui.workbench.claude_link import ControlServer
+        self.claude_server = ControlServer(self)       # stage 42b: Claude desktop link (off unless switched on)
         self._build_menu()
         self._build_ui()
         self._load_persisted_memory()
@@ -215,7 +217,13 @@ class MaterialsWorkbenchApp:
         self._job_state_ready = False
         self.root.after(300, self._check_unfinished_jobs)
         self.shortcuts.install()
-        self.voice.install()                 # F9: hold to give a voice command (stage 40)
+        self.voice.install()                 # hold-to-talk key for voice commands (stage 40, 40b)
+        try:
+            from core.control import link as _link
+            if _link.load_settings()["enabled"] == "on":
+                self.claude_server.start()   # the user switched the Claude desktop link on earlier
+        except Exception:
+            pass
         self._sync_voice_button()
         try:
             self.root.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -402,6 +410,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Model Catalogue...", command=lambda: self.compute_panel.open_catalog())
         m_tools.add_command(label="Model Weights (Offline Use)...", command=self.open_weights_window)
         m_tools.add_command(label="Voice Commands...", command=self.open_voice_window)
+        m_tools.add_command(label="Claude Desktop Link...", command=self.open_claude_link)
         m_tools.add_command(label="Compatibility Table...", command=lambda: self.compute_panel.open_matrix())
         m_tools.add_separator()
         m_tools.add_command(label="Active Learning Studio", command=self.open_al_workspace)
@@ -2016,6 +2025,10 @@ class MaterialsWorkbenchApp:
             self._save_persisted_memory()
         except Exception:
             pass
+        try:
+            self.claude_server.stop()
+        except Exception:
+            pass
         self.root.destroy()
 
     def _refresh_job_monitor(self) -> None:
@@ -2408,6 +2421,17 @@ class MaterialsWorkbenchApp:
             return old
         win = VoiceWindow(self.root, app=self)
         self._popup_windows["voice"] = win
+        return win
+
+    def open_claude_link(self):
+        """Tools > Claude Desktop Link: the local link for Claude desktop's MCP server (stage 42b)."""
+        from ui.workbench.claude_link import ClaudeLinkWindow
+        old = self._popup_windows.get("claude_link")
+        if old is not None and old.winfo_exists():
+            old.lift()
+            return old
+        win = ClaudeLinkWindow(self.root, app=self)
+        self._popup_windows["claude_link"] = win
         return win
 
     def _sync_voice_button(self) -> None:

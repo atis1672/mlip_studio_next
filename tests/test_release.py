@@ -210,7 +210,8 @@ _REVIEWED = {"active_learning/backends.py",     # runs the Demo worker in-proces
              "active_learning/selfcheck.py",    # same
              "core/platform_utils.py",          # folder lookups, no process start
              "services/updater.py",             # install folder lookup (finds the uninstaller), no process start
-             "core/reports/xrd.py"}             # runs the XRD tool with it only when not frozen and pymatgen imports
+             "core/reports/xrd.py",             # runs the XRD tool with it only when not frozen and pymatgen imports
+             "ui/workbench/claude_link.py"}     # only names the interpreter in Claude desktop's settings text, no process start
 check("sys.executable is used only in reviewed files (it is the application itself when packaged)", _users <= _REVIEWED or print(sorted(_users - _REVIEWED)))
 _bk = (PROJ / "active_learning/backends.py").read_text(encoding="utf-8")
 # Tk variables must be read in the main thread: a .get() inside a background job fails when no main loop runs (and is fragile when one does).

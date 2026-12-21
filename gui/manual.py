@@ -143,7 +143,7 @@ anlatıldıkları bölüm verilir.
 
 Dosya
   Yeni proje / Proje aç...          : boş bir proje klasörü kurar ya da var olanı açar
-                                      (klasör düzeni bölüm 19).
+                                      (klasör düzeni bölüm 20).
   Yapı yükle (CIF/XYZ/POSCAR)...    : yapı dosyası ya da VASP / QE / CASTEP çıktısının
                                       son yapısı (Ctrl+O).
   Kaydet                            : kaydedilmemiş her şeyi kaydeder (Ctrl+S).
@@ -182,9 +182,10 @@ Araçlar
   Model ağırlıkları (çevrimdışı kullanım)...
                                     : bölüm 4.
   Sesli komut...                    : bölüm 16.
+  Claude masaüstü bağlantısı...     : bölüm 17.
   Uyumluluk tablosu...              : bölüm 9.
   Aktif Öğrenme Stüdyosu            : ortadaki Aktif Öğrenme sekmesi (bölüm 7).
-  Aktif Öğrenme (ayrı pencerede)... : aynı program kendi penceresinde (bölüm 21).
+  Aktif Öğrenme (ayrı pencerede)... : aynı program kendi penceresinde (bölüm 22).
   Yapıları Aktif Öğrenme'ye gönder...
                                     : yüklü yapıları yeni ya da var olan bir Aktif
                                       Öğrenme projesinin havuzuna ekler.
@@ -195,7 +196,7 @@ Pencere
 Dil / Language
   Türkçe / English: bütün pencereler hemen değişir; seçim saklanır.
 Yardım
-  Bölüm 20.
+  Bölüm 21.
 
 6. KLAVYE VE FARE KISAYOLLARI
 ---------------------------------------------------------------------------------
@@ -218,7 +219,7 @@ Ana pencere
   atoma tık               seç (iki atomda mesafe, üçte açı)
   boş yere çift tık       seçimi temizle
   sağ tık                 Projeksiyon ve yarım bağ menüsü
-  Düzenleme açıkken: Del sil, Ctrl+Z geri al, Ctrl+Y yinele (bölüm 18)
+  Düzenleme açıkken: Del sil, Ctrl+Z geri al, Ctrl+Y yinele (bölüm 19)
 Alt pencereler ve tablolar
   başlığa çift tık        ⤢ Büyüt / ⤡ Geri al
   sütun başlığına tık     o sütuna göre sırala (ikinci tık ters çevirir)
@@ -252,7 +253,7 @@ Sürükle-bırak
   açılır; Basamakla her pencereyi bu alanın yaklaşık %75 × %80'i boyunda dizer.
   Hiçbir pencere ekran dışına taşmaz; Proje gezgini ve 3B görünüm yerinde kalır.
   Bir pencereyi alanı dolduracak kadar büyütmek için başlığındaki "⤢ Büyüt"
-  (bölüm 19).
+  (bölüm 20).
 
 8. YAPAY ZEKÂ YARDIMCISI VE SONUCU YORUMLA
 ---------------------------------------------------------------------------------
@@ -442,6 +443,8 @@ ekranındaki "Ayarlar"dan seçilir. İkisi de saklanır ve bütün pencerelerde
   sözcükler gösterilir. Komut listesi aynı pencerededir ("komut listesi" demek
   onu açar); örnekler: "çalıştır", "işi durdur", "basamakla", "sığdır",
   "görüntü atomları", "koyu tema", "kapat" (öndeki alt pencereyi kapatır).
+* Komut listesinde olmayan serbest cümleler için yapay zekâ seçeneği bölüm
+  17'dedir.
 * İşi durdurma ve bütün pencereleri kapatma önce sorar. "Dene" düğmesi duyulanı
   ve her iletiyi (ses gelmedi, mikrofon kapalı ...) gösterir, hiçbir şey yapmaz.
 * Mikrofondan hiç ses gelmezse durum satırı bunu söyler: Windows'ta Gizlilik >
@@ -456,7 +459,52 @@ ekranındaki "Ayarlar"dan seçilir. İkisi de saklanır ve bütün pencerelerde
 * Lisanslar: Vosk ve modelleri Apache-2.0, faster-whisper ve Whisper modelleri MIT
   (ayrıntılar Lisanslar sekmesinde).
 
-17. 3B GÖRÜNÜM
+17. CLAUDE MASAÜSTÜ VE YAPAY ZEKÂ İLE KOMUT
+---------------------------------------------------------------------------------
+İki yol vardır; ikisi de isteğe bağlıdır ve varsayılan olarak kapalıdır.
+
+Serbest sesli komut (yapay zekâ ile)
+* Araçlar > Sesli komut'ta "Sabit komut olmayan konuşmayı yapay zekâya sor"
+  işaretlenirse, komut listesinde olmayan bir cümle (ör. "MACE ile hücre
+  gevşetme ve EOS kur, sonra başlat") Araçlar > Yapay zekâ ayarları'nda seçilen
+  sağlayıcıya gider: kendi anahtarınızla Claude ya da yerel / kurum sunucusu.
+* Yalnız söylenen cümle ile programın komut, model ve hesap adları gönderilir;
+  yapı, dosya ya da sonuç gönderilmez.
+* Gelen öneri (en çok 5 adım: model seç, hesapları seç, komutlar) bir pencerede
+  gösterilir; "Evet" demeden hiçbir şey yapılmaz. Bir işi başlatan ya da
+  durduran adımlar ayrıca uyarılır. Uzun cümleleri Whisper daha iyi yazıya
+  döker.
+
+Claude masaüstü bağlantısı (Araçlar > Claude masaüstü bağlantısı)
+* Claude masaüstü uygulaması programı sizin yerinize kullanır: yapı yükler,
+  model ve hesapları seçer, işi başlatır, iş listesini ve sonuçları okuyup
+  yorumlar. Örnek: "MIL-125'i dört modelle gevşet, sonra hücreleri karşılaştır".
+* Kurulum (bir kez): pencerede "Bağlantıyı aç"ı işaretleyin, "Metni kopyala"ya
+  basın. Claude masaüstünde Ayarlar > Geliştirici > Yapılandırmayı düzenle ile
+  claude_desktop_config.json dosyasını açın; dosya boşsa metni olduğu gibi
+  yapıştırın, içinde "mcpServers" varsa yalnız "mlip-workbench" bölümünü onun
+  içine ekleyin. Claude masaüstünü kapatıp yeniden açın. Metin, arayüz
+  ortamının python.exe dosyasını ve program klasöründeki mlip_mcp.py'yi
+  gösterir.
+* Kullanım: program ve bağlantı açıkken Claude'a ne istediğinizi yazın ya da
+  söyleyin. Claude'un kullanabildikleri: durum, model ve hesap listeleri, yapı
+  yükleme, hesap kurma, hesabı başlatma, kuyruğa ekleme, kuyruğu çalıştırma,
+  işi durdurma, iş listesi ve sonuçlar, proje klasöründeki metin dosyalarını
+  okuma, sesli komutların hepsi.
+* Onay: hesabı başlatma, kuyruğu çalıştırma, işi durdurma ve bütün pencereleri
+  kapatma bu programda size sorulur; "Hayır" derseniz yapılmaz.
+* Güvenlik: bağlantı yalnız bu bilgisayarda açılır (127.0.0.1) ve her istek
+  rastgele bir anahtarla gelir (ayar klasöründe claude_link_port.json). Dosya
+  okuma proje klasörüyle ve metin dosyalarıyla sınırlıdır. Bağlantı kapalıyken
+  program hiçbir şey dinlemez; program kapanınca bağlantı da kapanır.
+* İnternet: Claude masaüstü Anthropic'in sunucularıyla çalışır; Claude'un
+  okuduğu sonuçlar oraya gider. Verinin kurum dışına çıkmaması gereken yerlerde
+  bağlantıyı kapalı tutun; Vosk / Whisper sabit komutları ve yerel model
+  internetsiz çalışır.
+* Kurulum sihirbazıyla (setup .exe) gelen sürümde bu bağlantı yoktur; kaynak
+  koddan kurulumda (Install.bat) vardır.
+
+18. 3B GÖRÜNÜM
 ---------------------------------------------------------------------------------
 * Toplar ve çubuklar: atomlar gölgeli küreler (Jmol renkleri, boyut kovalent
   yarıçaptan), bağlar iki renkli (her yarı kendi atomunun renginde). Uzaktaki
@@ -490,7 +538,7 @@ ekranındaki "Ayarlar"dan seçilir. İkisi de saklanır ve bütün pencerelerde
   satırı sarılır. Arka plan temaya uyar (açık / koyu). ~500 atomluk bir hücre de
   akıcı döner.
 
-18. YAPIYI ELLE DÜZENLEME
+19. YAPIYI ELLE DÜZENLEME
 ---------------------------------------------------------------------------------
 * 3B görünümde "✎ Düzenle" düzenleme çubuğunu açar. Atomlara tıklayıp seçin, sonra:
     Sil                : seçili atomları siler (klavyede Del de siler).
@@ -511,7 +559,7 @@ ekranındaki "Ayarlar"dan seçilir. İkisi de saklanır ve bütün pencerelerde
   üstüne asla yazılmaz; kaydetmeden başka yapı yüklenirse düzenlemeler kaybolur.
 * Düzenlenen yapıyı hesaplamadan önce gevşetin (Hesap kurulumu > optimizasyon).
 
-19. PROJE KLASÖRLERİ VE DOSYALAR
+20. PROJE KLASÖRLERİ VE DOSYALAR
 ---------------------------------------------------------------------------------
 Bir proje klasörü şunları içerir: Structures (yapılar), Jobs (iş kayıtları), Runs
 (her hesabın çıktısı: summary.md, results.json, yapı ve yörünge dosyaları), Results,
@@ -595,7 +643,7 @@ Yöntem metni (methods.txt)
   metni sonuçlardan yeniden yazar ve açar (sürüm ve ağırlık bilgisi o işte
   kaydedilmediyse bu satırlar boş kalır).
 
-20. YARDIM, GÜNCELLEME VE SORUN BİLDİRME
+21. YARDIM, GÜNCELLEME VE SORUN BİLDİRME
 ---------------------------------------------------------------------------------
 * Yardım menüsü: Rehberi göster, Makaleye giden yol, Çalışma alanı yardımı (F1,
   bu kılavuz), Klavye kısayolları (Ctrl+/), Fizik ve matematik altyapısı, Kurulum
@@ -621,7 +669,7 @@ Yöntem metni (methods.txt)
   install_log.txt dosyasını ekleyin.
 * Bilimsel çalışmada atıf için "Atıf metnini kopyala" düğmesini kullanın.
 
-21. MLIP ACTIVE LEARNING STUDIO (AKTİF ÖĞRENME PROGRAMI)
+22. MLIP ACTIVE LEARNING STUDIO (AKTİF ÖĞRENME PROGRAMI)
 ---------------------------------------------------------------------------------
 Potansiyeli en az DFT hesabıyla geliştirmek için hangi yapıların DFT ile
 hesaplanacağını seçer. Workbench'te ortadaki "★ Aktif Öğrenme çalışma alanı (AL)"
@@ -639,7 +687,7 @@ pencerede) ya da başlangıç ekranındaki "Modeli DFT ile iyileştir" kartı.
   birkaç dakikada gösterir. Ayrıntılar için o programdaki "Yardım" düğmesine basın.
 * İnce ayar MACE ve SevenNet-0 içindir ve yalnızca Active Learning programındadır.
 
-22. UYARI
+23. UYARI
 ---------------------------------------------------------------------------------
 MLIP'in veremedikleri: bir MLIP yalnız enerji, kuvvet ve gerilme verir; elektron
 yoktur. Bu yüzden bant yapısı, durum yoğunluğu (DOS), bant aralığı, yüklü
@@ -805,7 +853,7 @@ what they do and the section that describes them.
 
 File
   New Project / Open Project...     : sets up an empty project folder or opens one
-                                      (folder layout in section 19).
+                                      (folder layout in section 20).
   Load Structure (CIF/XYZ/POSCAR)...: a structure file, or the final structure of a
                                       VASP / QE / CASTEP output (Ctrl+O).
   Save                              : saves everything not saved yet (Ctrl+S).
@@ -842,12 +890,13 @@ Tools
   Model Catalogue...                : section 9.
   Model Weights (Offline Use)...    : section 4.
   Voice Commands...                 : section 16.
+  Claude Desktop Link...            : section 17.
   Compatibility Table...            : section 9.
   Active Learning Studio            : the Active Learning tab in the middle
                                       (section 7).
   Active Learning in Its Own Window...
                                     : the same program in its own window
-                                      (section 21).
+                                      (section 22).
   Send Structures to Active Learning...
                                     : adds the loaded structures to the pool of a
                                       new or existing Active Learning project.
@@ -858,7 +907,7 @@ Window
 Dil / Language
   Türkçe / English: every window changes at once; the choice is saved.
 Help
-  Section 20.
+  Section 21.
 
 6. KEYBOARD AND MOUSE SHORTCUTS
 ---------------------------------------------------------------------------------
@@ -881,7 +930,7 @@ Main window
   click an atom           select (two atoms: distance, three: angle)
   double-click empty space clear the selection
   right-click             Projection and half-bond menu
-  While editing: Del delete, Ctrl+Z undo, Ctrl+Y redo (section 18)
+  While editing: Del delete, Ctrl+Z undo, Ctrl+Y redo (section 19)
 Child windows and tables
   double-click the header ⤢ Enlarge / ⤡ Restore
   click a column header   sort by that column (a second click reverses)
@@ -915,7 +964,7 @@ Drag and drop
   Windows open in the work area right of the explorer and above the Jobs panel;
   Cascade sizes each window to about 75 % × 80 % of that area. No window goes
   off the screen; the Project Explorer and the 3D view stay in place. To make a
-  window fill the area use "⤢ Enlarge" in its header (section 19).
+  window fill the area use "⤢ Enlarge" in its header (section 20).
 
 8. AI ASSISTANT AND INTERPRET RESULT
 ---------------------------------------------------------------------------------
@@ -1106,6 +1155,8 @@ screen. Both are saved and shared by every window (Workbench, Active Learning).
   recognised, the words heard are shown. The command list is in the same window
   (saying "command list" opens it); for example "run", "stop job", "cascade",
   "fit", "image atoms", "dark theme", "close" (closes the child window in front).
+* For free sentences that are not in the command list, see the AI option in
+  section 17.
 * Stopping a job and closing all windows ask first. "Try" shows what was heard and
   every message (no sound, microphone blocked ...) and does nothing.
 * When no sound at all comes from the microphone the status line says so: on
@@ -1122,7 +1173,53 @@ screen. Both are saved and shared by every window (Workbench, Active Learning).
 * Licences: Vosk and its models Apache-2.0, faster-whisper and the Whisper models
   MIT (details on the Licences tab).
 
-17. 3D VIEW
+17. CLAUDE DESKTOP AND COMMANDS THROUGH AI
+---------------------------------------------------------------------------------
+There are two ways; both are optional and off by default.
+
+Free-form voice commands (through AI)
+* When "Ask the AI about speech that is no fixed command" is ticked in Tools >
+  Voice Commands, a sentence that is not in the command list (e.g. "set up a
+  cell relaxation and EOS with MACE, then start it") goes to the provider chosen
+  in Tools > AI Settings: Claude with your own key, or a local / institutional
+  server.
+* Only the spoken sentence and the program's command, model and calculation
+  names are sent; no structure, file or result.
+* The suggestion (at most 5 steps: choose the model, choose the calculations,
+  commands) is shown in a window; nothing is done before you say "Yes". Steps
+  that start or stop a job are pointed out. Whisper writes long sentences down
+  better.
+
+Claude desktop link (Tools > Claude Desktop Link)
+* The Claude desktop app uses the program for you: it loads structures,
+  chooses the model and calculations, starts jobs, and reads and interprets the
+  job list and results. For example: "relax MIL-125 with four models, then
+  compare the cells".
+* Setup (once): in the window tick "Switch the link on" and press "Copy the
+  text". In Claude desktop open Settings > Developer > Edit Config
+  (claude_desktop_config.json); if the file is empty paste the text as it is,
+  if it already has "mcpServers" add only the "mlip-workbench" part inside it.
+  Quit and reopen Claude desktop. The text points at the interface
+  environment's python.exe and at mlip_mcp.py in the program folder.
+* Use: with the program open and the link on, tell Claude what you want. What
+  Claude can use: status, the model and calculation lists, loading a structure,
+  setting up a calculation, starting it, queueing, running the queue, stopping a
+  job, the job list and results, reading text files in the project folder, all
+  the voice commands.
+* Confirmation: starting a calculation, running the queue, stopping a job and
+  closing all windows are asked in this program; with "No" nothing is done.
+* Safety: the link opens on this computer only (127.0.0.1) and every request
+  carries a random token (claude_link_port.json in the settings folder).
+  Reading files is limited to the project folder and to text files. With the
+  link off the program listens to nothing; when the program closes, so does the
+  link.
+* Internet: Claude desktop works with Anthropic's servers; the results Claude
+  reads go there. Where data must stay in-house keep the link off; the Vosk /
+  Whisper fixed commands and a local model work without the internet.
+* The version from the setup wizard (setup .exe) has no such link; an install
+  from source (Install.bat) has it.
+
+18. 3D VIEW
 ---------------------------------------------------------------------------------
 * Ball and stick: atoms are shaded spheres (Jmol colours, size from the covalent
   radius), bonds are two-tone (each half in its own atom's colour). Atoms further
@@ -1156,7 +1253,7 @@ screen. Both are saved and shared by every window (Workbench, Active Learning).
   and hint lines in the view wrap. The background follows the theme (light / dark).
   A cell of ~500 atoms still rotates smoothly.
 
-18. EDITING THE STRUCTURE BY HAND
+19. EDITING THE STRUCTURE BY HAND
 ---------------------------------------------------------------------------------
 * "✎ Edit" in the 3D view opens the edit bar. Click atoms to select them, then:
     Delete             : removes the selected atoms (the Del key does the same).
@@ -1179,7 +1276,7 @@ screen. Both are saved and shared by every window (Workbench, Active Learning).
 * Relax an edited structure before calculating with it (Compute Setup >
   optimisation).
 
-19. PROJECT FOLDERS AND FILES
+20. PROJECT FOLDERS AND FILES
 ---------------------------------------------------------------------------------
 A project folder contains: Structures, Jobs (job records), Runs (output of every
 calculation: summary.md, results.json, structure and trajectory files), Results,
@@ -1263,7 +1360,7 @@ Methods text (methods.txt)
   writes the text again from the results and opens it (versions and weight
   files stay empty if that job did not record them).
 
-20. HELP, UPDATES AND REPORTING PROBLEMS
+21. HELP, UPDATES AND REPORTING PROBLEMS
 ---------------------------------------------------------------------------------
 * Help menu: Show Guide, Path to a Paper, Workbench Help (F1, this guide),
   Keyboard Shortcuts (Ctrl+/), Physics & Mathematics Background, Installation
@@ -1291,7 +1388,7 @@ Methods text (methods.txt)
   and the install_log.txt file.
 * For scientific work use the "Copy citation" button.
 
-21. MLIP ACTIVE LEARNING STUDIO
+22. MLIP ACTIVE LEARNING STUDIO
 ---------------------------------------------------------------------------------
 Chooses which structures to compute with DFT so the potential improves with as few
 DFT calculations as possible. In the Workbench it opens in the "★ Active Learning
@@ -1310,7 +1407,7 @@ start screen.
   See the "Help" button in that program for details.
 * Fine-tuning is for MACE and SevenNet-0 and lives only in the Active Learning program.
 
-22. NOTE
+23. NOTE
 ---------------------------------------------------------------------------------
 What an MLIP cannot give: an MLIP gives energies, forces and stresses only; it has
 no electrons. So band structures, the density of states (DOS), band gaps, charged

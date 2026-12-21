@@ -23,7 +23,8 @@ WHISPER_SIZES = ("tiny", "base", "small")
 # the hold-to-talk key; Ctrl+Space by default because on many laptops F-keys are media keys (F9 can open the
 # Windows Start menu before the program sees it)
 PTT_KEYS = ("Ctrl+Space", "F8", "F9", "F10", "F12")
-DEFAULTS = {"engine": "off", "whisper_size": "base", "ptt_key": "Ctrl+Space"}
+DEFAULTS = {"engine": "off", "whisper_size": "base", "ptt_key": "Ctrl+Space",
+            "ai_free": "off"}     # "on": words that are no fixed command go to the AI provider (stage 42a)
 
 VOSK_URL = "https://alphacephei.com/vosk/models/"
 VOSK_MODELS = {"tr": ("vosk-model-small-tr-0.3", 35), "en": ("vosk-model-small-en-us-0.15", 40)}      # name, ~MB
@@ -64,6 +65,8 @@ def load_settings() -> dict:
         out["whisper_size"] = DEFAULTS["whisper_size"]
     if out["ptt_key"] not in PTT_KEYS:
         out["ptt_key"] = DEFAULTS["ptt_key"]
+    if out["ai_free"] not in ("on", "off"):
+        out["ai_free"] = "off"
     return out
 
 

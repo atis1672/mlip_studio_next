@@ -172,7 +172,9 @@ class VoiceController:
         except queue.Empty:
             self.root.after(100, self._poll_results)
             return
-        if kind == "none":
+        if kind == "ai":
+            self.run_plan(*payload)
+        elif kind == "none":
             self.say(t("vc_nothing_heard"))
         elif kind == "error":
             self.say(t("vc_recog_error", e=payload))
@@ -192,6 +194,9 @@ class VoiceController:
             return None
         cmd, _score = C.match(text, self.lang())
         if cmd is None:
+            if run and self.settings().get("ai_free") == "on":
+                self.ask_ai(text)                            # free-form: the AI provider plans the steps (stage 42a)
+                return None
             self.say(t("vc_not_understood", t=text))     # says what was heard and to say "command list"
             return None
         what = t(f"vc_do_{cmd.id}")
@@ -206,6 +211,87 @@ class VoiceController:
         except Exception as exc:
             self.app.status_var.set(t("vc_recog_error", e=exc))
         return cmd.id
+
+    # ------------------------------------------------------------------------------------------------ free-form (42a)
+    def ai_lists(self):
+        from core.models.model_registry import MODELS
+        from core.workflow.calc_catalog import CALCS
+        models = [(m.key, m.name) for m in MODELS if not m.custom]
+        calcs = [c.id for c in CALCS if c.implemented]
+        return models, calcs
+
+    def ask_ai(self, text: str, sender=None) -> bool:
+        """Sends the sentence and the list of actions to the AI provider in the background; the answer comes back
+        as a plan that runs only after the user's yes. ``sender`` replaces the network in tests."""
+        from core.voice import ai_commands as AC
+        from services.ai import assistant as A
+        s = A.load_settings()
+        ok, why = A.ready(s)
+        if not ok:
+            self.say(t("vc_ai_not_ready", t=text))
+            return False
+        models, calcs = self.ai_lists()
+        try:
+            req = A.build_request(s, text, system=AC.system_prompt(models, calcs, self.lang()), max_tokens=4000)
+        except A.AIError as exc:
+            self.say(t("vc_recog_error", e=exc))
+            return False
+        self.say(t("vc_ai_asking", t=text))
+        send = sender or A.send
+
+        def work():
+            try:
+                self._q.put(("ai", (text, send(req))))
+            except Exception as exc:            # AIError carries no key
+                self._q.put(("error", str(exc)))
+        threading.Thread(target=work, daemon=True).start()
+        self.root.after(100, self._poll_results)
+        return True
+
+    def describe(self, step: dict) -> str:
+        from core.models.model_registry import get_model
+        if step["do"] == "select_model":
+            m = get_model(step["model"])
+            return t("vc_ai_model", m=m.name if m else step["model"])
+        if step["do"] == "select_calcs":
+            return t("vc_ai_calcs", c=", ".join(t(f"calc_{c}") for c in step["calcs"]))
+        return t(f"vc_do_{step['do']}")
+
+    def run_plan(self, text: str, reply: str) -> list[str]:
+        """Checks the AI's answer, shows the plan, and on Yes carries it out; returns the steps done."""
+        from core.voice import ai_commands as AC
+        models, calcs = self.ai_lists()
+        steps, said = AC.parse_reply(reply, {k for k, _n in models}, set(calcs))
+        if not steps:
+            self.say(t("vc_ai_nothing", t=text, s=said or "-"))
+            return []
+        lines = "\n".join(f"{i}. {self.describe(st)}" for i, st in enumerate(steps, 1))
+        if not self.confirm_plan(text, lines, said, AC.needs_care(steps)):
+            self.say(t("vc_ai_declined"))
+            return []
+        done = []
+        panel = self.app.compute_panel
+        acts = self.actions()
+        for st in steps:
+            try:
+                if st["do"] == "select_model":
+                    panel.select_model(st["model"])
+                elif st["do"] == "select_calcs":
+                    panel.set_selection(st["calcs"])
+                else:
+                    acts[st["do"]]()
+                done.append(st["do"])
+            except Exception as exc:
+                self.say(t("vc_recog_error", e=exc))
+                break
+        self.last_command = done[-1] if done else None
+        self.say(t("vc_ai_done", t=text, n=len(done)))
+        return done
+
+    def confirm_plan(self, text: str, lines: str, said: str, care: bool) -> bool:
+        msg = t("vc_ai_confirm", t=text, s=said, p=lines) + ("\n\n" + t("vc_ai_care") if care else "")
+        return messagebox.askyesno(t("vc_confirm_title"), msg, parent=self.root, icon="warning" if care else "question",
+                                   default="no" if care else "yes")
 
     def ask(self, text: str, what: str) -> bool:
         return messagebox.askyesno(t("vc_confirm_title"), t("vc_confirm", t=text, c=what), parent=self.root,
@@ -331,7 +417,14 @@ class VoiceWindow(tk.Toplevel):
         self.key_cb.pack(side="left", padx=6)
         note = ttk.Label(box, text=t("vc_key_note"), style="Muted.TLabel", justify="left")
         note.grid(row=4, column=0, columnspan=3, sticky="ew", pady=(2, 0))
-        box.bind("<Configure>", lambda e: note.configure(wraplength=max(300, e.width - 20)), add="+")
+        # free-form speech through the AI provider (stage 42a): off by default, says what is sent
+        self.ai_free = tk.BooleanVar(master=self, value=M.load_settings()["ai_free"] == "on")
+        self.chk_ai = ttk.Checkbutton(box, text=t("vc_ai_free"), variable=self.ai_free, command=self._on_ai_free)
+        self.chk_ai.grid(row=5, column=0, columnspan=3, sticky="w", pady=(8, 0))
+        ai_note = ttk.Label(box, text=t("vc_ai_free_note"), style="Muted.TLabel", justify="left")
+        ai_note.grid(row=6, column=0, columnspan=3, sticky="ew", pady=(2, 0))
+        box.bind("<Configure>", lambda e: [w.configure(wraplength=max(300, e.width - 20)) for w in (note, ai_note)],
+                 add="+")
         mdl = ttk.Frame(frm)
         mdl.grid(row=2, column=0, sticky="ew", pady=4)
         mdl.columnconfigure(0, weight=1)
@@ -390,6 +483,9 @@ class VoiceWindow(tk.Toplevel):
         self.btn_dl.configure(state="disabled" if (self.downloading or ready) else "normal")
         self.btn_try.configure(state="normal" if (ready and not miss) else "disabled")
         self.lic_lbl.configure(text=t("vc_licence", l=M.LICENCES.get(eng, "")))
+
+    def _on_ai_free(self) -> None:
+        M.save_settings(ai_free="on" if self.ai_free.get() else "off")
 
     def _on_key(self) -> None:
         """A new hold-to-talk key: saved, bound at once in every window, and the texts that name it follow."""

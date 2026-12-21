@@ -57,7 +57,7 @@ check("the Vosk grammar holds every Turkish phrase once", len(voc) == len(set(vo
 # ---- settings and models -----------------------------------------------------------------------------------------
 check("off by default", M.load_settings()["engine"] == "off")
 M.save_settings(engine="vosk", whisper_size="small", junk=1)
-check("settings are kept in voice.json (unknown keys ignored)", M.load_settings() == {"engine": "vosk", "whisper_size": "small", "ptt_key": "Ctrl+Space"}
+check("settings are kept in voice.json (unknown keys ignored)", M.load_settings() == {"engine": "vosk", "whisper_size": "small", "ptt_key": "Ctrl+Space", "ai_free": "off"}
       and (tmp / "settings" / "voice.json").exists())
 (tmp / "settings" / "voice.json").write_text('{"engine": "nonsense"}', encoding="utf-8")
 check("an unknown engine in the file counts as off", M.load_settings()["engine"] == "off")

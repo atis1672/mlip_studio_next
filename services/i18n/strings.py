@@ -1138,6 +1138,67 @@ VOICE_STRINGS = {
                       "açabilir); öyleyse Ctrl+Space'i kullanın.",
                       "On laptops the F keys are often volume, brightness or Windows keys (F9 can open the Start menu); "
                       "then use Ctrl+Space."),
+    # ---- Claude desktop link (stage 42b) ----------------------------------------------------------------------
+    "cl_title": _s("Claude masaüstü bağlantısı", "Claude Desktop Link"),
+    "cl_intro": _s("Claude masaüstü uygulaması bu programı sizin yerinize kullanabilir: yapı yükler, model ve hesapları "
+                   "seçer, işi başlatır, sonuçları okuyup yorumlar. Örnek: \"MIL-125'i dört modelle gevşet, sonra "
+                   "hücreleri karşılaştır\". Bağlantı yalnız bu bilgisayarda açılır (127.0.0.1). Claude'a giden şey, "
+                   "Claude'un istediği bilgilerdir (iş listesi, sonuçlar, proje içindeki metin dosyaları); bir işi "
+                   "başlatmadan ya da durdurmadan önce bu pencerede size sorulur.",
+                   "The Claude desktop app can use this program for you: it loads structures, chooses the model and "
+                   "calculations, starts jobs, and reads and interprets the results. For example: \"relax MIL-125 with "
+                   "four models, then compare the cells\". The link opens on this computer only (127.0.0.1). What "
+                   "goes to Claude is what Claude asks for (the job list, results, text files inside the project); "
+                   "before a job starts or stops you are asked here."),
+    "cl_enable": _s("Claude masaüstü bağlantısını aç (program her açılışta hatırlar)",
+                    "Switch the Claude desktop link on (remembered at every start)"),
+    "cl_state_on": _s("Açık: Claude masaüstü bağlanabilir (yerel kapı {p}).", "On: Claude desktop can connect (local port {p})."),
+    "cl_state_off": _s("Kapalı: Claude masaüstü bu programa bağlanamaz.", "Off: Claude desktop cannot connect to this program."),
+    "cl_steps": _s("Bir kez yapılacak kurulum: 1) Aşağıdaki metni kopyalayın. 2) Claude masaüstünde Ayarlar > Geliştirici > "
+                   "Yapılandırmayı düzenle ile {p} dosyasını açın; dosya boşsa metni olduğu gibi yapıştırın, içinde "
+                   "\"mcpServers\" varsa yalnız \"mlip-workbench\" bölümünü onun içine ekleyin. 3) Claude masaüstünü "
+                   "kapatıp yeniden açın. Bundan sonra bu program açıkken ve bağlantı açıkken Claude'a ne yapmak "
+                   "istediğinizi yazın ya da söyleyin.",
+                   "One-time setup: 1) Copy the text below. 2) In Claude desktop open Settings > Developer > Edit Config "
+                   "({p}); if the file is empty paste the text as it is, if it already has \"mcpServers\" add only the "
+                   "\"mlip-workbench\" part inside it. 3) Quit and reopen Claude desktop. From then on, with this program "
+                   "open and the link on, tell Claude what you want to do."),
+    "cl_frozen": _s("Kurulum sihirbazıyla (setup .exe) gelen sürümde bu bağlantı yoktur; kaynak koddan kurulumda "
+                    "(Install.bat, MLIP Start) vardır.",
+                    "The version from the setup wizard (setup .exe) has no such link; an install from source (Install.bat, "
+                    "MLIP Start) has it."),
+    "cl_copy": _s("Metni kopyala", "Copy the text"),
+    "cl_copied": _s("Panoya kopyalandı.", "Copied to the clipboard."),
+    "cl_tools": _s("Claude'un kullanabildikleri: durum, model ve hesap listeleri, yapı yükleme, hesap kurma, başlatma "
+                   "(onaylı), kuyruğa ekleme, kuyruğu çalıştırma ve durdurma (onaylı), iş listesi ve sonuçlar, proje "
+                   "içindeki dosyaları okuma, sesli komutların hepsi.",
+                   "What Claude can use: status, the model and calculation lists, loading a structure, setting up a "
+                   "calculation, starting it (confirmed), queueing, running and stopping the queue (confirmed), the job "
+                   "list and results, reading files inside the project, all the voice commands."),
+    "cl_request": _s("Claude masaüstü: {t}", "Claude desktop: {t}"),
+    "cl_confirm": _s("Claude masaüstü şunu yapmak istiyor:\n\n{w}\n\nOnaylıyor musunuz?",
+                     "Claude desktop wants to do this:\n\n{w}\n\nDo you agree?"),
+    "cl_run": _s("Hesabı başlat: {s}", "Start the calculation: {s}"),
+    "vc_ai_free": _s("Sabit komut olmayan konuşmayı yapay zekâya sor (Araçlar > Yapay zekâ ayarlarındaki sağlayıcı)",
+                     "Ask the AI about speech that is no fixed command (the provider in Tools > AI Settings)"),
+    "vc_ai_free_note": _s("Örnek: \"MACE ile hücre gevşetme ve EOS kur\". Yalnız söylenen cümle ve programın komut, model "
+                          "ve hesap adları gönderilir; yapı ya da dosya gönderilmez. Yapay zekânın önerdiği adımlar "
+                          "çalışmadan önce gösterilir ve onayınız istenir.",
+                          "Example: \"set up a cell relaxation and EOS with MACE\". Only the spoken sentence and the "
+                          "program's command, model and calculation names are sent; no structure or file. The steps "
+                          "the AI suggests are shown and run only after your yes."),
+    "vc_ai_not_ready": _s("«{t}» sabit bir komut değil ve yapay zekâ ayarlı değil (Araçlar > Yapay zekâ ayarları).",
+                          "“{t}” is no fixed command and no AI provider is set (Tools > AI Settings)."),
+    "vc_ai_asking": _s("Yapay zekâya soruluyor: «{t}»…", "Asking the AI: “{t}”…"),
+    "vc_ai_nothing": _s("Yapay zekâ «{t}» için bir adım önermedi: {s}", "The AI suggested no step for “{t}”: {s}"),
+    "vc_ai_confirm": _s("Duyulan: «{t}»\n{s}\n\nYapılacaklar:\n{p}\n\nYapılsın mı?",
+                        "Heard: “{t}”\n{s}\n\nSteps:\n{p}\n\nGo ahead?"),
+    "vc_ai_care": _s("Bu adımlar bir işi başlatır ya da durdurur, ya da pencereleri kapatır.",
+                     "These steps start or stop a job, or close windows."),
+    "vc_ai_declined": _s("Yapay zekânın önerisi yapılmadı.", "The AI's plan was not carried out."),
+    "vc_ai_done": _s("«{t}»: {n} adım yapıldı.", "“{t}”: {n} step(s) done."),
+    "vc_ai_model": _s("Modeli seç: {m}", "Choose the model: {m}"),
+    "vc_ai_calcs": _s("Hesapları seç: {c}", "Choose the calculations: {c}"),
     "vc_no_window": _s("Kapatılacak açık bir pencere yok.", "There is no open window to close."),
     "vc_do_close": _s("Öndeki alt pencereyi kapatır", "Closes the child window in front"),
     "vc_do_commands": _s("Sesli komut penceresini (komut listesi) açar", "Opens the Voice Commands window (the command list)"),

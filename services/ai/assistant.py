@@ -113,19 +113,23 @@ def ready(settings: dict) -> tuple[bool, str]:
 
 
 # --------------------------------------------------------------------------------------------- requests
-def build_request(settings: dict, question: str, context: str = "", history=None, fallbacks: bool = True) -> dict:
+def build_request(settings: dict, question: str, context: str = "", history=None, fallbacks: bool = True,
+                  system: str | None = None, max_tokens: int = 8000) -> dict:
     """The whole request as it will be sent: {"provider", "url", "headers", "payload", "secret"}.
-    ``context`` is sanitised here; ``history`` holds earlier (role, text) pairs of this chat."""
+    ``context`` is sanitised here; ``history`` holds earlier (role, text) pairs of this chat. ``system`` replaces the
+    assistant's own instructions (the voice command interpreter gives its own)."""
     ok, why = ready(settings)
     if not ok:
         raise AIError(why)
-    system = SYSTEM_PROMPT + (("\n\nContext from MLIP Workbench:\n" + sanitize_context(context)) if context else "")
+    system = (system if system is not None else SYSTEM_PROMPT) + (
+        ("\n\nContext from MLIP Workbench:\n" + sanitize_context(context)) if context else "")
     msgs = [{"role": "user" if r == "user" else "assistant", "content": str(t_)} for r, t_ in (history or []) if str(t_).strip()]
     msgs.append({"role": "user", "content": str(question).strip()})
     if settings["provider"] == "claude":
         key = settings["claude_key"]
         headers = {"content-type": "application/json", "anthropic-version": "2023-06-01", "x-api-key": key}
-        payload = {"model": settings.get("claude_model") or CLAUDE_MODELS[0], "max_tokens": 8000, "system": system, "messages": msgs}
+        payload = {"model": settings.get("claude_model") or CLAUDE_MODELS[0], "max_tokens": int(max_tokens), "system": system,
+                   "messages": msgs}
         if fallbacks and str(payload["model"]).startswith(FALLBACK_MODELS):
             # a declined request is answered by the fallback model in the same call (Anthropic's routing)
             headers["anthropic-beta"] = CLAUDE_FALLBACK_BETA
