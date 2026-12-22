@@ -82,10 +82,10 @@ def _kill_tree(proc: subprocess.Popen) -> None:
     try:
         if _WIN:
             subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=False)
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=False, timeout=15)
         else:
             os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-    except (OSError, ProcessLookupError):
+    except (OSError, ProcessLookupError, subprocess.TimeoutExpired):   # taskkill itself can hang on a restricted computer: go on to kill()
         pass
     try:
         proc.wait(timeout=10)

@@ -1,0 +1,208 @@
+"""Copy, select all and the right-click menu in every window (stage 51). Needs a display."""
+import os, sys, tempfile, time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(errors="replace")
+tmp = Path(tempfile.mkdtemp(prefix="clip_"))
+os.environ["MLIP_STUDIO_SETTINGS_DIR"] = str(tmp / "settings")
+os.environ["MLIP_STUDIO_ROOT"] = str(tmp / "root")
+os.environ["MLIP_NO_UPDATE_CHECK"] = "1"
+results = []
+
+
+def check(name, cond, extra=""):
+    results.append((name, bool(cond)))
+    print(("PASS " if cond else "FAIL ") + name + (f"  [{extra}]" if (not cond and str(extra)) else ""))
+
+
+import tkinter as tk
+from tkinter import ttk
+from services.i18n import i18n
+from ui import clipboard, theme
+
+i18n.set_language("en", persist=False)
+root = tk.Tk()
+late = []
+root.tk.createcommand("bgerror", lambda *a: late.append(" ".join(map(str, a))))      # errors of timers and events that Tk reports in the background
+theme.apply_ttk(root)
+clipboard.install(root)                                                # a second call changes nothing
+top = tk.Toplevel(root)
+top.geometry("700x600+20+20")
+clip = lambda: root.clipboard_get()  # noqa: E731
+
+
+def names(w, x=0, y=0):
+    return [q and (q[0], q[1] is not None) for q in clipboard.menu_items(w, x, y)]
+
+
+def run(w, label, x=0, y=0):
+    next(q for q in clipboard.menu_items(w, x, y) if q and q[0] == label)[1]()
+    root.update()
+
+
+def key(w, seq):
+    w.focus_force()
+    root.update()
+    w.event_generate(seq)
+    root.update()
+
+
+tv = ttk.Treeview(top, columns=("a", "b"), show="headings", height=4)
+tv.heading("a", text="Name"); tv.heading("b", text="E (eV)")
+for q in (("x 1", "-1.50"), ("007", "2")):
+    tv.insert("", "end", values=q)
+tv.pack()
+one = ttk.Treeview(top, columns=("s",), show="tree headings", selectmode="browse", height=3)
+one.heading("#0", text="Item"); one.heading("s", text="State")
+p_ = one.insert("", "end", text="job", values=("ok",), open=True)
+one.insert(p_, "end", text="step", values=("done",))
+one.pack()
+txt = tk.Text(top, height=3); txt.insert("1.0", "line one\nline two"); txt.configure(state="disabled"); txt.pack()
+var = tk.StringVar(value="TiO2")
+ent = ttk.Entry(top, textvariable=var); ent.pack()
+pw = ttk.Entry(top, show="•"); pw.insert(0, "secret"); pw.pack()
+lab = ttk.Label(top, text="Report: C:/x"); lab.pack()
+lb = tk.Listbox(top, selectmode="extended", height=3); lb.insert("end", "a.cif", "b.cif"); lb.pack()
+own = ttk.Treeview(top, columns=("a",), show="headings", height=2); own.pack()
+hits = []
+own.bind("<Button-3>", lambda e: hits.append(1))
+root.update()
+
+key(tv, "<Control-a>")
+check("table: Ctrl+A selects every row", len(tv.selection()) == 2, tv.selection())
+key(tv, "<Control-c>")
+check("table: Ctrl+C copies rows with the headings, numbers as shown", clip() == "Name\tE (eV)\nx 1\t-1.50\n007\t2", repr(clip()))
+tv.selection_set(tv.get_children()[0])
+x, y, w_, h_ = tv.bbox(tv.get_children()[0], "b")
+run(tv, "Copy cell", x + w_ // 2, y + 3)
+check("table: the cell under the pointer", clip() == "-1.50", clip())
+run(tv, "Copy selected rows")
+check("table: a single row without headings", clip() == "x 1\t-1.50", repr(clip()))
+run(one, "Copy whole table")
+check("tree: text column and open branches are copied", clip() == "Item\tState\njob\tok\nstep\tdone", repr(clip()))
+check("tree with single selection: no 'select all'", "Select all" not in [q[0] for q in names(one) if q])
+key(txt, "<Control-a>")
+key(txt, "<<Copy>>")
+check("read-only text: select all and copy", clip() == "line one\nline two", repr(clip()))
+check("read-only text: cut and paste are off", dict(q for q in names(txt) if q) == {"Cut": False, "Copy": True, "Paste": False, "Select all": True}, names(txt))
+key(ent, "<Control-a>")
+check("entry: Ctrl+A", ent.selection_present() and ent.selection_get() == "TiO2")
+clipboard.put(root, "SrTiO3")
+run(ent, "Paste")
+check("entry: paste replaces the selection", "SrTiO3" in var.get(), var.get())
+pw.selection_range(0, "end")
+check("a hidden key cannot be copied", dict(q for q in names(pw) if q)["Copy"] is False, names(pw))
+run(lab, "Copy")
+check("a message or path in a label", clip() == "Report: C:/x")
+run(lb, "Copy whole list")
+check("list", clip() == "a.cif\nb.cif", clip())
+own.event_generate("<Button-3>", x=5, y=5)
+root.update()
+check("a widget with a menu of its own keeps it", hits == [1] and getattr(own, "_copy_menu", None) is None)
+shown = []
+tk.Menu.tk_popup, real = (lambda self, *a, **k: shown.append(self)), tk.Menu.tk_popup
+for w in (tv, txt, ent, lab, lb):
+    w.event_generate("<Button-3>", x=4, y=4)
+    root.update()
+check("right click opens the menu on table, text, entry, label and list", len(shown) == 5, len(shown))
+i18n.set_language("tr", persist=False)
+check("menu in Turkish", names(ent)[1][0] == "Kopyala" and names(tv)[2][0] == "Bütün tabloyu kopyala", names(tv))
+i18n.set_language("en", persist=False)
+
+# the real windows
+from ui.workbench.workbench_window import MaterialsWorkbenchApp
+app = MaterialsWorkbenchApp(tk.Toplevel(root))
+
+
+def settle(sec=0.4):
+    end = time.time() + sec
+    while time.time() < end:
+        root.update()
+        time.sleep(0.02)
+
+
+settle()
+app.guide_panel.state = {"key": "relax"}                               # as with a structure loaded
+app.guide_panel.set_collapsed(True)
+settle(0.1)
+was = bool(app.guide_panel.box.winfo_ismapped())
+mb = app._menubar
+helps = [mb.nametowidget(mb.entrycget(i, "menu")) for i in range(mb.index("end") + 1) if mb.type(i) == "cascade"][-1]
+next(helps.invoke(i) for i in range(helps.index("end") + 1) if helps.type(i) == "command" and helps.entrycget(i, "label") == "Show Guide")
+settle(0.2)
+check("Help > Show Guide opens the collapsed guide box", not was and not app.guide_panel.collapsed_pref and app.guide_panel.box.winfo_ismapped())
+from core.structure.online import Entry
+win = app.open_online()
+win._found([Entry("COD", str(1000000 + i), "O2 Ti", "Anatase", "I 41/a m d :1", (3.78, 3.78, 9.51, 90, 90, 90), 136.3) for i in range(3)])
+settle(0.2)
+key(win.tree, "<Control-a>")
+key(win.tree, "<Control-c>")
+check("structure search: all results copied as a table", clip().count("\n") == 3 and clip().startswith("ID\tFormula"), clip()[:80])
+check("structure search: with several rows selected the first one is taken", win.current().id == "1000000")
+
+
+size = (win.winfo_width(), win.winfo_height())
+key(win.tree, "<F11>")
+settle(0.6)
+big = (win.winfo_width(), win.winfo_height())
+check("F11 fills the screen with a child window", big[0] > 0.95 * win.winfo_screenwidth() and big[1] > 0.85 * win.winfo_screenheight(), (size, big))
+key(win.tree, "<F11>")
+settle(0.6)
+check("F11 again gives the old size back", abs(win.winfo_width() - size[0]) < 5 and abs(win.winfo_height() - size[1]) < 5, (size, win.winfo_width(), win.winfo_height()))
+if sys.platform.startswith("win"):
+    from ui import maximize
+    check("Windows: the child window has a maximize button", maximize.add_button(win))
+key(win.tree, "<Control-a>")
+
+
+def walk(w):
+    yield w
+    for c in w.winfo_children():
+        yield from walk(c)
+
+
+n = 0
+shown.clear()
+bad = []
+for w in list(walk(app.root)):
+    if w.winfo_class() in ("Text", "Treeview", "Listbox", "TEntry", "Entry", "TCombobox") and w.winfo_ismapped():
+        n += 1
+        before = len(shown)
+        own_menu = any(w.bind(s) for s in ("<Button-3>", "<Button-2>"))
+        try:
+            w.event_generate("<Button-3>", x=3, y=3)
+            root.update()
+        except Exception as exc:
+            bad.append((w.winfo_class(), str(exc)))
+        if len(shown) == before and not own_menu:
+            bad.append((w.winfo_class(), str(w)))
+check(f"Workbench: right click works on all {n} text boxes, entries and tables in view", n > 5 and not bad, bad)
+tk.Menu.tk_popup = real
+from ui.widgets import EmptyHint, ScrollFrame
+late.clear()
+for how in ("window", "inside"):                                       # timers of a closed window, and of a part removed from an open one
+    a_ = tk.Toplevel(root)
+    f_ = ttk.Frame(a_)
+    f_.pack()
+    s_ = ScrollFrame(f_)
+    s_.pack()
+    tr_ = ttk.Treeview(s_.body)
+    tr_.pack()
+    EmptyHint(tr_, "empty")
+    a_.after(150, lambda: None)
+    f_.after(150, lambda: None)
+    settle(0.1)
+    (a_ if how == "window" else s_).destroy()
+    settle(0.8)
+for w in (win, app.open_analysis()):
+    settle(0.2)
+    w.destroy()
+settle(0.8)
+check("closed windows leave no timers that report errors", not late, late[:4])
+root.destroy()
+bad = [n_ for n_, ok in results if not ok]
+print(f"\n{len(results) - len(bad)}/{len(results)} passed")
+sys.exit(1 if bad else 0)

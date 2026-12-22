@@ -1345,7 +1345,7 @@ def main(project=None, demo: bool = False) -> None:
     root.after(5000, app.startup_update_check)
     if project:
         app._open_path(project)
-    elif demo:  # started from the start screen's "Try the example"
+    elif demo:  # "--demo": opens with the example project
         root.after(200, app.demo_project)
     root.mainloop()
 

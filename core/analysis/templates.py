@@ -139,9 +139,12 @@ def suggest(tr) -> str:
 def fitted(tpl: Template, tr) -> dict:
     """The template's settings for this structure: the mobile ion of a battery material becomes the centre."""
     st = {k: dict(REGISTRY[k].defaults(), **v) for k, v in tpl.steps.items()}
+    if not tpl.own:                                                    # a single structure: leave out what needs a trajectory
+        st = {k: v for k, v in st.items() if len(tr) >= REGISTRY[k].needs_frames and (k != "defects" or len(tr) > 1)}
     if tpl.key == "battery":
         ion = next((e for e in IONS if e in tr.elements), None)
         if ion:
             for k in ("residence", "coordination"):
-                st[k]["centre"] = ion
+                if k in st:
+                    st[k]["centre"] = ion
     return st

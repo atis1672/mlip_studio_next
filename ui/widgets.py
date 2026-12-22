@@ -250,6 +250,48 @@ def _on_wheel(event):
     return None
 
 
+def cancel(widget, job) -> None:
+    """Stop a timer (``after``) of a widget that is going away; never raises."""
+    if job:
+        try:
+            widget.after_cancel(job)
+        except (tk.TclError, ValueError):
+            pass
+
+
+def sweep_timers(root, every: bool = False) -> int:
+    """Remove the timers whose Python function went away with its window. Without this Tk reports each of them on stderr as
+    'invalid command name "..._poll"'. Returns how many were removed. every: all timers."""
+    n = 0
+    try:
+        for job in root.tk.splitlist(root.tk.call("after", "info")):
+            what = root.tk.splitlist(root.tk.call("after", "info", job))
+            script = root.tk.splitlist(what[0]) if what else ()
+            if every or script and str(script[0])[:1].isdigit() and not root.tk.call("info", "commands", script[0]):     # tkinter's names start with a number
+                root.tk.call("after", "cancel", job)
+                n += 1
+    except tk.TclError:
+        pass
+    return n
+
+
+def install_timer_sweep(root) -> None:
+    """After every closed window (once per Tk interpreter, from ui.theme)."""
+    def closed(e):
+        if e.widget is root:
+            return
+        sweep_timers(root)
+        try:
+            root.after(0, lambda: sweep_timers(root))                  # the window's own timers lose their function just after this event
+        except tk.TclError:
+            pass
+    def ended(e):
+        if e.widget is root:                                           # the program (or this window of a test) ends: no timer may outlive it
+            sweep_timers(root, every=True)
+    root.bind_class("Toplevel", "<Destroy>", closed, add="+")
+    root.bind_class(root.winfo_class(), "<Destroy>", ended, add="+")
+
+
 def install_wheel(widget) -> None:
     """Bind the shared wheel handler once per Tk interpreter."""
     root = widget._root()
@@ -284,7 +326,11 @@ class ScrollFrame(ttk.Frame):
         self.canvas.bind("<Configure>", lambda _e: self.update_layout(), add="+")
         self.body.bind("<Configure>", lambda _e: self.update_layout(), add="+")
         install_wheel(self)
-        self.after(300, self._poll)
+        self._job = self.after(300, self._poll)
+
+    def destroy(self) -> None:
+        cancel(self, self._job)
+        super().destroy()
 
     def needs_scroll(self) -> bool:
         return self.body.winfo_reqheight() > max(1, self.canvas.winfo_height()) + 1
@@ -316,7 +362,7 @@ class ScrollFrame(ttk.Frame):
                 return
             if self.winfo_ismapped():
                 self.update_layout()
-            self.after(400, self._poll)
+            self._job = self.after(400, self._poll)
         except tk.TclError:
             pass
 
@@ -441,6 +487,7 @@ class EmptyHint:
         self.tree, self.text, self.interval = tree, text, interval
         self.label = tk.Label(tree, justify="center", wraplength=420, font=("Segoe UI", 9, "italic"), bd=0)
         self._job = None
+        tree.bind("<Destroy>", lambda _e: cancel(tree, self._job), add="+")
         self._tick()
 
     def _tick(self) -> None:

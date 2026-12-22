@@ -55,6 +55,7 @@ jobs:
           python tests/test_mc_extras.py
           python tests/test_kmc.py
           python tests/test_ce.py
+          python tests/test_orb_compile.py
           python tests/test_multi_model_queue.py
           python tests/test_queue_runner.py
           python tests/test_particle_lab.py
@@ -97,6 +98,7 @@ jobs:
           xvfb-run -a python tests/test_particle_lab.py
           xvfb-run -a python tests/test_analysis.py
           xvfb-run -a python tests/test_online.py
+          xvfb-run -a python tests/test_clipboard.py
           python tests/test_physics_checks.py
           python tests/test_known_values.py
 

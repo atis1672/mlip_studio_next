@@ -473,7 +473,7 @@ class MaterialsWorkbenchApp:
         m_lang.add_radiobutton(label="English", variable=self.lang_var, value="en")
 
         m_help = tk.Menu(menubar, tearoff=0)
-        m_help.add_command(label="Show Guide", command=lambda: self.set_guide_visible(True))
+        m_help.add_command(label="Show Guide", command=self.show_guide)
         m_help.add_command(label="Path to a Paper...", command=self.open_paper_path)
         m_help.add_separator()
         m_help.add_command(label="Workbench Help...", command=self.open_help_window, accelerator="F1")
@@ -2384,6 +2384,11 @@ class MaterialsWorkbenchApp:
                 self.guide_panel.refresh()
         except Exception:
             pass
+
+    def show_guide(self) -> None:
+        """Help > Show Guide: the whole box, also when it was collapsed to one line (it looked as if nothing happened)."""
+        self.set_guide_visible(True)
+        self.guide_panel.set_collapsed(False)
 
     def set_guide_visible(self, visible: bool) -> None:
         save_guide_visible(self.state_dir, visible)

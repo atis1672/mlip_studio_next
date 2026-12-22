@@ -69,7 +69,7 @@ class OnlineWindow(tk.Toplevel):
         hold.grid(row=6, column=0, columnspan=3, sticky="nsew")
         hold.columnconfigure(0, weight=1)
         hold.rowconfigure(0, weight=1)
-        self.tree = ttk.Treeview(hold, columns=[c for c, _w in COLS], show="headings", height=12, selectmode="browse")
+        self.tree = ttk.Treeview(hold, columns=[c for c, _w in COLS], show="headings", height=12, selectmode="extended")
         for c, w in COLS:
             self.tree.heading(c, text=t("on_col_" + c), anchor="w")
             self.tree.column(c, width=w, minwidth=45, anchor="w", stretch=c in ("name", "note"))

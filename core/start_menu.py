@@ -1,6 +1,6 @@
 """Data behind the start screen (no tkinter, no ase), so it is tested where there is no display.
 
-The start screen is the one door to both windows: "Try the example", "Calculate a structure (Workbench)",
+The start screen is the one door to both windows: "Calculate a structure (Workbench)",
 "Improve a model with DFT (Active Learning)", "Path to a paper", and "Continue" buttons for the last project of
 each window.
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 # Step keys of the "Path to a paper" page; each has start_paper_<key> in services/i18n/strings.py.
 PAPER_STEPS = ("wb_relax", "wb_md", "al_send", "al_round", "wb_model", "wb_paper", "al_package")
 
-CHOICES = ("example", "workbench", "active_learning", "paper")
+CHOICES = ("workbench", "active_learning", "paper")
 
 
 def studio_root() -> Path:

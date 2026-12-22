@@ -681,6 +681,8 @@ SHORTCUT_STRINGS = {
     "sc_stop": _s("Çalışan işi durdur (önce sorar; bitmiş adımlar korunur)",
                   "Stop the running job (asks first; finished steps are kept)"),
     "sc_help": _s("Yardım", "Help"),
+    "sc_full": _s("Öndeki pencereyi tam ekran yapar ya da eski boyutuna döndürür", "Fills the whole screen with the front window, or puts it back"),
+    "sc_copy": _s("Tümünü seç / kopyala (yazı, tablo, liste); sağ tık menüsünde de var", "Select all / copy (text, table, list); also in the right-click menu"),
     "sc_list": _s("Bu liste", "This list"),
     "sc_drop_main": _s("Ana pencereye bırak", "Drop on the main window"),
     "sc_drop_main_what": _s("Yapı dosyaları ve VASP / QE / CASTEP çıktıları yapı olarak yüklenir (çıktının son yapısı); "
@@ -785,6 +787,19 @@ ERRBAR_STRINGS = {
                    "with DFT, or improve the model for this kind of structure with Active Learning."),
 }
 STRINGS.update(ERRBAR_STRINGS)
+
+# Right-click menu of every window (stage 51)
+CLIPBOARD_STRINGS = {
+    "cp_cut": _s("Kes", "Cut"),
+    "cp_copy": _s("Kopyala", "Copy"),
+    "cp_paste": _s("Yapıştır", "Paste"),
+    "cp_all": _s("Tümünü seç", "Select all"),
+    "cp_cell": _s("Hücreyi kopyala", "Copy cell"),
+    "cp_rows": _s("Seçili satırları kopyala", "Copy selected rows"),
+    "cp_table": _s("Bütün tabloyu kopyala", "Copy whole table"),
+    "cp_list": _s("Bütün listeyi kopyala", "Copy whole list"),
+}
+STRINGS.update(CLIPBOARD_STRINGS)
 
 # Structures from COD and the Materials Project (stage 49)
 ONLINE_STRINGS = {
@@ -1153,8 +1168,8 @@ STRINGS.update(SCREEN_STRINGS)
 FILL_STRINGS = {
     "cw_fill": _s("⤢ Büyüt", "⤢ Enlarge"),
     "cw_restore": _s("⤡ Geri al", "⤡ Restore"),
-    "cw_fill_tip": _s("Pencere çalışma alanını doldurur (gezgin ve İşler paneli görünür kalır); bir daha basınca eski boyutuna döner. Başlığa çift tık da aynı işi yapar.",
-                      "The window fills the work area (the explorer and the Jobs panel stay in view); press again for its old size. A double-click on its header does the same."),
+    "cw_fill_tip": _s("Pencere çalışma alanını doldurur (gezgin ve İşler paneli görünür kalır); bir daha basınca eski boyutuna döner. Başlığa çift tık da aynı işi yapar. Bütün ekran için F11.",
+                      "The window fills the work area (the explorer and the Jobs panel stay in view); press again for its old size. A double-click on its header does the same. F11 fills the whole screen."),
 }
 STRINGS.update(FILL_STRINGS)
 

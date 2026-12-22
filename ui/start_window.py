@@ -1,6 +1,6 @@
 """Start screen: the one door to MLIP Workbench and MLIP Active Learning Studio.
 
-Five choice cards (try the example, calculate a structure, improve a model with DFT, Particle Lab, path to a paper), each with an
+Four choice cards (calculate a structure, improve a model with DFT, Particle Lab, path to a paper), each with an
 icon and the window it opens, and "Continue recent work" rows for the last project of each window. Settings holds the
 language and the light / dark / system theme, which the Workbench and Active Learning windows share (ui/theme.py). The data behind it lives in core/start_menu.py (tested without a
 display); the texts are start_* keys in services/i18n/strings_guide.py.
@@ -47,7 +47,7 @@ def show_paper_path(parent) -> tk.Toplevel:
 
 
 # Card look of each choice: icon, tint and the window it opens (badge).
-CARDS = (("example", "lattice", "teal", None), ("wb", "structure", "indigo", "MLIP Workbench"),
+CARDS = (("wb", "structure", "indigo", "MLIP Workbench"),
          ("al", "cycle", "sky", "MLIP Active Learning Studio"), ("lab", "atom", "teal", "Particle Lab"), ("paper", "flow", "amber", None))
 
 
@@ -98,7 +98,7 @@ class StartWindow:
         self._label(head, t("start_lang") + ":", fg=p["muted"]).pack(side="right", padx=4)
         self._label(body, t("start_tagline"), wrap=560, fg=p["muted"]).pack(anchor="w", pady=(4, 6))
 
-        actions = {"example": self.try_example, "wb": self.open_workbench, "al": self.open_active_learning, "lab": self.open_particle_lab,
+        actions = {"wb": self.open_workbench, "al": self.open_active_learning, "lab": self.open_particle_lab,
                    "paper": self.paper_path}
         for key, kind, tint, badge in CARDS:
             self.cards[key] = self._card(body, key, kind, tint, badge, actions[key])
@@ -241,17 +241,14 @@ class StartWindow:
         self.result = result
         self.root.destroy()
 
-    def _launch_al(self, project=None, demo: bool = False) -> None:
+    def _launch_al(self, project=None) -> None:
         try:
             from core.platform_utils import open_active_learning
-            open_active_learning(project=project, demo=demo)
+            open_active_learning(project=project)
         except Exception as exc:
             messagebox.showerror(t("start_title"), t("start_err", msg=str(exc)), parent=self.root)
             return
         self._finish(None)
-
-    def try_example(self) -> None:
-        self._launch_al(demo=True)
 
     def open_workbench(self) -> None:
         self._finish({"action": "workbench", "project": None})

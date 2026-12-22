@@ -452,9 +452,23 @@ class AnalysisWindow(tk.Toplevel):
                 tx.insert("end", "\n⚠ " + w, "w")
         n = len(r.lines) + 2 * len(r.warnings) + 2 if r is not None else 4
         tx.configure(state="disabled", height=min(12, max(4, n)))
+        self.after_idle(self._fit_text)
         self._plots(r)
         self._tables(r)
         self.nb.select(self.plot_tab if r is None or r.plots else self.table_tab)
+
+    def _fit_text(self) -> None:
+        """Height from the lines as drawn (wrapped, larger heading), so that the last one is not cut."""
+        try:
+            tx = self.text
+            tx.update_idletasks()
+            px = tx.count("1.0", "end-1c", "update", "ypixels")
+            px = px[0] if isinstance(px, tuple) else px
+            line = tx.dlineinfo("2.0")
+            if px and line:
+                tx.configure(height=min(14, max(4, -(-(px + line[3]) // line[3]))))
+        except (tk.TclError, IndexError):
+            pass
 
     def _plots(self, r) -> None:
         for c in self.plot_tab.winfo_children():

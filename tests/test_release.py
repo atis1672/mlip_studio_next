@@ -253,6 +253,10 @@ check("workflow: the release waits for the tests and the installer checks, then 
       "needs: [tests, windows-installer]" in wf and "download-artifact" in wf and "installer_files/*.exe" in wf and "installer_files/*.sha256" in wf and "SHA-256 (" in wf)
 check("workflow: window test also runs from source on Linux", "xvfb-run -a python tests/test_active_learning_gui.py" in wf)
 _gui_test = (PROJ / "tests/test_active_learning_gui.py").read_text(encoding="utf-8")
+_tests = sorted(p.name for p in (PROJ / "tests").glob("test_*.py"))
+_local = (PROJ / "tests/local_check.py").read_text(encoding="utf-8")
+_left = [n for n in _tests if n not in wf] + [n for n in _tests if n not in _local]
+check("every test file runs in the workflow and in local_check", not _left)
 check("the Linux window test drives a whole round and the narrow window", "run_gui_check" in _gui_test)
 
 print(f"\n{sum(ok for _, ok in results)}/{len(results)} passed")

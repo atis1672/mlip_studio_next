@@ -234,6 +234,7 @@ class ShortcutsWindow(tk.Toplevel):
         except Exception:
             pass
         n_keys = len(self.rows)
+        self.rows += [("F11", t("sc_full")), ("Ctrl+A / Ctrl+C", t("sc_copy"))]
         self.rows += [(t(label_key), t(key)) for label_key, key in DROP_ROWS]
         self._wrapping: list[ttk.Label] = []
         ttk.Separator(frm).grid(row=1, column=0, columnspan=2, sticky="ew", pady=(4, 6))

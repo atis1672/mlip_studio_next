@@ -358,6 +358,11 @@ def install_auto_follow(root) -> None:
         if int(root.tk.call("info", "exists", "::mlip_theme_follow")):     # once per Tk interpreter
             return
         root.tk.call("set", "::mlip_theme_follow", 1)
+        from ui import clipboard, maximize
+        from ui.widgets import install_timer_sweep
+        install_timer_sweep(root)               # no timers left over from closed windows
+        maximize.install(root)                  # F11: whole screen
+        clipboard.install(root)                 # copy, select all and the right-click menu in every window
 
         def _on_map(event):
             w = event.widget
@@ -370,6 +375,7 @@ def install_auto_follow(root) -> None:
                     return
                 follow(w)
                 w.after(150, lambda: follow(w))
+                w.after(200, lambda: w.winfo_exists() and maximize.add_button(w))
             except Exception:
                 pass
 

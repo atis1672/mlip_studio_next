@@ -15,7 +15,8 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 2. HIZLI BAŞLANGIÇ
 ---------------------------------------------------------------------------------
 1) "MLIP Start" kısayolu başlangıç ekranını açar. "Bir yapıyı hesapla" kartı
-   Workbench'i açar; "Örnekle dene" hiçbir kurulum gerektirmeden örneği gösterir.
+   Workbench'i açar. İlk kez mi? Üstteki kutuda "Örnek yapıyı yükle" düğmesi 12
+   atomlu anatazla başlatır.
 2) Dosya > Yapı yükle ile bir yapı açın (CIF, XYZ/extxyz, POSCAR, PDB...). Boş
    projede İnceleyici'deki üç adımlı kart ve "Şu an ne yapmalıyım?" kutusu yolu
    gösterir.
@@ -32,7 +33,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 
 3. BAŞLANGIÇ EKRANI
 ---------------------------------------------------------------------------------
-* Beş kart: Örnekle dene · Bir yapıyı hesapla (MLIP Workbench) · Modeli DFT ile
+* Dört kart: Bir yapıyı hesapla (MLIP Workbench) · Modeli DFT ile
   iyileştir (MLIP Active Learning Studio) · Parçacık ve çekirdek fiziği (Particle
   Lab) · Makaleye giden yol. Kartın her yeri tıklanır; klavyede Tab ile kartlar arasında gezilir, Enter açar.
 * "Son çalışmaya devam": son Workbench projesi ve son Aktif Öğrenme projesi (tur
@@ -254,7 +255,14 @@ Ana pencere
   boş yere çift tık       seçimi temizle
   sağ tık                 Projeksiyon ve yarım bağ menüsü
   Düzenleme açıkken: Del sil, Ctrl+Z geri al, Ctrl+Y yinele (bölüm 19)
+Kopyalama (bütün pencerelerde)
+  sağ tık                 Kes, Kopyala, Yapıştır, Tümünü seç; tabloda hücreyi, seçili
+                          satırları ya da bütün tabloyu kopyala; yazı ve iletilerde Kopyala
+  Ctrl+A / Ctrl+C / Ctrl+V   tümünü seç / kopyala / yapıştır. Tablo, başlıklarıyla ve
+                          sekmeyle ayrılmış kopyalanır; Excel'e tablo olarak yapışır
 Alt pencereler ve tablolar
+  F11                     öndeki pencere bütün ekranı kaplar; bir daha: eski boyutu (Windows'ta
+                          başlık çubuğundaki □ düğmesi de)
   başlığa çift tık        ⤢ Büyüt / ⤡ Geri al
   sütun başlığına tık     o sütuna göre sırala (ikinci tık ters çevirir)
   Özellikler'de Ctrl+C    görünen satırları kopyala
@@ -781,7 +789,8 @@ and your own model file. Calculations run with ASE.
 2. QUICK START
 ---------------------------------------------------------------------------------
 1) The "MLIP Start" shortcut opens the start screen. The "Calculate a structure"
-   card opens the Workbench; "Try the example" shows the example without any setup.
+   card opens the Workbench. First time? "Load the sample structure" in the box at the
+   top starts you with 12-atom anatase.
 2) File > Load Structure (CIF, XYZ/extxyz, POSCAR, PDB...). In an empty project the
    three-step card in the Inspector and the "What should I do now?" box show the way.
 3) Open the setup window with "⚙ Compute Setup" in the top bar (or from Tools).
@@ -797,7 +806,7 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
 
 3. START SCREEN
 ---------------------------------------------------------------------------------
-* Five cards: Try the example · Calculate a structure (MLIP Workbench) · Improve a
+* Four cards: Calculate a structure (MLIP Workbench) · Improve a
   model with DFT (MLIP Active Learning Studio) · Particle and nuclear physics
   (Particle Lab) · Path to a paper. The whole card
   can be clicked; Tab moves between the cards, Enter opens one.
@@ -1033,7 +1042,14 @@ Main window
   double-click empty space clear the selection
   right-click             Projection and half-bond menu
   While editing: Del delete, Ctrl+Z undo, Ctrl+Y redo (section 19)
+Copying (in every window)
+  right click             Cut, Copy, Paste, Select all; in a table copy the cell, the
+                          selected rows or the whole table; Copy on texts and messages
+  Ctrl+A / Ctrl+C / Ctrl+V   select all / copy / paste. A table is copied with its headings,
+                          separated by tabs, and pastes into Excel as a table
 Child windows and tables
+  F11                     the front window fills the whole screen; again: its old size (on
+                          Windows also the □ button of the title bar)
   double-click the header ⤢ Enlarge / ⤡ Restore
   click a column header   sort by that column (a second click reverses)
   Ctrl+C in Properties    copy the visible rows

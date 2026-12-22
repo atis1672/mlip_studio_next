@@ -8,7 +8,10 @@ try:
     root = tk.Tk()
 except Exception as exc:  # no tkinter or no display
     print(f"SKIP no display ({exc})"); sys.exit(0)
+from tkinter import messagebox
 from active_learning.gui import App
+for _n in ("showinfo", "showwarning", "showerror"):                    # nobody is there to press OK: a message box would wait for ever
+    setattr(messagebox, _n, lambda *a, _n=_n, **k: check(f"no message box ({_n}: {' | '.join(map(str, a))})", _n != "showerror"))
 
 ok = True
 def check(name, cond):

@@ -276,8 +276,9 @@ for x in np.ndindex(4, 4, 4):
     grid2 += m
 check("suggested set: liquid", templates.suggest(Trajectory([grid2])) == "liquid")
 lco = crystal(["Li", "Co", "O"], [(0, 0, .5), (0, 0, 0), (0, 0, .24)], spacegroup=166, cellpar=[2.816, 2.816, 14.05, 90, 90, 120]).repeat((3, 3, 1))
-check("suggested set: battery, with Li as the centre", templates.suggest(Trajectory([lco])) == "battery"
-      and templates.fitted(next(x for x in templates.TEMPLATES if x.key == "battery"), Trajectory([lco]))["residence"]["centre"] == "Li")
+bat = next(x for x in templates.TEMPLATES if x.key == "battery")
+check("suggested set: battery, with Li as the centre", templates.suggest(Trajectory([lco])) == "battery" and templates.fitted(bat, Trajectory([lco] * 60))["residence"]["centre"] == "Li")
+check("a single structure: a ready set leaves out what needs a trajectory", set(templates.fitted(bat, Trajectory([lco]))) == {"summary", "rdf", "coordination"}, set(templates.fitted(bat, Trajectory([lco]))))
 bad = [(x.key, k, p) for x in templates.TEMPLATES for k, v in x.steps.items() for p in ([None] if k not in REGISTRY else [q for q in v if q not in REGISTRY[k].defaults()])]
 check("every set names only existing analyses and settings", not bad, bad)
 check("every analysis is in at least one set", not set(REGISTRY) - {k for x in templates.TEMPLATES for k in x.steps}, set(REGISTRY) - {k for x in templates.TEMPLATES for k in x.steps})
@@ -339,6 +340,11 @@ if os.environ.get("DISPLAY") or sys.platform in ("win32", "darwin"):
         win.tree.selection_set("rdf")
         root.update()
         check("window: the chosen analysis shows its lines and its plot", win.figure is not None and "O" in win.text.get("1.0", "end"))
+        settle_end = time.time() + 0.3
+        while time.time() < settle_end:
+            root.update()
+        win.text.update_idletasks()
+        check("window: the last line of the result text is in view", win.text.dlineinfo("end-1c") is not None)
         win.params["rdf"]["rmax"] = "abc"
         win.run(wait=True, only="rdf")
         root.update()

@@ -6,7 +6,7 @@ Bu sayfa, başlangıç ekranındaki "Makaleye giden yol" rehberiyle aynı sıray
 <!-- TR -->
 ## Türkçe
 
-**Başlangıç:** "MLIP Start" kısayolu (ya da `MLIP_Start.bat` / `.sh` / `.command`) başlangıç ekranını açar. İlk kez kullanıyorsanız "Örnekle dene" Aktif Öğrenme döngüsünü örnek anataz yapılarıyla, model ya da CASTEP gerekmeden gösterir.
+**Başlangıç:** "MLIP Start" kısayolu (ya da `MLIP_Start.bat` / `.sh` / `.command`) başlangıç ekranını açar. Aktif Öğrenme penceresindeki "Örnekle dene" düğmesi döngüyü örnek anataz yapılarıyla, model ya da CASTEP gerekmeden gösterir.
 
 1. **Workbench: yapı ve model seçimi.** Yapı dosyanızı yükleyin (CIF, xyz, POSCAR) ve iki üç modelle gevşetin (Hesap kurulumu → Hücre + iyon gevşetme). Hücre parametrelerini deney ya da DFT değerleriyle karşılaştırın, en yakın modeli seçin.
    - Elinizde bir referans yapı varsa (ör. VASP sonucu: `CONTCAR`, `OUTCAR`, `vasprun.xml`), **Araçlar → Geometri kıyas raporu** referansla MLIP sonucunu karşılaştırır: hücre, atom yer değiştirmesi (RMSD) ve aynı bağların uzunlukları. Rapor Markdown ve CSV olarak kaydedilir. Aynı rapor komut satırından da çıkar: `python -m core.reports.geometry_compare REF TEST --match-order -o rapor.md`.
@@ -25,7 +25,7 @@ Bu sayfa, başlangıç ekranındaki "Makaleye giden yol" rehberiyle aynı sıray
 <!-- EN -->
 ## English
 
-**Start:** the "MLIP Start" shortcut (or `MLIP_Start.bat` / `.sh` / `.command`) opens the start screen. First time? "Try the example" shows the active learning loop on sample anatase structures, with no model or CASTEP needed.
+**Start:** the "MLIP Start" shortcut (or `MLIP_Start.bat` / `.sh` / `.command`) opens the start screen. In the Active Learning window "Try the example" shows the active learning loop on sample anatase structures, with no model or CASTEP needed.
 
 1. **Workbench: structure and model.** Load your structure file (CIF, xyz, POSCAR) and relax it with two or three models (Compute Setup → Cell + ion relaxation). Compare the cell parameters with experiment or DFT and pick the closest model.
    - If you have a reference structure (for example a VASP result: `CONTCAR`, `OUTCAR`, `vasprun.xml`), **Tools → Geometry Comparison Report** compares it with the MLIP result: cell, atom displacement (RMSD) and the lengths of the same bonds. The report is saved as Markdown and CSV. The same report comes from the command line: `python -m core.reports.geometry_compare REF TEST --match-order -o report.md`.
