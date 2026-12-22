@@ -3,6 +3,7 @@ import os
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,11 +96,112 @@ for d, held in ((0.9, True), (1.1, False)):
     for v in (b.x, b.xp, b.y, b.yp, b.phi):
         v[:] = 0
     b.dp[:] = d * g.bucket_height()
+    b.x[:] = 1e3 * g.optics()["d_f"] * b.dp                         # on the orbit of its momentum
     far = 0.0
     for _ in range(1500):
         b.turns()
         far = max(far, abs(float(b.phi[0])))
     check(f"RF bucket: a particle at {d} of its height is {'held' if held else 'lost'}", (far < np.pi) == held, far)
+
+# dispersion, chromaticity and sextupoles: formulas against each other and against single tracked particles
+o, s2, th = g.optics(), np.sin(mu / 2), np.pi / g.cells
+near("FODO dispersion at QF, textbook formula, m", o["d_f"], g.cell_m / 2 * th * (1 + s2 / 2) / s2 ** 2, rel=1e-9)
+near("FODO dispersion at QD, textbook formula, m", o["d_d"], g.cell_m / 2 * th * (1 - s2 / 2) / s2 ** 2, rel=1e-9)
+near("dispersion drawn along the cell passes both quadrupoles", float(np.abs(g.dispersion_along()[1][[0, 59]] - [o["d_f"], o["d_d"]]).max()), 0.0, tol=1e-9)
+
+
+def one(ring, dp, turns=2048):
+    """Mean x (mm) and both tunes of one particle with a fixed momentum deviation."""
+    b = A.Beam(replace(ring, dp=0, emit_um=0, volt_mv=0), 1)
+    b.dp[:], b.y[:] = dp, 0.05
+    b.x[:] = 1e3 * ring.optics()["d_f"] * dp + 0.05
+    x, y = [], []
+    for _ in range(turns):
+        b.turns()
+        x.append(b.x[0])
+        y.append(b.y[0])
+    q = []
+    for c in (np.array(x), np.array(y)):
+        f = np.abs(np.fft.rfft((c - c.mean()) * np.hanning(turns), 64 * turns))
+        q.append(np.argmax(f) / (64 * turns))
+    return float(np.mean(x)), q[0], q[1]
+
+
+for name, ring in (("natural", g), ("one sextupole family", replace(g, sext=0.05)), ("both families, corrected", g.corrected())):
+    lo, hi, want = one(ring, -1e-3), one(ring, 1e-3), ring.chromaticity(True)
+    for i, plane in ((1, "x"), (2, "y")):
+        near(f"chromaticity in {plane}, tracked, {name}", (hi[i] - lo[i]) / 2e-3, want[i - 1], tol=0.03)
+near("an off-momentum particle circles at D dp/p, mm", hi[0], 1e3 * o["d_f"] * 1e-3, rel=0.01)
+check("one sextupole family helps x and harms y", abs(replace(g, sext=0.05).chromaticity(True)[0]) < abs(g.chromaticity()[0]) < abs(replace(g, sext=0.05).chromaticity(True)[1]))
+check("no chromaticity just beyond the edge of stability", A.Ring(focal_m=2.5 - 1e-7).chromaticity() is None)
+b = A.Beam(A.Ring(sext=2.0, dp=0), 300)
+b.turns(50)
+near("a strong sextupole keeps the beam and nearly its emittance, mm mrad", b.emittance() if b.alive.all() else 0.0, 1.0, rel=0.35)
+bad = A.Ring(focal_m=2.4)
+check("an unstable ring gives no chromaticity, tune or dispersion instead of an error", bad.chromaticity() is None and bad.tunes() is None and len(bad.dispersion_along()[0]) == 0 and bad.corrected() is bad)
+q3 = A.Ring(focal_m=3.0, dp=0)
+b = A.Beam(q3, 200, offset_mm=3)
+b.turns(256)
+near("a tune fraction above one half is recognised", b.measured_tune(), q3.tunes()[0] % 1, tol=3e-3)
+ld = g.fill * g.cell_m / 2
+near("momentum compaction, integral of D/rho done by hand", g.compaction(), (th * o["d_f"] * (1 - g.cell_m / (8 * g.focal_m)) + th ** 2 * ld / 6) / (g.cell_m / 2), rel=1e-4)
+near("quantum excitation of a filled FODO cell, S.Y. Lee's formula", (lambda q: q["h_mean"] / q["rho"] / th ** 3)(replace(g, fill=1.0).optics()), (1 - 0.75 * s2 ** 2 + s2 ** 4 / 60) / (s2 ** 3 * np.cos(mu / 2)), rel=1e-3)
+check("transition: the slip changes its sign at gamma_t", replace(g, p_gev=4.5).slip() < 0 < replace(g, p_gev=4.7).slip(), g.gamma_transition())
+
+# charge
+c12 = A.Ring(particle="C12", p_gev=42.0)
+near("a carbon ion of 42 GeV/c is bent by the field of a 7 GeV/c proton, T", c12.bend()[1], g.bend()[1], rel=1e-9)
+near("cavity acts on the charge: synchrotron tune of Z = 6", c12.synchrotron_tune(), replace(c12, volt_mv=6.0).synchrotron_tune() / np.sqrt(6), rel=1e-9)
+
+# radiation: machines with published losses, then damping of a tracked beam to the calculated equilibrium
+lep = A.Ring(cells=280, cell_m=26659 / 280, focal_m=40, fill=2 * np.pi * 3026.4 / 26659, particle="e-", p_gev=45.6)
+lhc = A.Ring(cells=184, cell_m=26659 / 184, focal_m=60, fill=2 * np.pi * 2804 / 26659, p_gev=7000)
+near("LEP, 45.6 GeV: loss per turn, MeV", lep.synchrotron_loss_mev(), 126, rel=0.01)
+near("LHC, 7 TeV: loss per turn, keV", 1e3 * lhc.synchrotron_loss_mev(), 6.7, rel=0.01)
+near("LHC, 7 TeV: dipole field, T", lhc.bend()[1], 8.33, rel=0.002)
+near("a 10 GeV electron: loss per turn, MeV", A.Ring(particle="e-", p_gev=10.0).synchrotron_loss_mev(), 0.0884627 * 1e4 / g.bend()[0], rel=1e-6)
+near("the loss falls with the fourth power of the mass", A.Ring(p_gev=100.0).synchrotron_loss_mev() / A.Ring(particle="e-", p_gev=100.0).synchrotron_loss_mev(), (A.ME / A.MASS[A.ID["p"]]) ** 4, rel=1e-3)
+e = A.Ring(particle="e-", p_gev=7, volt_mv=40, radiate=True, harmonic=40, emit_um=0.5, dp=2e-3)
+d = e.damping()
+near("damping partition numbers add up to 4", d["jx"] + 1 + d["je"], 4.0, rel=1e-12)
+b = A.Beam(e, 1500, 1)
+b.turns(int(d["turns_y"] / 2))
+near("vertical emittance after half a damping time", b.emittance("y"), 0.5 * np.exp(-1), rel=0.06)
+b.turns(int(3 * d["turns_x"]))
+ex, sd = [], []
+for _ in range(20):
+    b.turns(100)
+    ex.append(b.emittance())
+    sd.append(b.dp[b.alive].std())
+near("equilibrium emittance of the tracked electrons, mm mrad", float(np.mean(ex)), d["emit_um"], rel=0.06)
+near("equilibrium momentum spread of the tracked electrons, %", 100 * float(np.mean(sd)), 100 * d["dp"], rel=0.06)
+check("no electron is lost", b.alive.all())
+check("the cavity must cover the loss", A.Ring(particle="e-", radiate=True).sin_phase() > 1 > A.Ring(particle="e-", p_gev=5, volt_mv=6, radiate=True).sin_phase())
+check("radiation does nothing to 7 GeV protons", not A.Ring(radiate=True).radiates and A.Ring(radiate=True, volt_mv=0).sin_phase() == 0)
+
+# acceleration through transition: energy, adiabatic damping, stable phase on both sides
+up = A.Ring(p_gev=3.0, volt_mv=4.0, accel_mev=2.0, dp=5e-4)
+b = A.Beam(up, 1000, 2)
+e0, e1 = up.energy_gev, b.emittance("y")
+b.turns(2000)
+near("energy after 2000 turns of 2 MeV, GeV", b.ring.energy_gev, e0 + 4.0, rel=1e-9)
+near("emittance shrinks like 1/p", b.emittance("y"), e1 * 3.0 / b.ring.p_gev, rel=0.02)
+check("the beam survives transition in the bucket", b.alive.mean() > 0.99 and np.abs(b.phi[b.alive]).max() < np.pi and up.slip() < 0 < b.ring.slip(), (b.alive.mean(), np.abs(b.phi).max()))
+check("the ring of the form is left as it was", up.p_gev == 3.0)
+hold = A.Ring(p_gev=7.0, volt_mv=1.0, accel_mev=0.5)
+f = np.linspace(-np.pi, np.pi, 4001)
+edge = hold.separatrix(f)
+near("moving bucket: it ends at the unstable phase, rad", float(-f[edge > 0].min()), np.pi - 2 * np.arcsin(0.5), tol=2e-3)
+near("moving bucket at 30 degrees: height against the standing one", hold.bucket_height() / replace(hold, accel_mev=0).bucket_height(), np.sqrt(np.cos(np.pi / 6) - np.pi / 6), rel=1e-6)
+for d, held in ((0.9, True), (1.1, False)):
+    b = A.Beam(replace(hold, emit_um=0, dp=0), 1)
+    b.dp[:] = d * hold.bucket_height()
+    b.x[:] = 1e3 * o["d_f"] * b.dp
+    far = 0.0
+    for _ in range(800):
+        b.turns()
+        far = max(far, abs(float(b.phi[0])))
+    check(f"moving bucket: a particle at {d} of its height is {'held' if held else 'lost'}", (far < np.pi) == held, far)
 
 # ---- crystal ----------------------------------------------------------------------------------------------------
 from ase import Atoms
@@ -246,6 +348,30 @@ if root is not None:
     app.show_page("ring")
     pump(1.0)
     check("changing the page stops the running calculation", app.page.key == "ring" and not app.page.running and not errors)
+    pg = app.page
+    app.guard(pg.correct)
+    check("ring: the button corrects the chromaticity of both planes", max(abs(c) for c in pg.read().chromaticity(True)) < 0.01 and pg.read().sext_d < 0 < pg.read().sext, (pg.get("sext"), pg.get("sext_d")))
+    pg.put("beam", "e-")
+    check("ring: electrons get a momentum and a voltage that suit them", (pg.get("p_gev"), pg.get("volt")) == ("5", "6") and pg.read().sin_phase() < A.SIN_MAX)
+    pg.put("accel", 1)
+    app.start()
+    pump(1.5)
+    check("ring: runs with radiation and acceleration, results are listed", pg.running and pg.beam.turn > 0 and pg.beam.ring.p_gev > 5 and len(pg.info_lines) == 8 and not errors, (errors, pg.info_lines))
+    check("the results can be read in full (scrolled) and copied", app.info_box.get("1.0", "end-1c") == "\n".join(pg.info_lines))
+    app.stop()
+    pg.put("volt", 2)
+    app.start()
+    check("ring: a cavity that is too weak is explained", not pg.running and app.t("r_weak", a=1, v=2)[:12] in app.status.cget("text"), app.status.cget("text"))
+    pg.put("volt", "6")
+    pg.put("accel", 0)
+    pg.put("beam", "p")
+    check("ring: back to the proton example", (pg.get("p_gev"), pg.get("volt")) == ("7", "1"))
+    for ion in ("alpha", "C12"):
+        pg.put("beam", ion)
+        app.start()
+        pump(0.5)
+        check(f"ring: {ion} circulates", pg.running and pg.beam.alive.all() and not errors, errors)
+        app.stop()
     v = app.view
     app.show_page("nuclear")
     app.page.set_topic("chart")

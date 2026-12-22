@@ -27,7 +27,10 @@ T = {
     "knock": ("{e:g} MeV {p} bu atoma en çok {v} verebilir.", "A {e:g} MeV {p} can give this atom at most {v}."),
     "cells": ("Hücre sayısı", "Number of cells"), "cell_m": ("Hücre boyu (m)", "Cell length (m)"), "focal": ("Odak uzaklığı (m)", "Focal length (m)"),
     "momentum": ("Momentum (GeV/c)", "Momentum (GeV/c)"), "emit": ("Emitans (mm·mrad)", "Emittance (mm·mrad)"), "dp": ("Momentum yayılımı (%)", "Momentum spread (%)"),
-    "sext": ("Sekstupol (1/m²)", "Sextupole (1/m²)"), "volt": ("Kavite gerilimi (MV)", "Cavity voltage (MV)"), "offset": ("Başlangıç sapması (mm)", "Starting offset (mm)"),
+    "sext": ("Sekstupol, QF (1/m²)", "Sextupole, QF (1/m²)"), "sext_d": ("Sekstupol, QD (1/m²)", "Sextupole, QD (1/m²)"),
+    "accel": ("Tur başına kazanç (MeV)", "Energy gain per turn (MeV)"), "radiate": ("Sinkrotron ışıması", "Synchrotron radiation"), "on": ("Açık", "On"), "off": ("Kapalı", "Off"),
+    "cells2": ("Hücre: sayı, boy (m)", "Cells: number, length (m)"), "beam2": ("Emitans (µm), Δp/p (%)", "Emittance (µm), Δp/p (%)"),
+    "volt2": ("Kavite (MV), kazanç (MeV)", "Cavity (MV), gain (MeV)"), "sext2": ("Sekstupol QF, QD (1/m²)", "Sextupole QF, QD (1/m²)"), "volt": ("Kavite gerilimi (MV)", "Cavity voltage (MV)"), "offset": ("Başlangıç sapması (mm)", "Starting offset (mm)"),
     "m_vacuum": ("boşluk", "vacuum"), "m_air": ("hava", "air"), "m_water": ("su", "water"), "m_plastic": ("plastik (polistiren)", "plastic (polystyrene)"),
     "m_al": ("alüminyum", "aluminium"), "m_si": ("silisyum", "silicon"), "m_fe": ("demir", "iron"), "m_pb": ("kurşun", "lead"),
     "b_p": ("proton", "proton"), "b_e-": ("elektron", "electron"), "b_e+": ("pozitron", "positron"), "b_gamma": ("gama (foton)", "gamma (photon)"),
@@ -63,11 +66,15 @@ T = {
     "e_n": ("{a} çarpışma, {b} olay detektörde görüldü", "{a} collisions, {b} events seen in the detector"), "e_cap": ("Olay {n}: {k}, ölçülen kütle {m:.4g} GeV", "Event {n}: {k}, measured mass {m:.4g} GeV"),
     "sig": ("aranan bozunum", "the decay we look for"), "bkg": ("arka plan", "background"),
     "e_note": ("Kinematik kesin, üretim oranları temsilidir.", "Exact kinematics, illustrative production rates."),
-    "p_phase": ("Enine faz uzayı", "Transverse phase space"), "p_long": ("Boyuna faz uzayı", "Longitudinal phase space"), "p_beta": ("Bir hücrede β fonksiyonu (m)", "β function along a cell (m)"),
+    "p_phase": ("Enine faz uzayı", "Transverse phase space"), "p_long": ("Boyuna faz uzayı", "Longitudinal phase space"), "p_beta": ("Bir hücrede β ve dağılım D (m)", "β and dispersion D along a cell (m)"),
     "r_unstable": ("Kararsız: odak uzaklığı hücre boyunun dörtte birinden büyük olmalı.", "Unstable: the focal length must be above a quarter of the cell length."),
-    "r_tune": ("Betatron ayarı Q: {a:.3f}  (ölçülen kesir: {b})", "Betatron tune Q: {a:.3f}  (measured fraction: {b})"), "r_chrom": ("Doğal kromatiklik: {a:.2f}", "Natural chromaticity: {a:.2f}"),
-    "r_bend": ("Eğrilik yarıçapı {r:.1f} m, dipol alanı {b:.3g} T", "Bending radius {r:.1f} m, dipole field {b:.3g} T"), "r_loss": ("Sinkrotron ışıması: tur başına {a:.3g} MeV", "Synchrotron radiation: {a:.3g} MeV per turn"),
-    "r_long": ("Sinkrotron ayarı {q:.4g}, kova yüksekliği ±%{h:.3g}", "Synchrotron tune {q:.4g}, bucket height ±{h:.3g} %"), "r_alive": ("Tur {t}: demetin %{a:.1f} kadarı duruyor, emitans {e:.3g} mm·mrad", "Turn {t}: {a:.1f} % of the beam left, emittance {e:.3g} mm·mrad"),
+    "r_tune": ("Betatron ayarı {a:.3f} (ölçülen {b})", "Betatron tune {a:.3f} (measured {b})"), "r_chrom": ("Kromatiklik: doğal {a:.2f}; sekstupollerle {x:.2f} (x), {y:.2f} (y)", "Chromaticity: natural {a:.2f}; with sextupoles {x:.2f} (x), {y:.2f} (y)"),
+    "r_correct": ("Kromatikliği düzelt", "Correct the chromaticity"), "r_corrected": ("Sekstupoller ayarlandı: iki düzlemde de kromatiklik sıfır.", "Sextupoles set: the chromaticity is zero in both planes."),
+    "r_disp": ("Dağılım D: {a:.3g} m (QF), {b:.3g} m (QD)", "Dispersion D: {a:.3g} m (QF), {b:.3g} m (QD)"), "r_trans": ("Geçiş γt = {a:.3g}, demet γ = {b:.4g}", "Transition γt = {a:.3g}, beam γ = {b:.4g}"),
+    "r_damp": ("Sönümleme {a:.0f} tur; denge: ε = {e:.3g} mm·mrad, Δp/p = %{d:.3g}", "Damping {a:.0f} turns; then ε = {e:.3g} mm·mrad, Δp/p = {d:.3g}%"),
+    "r_weak": ("Kavite zayıf: tur başına {a:.3g} MeV gerekiyor, gerilim {v:.3g} MV. Gerilimi artırın.", "Cavity too weak: {a:.3g} MeV needed per turn, voltage {v:.3g} MV. Raise the voltage."),
+    "r_bend": ("Momentum {p:.4g} GeV/c, ρ = {r:.1f} m, dipol alanı {b:.3g} T", "Momentum {p:.4g} GeV/c, ρ = {r:.1f} m, dipole field {b:.3g} T"), "r_loss": ("Işıma kaybı: tur başına {a:.3g} MeV", "Radiated: {a:.3g} MeV per turn"),
+    "r_long": ("Sinkrotron ayarı {q:.4g}, kova yüksekliği ±%{h:.3g}, eşzamanlı faz {f:.1f}°", "Synchrotron tune {q:.4g}, bucket height ±{h:.3g} %, synchronous phase {f:.1f}°"), "r_alive": ("Tur {t}: demetin %{a:.1f} kadarı duruyor, emitans {e:.3g} mm·mrad", "Turn {t}: {a:.1f} % of the beam left, emittance {e:.3g} mm·mrad"),
     "r_scale": ("Enine hareket {k:.0f} kat büyütüldü", "Transverse motion enlarged {k:.0f} times"),
     "p_def": ("Boş örgü noktası sayısı", "Empty lattice sites"), "p_kin": ("En hızlı atomun enerjisi (eV)", "Energy of the fastest atom (eV)"), "p_scan": ("Eşik araması", "Threshold search"), "time_fs": ("zaman (fs)", "time (fs)"),
     "pairs": ("kalan boşluk", "vacancies left"),
@@ -100,7 +107,8 @@ NE GERÇEK, NE YALINLAŞTIRILMIŞ?
   adım adım hesaplanır. Zayıflama katsayıları NIST, malzeme değerleri PDG tablosundandır. Çekirdek tepkimeleri
   yalınlaştırılmıştır ve nötronlar izlenmez. Işınlama dozu ya da zırh hesabı için Geant4 ya da FLUKA kullanın.
 • Çarpışma ve bozunum: enerji-momentum, kütle dağılımı ve manyetik alandaki sarmallar kesindir; olay oranları temsilidir.
-• Hızlandırıcı: ince mercekli FODO halkası. Uzay yükü ve mıknatıs hataları yoktur.
+• Hızlandırıcı: ince mercekli FODO halkası; dağılım, kromatiklik ve sekstupoller, RF kovası, hızlandırma, sinkrotron
+  ışıması ve sönümlemesi izlenen demete uygulanır. Uzay yükü, iz alanları ve mıknatıs hataları yoktur.
 • Kristale çarpma: EMT potansiyeli, çok yakın atomlarda ZBL itmesi. Elektronlara giden enerji yoktur; eşik değeri
   kabaca 10 eV içinde güvenilirdir.
 • Saat gerçek laboratuvar zamanını gösterir; oynatma hızı ise boş aralıklarda kendiliğinden artar.
@@ -122,7 +130,8 @@ WHAT IS REAL AND WHAT IS SIMPLIFIED?
   production and decays, step by step. Attenuation coefficients come from NIST, material data from the PDG tables.
   Nuclear reactions are simplified and neutrons are not followed. Use Geant4 or FLUKA for dose or shielding work.
 • Collisions and decays: energy-momentum, mass distribution and helices in the field are exact; the rates are illustrative.
-• Accelerator: a FODO ring of thin lenses. No space charge, no magnet errors.
+• Accelerator: a FODO ring of thin lenses; dispersion, chromaticity and sextupoles, the RF bucket, acceleration,
+  synchrotron radiation and damping act on the tracked beam. No space charge, no wake fields, no magnet errors.
 • Crystal hit: EMT potential with ZBL repulsion for atoms pressed together. Energy lost to electrons is left out; a
   threshold is good to roughly 10 eV.
 • The clock shows real laboratory time; the playback speeds up by itself where nothing happens.

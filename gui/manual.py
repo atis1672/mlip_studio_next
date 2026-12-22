@@ -753,7 +753,8 @@ Ayrı bir penceredir; MLIP kullanmaz. Beş sayfası vardır:
   düğmesi tarihli ve kaynaklı kısa haberleri açar.
 * Maddeden geçiş: on parçacık, yedi malzeme, katmanlar ve manyetik alan.
 * Çarpışma ve bozunum: Z, Higgs, J/ψ, Υ, φ, K⁰, Λ; kütle tepesi olay olay belirir.
-* Hızlandırıcı: FODO halkası, betatron ve sinkrotron salınımı.
+* Hızlandırıcı: FODO halkası, betatron ve sinkrotron salınımı, hızlandırma. Elektron
+  seçilince ışıma demeti söndürür; "Kromatikliği düzelt" iki sekstupolü ayarlar.
 * Kristale çarpma: metal kristalde bir atoma çarpma ve eşik enerjisi araması.
 Alttaki komut satırına yazın ya da 🎤 / Ctrl+Boşluk ile söyleyin: "uranyum 238
 zinciri başlat", "kurşuna 5 GeV elektron gönder", "hızlandırıcı başlat". Ses için
@@ -1550,7 +1551,8 @@ A separate window that does not use an MLIP. It has five pages:
 * Through matter: ten particles, seven materials, layers and a magnetic field.
 * Collisions and decays: Z, Higgs, J/ψ, Υ, φ, K⁰, Λ; the mass peak grows event by
   event.
-* Accelerator: a FODO ring with betatron and synchrotron motion.
+* Accelerator: a FODO ring with betatron and synchrotron motion and acceleration.
+  Radiation damps an electron beam; "Correct the chromaticity" sets both sextupoles.
 * Crystal hit: a knock on one atom of a metal crystal and a threshold search.
 Type into the command line at the bottom or speak (🎤 / Ctrl+Space): "uranium 238
 chain start", "send 5 GeV electrons into lead", "accelerator start". Speech uses

@@ -57,6 +57,21 @@ class Page:
         self.put(name, value)
         return w
 
+    def pair(self, label, *fields):
+        """Two entries behind one label; fields are (name, value), read with get() like the others."""
+        p = self.app.pal
+        tk.Label(self.frame, text=self.t(label), bg=p["bg"], fg=p["ink"], anchor="w").grid(row=self._row, column=0, sticky="w", pady=2)
+        box = tk.Frame(self.frame, bg=p["bg"])
+        box.grid(row=self._row, column=1, sticky="ew", pady=2, padx=(6, 0))
+        for i, (name, value) in enumerate(fields):
+            self.vars[name] = tk.StringVar(master=self.frame)
+            w = ttk.Entry(box, textvariable=self.vars[name], width=6)
+            w.bind("<Return>", lambda _e: self.app.start())
+            w.grid(row=0, column=i, sticky="ew", padx=(4 * i, 0))
+            box.columnconfigure(i, weight=1)
+            self.put(name, value)
+        self._row += 1
+
     def get(self, name):
         v = self.vars[name].get()
         if name in self.maps:

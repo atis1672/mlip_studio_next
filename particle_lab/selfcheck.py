@@ -16,6 +16,7 @@ def run_physics_check(log=print) -> None:
         ("Q of t(d,n)4He, MeV", nuclear.reaction("t(d,n)4He").q, 17.589, 0.002),
         ("D-T reactivity at 10 keV, 1e-16 cm3/s", 1e16 * float(nuclear.reactivity("D-T", 10.0)), 1.136, 0.002),
         ("tune of the example ring", accelerator.Ring().tunes()[0], 5.1576, 0.001),
+        ("dispersion of the example ring, m", accelerator.Ring().optics()["d_f"], 2.1991, 0.001),
     ]
     t, _ = transport.simulate(transport.PRESETS["bragg"], 30, np.random.default_rng(1))
     rows.append(("energy balance, MeV", t.balance(), 0.0, 1e-6))

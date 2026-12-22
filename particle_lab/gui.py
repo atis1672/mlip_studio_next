@@ -431,18 +431,48 @@ class EventsPage(Page):
 
 class RingPage(Page):
     key = "ring"
+    BEAMS = ("p", "e-", "e+", "alpha", "C12")
 
     def build(self):
-        self.field("beam", "beam", "p", {"p": self.t("b_p"), "e-": self.t("b_e-")})
-        for name, label, v in (("p_gev", "momentum", 7), ("cells", "cells", 24), ("cell_m", "cell_m", 10), ("focal", "focal", 4), ("emit", "emit", 1), ("dp", "dp", 0.1), ("volt", "volt", 1),
-                               ("sext", "sext", 0), ("offset", "offset", 4), ("n_total", "n_show", 800)):
-            self.field(name, label, v)
-        self.beam, self.t_plot = None, 0.0
+        self.field("beam", "beam", "p", {k: self.t("b_" + k) for k in self.BEAMS})
+        self.field("p_gev", "momentum", 7)
+        self.pair("cells2", ("cells", 24), ("cell_m", 10))
+        self.field("focal", "focal", 4)
+        self.pair("beam2", ("emit", 1), ("dp", 0.1))
+        self.pair("volt2", ("volt", 1), ("accel", 0))
+        self.pair("sext2", ("sext", 0), ("sext_d", 0))
+        ttk.Button(self.frame, text=self.t("r_correct"), command=lambda: self.app.guard(self.correct)).grid(row=self._row, column=0, columnspan=2, sticky="ew", pady=2)
+        self._row += 1
+        self.field("radiate", "radiate", "yes", {"yes": self.t("on"), "no": self.t("off")})
+        self.field("offset", "offset", 4)
+        self.field("n_total", "n_show", 800)
+        self.beam, self.t_plot, self._kind = None, 0.0, "p"
+        self.vars["beam"].trace_add("write", lambda *_: self.suit())
+
+    def suit(self):
+        """Another particle: replace the momentum and voltage of the example by values that suit it, unless they were changed."""
+        kind, start = self.get("beam"), {True: ("5", "6"), False: ("7", "1")}      # electrons and positrons lose energy by radiation
+        light, was = kind in ("e-", "e+"), self._kind in ("e-", "e+")
+        if light != was and (self.vars["p_gev"].get(), self.vars["volt"].get()) == start[was]:
+            for name, v in zip(("p_gev", "volt"), start[light]):
+                self.vars[name].set(v)
+        self._kind = kind
+
+    def correct(self):
+        """Set both sextupole families so that the chromaticity is zero in x and y."""
+        g = self.read()
+        if not g.stable():
+            raise ValueError(self.t("r_unstable"))
+        g = g.corrected()
+        self.put("sext", float(f"{g.sext:.4g}"))
+        self.put("sext_d", float(f"{g.sext_d:.4g}"))
+        self.app.say(self.t("r_corrected"))
 
     def read(self):
         n = self.num
         return A.Ring(cells=n("cells", "cells", 4, 400, True), cell_m=n("cell_m", "cell_m", 0.5, 500), focal_m=n("focal", "focal", 0.05, 1000), p_gev=n("p_gev", "momentum", 0.01, 1e5),
-                      particle=self.get("beam"), emit_um=n("emit", "emit", 0, 1000), dp=n("dp", "dp", 0, 5) / 100, sext=n("sext", "sext", -100, 100), volt_mv=n("volt", "volt", 0, 1e4))
+                      particle=self.get("beam"), emit_um=n("emit", "emit", 0, 1000), dp=n("dp", "dp", 0, 5) / 100, sext=n("sext", "sext", -100, 100), volt_mv=n("volt", "volt", 0, 1e5),
+                      sext_d=n("sext_d", "sext_d", -100, 100), accel_mev=n("accel", "accel", 0, 1e4), radiate=self.get("radiate") == "yes")
 
     def scene(self):
         v = self.app.view
@@ -466,9 +496,11 @@ class RingPage(Page):
         g = self.read()
         if not g.stable():
             raise ValueError(self.t("r_unstable"))
+        if g.sin_phase() > A.SIN_MAX:
+            raise ValueError(self.t("r_weak", a=g.needed_mev(), v=g.volt_mv))
         self.beam = A.Beam(g, self.num("n_total", "n_show", 2, 5000, True), None, self.num("offset", "offset", -100, 100))
         self.scene()
-        amp = 5 * np.sqrt(max(g.emit_um, 1e-9) * g.twiss()[0]) + abs(self.num("offset", "offset", -100, 100))
+        amp = 5 * np.sqrt(max(g.emit_um, 1e-9) * g.twiss()[0]) + abs(self.num("offset", "offset", -100, 100)) + 3e3 * abs(g.optics()["d_f"]) * g.dp
         self.scale = 0.1 / max(amp, 1e-9)                                   # picture units per mm
         self.enlarge = self.scale / (1e-3 / (g.circumference / (2 * np.pi)))
         self.running, self.t_plot = True, 0.0
@@ -513,22 +545,31 @@ class RingPage(Page):
         h = g.bucket_height()
         ser = [("scatter", (b.phi[a] + np.pi) % (2 * np.pi) - np.pi, 100 * b.dp[a], C1, "")]
         if g.volt_mv > 0:
-            f = np.linspace(-np.pi, np.pi, 100)
-            ser += [("line", f, 100 * h * np.cos(f / 2), C4, ""), ("line", f, -100 * h * np.cos(f / 2), C4, "")]
+            f = np.linspace(-np.pi, np.pi, 1001)
+            edge = 100 * g.separatrix(f)
+            f, edge = f[edge > 0], edge[edge > 0]
+            ser += [("line", f, edge, C4, ""), ("line", f, -edge, C4, "")]
         lim = 1.15 * max(100 * h if g.volt_mv > 0 and h < 20 * max(g.dp, 1e-6) else 0, 400 * g.dp, 1e-3)
         pl[1].show(t("p_long"), ser, "φ (rad)", "Δp/p (%)", xlim=(-np.pi, np.pi), ylim=(-lim, lim))
         (s, bx), (_s, by) = g.beta_along("x"), g.beta_along("y")
-        pl[2].show(t("p_beta"), [("line", s, bx, C1, "βx"), ("line", s, by, C2, "βy")], "s (m)", "", ylim=(0, 1.15 * float(max(bx.max(), by.max()))))
+        disp = g.dispersion_along()[1]
+        pl[2].show(t("p_beta"), [("line", s, bx, C1, "βx"), ("line", s, by, C2, "βy"), ("line", s, disp, C3, "D")], "s (m)", "", ylim=(0, 1.15 * float(max(bx.max(), by.max(), disp.max()))))
         q = g.tunes()[0]
         m = b.measured_tune() if b.turn >= 64 and abs(self.beam.centroid[0]) > 0 else None
         rho, bf = g.bend()
-        lines = [t("r_tune", a=q, b=f"{m:.3f}" if m is not None else "…"), t("r_chrom", a=g.chromaticity()[0]), t("r_bend", r=rho, b=bf), t("r_loss", a=g.synchrotron_loss_mev())]
+        cx, cy = (c + 0.0 if abs(c) > 5e-3 else 0.0 for c in g.chromaticity(True))
+        o = g.optics()
+        lines = [t("r_tune", a=q, b=f"{m:.3f}" if m is not None else "…"), t("r_chrom", a=g.chromaticity()[0], x=cx, y=cy),
+                 t("r_disp", a=o["d_f"], b=o["d_d"]), t("r_trans", a=g.gamma_transition(), b=g.gamma()), t("r_bend", p=g.p_gev, r=rho, b=bf), t("r_loss", a=g.synchrotron_loss_mev())]
+        if g.radiates:
+            d = g.damping()
+            lines.append(t("r_damp", a=d["turns_x"], e=d["emit_um"], d=100 * d["dp"]))
         if g.volt_mv > 0:
-            lines.append(t("r_long", q=g.synchrotron_tune(), h=100 * h))
+            lines.append(t("r_long", q=g.synchrotron_tune(), h=100 * h, f=np.degrees(np.arcsin(min(g.sin_phase(), 1.0)))))
         self.info(lines)
 
     def apply(self, act, val):
-        if act == "beam" and val in ("p", "e-"):
+        if act == "beam" and val in self.BEAMS:
             self.put("beam", val)
         elif act == "energy":                                             # a kinetic energy: turned into momentum
             self.put("p_gev", round(float(beta_gamma(val, MASS[ID[self.get("beam")]])[2]) * 1e-3, 6))
@@ -830,7 +871,9 @@ class App:
         self.btn_stop.pack(side="left", fill="y")
         self.left = tk.Frame(self.side, bg=p["bg"])
         self.left.pack(fill="x")
-        self.info_box = tk.Label(self.side, bg=p["surface"], fg=p["ink"], anchor="nw", justify="left", wraplength=268, padx=8, pady=6, highlightbackground=p["line"], highlightthickness=1)
+        # a text box, so that long results can be scrolled with the wheel and copied
+        self.info_box = tk.Text(self.side, bg=p["surface"], fg=p["ink"], wrap="word", width=1, height=1, padx=8, pady=6, bd=0, relief="flat", font="TkDefaultFont", cursor="arrow",
+                                state="disabled", highlightbackground=p["line"], highlightcolor=p["line"], highlightthickness=1)
         self.info_box.pack(fill="both", expand=True, pady=(8, 0))
 
         right = tk.Frame(body, bg=p["bg"])
@@ -903,7 +946,18 @@ class App:
         self.build(self.page.key if self.page else "nuclear")
 
     def set_info(self, s):
-        self.info_box.configure(text=s)
+        box = self.info_box
+        if box.get("1.0", "end-1c") == s:
+            return
+        top, sel = box.yview()[0], box.tag_ranges("sel")
+        if sel:                                                            # somebody is copying from it
+            return
+        same = box.get("1.0", "1.4") == s[:4]
+        box.configure(state="normal")
+        box.delete("1.0", "end")
+        box.insert("1.0", s)
+        box.configure(state="disabled")
+        box.yview_moveto(top if same else 0)
 
     def say(self, s, error=False):
         self.status.configure(text=s, fg=self.pal["err"] if error else self.pal["muted"])
