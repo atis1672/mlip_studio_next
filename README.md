@@ -2,7 +2,7 @@
 
 <p align="center"><img src="assets/logo_512.png" alt="MLIP Active Learning Studio logo" width="180"></p>
 
-*Türkçe:* Eski adı MLIP Studio Next. İki pencere: **MLIP Workbench** ve **MLIP Active Learning Studio**. / *English:* Formerly MLIP Studio Next. Two windows: **MLIP Workbench** and **MLIP Active Learning Studio**.
+*Türkçe:* Eski adı MLIP Studio Next. Üç pencere: **MLIP Workbench**, **MLIP Active Learning Studio** ve **Parçacık Laboratuvarı**. / *English:* Formerly MLIP Studio Next. Three windows: **MLIP Workbench**, **MLIP Active Learning Studio** and **Particle Lab**.
 
 `mlip_studio_next` is a desktop simulation and visualization workbench for computational materials science with Machine Learning Interatomic Potentials (MLIPs): MACE, SevenNet, ORB, MatterSim and CHGNet.
 
@@ -69,6 +69,18 @@ Linux/macOS: run `bash installer/install.sh` (creates the same Python 3.12 envir
 - **Language:** Turkish / English from the "Dil / Language" menu.
 - **AI assistant (optional, off by default):** in AI Settings choose Off, Claude (Anthropic API with your own key) or a local or institutional OpenAI-compatible server (Ollama, LM Studio). Before every question a window shows exactly what will be sent; nothing goes without a click on Send. The key stays in your settings folder and is never written to logs; local paths are shortened. **Interpret Result** checks finished calculations offline (failed jobs, loose fmax, volume change, volume spread across models, EOS, NVE drift) without any AI.
 
+## Structure and trajectory analysis
+
+*Türkçe:* Araçlar > Yapı ve yörünge analizi: kendi MD koşularınız ya da başka programların yörüngeleri için 18 analiz ve konuya göre on hazır takım (sıvı, MOF, perovskit, pil, alaşım, yüzey, cam, molekül, kusur, genel). Rapor, CSV ve grafikler proje klasörüne yazılır.
+
+*English:* Tools > Structure and Trajectory Analysis: 18 analyses and ten ready sets by topic (liquid, MOF, perovskite, battery, alloy, surface, glass, molecule, defect, general) for your own MD runs or trajectories of other programs. Report, CSV and plots go to the project folder.
+
+## Particle Lab
+
+*Türkçe:* Üçüncü pencere: çekirdek ve parçacık fiziği, canlı 3B. Nüklid haritası ve bozunma zincirleri (NUBASE2020), füzyon ve fisyon, parçacıkların maddeden geçişi, çarpışmalar, FODO hızlandırıcısı, metal kristalde atoma çarpma; Türkçe/İngilizce yazılı ve sesli komut. `Particle_Lab.bat` ya da *Araçlar > Parçacık Laboratuvarı*. Yöntemler, sınamalar ve sınırlar: [`PARTICLE_LAB.md`](PARTICLE_LAB.md).
+
+*English:* A third window for nuclear and particle physics, live in 3D: nuclide chart and decay chains (NUBASE2020), fusion and fission, particles through matter, collisions, a FODO accelerator, a hit on an atom of a metal crystal; typed and spoken commands. `Particle_Lab.bat` or *Tools > Particle Lab*. Methods, checks and limits: [`PARTICLE_LAB.md`](PARTICLE_LAB.md). Not for dose or shielding decisions.
+
 ## MLIP Active Learning Studio (v2.0)
 
 *Türkçe:* Aynı kurulumla gelen ikinci program. Potansiyelinizi **az sayıda DFT hesabıyla** geliştirir: aday yapılar arasında modelin en çok yanıldığı ve birbirine en az benzeyenleri seçer, CASTEP girdilerini hazırlar, "Yap" düğmesiyle bilgisayarınızda kurulu CASTEP'i çalıştırır (ya da **Materials Studio'da yaptığınız** hesabın `.castep` çıktısını okur), MACE'i (ya da SevenNet-0'ı) ince ayarlar ve yeni turu açar. Her seçimin gerekçesi ve makale için yöntem metni taslağı (TR/EN) otomatik yazılır. Başlatmak için `MLIP_Active_Learning.bat` (Linux/macOS: `MLIP_Active_Learning.sh`) ya da MLIP Workbench'te *Araçlar > MLIP Active Learning Studio*. CASTEP gerekmeden denemek için "Örnekle dene" düğmesi vardır. Kılavuz: [`ACTIVE_LEARNING.md`](ACTIVE_LEARNING.md) (programda **Yardım**).
@@ -120,13 +132,13 @@ See `THIRD_PARTY_LICENSES.md` for sources and the software licences of the depen
 
 *English:* If you used the program in your work, cite the version you used. In the program, *Help > About > Copy citation* gives the same text. Please also cite the papers of the MLIP models (MACE, ORB, SevenNet, CHGNet, MatterSim) and of the DFT code you used; `references.txt` in the Active Learning paper package lists them.
 
-> Önen, S., Genç, E. (2026). MLIP Active Learning Studio — Materials AI Workbench (version 2.2.0) [Computer software]. https://github.com/atis1672/mlip_studio_next
+> Önen, S., Genç, E. (2026). MLIP Active Learning Studio — Materials AI Workbench (version 2.3.0) [Computer software]. https://github.com/atis1672/mlip_studio_next
 
 ```bibtex
 @software{onen_genc_mlip_studio_2026,
   author  = {{\"O}nen, Serdar and Gen{\c{c}}, Emre},
   title   = {{MLIP Active Learning Studio --- Materials AI Workbench}},
-  version = {2.2.0},
+  version = {2.3.0},
   year    = {2026},
   url     = {https://github.com/atis1672/mlip_studio_next},
   license = {MIT}

@@ -215,7 +215,12 @@ for key in "${ENVS[@]}"; do
       if [ "$OS" = Darwin ]; then targs=(); else targs=(--index-url "$TORCH_INDEX"); fi
       if ! run "$py" -m pip install "torch==$TORCH_VERSION" "${targs[@]}" --no-color; then
         warn "Pinned PyTorch $TORCH_VERSION is not available here; trying the newest compatible release."
-        run "$py" -m pip install torch "${targs[@]}" --no-color || ok=0
+        if ! run "$py" -m pip install torch "${targs[@]}" --no-color; then
+          if [ "$OS" = Darwin ]; then ok=0; else
+            warn "download.pytorch.org cannot be reached; taking PyTorch from PyPI instead (a larger download on Linux; it runs on the CPU too)."
+            run "$py" -m pip install "torch==$TORCH_VERSION" --no-color || ok=0
+          fi
+        fi
       fi
     fi
     if [ "$ok" = 1 ]; then
@@ -241,7 +246,7 @@ done
 
 # --------------------------------------------------------------------------- launchers / menu entry
 section "Launchers"
-chmod +x "$PROJECT/MLIP_Start.sh" "$PROJECT/MLIP_Start.command" "$PROJECT/MLIP_Studio_Next.sh" "$PROJECT/MLIP_Studio_Next.command" "$PROJECT/MLIP_Active_Learning.sh" "$HERE/uninstall.sh" 2>/dev/null
+chmod +x "$PROJECT/MLIP_Start.sh" "$PROJECT/MLIP_Start.command" "$PROJECT/MLIP_Studio_Next.sh" "$PROJECT/MLIP_Studio_Next.command" "$PROJECT/MLIP_Active_Learning.sh" "$PROJECT/Particle_Lab.sh" "$HERE/uninstall.sh" 2>/dev/null
 if [ "$OS" = Linux ] && [ -x "$ENV_ROOT/gui/bin/python" ]; then
   apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"; mkdir -p "$apps"
   cat > "$apps/mlip-studio-next.desktop" <<DESK

@@ -28,6 +28,7 @@ class SimulationJobRunner:
     def __init__(self) -> None:
         self._proc: subprocess.Popen | None = None
         self._stop_requested = False
+        self.live_dir: Path | None = None        # where the running job looks for "live.on" and writes "live.json" (live view)
         self.msg_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
 
     def is_running(self) -> bool:
@@ -55,6 +56,7 @@ class SimulationJobRunner:
         self._stop_requested = False
 
         tmp_dir = Path(tempfile.mkdtemp(prefix="mlip_job_"))
+        self.live_dir = tmp_dir
         worker_py = tmp_dir / "worker_run.py"
         spec_json = tmp_dir / "job_spec.json"
         out_json = tmp_dir / "job_result.json"

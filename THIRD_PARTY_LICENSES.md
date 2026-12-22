@@ -47,6 +47,12 @@ from OpenAI Whisper, MIT).
 
 Full pinned dependency lists: `installer/requirements/*.txt`.
 
+## Data in the Particle Lab
+
+`particle_lab/nubase.py` holds the NUBASE2020 evaluation (F.G. Kondev, M. Wang, W.J. Huang, S. Naimi, G. Audi, *Chinese Physics C* 45, 030001 (2021),
+open access, CC BY 3.0; Atomic Mass Data Center), reformatted, numbers unchanged. `particle_lab/matter.py` quotes attenuation coefficients of NIST Standard
+Reference Database 126 (Hubbell & Seltzer) and material constants of the Particle Data Group. EMT parameters come from ASE (LGPL-2.1-or-later) at run time.
+
 ## System components (installed only if missing, with your approval)
 
 | Component | Licence |

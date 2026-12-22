@@ -54,6 +54,7 @@ class ComputeSetupPanel(ttk.Frame):
         self.on_queue_job = on_queue_job
         self.on_run_job = on_run_job
         self.structures_provider = structures_provider
+        self.on_live_view: Callable[[], Any] | None = None     # the Workbench's "Live view" window
         self.active_structure_name = ""
         self.active_structure_path = ""
         self.detected_kind: tuple[str, int | None] = ("bulk", None)
@@ -516,6 +517,7 @@ class ComputeSetupPanel(ttk.Frame):
         lb.grid(row=1, column=0, sticky="ew", pady=(4, 0))
         ttk.Button(lb, text=t("ui_clear_log"), command=self.clear_log).pack(side="left")
         ttk.Button(lb, text=t("ui_results_btn"), command=self._open_results).pack(side="left", padx=6)
+        ttk.Button(lb, text=t("lv_button"), command=lambda: self.on_live_view and self.on_live_view()).pack(side="left")
         self.progress = ttk.Progressbar(lb, mode="determinate", length=220)
         self.progress.pack(side="right")
 

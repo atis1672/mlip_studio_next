@@ -88,6 +88,12 @@ def _ins_line(key: str, value: Any) -> str:
 def _ins_field(key: str, value: Any) -> str:
     """A result quantity with its translated name; one without a translation keeps its own key."""
     label = i18n.t("ins_q_" + key)
+    if isinstance(value, bool):
+        value = i18n.t("ins_yes" if value else "ins_no")
+    elif key == "method" and str(value) in ("hmc", "metropolis", "anneal", "basin"):
+        value = i18n.t(f"c_method_{value}").split(" (")[0]
+    elif key == "ensemble":
+        value = str(value).upper()
     return f"{key if label == 'ins_q_' + key else label}: {value}"
 
 
@@ -391,6 +397,7 @@ class MaterialsWorkbenchApp:
         m_file.add_command(label="New Project", command=self.create_new_project)
         m_file.add_command(label="Open Project...", command=self.open_project)
         m_file.add_command(label="Load Structure (CIF/XYZ/POSCAR)...", command=self.browse_structure, accelerator="Ctrl+O")
+        m_file.add_command(label="Find a Structure Online (COD)...", command=self.open_online)
         m_file.add_command(label="Save", command=lambda: self.shortcuts.do_save(), accelerator="Ctrl+S")
         m_file.add_separator()
         m_file.add_command(label="Save Notebook Note", command=self.save_notebook_note)
@@ -417,6 +424,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Workflow Results...", command=self.open_last_workflow_results)
         m_tools.add_command(label="Geometry Comparison Report...", command=self.open_geometry_compare)
         m_tools.add_command(label="Compare Models with a Reference...", command=self.open_reference_compare)
+        m_tools.add_command(label="Structure and Trajectory Analysis...", command=self.open_analysis)
         m_tools.add_command(label="Powder XRD...", command=self.open_xrd)
         m_tools.add_command(label="Pore Analysis (MOF)...", command=self.open_pores)
         m_tools.add_command(label="Competing Phases (Materials Project)...", command=self.open_mp_refs)
@@ -434,6 +442,8 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Active Learning Studio", command=self.open_al_workspace)
         m_tools.add_command(label="Active Learning in Its Own Window...", command=self.open_active_learning_program)
         m_tools.add_command(label="Send Structures to Active Learning...", command=self.send_to_active_learning)
+        m_tools.add_separator()
+        m_tools.add_command(label="Particle Lab...", command=self.open_particle_lab)
 
         # Window: the same Active Learning place as Tools and step 4 of the strip, its views as child windows,
         # and arranging every child window (hybrid MDI: the explorer and the 3D view stay fixed).
@@ -448,6 +458,8 @@ class MaterialsWorkbenchApp:
                              ("report", "Report View"), ("log", "Log View")):
             m_views.add_command(label=_label, command=lambda k=_key: self.child_windows.open_view(k))
         m_window.add_cascade(label="Active Learning Views", menu=m_views)
+        m_window.add_separator()
+        m_window.add_command(label="Live View...", command=self.open_live_view)
         m_window.add_separator()
         m_window.add_command(label="Cascade", command=lambda: self.child_windows.cascade())
         m_window.add_command(label="Tile Horizontally", command=lambda: self.child_windows.tile("horizontal"))
@@ -672,6 +684,7 @@ class MaterialsWorkbenchApp:
         )
         self.center_tabs.add(self.compute_panel, text="Compute / Setup")
         self.compute_panel.on_open_results = self.open_last_workflow_results
+        self.compute_panel.on_live_view = self.open_live_view
 
         # Tab 5: Active Learning Workspace (the Active Learning window inside the Workbench, built when first shown)
         from ui.workbench.al_workspace import ALWorkspace
@@ -1084,6 +1097,26 @@ class MaterialsWorkbenchApp:
         except Exception as exc:
             messagebox.showerror(i18n.t("r_title"), str(exc))
             return False
+
+    def open_live_view(self):
+        """The atoms of the running calculation as they move (Window → Live View, or the button under the live log)."""
+        from ui.workbench.live_window import LiveWindow
+        old = self._popup_windows.get("live")
+        if old is not None and old.winfo_exists():
+            old.deiconify()
+            old.lift()
+            return old
+        win = LiveWindow(self)
+        self._popup_windows["live"] = win
+        win.protocol("WM_DELETE_WINDOW", lambda: (self._popup_windows.pop("live", None), win.destroy()))
+        try:
+            from ui.workbench.child_windows import place
+            x, y, w, h = self.child_windows.area()
+            room = self.root.winfo_rooty() + self.root.winfo_height() - y - 60      # over the Jobs panel too: the atoms need height
+            place(win, (x + 10, y + 6, max(640, int(w * 0.85)), max(h, min(room, 620))))
+        except Exception:
+            pass
+        return win
 
     def open_file_window(self, path: str):
         """A job file in its own child window (text, picture or a 3D view), cascaded like the other child windows."""
@@ -1930,7 +1963,8 @@ class MaterialsWorkbenchApp:
             return
         try:
             win = WorkflowResultsWindow(self.root, data, on_load_structure=self.load_structure,
-                                        on_send_md=self.send_trajectory_to_active_learning, on_paper_project=self._paper_project)
+                                        on_send_md=self.send_trajectory_to_active_learning, on_paper_project=self._paper_project,
+                                        on_analyse=self.open_analysis)
         except Exception as exc:
             messagebox.showerror(i18n.t("r_title"), str(exc))
             return
@@ -2317,6 +2351,13 @@ class MaterialsWorkbenchApp:
         self._refresh_overview_tab()
         self._refresh_inspector_panel()
         self.status_var.set(i18n.t("sb_loaded", f=p.name, fo=info.get('formula', ''), n=info.get('atoms', '?')))
+        if atoms is not None:                                          # a measured file may hold half-filled sites, no hydrogen...
+            from core.structure.online import check_structure
+            notes = [i18n.t(k, **kw) for k, kw in check_structure(atoms)]
+            if notes:
+                info["warning"] = " ".join(notes)
+                self.status_var.set("⚠ " + info["warning"])
+                self._refresh_inspector_panel()
         self._refresh_guide()
         return info
 
@@ -2351,6 +2392,22 @@ class MaterialsWorkbenchApp:
             self._refresh_guide()
         else:
             self.guide_panel.grid_remove()
+
+    def open_analysis(self, path: str = ""):
+        """Bonds, coordination, g(r), hydrogen bonds, diffusion, defects... with ready sets for common topics (stage 48)."""
+        from ui.workbench.analysis_window import AnalysisWindow
+        old = self._popup_windows.get("analysis")
+        if old is not None and old.winfo_exists():
+            old.lift()
+            if path:
+                old.set_file(path)
+            return old
+        structure = ""
+        if self.active_structure_id in self.structures:
+            structure = str(self.structures[self.active_structure_id].get("path") or "")
+        win = AnalysisWindow(self.root, self.project.project_dir, path or structure, app=self)
+        self._popup_windows["analysis"] = win
+        return win
 
     def open_xrd(self, structure: str = ""):
         """Powder pattern of a structure, an experimental pattern on top, matched peaks (stage 31)."""
@@ -2400,6 +2457,17 @@ class MaterialsWorkbenchApp:
             structure = str(self.structures[self.active_structure_id].get("path") or "")
         win = BuilderWindow(self.root, self.project.project_dir, structure, app=self)
         self._popup_windows["builder"] = win
+        return win
+
+    def open_online(self):
+        """Search the Crystallography Open Database or the Materials Project and load a structure (stage 49)."""
+        from ui.workbench.online_window import OnlineWindow
+        old = self._popup_windows.get("online")
+        if old is not None and old.winfo_exists():
+            old.lift()
+            return old
+        win = OnlineWindow(self.root, self.project.project_dir, app=self)
+        self._popup_windows["online"] = win
         return win
 
     def open_mp_refs(self):
@@ -3041,6 +3109,14 @@ class MaterialsWorkbenchApp:
             open_active_learning()
         except Exception as exc:
             messagebox.showerror("MLIP Active Learning Studio", f"{exc}", parent=self.root)
+
+    def open_particle_lab(self) -> None:
+        """Starts the Particle Lab (separate window: nuclei, particles through matter, collisions, accelerator, crystal hits)."""
+        from core.platform_utils import open_particle_lab
+        try:
+            open_particle_lab()
+        except Exception as exc:
+            messagebox.showerror("Particle Lab", f"{exc}", parent=self.root)
 
     def send_to_active_learning(self) -> None:
         """Puts the structures loaded in this window into an Active Learning pool (new or existing project) and offers to open it."""

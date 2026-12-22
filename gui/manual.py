@@ -32,9 +32,9 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 
 3. BAŞLANGIÇ EKRANI
 ---------------------------------------------------------------------------------
-* Dört kart: Örnekle dene · Bir yapıyı hesapla (MLIP Workbench) · Modeli DFT ile
-  iyileştir (MLIP Active Learning Studio) · Makaleye giden yol. Kartın her yeri
-  tıklanır; klavyede Tab ile kartlar arasında gezilir, Enter açar.
+* Beş kart: Örnekle dene · Bir yapıyı hesapla (MLIP Workbench) · Modeli DFT ile
+  iyileştir (MLIP Active Learning Studio) · Parçacık ve çekirdek fiziği (Particle
+  Lab) · Makaleye giden yol. Kartın her yeri tıklanır; klavyede Tab ile kartlar arasında gezilir, Enter açar.
 * "Son çalışmaya devam": son Workbench projesi ve son Aktif Öğrenme projesi (tur
   numarasıyla). Satırın üstünde durunca tam klasör yolu görünür.
 * Alttaki "Ayarlar": dil (Türkçe / English) ve tema (Açık / Koyu / Sistem). Seçim
@@ -93,6 +93,32 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   gevşetilmez). Modeller bir yapıda çok ayrışırsa (kuvvet farkı > 0,15 eV/Å ya
   da enerji farkı > 25 meV/atom) "eğitim verisinin dışında olabilir" uyarısı
   çıkar: sonucu DFT ile doğrulayın ya da Aktif Öğrenme ile modeli iyileştirin.
+* İnternette yapı bul (Dosya menüsü): COD (Crystallography Open Database) ölçülmüş
+  yüz binlerce kristal yapısını üyelik istemeden verir. Formül (TiO2), element (Ba Ti
+  O), mineral ya da bileşik adı ya da COD numarasıyla arayın; hücre, uzay grubu,
+  sıcaklık ve yayın bilgisi listelenir; "İndir ve yükle" CIF dosyasını projenin
+  Structures klasörüne koyar ve açar. Kaynak Materials Project seçilirse hesaplanmış
+  yapılar gelir (kendi API anahtarınızla). AMCSD kayıtlarının çoğu COD'de de vardır;
+  düğme AMCSD sitesini açar. Yalnız arama sözcükleri gönderilir. Deney dosyalarında
+  kısmen dolu ya da üst üste binen yerler olabilir: program yüklerken ve
+  çalıştırmadan önce uyarır, çünkü hesap her yeri tam dolu sayar.
+* Yapı ve yörünge analizi (Araçlar > Yapı ve yörünge analizi; sonuç penceresinde
+  "Analiz et"): yüklü yapı, bir işin MD yörüngesi ya da kendi dosyanız (extxyz, cif,
+  traj, XDATCAR...; pencereye sürüklenebilir). Program yapıya bakıp hazır bir takım
+  önerir: genel bakış, sıvı, gözenekli yapı ve konuk molekül, perovskit ve oksit, pil
+  malzemesi, alaşım, yüzey, cam, molekül ve tepkime, kusurlu kristal. Listede kutuya
+  tıklayarak analiz ekler ya da çıkarır, satırı seçerek ayarlarını ve sonucunu
+  görürsünüz; işaretlediklerinizi "Takım olarak kaydet" ile kendi takımınız yaparsınız.
+  Analizler: bağ uzunlukları, koordinasyon, açılar, g(r), hidrojen bağı ve ömrü,
+  moleküller ve tepkime, yoğunluk profili ve 3B harita (.cube), katmanlar, difüzyon
+  (hata payıyla), titreşim tayfı, kalma süresi, RMSD/RMSF, kristal türü (fcc, hcp,
+  bcc), alaşımda kısa menzil düzeni, nokta kusurları, çokyüzlü bozulması ve eğilme,
+  cam ağı (Qⁿ). Yapıya uymayan analiz nedenini yazar, ötekiler sürer.
+  Kareler arasındaki süre: yeni MD dosyalarında yazılıdır, eskilerde iş ayarlarından
+  okunur, başka programın dosyasında kutuya siz yazarsınız (D ve frekanslar buna
+  bağlıdır). Titreşim tayfı için kareler sık olmalıdır (O–H için en çok 4 fs).
+  D'ye güvenmek için durum "yayılıyor", α 1'e yakın ve hata payı küçük olmalıdır.
+  Rapor, CSV, grafik ve sayılar Reports/analysis_<tarih>/ klasörüne yazılır.
 * Toz XRD (Araçlar > Toz XRD deseni): yüklü yapının ya da bir işin son yapısının
   deseni pymatgen ile hesaplanır (Cu, Mo, Co, Cr, Fe, Ag Kα ya da kendi dalga
   boyunuz). Deney deseni (.xy, .txt, .dat, .csv ya da PANalytical .xrdml; pencereye
@@ -129,6 +155,9 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   kaldığı bölgenin uçlarında (her element için zengin/fakir) verilir; rakip
   fazlar klasörden eklenebilir ya da μ elle yazılabilir. Yalnız nötr kusurlar:
   yüklü kusurlar için DFT gerekir.
+* Bir elementin yapıları (Toplu tarama penceresinde düğme): sc, bcc, fcc, hcp ve elmas
+  yapılarını kurar; hücre gevşetmeyle toplu çalıştırınca en kararlı olan görünür (Pt için
+  fcc). Yapılar arasında birkaç meV/atom varsa DFT ile denetleyin.
 * Toplu tarama (Araçlar): bir klasördeki yapıları (alt klasörler isteğe bağlı)
   hesap kurulumunda seçili hesaplarla tek bir iş olarak ya da birkaç modelle
   ayrı işler olarak kuyruğa ekler. İş bitince sonuç klasöründe screening.csv
@@ -144,6 +173,7 @@ anlatıldıkları bölüm verilir.
 Dosya
   Yeni proje / Proje aç...          : boş bir proje klasörü kurar ya da var olanı açar
                                       (klasör düzeni bölüm 20).
+  İnternette yapı bul (COD)...     : arama ve CIF indirme (bölüm 4).
   Yapı yükle (CIF/XYZ/POSCAR)...    : yapı dosyası ya da VASP / QE / CASTEP çıktısının
                                       son yapısı (Ctrl+O).
   Kaydet                            : kaydedilmemiş her şeyi kaydeder (Ctrl+S).
@@ -169,6 +199,7 @@ Araçlar
   İş akışı sonuçları...             : son iş akışının sonuç penceresi (bölüm 14).
   Geometri kıyas raporu...          : bölüm 14.
   Modelleri referansla kıyasla...   : bölüm 14.
+  Yapı ve yörünge analizi...        : bölüm 4.
   Toz XRD deseni...                 : bölüm 4.
   Gözenek analizi (MOF)...          : bölüm 4.
   Rakip fazlar (Materials Project)...
@@ -186,12 +217,15 @@ Araçlar
   Uyumluluk tablosu...              : bölüm 9.
   Aktif Öğrenme Stüdyosu            : ortadaki Aktif Öğrenme sekmesi (bölüm 7).
   Aktif Öğrenme (ayrı pencerede)... : aynı program kendi penceresinde (bölüm 22).
+  Parçacık Laboratuvarı...          : çekirdek ve parçacık fiziği penceresi
+                                      (bölüm 23).
   Yapıları Aktif Öğrenme'ye gönder...
                                     : yüklü yapıları yeni ya da var olan bir Aktif
                                       Öğrenme projesinin havuzuna ekler.
 Pencere
   Aktif Öğrenme çalışma alanı, Aktif Öğrenme pencereleri (basamaklı), Aktif Öğrenme
   görünümleri (Havuz, Model, Belirsizlik, Seçim, DFT, İnce ayar, Rapor, Kayıt),
+  Canlı görünüm... (çalışan hesabın atomları),
   Basamakla, Yatay döşe, Dikey döşe, Tümünü kapat: bölüm 7.
 Dil / Language
   Türkçe / English: bütün pencereler hemen değişir; seçim saklanır.
@@ -247,6 +281,17 @@ Sürükle-bırak
   birkaç saniyede bir yenilenir; "Sekmeye git" ilgili sekmeye döner.
 * Pencere > Aktif Öğrenme pencereleri (basamaklı): sekmeyi ve dört ana görünümü
   Workbench'in üstüne basamaklı açar.
+* Pencere > Canlı görünüm...: hesap sürerken atomların hareketini gösterir (canlı
+  günlüğün altındaki "Canlı görünüm" düğmesi de açar). Gösterilen her kare hesabın
+  gerçekten ulaştığı yapıdır; ara kare üretilmez, hareket büyütülmez. Atomlar
+  elemente, hıza (yalnız MD), kuvvete ya da başlangıca göre yer değiştirmeye göre
+  renklendirilir. Monte Carlo'da kareler kabul edilen durumlardır, sıraları zaman
+  değildir. NEB'de yolun en yüksek görüntüsü görünür. "izler" atomun son
+  karelerde geçtiği yeri çizer; oklar hızı ya da kuvveti gösterir, ok ölçeği
+  üstte yazar. Alttaki grafikler enerjiyi ve sıcaklığı (gevşetmede en büyük
+  kuvveti) izler. Kaydırıcı hesap sürerken geri sarar, "Canlıya dön" son kareye
+  geçer (son 600 kare tutulur). Bittikten sonra bütün
+  kareleri oynatmak için gezginde *_trajectory.extxyz dosyasına çift tıklayın.
 * Pencere > Basamakla, Yatay döşe, Dikey döşe, Tümünü kapat: Workbench'in açık
   bütün alt pencerelerini (sonuç, ayar, görünüm, açılan dosyalar) düzenler.
   Pencereler gezginin sağındaki ve İşler panelinin üstündeki çalışma alanında
@@ -691,7 +736,24 @@ pencerede) ya da başlangıç ekranındaki "Modeli DFT ile iyileştir" kartı.
   birkaç dakikada gösterir. Ayrıntılar için o programdaki "Yardım" düğmesine basın.
 * İnce ayar MACE ve SevenNet-0 içindir ve yalnızca Active Learning programındadır.
 
-23. UYARI
+23. PARÇACIK LABORATUVARI
+---------------------------------------------------------------------------------
+Ayrı bir penceredir; MLIP kullanmaz. Beş sayfası vardır:
+* Çekirdek: NUBASE2020'nin ölçülmüş nüklidleri (3B kararlılık vadisi, tıklayınca
+  kütle, yarı ömür, bozunma), bozunma zinciri, reaksiyon enerjisi ve füzyon,
+  fisyon ve reaktör kinetiği, Rutherford saçılması, kabuk modeli. "Son gelişmeler"
+  düğmesi tarihli ve kaynaklı kısa haberleri açar.
+* Maddeden geçiş: on parçacık, yedi malzeme, katmanlar ve manyetik alan.
+* Çarpışma ve bozunum: Z, Higgs, J/ψ, Υ, φ, K⁰, Λ; kütle tepesi olay olay belirir.
+* Hızlandırıcı: FODO halkası, betatron ve sinkrotron salınımı.
+* Kristale çarpma: metal kristalde bir atoma çarpma ve eşik enerjisi araması.
+Alttaki komut satırına yazın ya da 🎤 / Ctrl+Boşluk ile söyleyin: "uranyum 238
+zinciri başlat", "kurşuna 5 GeV elektron gönder", "hızlandırıcı başlat". Ses için
+Workbench'teki Araçlar > Sesli komut ayarı kullanılır. Resim, animasyon (GIF) ve
+veri (CSV) kaydedilir. Neyin gerçek, neyin yalınlaştırılmış olduğu o pencerenin
+Yardım düğmesinde ve PARTICLE_LAB.md dosyasında yazar.
+
+24. UYARI
 ---------------------------------------------------------------------------------
 MLIP'in veremedikleri: bir MLIP yalnız enerji, kuvvet ve gerilme verir; elektron
 yoktur. Bu yüzden bant yapısı, durum yoğunluğu (DOS), bant aralığı, yüklü
@@ -735,8 +797,9 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
 
 3. START SCREEN
 ---------------------------------------------------------------------------------
-* Four cards: Try the example · Calculate a structure (MLIP Workbench) · Improve a
-  model with DFT (MLIP Active Learning Studio) · Path to a paper. The whole card
+* Five cards: Try the example · Calculate a structure (MLIP Workbench) · Improve a
+  model with DFT (MLIP Active Learning Studio) · Particle and nuclear physics
+  (Particle Lab) · Path to a paper. The whole card
   can be clicked; Tab moves between the cards, Enter opens one.
 * "Continue recent work": the last Workbench project and the last Active Learning
   project (with its round). Hovering over a row shows the full folder.
@@ -801,6 +864,34 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   structure (force spread > 0.15 eV/Å or energy spread > 25 meV/atom) a warning
   says it may lie outside the training data: check it with DFT or improve the
   model with Active Learning.
+* Find a Structure Online (File menu): COD (Crystallography Open Database) offers
+  hundreds of thousands of measured crystal structures without an account. Search by
+  formula (TiO2), elements (Ba Ti O), a mineral or compound name, or a COD number; the
+  list shows the cell, space group, temperature and publication; "Download and load"
+  puts the CIF file into the project's Structures folder and opens it. With Materials
+  Project as the source you get calculated structures (your own API key). Most AMCSD
+  entries are in COD too; the button opens the AMCSD website. Only the search words are
+  sent. Measured files can hold partly filled or overlapping sites: the program warns
+  when it loads them and before a run, because a calculation treats every site as full.
+* Structure and trajectory analysis (Tools > Structure and Trajectory Analysis;
+  "Analyse" in the results window): the loaded structure, the MD trajectory of a job
+  or a file of your own (extxyz, cif, traj, XDATCAR...; it can be dropped on the
+  window). The program looks at the structure and suggests a ready set: general
+  overview, liquid, porous framework with guests, perovskite and oxide, battery
+  material, alloy, surface, glass, molecule and reaction, defective crystal. Click the
+  box in the list to add or remove an analysis, select its row to see its settings and
+  its result; "Save as a set" keeps what you ticked as your own set. The analyses:
+  bond lengths, coordination, angles, g(r), hydrogen bonds and their lifetime,
+  molecules and reactions, density profile and 3D map (.cube), layers, diffusion (with
+  an error bar), vibrational spectrum, residence time, RMSD/RMSF, crystal type (fcc,
+  hcp, bcc), short-range order in an alloy, point defects, polyhedral distortion and
+  tilting, glass network (Qⁿ). An analysis that does not suit the structure says why
+  and the others go on.
+  The time between frames is stored in new MD files, taken from the job settings for
+  older ones, and typed in the box for files of other programs (D and the frequencies
+  depend on it). A vibrational spectrum needs closely spaced frames (4 fs at most for
+  O–H). Trust D when the state is "diffuses", α is close to 1 and the error is small.
+  Report, CSV, plots and numbers go to Reports/analysis_<date>/.
 * Powder XRD (Tools > Powder XRD): the pattern of the loaded structure or of a
   job's final structure is calculated with pymatgen (Cu, Mo, Co, Cr, Fe, Ag Kα or
   your own wavelength). A measured pattern (.xy, .txt, .dat, .csv or PANalytical
@@ -842,6 +933,9 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   Σ nᵢμᵢ, given at the ends of the region where the host stays stable (rich and
   poor for every element); competing phases can come from a folder, or μ can be
   typed. Neutral defects only: charged defects need DFT.
+* Structures of an element (button in Batch Screening): builds sc, bcc, fcc, hcp and
+  diamond; run them together with a cell relaxation to see the most stable one (fcc for
+  Pt). If they differ by a few meV/atom only, check with DFT.
 * Batch Screening (Tools): queues the structures of a folder (optionally with
   subfolders) with the calculations chosen in the calculation setup, as one job
   or as one job per model. When the job finishes, screening.csv is written in
@@ -858,6 +952,7 @@ what they do and the section that describes them.
 File
   New Project / Open Project...     : sets up an empty project folder or opens one
                                       (folder layout in section 20).
+  Find a Structure Online (COD)...  : search and CIF download (section 4).
   Load Structure (CIF/XYZ/POSCAR)...: a structure file, or the final structure of a
                                       VASP / QE / CASTEP output (Ctrl+O).
   Save                              : saves everything not saved yet (Ctrl+S).
@@ -882,6 +977,7 @@ Tools
   Workflow Results...               : the last workflow's results window (section 14).
   Geometry Comparison Report...     : section 14.
   Compare Models with a Reference...: section 14.
+  Structure and Trajectory Analysis... : section 4.
   Powder XRD...                     : section 4.
   Pore Analysis (MOF)...            : section 4.
   Competing Phases (Materials Project)...
@@ -901,12 +997,14 @@ Tools
   Active Learning in Its Own Window...
                                     : the same program in its own window
                                       (section 22).
+  Particle Lab...                   : nuclear and particle physics window
+                                      (section 23).
   Send Structures to Active Learning...
                                     : adds the loaded structures to the pool of a
                                       new or existing Active Learning project.
 Window
   Active Learning Workspace, Active Learning Cascade, Active Learning Views (Pool,
-  Models, Uncertainty, Selection, DFT, Fine-tune, Report, Log), Cascade, Tile
+  Models, Uncertainty, Selection, DFT, Fine-tune, Report, Log), Live View... (the atoms of the running job), Cascade, Tile
   Horizontally, Tile Vertically, Close All: section 7.
 Dil / Language
   Türkçe / English: every window changes at once; the choice is saved.
@@ -963,6 +1061,17 @@ Drag and drop
   refresh every few seconds, and "Go to tab" returns to the matching tab.
 * Window > Active Learning Cascade opens the tab and the four main views cascaded
   over the Workbench.
+* Window > Live View... shows the atoms moving while a calculation runs (also the
+  "Live view" button under the live log). Every frame is a geometry the calculation
+  has really reached: nothing is interpolated or enlarged. Atoms are coloured by
+  element, speed (MD only), force or displacement from the start. In Monte Carlo the
+  frames are accepted states and their order is not time. For NEB the highest image
+  of the path is shown. "trails" draw where an atom has been in the last frames;
+  arrows show velocity or force, with their scale written above. The graphs below
+  follow the energy and the temperature (the largest force in a relaxation). The
+  slider goes back while the calculation runs and "Back to live" returns to the
+  newest frame (the last 600 are kept). To play all frames afterwards double-click the
+  *_trajectory.extxyz file in the explorer.
 * Window > Cascade, Tile Horizontally, Tile Vertically, Close All arrange every
   open child window of the Workbench (results, settings, views, opened files).
   Windows open in the work area right of the explorer and above the Jobs panel;
@@ -1415,7 +1524,25 @@ start screen.
   See the "Help" button in that program for details.
 * Fine-tuning is for MACE and SevenNet-0 and lives only in the Active Learning program.
 
-23. NOTE
+23. PARTICLE LAB
+---------------------------------------------------------------------------------
+A separate window that does not use an MLIP. It has five pages:
+* Nucleus: the measured nuclides of NUBASE2020 (3D valley of stability; a click
+  gives mass, half-life, decay), decay chains, reaction energies and fusion,
+  fission and reactor kinetics, Rutherford scattering, the shell model. "Latest
+  developments" opens short dated news with their sources.
+* Through matter: ten particles, seven materials, layers and a magnetic field.
+* Collisions and decays: Z, Higgs, J/ψ, Υ, φ, K⁰, Λ; the mass peak grows event by
+  event.
+* Accelerator: a FODO ring with betatron and synchrotron motion.
+* Crystal hit: a knock on one atom of a metal crystal and a threshold search.
+Type into the command line at the bottom or speak (🎤 / Ctrl+Space): "uranium 238
+chain start", "send 5 GeV electrons into lead", "accelerator start". Speech uses
+the setting in the Workbench under Tools > Voice Commands. Pictures, animations
+(GIF) and data (CSV) can be saved. What is real and what is simplified is written
+under Help in that window and in PARTICLE_LAB.md.
+
+24. NOTE
 ---------------------------------------------------------------------------------
 What an MLIP cannot give: an MLIP gives energies, forces and stresses only; it has
 no electrons. So band structures, the density of states (DOS), band gaps, charged

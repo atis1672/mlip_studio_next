@@ -1,6 +1,6 @@
 """Start screen: the one door to MLIP Workbench and MLIP Active Learning Studio.
 
-Four choice cards (try the example, calculate a structure, improve a model with DFT, path to a paper), each with an
+Five choice cards (try the example, calculate a structure, improve a model with DFT, Particle Lab, path to a paper), each with an
 icon and the window it opens, and "Continue recent work" rows for the last project of each window. Settings holds the
 language and the light / dark / system theme, which the Workbench and Active Learning windows share (ui/theme.py). The data behind it lives in core/start_menu.py (tested without a
 display); the texts are start_* keys in services/i18n/strings_guide.py.
@@ -48,7 +48,7 @@ def show_paper_path(parent) -> tk.Toplevel:
 
 # Card look of each choice: icon, tint and the window it opens (badge).
 CARDS = (("example", "lattice", "teal", None), ("wb", "structure", "indigo", "MLIP Workbench"),
-         ("al", "cycle", "sky", "MLIP Active Learning Studio"), ("paper", "flow", "amber", None))
+         ("al", "cycle", "sky", "MLIP Active Learning Studio"), ("lab", "atom", "teal", "Particle Lab"), ("paper", "flow", "amber", None))
 
 
 DESC_WRAP = 470           # card descriptions: two lines at most in both languages (tests/test_start_guide.py)
@@ -87,7 +87,7 @@ class StartWindow:
             self.body.destroy()
         self.root.title(t("start_title"))
         self.root.configure(bg=p["bg"])
-        self.body = body = tk.Frame(self.root, bg=p["bg"], padx=20, pady=16)
+        self.body = body = tk.Frame(self.root, bg=p["bg"], padx=20, pady=10)
         body.pack(fill="both", expand=True)
         self.cards, self.recent_rows = {}, []
 
@@ -96,16 +96,16 @@ class StartWindow:
         self._label(head, t("start_title"), 16, True).pack(side="left")
         ttk.Combobox(head, textvariable=self.lang_var, values=["TR", "EN"], width=4, state="readonly").pack(side="right")
         self._label(head, t("start_lang") + ":", fg=p["muted"]).pack(side="right", padx=4)
-        self._label(body, t("start_tagline"), wrap=560, fg=p["muted"]).pack(anchor="w", pady=(6, 12))
+        self._label(body, t("start_tagline"), wrap=560, fg=p["muted"]).pack(anchor="w", pady=(4, 6))
 
-        actions = {"example": self.try_example, "wb": self.open_workbench, "al": self.open_active_learning,
+        actions = {"example": self.try_example, "wb": self.open_workbench, "al": self.open_active_learning, "lab": self.open_particle_lab,
                    "paper": self.paper_path}
         for key, kind, tint, badge in CARDS:
             self.cards[key] = self._card(body, key, kind, tint, badge, actions[key])
 
         # Continue recent work
         shadow, box = widgets.soft_card(body, p, pad=10)
-        shadow.pack(fill="x", pady=(10, 0))
+        shadow.pack(fill="x", pady=(6, 0))
         self._label(box, t("start_continue"), 9, True, fg=p["muted"]).pack(anchor="w", pady=(0, 4))
         wb = self._safe(start_menu.last_workbench_project)
         al = self._safe(start_menu.last_al_project)
@@ -119,7 +119,7 @@ class StartWindow:
                              lambda p_=al["path"]: self._launch_al(project=p_))
 
         foot = tk.Frame(body, bg=p["bg"])
-        foot.pack(fill="x", pady=(12, 0))
+        foot.pack(fill="x", pady=(8, 0))
         self.btn_settings = tk.Button(foot, text="⚙ " + t("start_settings"), command=self.open_settings, relief="flat", bd=0,
                                       bg=p["bg"], fg=p["muted"], activebackground=p["hover"], activeforeground=p["ink"],
                                       font=(theme.FONT, 9), cursor="hand2")
@@ -128,10 +128,10 @@ class StartWindow:
 
     def _card(self, parent, key, kind, tint, badge, command) -> tk.Frame:
         p = self.pal
-        shadow, card = widgets.soft_card(parent, p, tint=tint, pad=10)
-        shadow.pack(fill="x", pady=4)
+        shadow, card = widgets.soft_card(parent, p, tint=tint, pad=8)
+        shadow.pack(fill="x", pady=2)
         bg = card.cget("bg")
-        widgets.icon(card, kind, p[f"{tint}_ink"], bg, 52).pack(side="left", padx=(0, 12))
+        widgets.icon(card, kind, p[f"{tint}_ink"], bg, 44).pack(side="left", padx=(0, 12))
         txt = tk.Frame(card, bg=bg)
         txt.pack(side="left", fill="x", expand=True)
         # title and badge in a grid: the title column takes the spare width (and wraps), the badge column keeps its
@@ -154,16 +154,16 @@ class StartWindow:
         card._command = command
 
         def enter(_e=None):
-            card.configure(highlightbackground=p["accent"], highlightthickness=2, padx=9, pady=9)
+            card.configure(highlightbackground=p["accent"], highlightthickness=2, padx=7, pady=7)
 
         def leave(_e=None):
             if self.root.focus_get() is not card:
-                card.configure(highlightbackground=line, highlightthickness=1, padx=10, pady=10)
+                card.configure(highlightbackground=line, highlightthickness=1, padx=8, pady=8)
         widgets.bind_all(card, "<Button-1>", lambda _e: command())
         widgets.bind_all(card, "<Enter>", enter)
         widgets.bind_all(card, "<Leave>", leave)
         card.bind("<FocusIn>", enter)
-        card.bind("<FocusOut>", lambda _e: card.configure(highlightbackground=line, highlightthickness=1, padx=10, pady=10))
+        card.bind("<FocusOut>", lambda _e: card.configure(highlightbackground=line, highlightthickness=1, padx=8, pady=8))
         card.bind("<Return>", lambda _e: command())
         card.bind("<space>", lambda _e: command())
         return card
@@ -258,6 +258,15 @@ class StartWindow:
 
     def open_active_learning(self) -> None:
         self._launch_al()
+
+    def open_particle_lab(self) -> None:
+        try:
+            from core.platform_utils import open_particle_lab
+            open_particle_lab()
+        except Exception as exc:
+            messagebox.showerror(t("start_title"), t("start_err", msg=str(exc)), parent=self.root)
+            return
+        self._finish(None)
 
     def paper_path(self) -> None:
         show_paper_path(self.root)

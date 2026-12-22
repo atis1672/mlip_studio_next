@@ -152,6 +152,9 @@ Bant yapısı ω_s(q) örgünün bant yolu boyunca, DOS g(ω) = Σ δ(ω − ω_
 
 Dinamik kararlılık: bütün q'larda ω² ≥ 0. Γ'da üç akustik mod ≈ 0 olmalıdır. Sanal
 modlar gerçek kararsızlığı ya da yetersiz süper hücre / gevşetmeyi gösterir.
+Kuvvet sabiti, atomun süper hücredeki en yakın görüntülerine eşit paylaştırılır (Parlinski
+1997). Süper hücreye tam uyan q noktaları kesindir, aradakiler aradeğerlemedir: sanal mod
+yalnız aradaysa program "belirsiz" der; daha büyük süper hücreyle yineleyin.
 
 10. KIZILÖTESİ (IR)
 ---------------------------------------------------------------------------------
@@ -313,7 +316,27 @@ verilen rakipler arasında kararlıdır. Kusur enerjisi Δμ bölgesinin uçlar�
 (element zengin / fakir) verilir. Yüklü kusurlar (Fermi düzeyi, görüntü yük
 düzeltmesi) MLIP ile hesaplanamaz.
 
-22. İYİ UYGULAMA
+22. YAPI VE YÖRÜNGE ANALİZİ
+    Bağ         : uzaklık < 1,2 x (kovalent yarıçapların toplamı); çarpan ayardan değişir.
+    g(r)        : r uzaklığındaki çift sayısı / aynı yoğunlukta rastgele dağılımdaki sayı.
+                  İlk minimuma kadar olan komşular ilk kabuktur.
+    Hidrojen b. : verici–alıcı ≤ 3,5 Å ve H–verici–alıcı açısı ≤ 30°.
+    Ömür, kalma : C(t) = ⟨n(0) n(t)⟩ / ⟨n⟩ (aralıklı: kopup yeniden kurulan sayılır);
+                  süre C(t)'nin integralidir. C(t) %5'e inmediyse yalnız 1/e süresi verilir.
+    Difüzyon    : MSD'nin gecikme penceresindeki eğimi / 6. α (log-log eğim) 1'e yakın değilse
+                  hareket henüz difüzyon değildir. Hata payı: koşunun dört parçası arasındaki
+                  ve atom grupları arasındaki yayılımın büyüğü.
+    Titreşim    : hızların kütleyle ağırlıklı güç spektrumu. Klasik MD'dir; kuantum etkisi yoktur.
+    Kristal türü: ortak komşu analizi, yerel uzaklığa uyarlanmış (Stukowski 2012); q4, q6
+                  Steinhardt düzen parametreleri.
+    Kısa menzil : Warren–Cowley α = 1 − p(B | A'nın komşusu) / c(B). 0: rastgele, < 0: farklı
+                  komşu yeğlenir, > 0: ayrışma.
+    Nokta kusuru: her atom kusursuz yapının en yakın yerine atanır (Wigner–Seitz); boş kalan yer
+                  boşluk, iki atomlu yer ara yer atomudur.
+    Çokyüzlü    : karesel uzama ⟨(l/l0)²⟩ ve açı varyansı (Robinson 1971); ideal: 1 ve 0.
+    Lindemann   : titreşim genliği / en yakın komşu uzaklığı; 0,1–0,15 üstü erimeye işarettir.
+
+23. İYİ UYGULAMA
 ---------------------------------------------------------------------------------
 * Önce yapıyı ve hücreyi gevşetin, sonra özellik hesaplayın (program ön adımları
   kendisi ekler).
@@ -466,6 +489,10 @@ g(ω) = Σ δ(ω − ω_qs) on a q-mesh. Thermal properties (x = ħω/k_BT):
     C_v = k_B Σ x² e^x / (e^x − 1)²
 
 Dynamical stability: ω² ≥ 0 at all q. The three acoustic modes at Γ should be ≈ 0.
+A force constant is shared equally among the nearest images of an atom in the supercell
+(Parlinski 1997). The q points that fit the supercell are exact, those between them are
+interpolated: when a mode is imaginary only in between, the program says "undecided"; repeat
+with a larger supercell.
 Imaginary modes indicate a real instability or an insufficient supercell /
 relaxation.
 
@@ -635,7 +662,28 @@ stable against the competing phases given. Defect energies are given at the
 corners of the Δμ region (element-rich / element-poor). Charged defects (Fermi
 level, image-charge corrections) cannot be computed with an MLIP.
 
-22. GOOD PRACTICE
+22. STRUCTURE AND TRAJECTORY ANALYSIS
+    Bond        : distance < 1.2 x (sum of the covalent radii); the factor is a setting.
+    g(r)        : pairs at distance r / pairs in a random arrangement of the same density.
+                  Neighbours up to the first minimum are the first shell.
+    H bond      : donor–acceptor ≤ 3.5 Å and angle H–donor–acceptor ≤ 30°.
+    Lifetime,   : C(t) = ⟨n(0) n(t)⟩ / ⟨n⟩ (intermittent: a contact that re-forms counts); the
+    residence     time is the integral of C(t). If C(t) has not come down to 5 %, only the 1/e
+                  time is given.
+    Diffusion   : slope of the MSD in the lag window / 6. If α (the log-log slope) is not close
+                  to 1 the motion is not diffusion yet. Error: the larger of the spread between
+                  four parts of the run and the spread between groups of atoms.
+    Vibrations  : mass-weighted power spectrum of the velocities. Classical MD: no quantum effects.
+    Crystal type: common neighbour analysis adapted to the local distance (Stukowski 2012); q4 and
+                  q6 are Steinhardt's order parameters.
+    Short range : Warren–Cowley α = 1 − p(B | neighbour of A) / c(B). 0: random, < 0: unlike
+                  neighbours preferred, > 0: segregation.
+    Point defect: each atom is given to the nearest site of the perfect structure (Wigner–Seitz);
+                  an empty site is a vacancy, a site with two atoms holds an interstitial.
+    Polyhedra   : quadratic elongation ⟨(l/l0)²⟩ and angle variance (Robinson 1971); ideal: 1 and 0.
+    Lindemann   : vibration amplitude / nearest-neighbour distance; above 0.1–0.15 points to melting.
+
+23. GOOD PRACTICE
 ---------------------------------------------------------------------------------
 * Relax the structure and cell first, then compute properties (the program adds
   the required steps itself).

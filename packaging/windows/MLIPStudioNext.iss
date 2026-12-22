@@ -7,7 +7,7 @@
 #define MyAppName "MLIP Active Learning Studio"
 #define MyWbName "MLIP Workbench"
 #ifndef MyAppVersion
-  #define MyAppVersion "2.2.0"
+  #define MyAppVersion "2.3.0"
 #endif
 #define MyAppExe "MLIP Workbench.exe"
 #define MyAlExe "MLIP Active Learning Studio.exe"
@@ -55,6 +55,8 @@ turkish.AlConsole=MLIP Active Learning Studio (konsol)
 english.AlConsole=MLIP Active Learning Studio (console)
 turkish.AlDesktopIcon=Masaüstüne Active Learning Studio kısayolu ekle
 english.AlDesktopIcon=Create a desktop shortcut for Active Learning Studio
+turkish.LabConsole=Particle Lab (konsol)
+english.LabConsole=Particle Lab (console)
 turkish.DesktopIcon=Masaüstüne kısayol ekle
 english.DesktopIcon=Create a desktop shortcut
 turkish.StartDesktopIcon=Masaüstüne başlangıç ekranı kısayolu ekle (MLIP Start)
@@ -88,6 +90,8 @@ Name: "{group}\{#MyWbName}"; Filename: "{app}\{#MyAppExe}"
 Name: "{group}\{cm:Console}"; Filename: "{app}\MLIP Workbench (console).exe"
 Name: "{group}\MLIP Active Learning Studio"; Filename: "{app}\{#MyAlExe}"
 Name: "{group}\{cm:AlConsole}"; Filename: "{app}\MLIP Active Learning Studio (console).exe"
+Name: "{group}\Particle Lab"; Filename: "{app}\Particle Lab.exe"
+Name: "{group}\{cm:LabConsole}"; Filename: "{app}\Particle Lab (console).exe"
 Name: "{group}\{cm:Engines}"; Filename: "{#PS}"; Parameters: "{#PSArgs} ""{app}\installer\install.ps1"" -SkipGui -NoShortcuts"; WorkingDir: "{app}"
 Name: "{group}\{cm:RemoveEngines}"; Filename: "{#PS}"; Parameters: "{#PSArgs} ""{app}\installer\uninstall.ps1"" -EnginesOnly"; WorkingDir: "{app}"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"

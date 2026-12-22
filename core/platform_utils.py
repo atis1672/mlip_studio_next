@@ -141,6 +141,35 @@ def open_active_learning(project=None, demo: bool = False) -> subprocess.Popen:
                             close_fds=True)
 
 
+def particle_lab_command() -> list[str]:
+    """Command that starts the Particle Lab next to this program (same rules as ``active_learning_command``)."""
+    if is_frozen():
+        exe = Path(sys.executable).resolve().parent / ("Particle Lab" + (".exe" if sys.platform.startswith("win") else ""))
+        if not exe.exists():
+            raise FileNotFoundError(f"Particle Lab was not found next to this program: {exe}")
+        return [str(exe)]
+    script = Path(__file__).resolve().parents[1] / "launch_particle_lab.py"
+    if not script.exists():
+        raise FileNotFoundError(f"launch_particle_lab.py was not found: {script}")
+    py = Path(sys.executable)
+    if sys.platform.startswith("win") and py.name.lower() == "python.exe" and (py.parent / "pythonw.exe").exists():
+        py = py.parent / "pythonw.exe"
+    return [str(py), str(script)]
+
+
+def open_particle_lab(page: str | None = None) -> subprocess.Popen:
+    """Start the Particle Lab as a separate program; ``page``: nuclear, matter, events, ring or crystal."""
+    cmd = particle_lab_command()
+    run_dir = Path(cmd[-1]).resolve().parent
+    if page:
+        cmd = cmd + ["--page", page]
+    flags = 0
+    if sys.platform.startswith("win"):
+        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    return subprocess.Popen(cmd, cwd=str(run_dir), creationflags=flags, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, close_fds=True)
+
+
 def workbench_command() -> list[str]:
     """Command that starts MLIP Workbench next to this program (same rules as ``active_learning_command``)."""
     if is_frozen():

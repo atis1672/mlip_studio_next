@@ -14,11 +14,13 @@ REQUIRED_MODULES = [
     "ase.io.extxyz", "ase.io.cif", "ase.io.vasp", "ase.io.espresso", "ase.io.xyz",
     "active_learning.gui", "active_learning.backends", "active_learning.engine",
     "active_learning.selfcheck", "active_learning.guicheck", "active_learning.castep_io", "active_learning.report",
+    "particle_lab.gui", "particle_lab.nubase", "particle_lab.selfcheck",
 ]
 # al_worker.py is a data file, not a module: it is checked under REQUIRED_FILES
-REQUIRED_FILES = ["active_learning/al_worker.py", "services/calculators/mlip_worker.py", "ACTIVE_LEARNING.md", "LICENSE"]
+REQUIRED_FILES = ["active_learning/al_worker.py", "services/calculators/mlip_worker.py", "ACTIVE_LEARNING.md", "PARTICLE_LAB.md", "LICENSE"]
 REQUIRED_EXES = ["MLIP Workbench.exe", "MLIP Workbench (console).exe",
-                 "MLIP Active Learning Studio.exe", "MLIP Active Learning Studio (console).exe"]
+                 "MLIP Active Learning Studio.exe", "MLIP Active Learning Studio (console).exe",
+                 "Particle Lab.exe", "Particle Lab (console).exe"]
 
 
 def _find(dist: Path, rel: str) -> bool:

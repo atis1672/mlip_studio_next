@@ -66,6 +66,7 @@ class ScreeningWindow(tk.Toplevel):
         btns.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(6, 0))
         self.b_queue = btns.add(ttk.Button(btns, text=t("bs_queue"), command=self.queue))
         self.b_queue_many = btns.add(ttk.Button(btns, text=t("bs_queue_many"), command=self.queue_many))
+        btns.add(ttk.Button(btns, text=t("bs_proto"), command=self.make_prototypes))
         btns.add(ttk.Button(btns, text=t("bs_open_setup"), command=self.open_setup))
         btns.add(ttk.Button(btns, text=t("bs_run_queue"), command=self.run_queue))
 
@@ -120,6 +121,22 @@ class ScreeningWindow(tk.Toplevel):
         p = filedialog.askdirectory(parent=self)
         if p:
             self.set_folder(p)
+
+    def make_prototypes(self, symbol: str | None = None) -> None:
+        """sc, bcc, fcc, hcp and diamond of one element, ready to be compared (stage 50)."""
+        if symbol is None:
+            from tkinter import simpledialog
+            symbol = simpledialog.askstring(t("bs_title"), t("bs_proto_ask"), parent=self)
+        if not symbol or not symbol.strip():
+            return
+        from core.structure.prototypes import write_prototypes
+        try:
+            d = write_prototypes(symbol, Path(self.project_dir) / "Structures")
+        except (ValueError, OSError) as exc:
+            self.status.set(t("bs_proto_bad").format(s=exc))
+            return
+        self.set_folder(str(d))
+        self.status.set(t("bs_proto_done"))
 
     def on_drop(self, paths) -> None:
         for p in paths or ():

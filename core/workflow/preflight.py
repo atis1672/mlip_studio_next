@@ -77,6 +77,12 @@ def run_preflight(plan: Plan, step_params: dict, model: ModelEntry, model_option
     if len(structures) > 1 and len(kinds) > 1:
         issues.append(Issue(INFO, "pf_batch_mixed"))
 
+    for s in structures[:20]:                                          # partly filled sites or overlapping atoms of a measured file (stage 49)
+        at = _read_atoms(s.path) if s.path else None
+        if at is not None:
+            from core.structure.online import check_structure
+            issues += [Issue(CONFIRM, k, kw) for k, kw in check_structure(at) if k in ("on_occ", "on_close")]
+
     # Per-step input checks ------------------------------------------------------------
     for step in plan.steps:
         params = step_params.get(step.id, {})

@@ -66,7 +66,7 @@ class Tooltip:
 def draw_icon(canvas: tk.Canvas, kind: str, color: str, size: int = 44) -> None:
     """Line icons of the start screen and the recent-work rows.
 
-    kind: lattice (example crystal), structure (atoms and bonds), cycle (improve with DFT), flow (path to a paper),
+    kind: lattice (example crystal), structure (atoms and bonds), cycle (improve with DFT), flow (path to a paper), atom (Particle Lab),
     folder, loop (small cycle)."""
     c, s = canvas, size
     w = max(1, round(s / 22))
@@ -111,6 +111,18 @@ def draw_icon(canvas: tk.Canvas, kind: str, color: str, size: int = 44) -> None:
         c.create_line(boxes[0][0] + bw, boxes[0][1] + bh / 2, boxes[1][0], boxes[1][1] + bh / 2, fill=color, width=w, arrow="last")
         c.create_line(boxes[1][0] + bw / 2, boxes[1][1] + bh, boxes[1][0] + bw / 2, s * 0.50, boxes[2][0] + bw, s * 0.50,
                       boxes[2][0] + bw, boxes[2][1], fill=color, width=w, arrow="last")
+    elif kind == "atom":                    # nucleus and three orbits (Particle Lab)
+        import math
+        m = s / 2
+        for k in range(3):
+            f0 = math.pi * k / 3
+            pts = []
+            for i in range(37):
+                a = 2 * math.pi * i / 36
+                x, y = s * 0.40 * math.cos(a), s * 0.15 * math.sin(a)
+                pts += [m + x * math.cos(f0) - y * math.sin(f0), m + x * math.sin(f0) + y * math.cos(f0)]
+            c.create_line(*pts, fill=color, width=w, smooth=True)
+        c.create_oval(m - s * 0.07, m - s * 0.07, m + s * 0.07, m + s * 0.07, fill=color, outline=color)
     elif kind == "folder":
         c.create_polygon(s * 0.12, s * 0.30, s * 0.40, s * 0.30, s * 0.48, s * 0.40, s * 0.88, s * 0.40, s * 0.88, s * 0.78,
                          s * 0.12, s * 0.78, outline=color, fill="", width=w)

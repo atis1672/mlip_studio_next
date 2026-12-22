@@ -105,7 +105,7 @@ UI_STRINGS: dict[str, dict[str, str]] = {
 UI_UI_PAIRS: list[tuple[str, str]] = [
     ("Window", "Pencere"),
     ("Active Learning Studio", "Aktif Öğrenme Stüdyosu"),
-    ("Active Learning in Its Own Window...", "Aktif Öğrenme (ayrı pencerede)..."),
+    ("Active Learning in Its Own Window...", "Aktif Öğrenme (ayrı pencerede)..."), ("Particle Lab...", "Parçacık Laboratuvarı..."),
     ("Active Learning Workspace", "Aktif Öğrenme çalışma alanı"),
     ("Active Learning Cascade", "Aktif Öğrenme pencereleri (basamaklı)"),
     ("Active Learning Views", "Aktif Öğrenme görünümleri"),
@@ -116,5 +116,5 @@ UI_UI_PAIRS: list[tuple[str, str]] = [
     ("✎ Edit", "✎ Düzenle"), ("Delete", "Sil"), ("Change Element", "Elementi değiştir"), ("Add Atom", "Atom ekle"),
     ("Add Water", "Su ekle"), ("Undo", "Geri al"), ("Redo", "Yinele"),
     ("Save as New Structure...", "Yeni yapı olarak kaydet..."),
-    ("Cascade", "Basamakla"), ("Tile Horizontally", "Yatay döşe"), ("Tile Vertically", "Dikey döşe"), ("Close All", "Tümünü kapat"),
+    ("Cascade", "Basamakla"), ("Tile Horizontally", "Yatay döşe"), ("Tile Vertically", "Dikey döşe"), ("Close All", "Tümünü kapat"), ("Live View...", "Canlı görünüm..."),
 ]

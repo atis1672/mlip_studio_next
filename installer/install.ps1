@@ -341,7 +341,11 @@ foreach ($e in $Envs) {
         }
         if ($ok -and $e.Torch) {
             Write-Log ('PyTorch ' + $TorchVersion + ' (CPU) kuruluyor...')
-            if ((Invoke-Step $pyExe @('-m', 'pip', 'install', ('torch==' + $TorchVersion), '--index-url', $TorchIndex, '--no-color')) -ne 0) { $ok = $false }
+            if ((Invoke-Step $pyExe @('-m', 'pip', 'install', ('torch==' + $TorchVersion), '--index-url', $TorchIndex, '--no-color')) -ne 0) {
+                # firmaların ağında download.pytorch.org kapalı olabilir; PyPI'deki Windows paketi de CPU sürümüdür
+                Write-Log 'download.pytorch.org adresinden alınamadı; PyPI deneniyor...' 'Yellow'
+                if ((Invoke-Step $pyExe @('-m', 'pip', 'install', ('torch==' + $TorchVersion), '--no-color')) -ne 0) { $ok = $false }
+            }
         }
         if ($ok) {
             Write-Log ('Paketler kuruluyor: ' + $req)
@@ -380,6 +384,7 @@ if ($NoShortcuts) {
     New-Item -ItemType Directory -Force -Path $startDir | Out-Null
     $wb = '"' + (Join-Path $ProjectDir 'launch_workbench.py') + '"'
     $al = '"' + (Join-Path $ProjectDir 'launch_active_learning.py') + '"'
+    $lab = '"' + (Join-Path $ProjectDir 'launch_particle_lab.py') + '"'
     # Masaüstünde tek kapı: başlangıç ekranı doğru pencereyi açar. İki pencere Başlat menüsünde ayrıca durur.
     $startArgs = $wb + ' --start'
     if (New-AppShortcut (Join-Path $desktop "$StartName.lnk") $guiPyw $startArgs $ProjectDir "$AppName - başlangıç ekranı") {
@@ -388,6 +393,7 @@ if ($NoShortcuts) {
     $null = New-AppShortcut (Join-Path $startDir "$StartName.lnk") $guiPyw $startArgs $ProjectDir "$AppName - başlangıç ekranı"
     $null = New-AppShortcut (Join-Path $startDir "$WbName.lnk") $guiPyw $wb $ProjectDir "$WbName - Materials AI Workbench"
     $null = New-AppShortcut (Join-Path $startDir "$AppName.lnk") $guiPyw $al $ProjectDir "$AppName"
+    $null = New-AppShortcut (Join-Path $startDir "Particle Lab.lnk") $guiPyw $lab $ProjectDir "Particle Lab"
     # Eski kurulumların "MLIP Vertical Studio" kısayolu (kullanılmayan eski pencere) Başlat menüsünden kalkar.
     $oldVs = Join-Path $startDir 'MLIP Vertical Studio.lnk'
     if (Test-Path $oldVs) { Remove-Item -Path $oldVs -Force -ErrorAction SilentlyContinue }

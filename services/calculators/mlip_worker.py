@@ -180,6 +180,23 @@ def add_d3(calc, spec, make=None):
     return SumCalculator([calc, d3calc])
 
 
+def _boxed(base, empty: float = 15.0):
+    """CHGNet needs a periodic cell and stops with "Singular matrix" on a molecule without one: such a molecule is calculated in a box with
+    at least ``empty`` Å between its images, well beyond the model's 6 Å cutoff, so the energy is that of the free molecule."""
+    class Boxed(base):
+        def calculate(self, atoms=None, *args, **kwargs):
+            if atoms is None or abs(np.linalg.det(np.asarray(atoms.cell.array, float))) > 1e-6:
+                return super().calculate(atoms, *args, **kwargs)
+            b = atoms.copy()
+            b.calc = None
+            b.set_cell(np.diag(np.ptp(b.positions, axis=0) + empty))
+            b.pbc = True
+            b.center()
+            super().calculate(b, *args, **kwargs)
+            self.atoms = atoms.copy()                                  # so that ASE does not calculate the same geometry again
+    return Boxed
+
+
 def build_calculator(spec):
     return add_d3(_build_model(spec), spec)
 
@@ -345,7 +362,7 @@ def _build_model(spec):
         name = variant if variant in ("0.3.0", "r2scan", "0.2.0") else "0.3.0"
         print(f"[INFO] CHGNet model: {name}", flush=True)
         model = CHGNet.load(model_name=name, use_device=device, verbose=False)
-        return CHGNetCalculator(model=model, use_device=device)
+        return _boxed(CHGNetCalculator)(model=model, use_device=device)
 
     if family == "Custom":
         path = str(opts.get("custom_path", "")).strip()
@@ -825,8 +842,53 @@ def apply_fix(atoms, mode, value, kind, axis=2):
     return idx
 
 
+# ------------------------------------------------------------------------------------------------ live view (stage 46)
+# While the Workbench's "Live view" window is open it keeps a file "live.on" in the job's temporary folder; the worker
+# then writes the current atoms to "live.json" there, a few times a second at most. Every frame is a geometry of the
+# calculation itself: nothing is interpolated or enlarged. Without the window the cost is one file check every 0.1 s.
+LIVE = {"dir": None, "next": 0.0, "phase": 0, "kind": "", "ref": None, "seq": 0, "last": None}
+LIVE_SECONDS = 0.1
+LIVE_REST = 30.0           # after a frame wait at least this many times what it cost: about 3 % of the time at most
+
+
+def live_start(kind, atoms):
+    """A new motion begins (a relaxation, an MD run, a chain): displacements are measured from here."""
+    if LIVE["dir"] is None:
+        return
+    LIVE.update(phase=LIVE["phase"] + 1, kind=kind, ref=atoms.positions.copy(), next=0.0)
+
+
+def live_frame(atoms, info=None):
+    """Write the present positions for the live view. ``info``: a function returning the numbers to show (called only when a
+    frame is written). Never raises: the picture must not harm the calculation."""
+    if LIVE["dir"] is None or time.time() < LIVE["next"]:
+        return
+    t0 = time.time()
+    LIVE["next"] = t0 + LIVE_SECONDS
+    try:
+        if not os.path.exists(os.path.join(LIVE["dir"], "live.on")):
+            return
+        LIVE["seq"] += 1
+        pos, ref = atoms.positions, LIVE["ref"]
+        d = {"seq": LIVE["seq"], "phase": LIVE["phase"], "kind": LIVE["kind"], "numbers": atoms.numbers.tolist(), "positions": pos.round(4).tolist(),
+             "cell": atoms.cell.array.round(5).tolist(), "pbc": [bool(x) for x in atoms.pbc], "info": info() if info else {}}
+        if ref is not None and ref.shape == pos.shape:
+            d["displacement_a"] = np.linalg.norm(pos - ref, axis=1).round(4).tolist()
+        if LIVE["kind"] == "md":
+            d["velocities_m_s"] = (atoms.get_velocities() * units.fs * 1e5).round(1).tolist()
+        if LIVE["kind"] in ("md", "opt", "neb", "ts"):
+            d["forces_ev_a"] = atoms.get_forces().round(4).tolist()       # already computed for this geometry
+        _replace_text(os.path.join(LIVE["dir"], "live.json"), json.dumps(d))
+    except Exception:
+        pass
+    LIVE["next"] = max(LIVE["next"], time.time() + LIVE_REST * (time.time() - t0))
+
+
 def run_optimizer(target, name="BFGS", fmax=0.02, steps=500, logfile=None, callback=None):
     opt = OPTIMIZERS.get(name, BFGS)(target, logfile=logfile)
+    at = getattr(target, "atoms", target)          # a cell filter wraps the atoms
+    live_start("opt", at)
+    opt.attach(lambda: live_frame(at, lambda: {"step": int(opt.nsteps), "energy_ev": float(at.get_potential_energy()), "fmax_ev_a": max_force(at)}), interval=1)
     if callback is not None:
         opt.attach(callback, interval=1)
     conv = opt.run(fmax=fmax, steps=steps)
@@ -1476,6 +1538,11 @@ def step_eos(ctx, atoms, p, kind, vac, d):
     if not min(vols) < v0 < max(vols):
         warnings.append(L("V0 taranan hacimlerin dışında: uydurma dışa uzatılmış, V0 ve B güvenilmez. Önce hücreyi gevşetin.",
                           "V0 lies outside the volumes computed: the fit is extrapolated and V0 and B cannot be trusted. Relax the cell first."))
+    if "b_prime" in res and not 1.5 < res["b_prime"] < 8.5:
+        warnings.append(L(f"B' = {res['b_prime']:g} olağan aralığın (2–8, çoğu katıda 4 dolayı) dışında: E(V) eğrisi pürüzlü ya da gerinim aralığı uygun değil. B'ye güvenmeden önce "
+                          "daha geniş aralık ve daha çok noktayla yineleyin.",
+                          f"B' = {res['b_prime']:g} is outside the usual range (2–8, about 4 for most solids): the E(V) curve is rough or the strain range does not suit. Repeat "
+                          "with a wider range and more points before trusting B."))
     if n_bad:
         warnings.append(L(f"{n_bad} hacimde atom gevşetmesi yakınsamadı.", f"The ionic relaxation did not converge at {n_bad} volumes."))
     return dict(results=res, files=[], out_atoms=None, warnings=warnings)
@@ -1707,6 +1774,60 @@ def _thermal_from_modes(omegas_ev, temps):
     return zpe, np.array(F), np.array(S), np.array(Cv)
 
 
+class _PhononBands:
+    """Frequencies at any q from the forces of ase.phonons.Phonons (after run()).
+
+    A force constant reaches an atom and all its images in the neighbouring supercells at once. Between the q points that fit the
+    supercell the result depends on which image it is given to: the nearest one, shared equally when several are equally near (Parlinski
+    1997; phonopy does the same). ASE's plain sum takes one fixed image and showed imaginary modes in anatase that are not there."""
+
+    def __init__(self, ph, atoms, supercell):
+        n, nc = len(atoms), int(np.prod(supercell))
+        c = ph.read(symmetrize=0, acoustic=False) or ph.get_force_constants()           # a, v, N, b, w
+        c = np.array(c).reshape((n, 3) + tuple(supercell) + (n, 3))
+        back = [(-np.arange(s)) % s for s in supercell]
+        for _ in range(5):                                             # C(a, b, N) = C(b, a, -N) and no force on a rigid shift
+            m = c[:, :, back[0]][:, :, :, back[1]][:, :, :, :, back[2]]
+            c = 0.5 * (c + m.transpose(5, 6, 2, 3, 4, 0, 1))
+            for a in range(n):
+                c[a, :, 0, 0, 0, a] -= c[a].sum(axis=(1, 2, 3, 4))
+        w = atoms.get_masses() ** -0.5
+        self.d = c.reshape(n, 3, nc, n, 3) * w[:, None, None, None, None] * w[None, None, None, :, None]
+        cells = np.stack(np.meshgrid(*[np.arange(s) for s in supercell], indexing="ij"), -1).reshape(-1, 3)
+        pbc = np.asarray(atoms.pbc, bool)
+        r = [np.arange(-2, 3) if b else np.arange(1) for b in pbc]
+        shifts = np.stack(np.meshgrid(*r, indexing="ij"), -1).reshape(-1, 3) * np.asarray(supercell)
+        f = atoms.get_scaled_positions(wrap=False)
+        vec, own, wt = [], [], []
+        for a in range(n):
+            v = (f[None] + cells[:, None] - f[a]).reshape(-1, 3)       # N, b
+            lv = np.linalg.norm((v[:, None] + shifts[None]) @ atoms.cell.array, axis=2)
+            i, s = np.nonzero(lv < lv.min(1)[:, None] + 1e-3)
+            k = np.bincount(i, minlength=len(v))
+            vec.append(v[i] + shifts[s])
+            own.append(a * nc * n + i)
+            wt.append(1.0 / k[i])
+        self.vec, self.wt = np.concatenate(vec), np.concatenate(wt)
+        self.start = np.searchsorted(np.concatenate(own), np.arange(n * nc * n))
+        self.shape = (n, nc, n)
+
+        self.exact_q = cells / np.asarray(supercell, float)            # q points that fit the supercell: exact, nothing is interpolated
+
+    def omega(self, q) -> np.ndarray:
+        """(nq, 3n) frequencies in eV; an imaginary one is negative."""
+        q = np.atleast_2d(q)
+        n = self.shape[0]
+        out = np.empty((len(q), 3 * n))
+        step = max(1, int(4e6 / len(self.vec)))
+        for i in range(0, len(q), step):
+            ph = np.exp(2j * np.pi * (q[i:i + step] @ self.vec.T)) * self.wt
+            ph = np.add.reduceat(ph, self.start, axis=1).reshape((-1,) + self.shape)
+            m = np.einsum("avNbw,qaNb->qavbw", self.d, ph, optimize=True).reshape(-1, 3 * n, 3 * n)
+            e = np.linalg.eigvalsh(0.5 * (m + m.conj().transpose(0, 2, 1)))
+            out[i:i + step] = np.sign(e) * np.sqrt(np.abs(e))
+        return out * units._hbar * 1e10 / math.sqrt(units._e * units._amu)
+
+
 def step_phon(ctx, atoms, p, kind, vac, d):
     from ase.dft.kpoints import monkhorst_pack
     from ase.phonons import Phonons
@@ -1731,16 +1852,16 @@ def step_phon(ctx, atoms, p, kind, vac, d):
         ph = Phonons(at, ctx.calc, supercell=sc, name=str(work / "phonon"), delta=float(p.get("delta", 0.01)))
     try:
         ph.run()
-        ph.read(acoustic=True)
+        bands = _PhononBands(ph, at, sc)
         pbc = [i != ax for i in range(3)]
         path = at.cell.bandpath(npoints=int(float(p.get("npoints", 200))), pbc=pbc)
-        bs = ph.get_band_structure(path, verbose=False)
-        en = np.asarray(bs.energies)[0]  # (nk, nbranch), eV
+        en = bands.omega(path.kpts)  # (nk, nbranch), eV
         x, X, labels = path.get_linear_kpoint_axis()
         m = int(float(p.get("dos_mesh", 20)))
         mesh = tuple(1 if i == ax else m for i in range(3))
         q = monkhorst_pack(mesh)
-        omega = np.asarray(ph.band_structure(q, verbose=False))  # (nq, nbranch) eV
+        omega = bands.omega(q)  # (nq, nbranch) eV
+        exact_thz = float(bands.omega(bands.exact_q).min() * EV_TO_THZ)
         fmin, fmax_ = float(omega.min()), float(omega.max())
         hist_e = np.linspace(min(0.0, fmin), fmax_ * 1.05 + 1e-4, 400)
         sigma = max(1e-4, (fmax_ - min(0.0, fmin)) / 200.0)
@@ -1757,10 +1878,11 @@ def step_phon(ctx, atoms, p, kind, vac, d):
             pass
     min_thz = float(min(en.min(), omega.min()) * EV_TO_THZ)       # the path and the whole mesh
     unstable = min_thz < -0.3
+    undecided = unstable and exact_thz > -0.3                     # imaginary only where the result is interpolated
     res = dict(supercell=list(sc), band_x=np.round(x, 5).tolist(), band_special_x=np.round(X, 5).tolist(),
                band_labels=list(labels), band_thz=np.round(en * EV_TO_THZ, 4).tolist(),
                dos_thz=np.round(hist_e * EV_TO_THZ, 4).tolist(), dos=np.round(dos, 5).tolist(),
-               min_freq_thz=round(min_thz, 4), dynamically_stable=not unstable,
+               min_freq_thz=round(min_thz, 4), min_freq_exact_q_thz=round(exact_thz, 4), dynamically_stable=None if undecided else not unstable,
                zpe_ev_per_cell=round(float(zpe), 5), temperatures_k=temps.round(2).tolist(),
                free_energy_ev=np.round(F, 6).tolist(), entropy_ev_k=[float(f"{v:.6e}") for v in S],
                cv_ev_k=[float(f"{v:.6e}") for v in Cv], natoms_cell=len(at))
@@ -1769,7 +1891,12 @@ def step_phon(ctx, atoms, p, kind, vac, d):
             k = int(np.argmin(abs(temps - T0)))
             res.update(f_300k_ev=round(float(F[k]), 5), s_300k_ev_k=float(f"{S[k]:.6e}"), cv_300k_ev_k=float(f"{Cv[k]:.6e}"))
     warnings = []
-    if unstable:
+    if undecided:
+        warnings.append(L(f"Sanal mod ({min_thz:.2f} THz) yalnız ara değerlenen q noktalarında var; süper hücreye tam uyan noktalarda en düşük frekans {exact_thz:.2f} THz. "
+                          "Bu genellikle süper hücrenin küçüklüğündendir, kararsızlık kanıtı değildir: her yönde bir büyük süper hücreyle yineleyin. Serbest enerji ve ısı sığası da o hesaptan alınmalı.",
+                          f"The imaginary mode ({min_thz:.2f} THz) appears only at interpolated q points; at the points that fit the supercell the lowest frequency is {exact_thz:.2f} THz. "
+                          "This usually comes from a small supercell and is no proof of instability: repeat with a supercell one step larger in every direction, and take the free energy and heat capacity from that run."))
+    elif unstable:
         warnings.append(L(f"Sanal fonon modu var (en düşük {min_thz:.2f} THz): yapı dinamik olarak kararsız olabilir.",
                           f"Imaginary phonon modes (lowest {min_thz:.2f} THz): the structure may be dynamically unstable."))
         warnings.append(L("Sanal modlar serbest enerji, entropi ve ısı sığasına katılmadı; bu değerler kararsız yapıda anlamlı değildir.",
@@ -1986,6 +2113,7 @@ def step_md(ctx, atoms, p, kind, vac, d, ensemble="nvt", analyses=()):
         frames.append(atoms.get_positions().copy())
         a = atoms.copy()
         a.calc = None
+        a.info["time_fs"] = round(step * dt_fs, 3)                     # the analysis window reads the time from here
         frame_atoms.append(a)
         write(str(traj), a, append=True)
         if step % log_every == 0:
@@ -1994,6 +2122,10 @@ def step_md(ctx, atoms, p, kind, vac, d, ensemble="nvt", analyses=()):
 
     log(f"[MD] {ensemble.upper()} {name}, T={T} K, {steps} steps x {dt_fs} fs, {n} atoms")
     dyn.attach(cb, interval=1)  # ASE also calls observers at step 0
+    live_start("md", atoms)
+    dyn.attach(lambda: live_frame(atoms, lambda: {
+        "step": int(dyn.nsteps), "steps": steps, "time_fs": dyn.nsteps * dt_fs, "temperature_k": float(atoms.get_temperature()),
+        "energy_ev": float(atoms.get_potential_energy())}), interval=1)
     dyn.run(steps)
     ctx.has_md_velocities = True
     nf = len(rec["time_fs"])
@@ -2100,8 +2232,17 @@ def step_neb(ctx, atoms, p, kind, vac, d):
             return NEBOptimizer(neb, method="ODE", logfile=None)
         return OPTIMIZERS.get(oname, FIRE)(neb, logfile=None)
 
+    def live_band(opt):
+        """The highest image of the band: the path's present guess of the transition state."""
+        if LIVE["dir"] is None or time.time() < LIVE["next"]:
+            return
+        es = [float(im.get_potential_energy()) for im in images]
+        k = int(np.argmax(es[1:-1]) + 1) if len(es) > 2 else 0
+        live_frame(images[k], lambda: {"step": int(opt.nsteps), "image": k, "images": len(images) - 2, "energy_ev": es[k], "barrier_ev": max(es) - es[0]})
+
     def progress(opt):
         def _cb():
+            live_band(opt)
             if opt.nsteps % 10 == 0:
                 try:
                     es = [im.get_potential_energy() for im in images]
@@ -2112,6 +2253,7 @@ def step_neb(ctx, atoms, p, kind, vac, d):
 
     log(f"[NEB] {len(images) - 2} images, {method} interpolation, method={mode}, optimizer={oname}, fmax={fmax}")
     conv = False
+    live_start("neb", images[0])
     if mode == "neb_then_ci":
         opt = make_opt()
         opt.attach(progress(opt), interval=1)
@@ -2183,6 +2325,8 @@ def step_ts(ctx, atoms, p, kind, vac, d):
     dimer.displace(displacement_vector=vec)
     opt = MinModeTranslate(dimer, logfile=None)
     log(f"[TS] dimer search, initial mode from {src}")
+    live_start("ts", atoms)
+    opt.attach(lambda: live_frame(atoms, lambda: {"step": int(opt.nsteps), "energy_ev": float(atoms.get_potential_energy())}), interval=1)
     conv = bool(opt.run(fmax=float(p.get("fmax", 0.02)), steps=int(float(p.get("steps", 500)))))
     res = dict(energy_ev=round(float(atoms.get_potential_energy()), 6), fmax_ev_a=round(max_force(atoms), 5),
                converged=conv, initial_mode=src)
@@ -3175,6 +3319,7 @@ def mc_chain(atoms, calc, temperature_k=300.0, n_equil=500, n_prod=2000, thin=20
     best = (e_cur, a.positions.copy())
     n_acc_prod = n_acc_eq = 0
     blk = {}
+    live_start("mc", a)
     for it in range(n_equil + n_prod):
         if cancelled is not None and cancelled():
             raise RuntimeError("stopped")
@@ -3251,6 +3396,8 @@ def mc_chain(atoms, calc, temperature_k=300.0, n_equil=500, n_prod=2000, thin=20
                 cells.append(a.cell.lengths())
             if on_snapshot is not None and (it - n_equil + 1) % thin == 0:
                 on_snapshot(it - n_equil + 1, e_cur)
+        live_frame(a, lambda: {"step": it + 1, "steps": n_equil + n_prod, "equilibration": it < n_equil, "energy_ev": e_cur,
+                               "temperature_set_k": kT / units.kB, "accepted": accept})
         if progress is not None and (it + 1) % (10 if hmc else 100) == 0:
             progress(it + 1, n_equil + n_prod)
     return {"energies": energies, "step_final": st["atom"], "widths": {k: v for k, v in st.items() if k != "molecule0"},
@@ -3288,6 +3435,7 @@ def basin_hopping(atoms, calc, temperature_k=1000.0, n_steps=50, step=0.3, fmax=
         raise ValueError("the starting structure could not be relaxed")
     minima = [{"energy": e_cur, "positions": a.positions.copy(), "hits": 1, "first_step": 0}]
     trace, st, acc, blk = [e_cur], float(step), 0, [0, 0]
+    live_start("mc", a)
     for it in range(1, n_steps + 1):
         if cancelled is not None and cancelled():
             raise RuntimeError("stopped")
@@ -3315,6 +3463,7 @@ def basin_hopping(atoms, calc, temperature_k=1000.0, n_steps=50, step=0.3, fmax=
         else:
             a.positions = old
         trace.append(e_cur)
+        live_frame(a, lambda: {"step": it, "steps": n_steps, "energy_ev": e_cur, "accepted": ok})
         if progress is not None:
             progress(it, n_steps)
     minima.sort(key=lambda m: m["energy"])
@@ -3369,6 +3518,7 @@ def pt_chains(atoms, calc, temperatures, n_equil=500, n_prod=2000, swap_every=10
     trips, last_end = [0] * nrep, [None] * nrep    # round trips of each walker: bottom -> top -> bottom
     n_tot = n_equil + n_prod
     parity = 0
+    live_start("mc", reps[0])
     for it in range(n_tot):
         if cancelled is not None and cancelled():
             raise RuntimeError("stopped")
@@ -3415,6 +3565,7 @@ def pt_chains(atoms, calc, temperatures, n_equil=500, n_prod=2000, swap_every=10
                 energies[k].append(e[k])
             if on_snapshot is not None and (it - n_equil + 1) % thin == 0:
                 on_snapshot(it - n_equil + 1, e[0])
+        live_frame(reps[0], lambda: {"step": it + 1, "steps": n_equil + n_prod, "equilibration": it < n_equil, "temperature_set_k": float(temps[0])})
         if progress is not None and (it + 1) % 100 == 0:
             progress(it + 1, n_tot)
     return {"temperatures": temps, "energies": energies, "step_final": [x["atom"] for x in st],
@@ -3491,6 +3642,20 @@ def _uncertainty_member(ctx, choice, custom):
     spec2 = dict(ctx.spec)
     spec2.update({"model_family": fam2, "model_variant": var2, "d3_dispersion": "none", "model_options": {}})
     return build_calculator(spec2), f"{fam2}/{var2}"
+
+
+def _check_model_note(ctx, exc):
+    """Why the second model does not watch the run. A package missing from this model's environment is no fault: every model
+    family has its own environment, and the check is optional."""
+    if not isinstance(exc, ImportError):
+        return L(f"Belirsizlik modeli kurulamadı, izleme yapılmadı: {exc}", f"The check model could not be built, no monitoring: {exc}")
+    fam, var = str(ctx.spec.get("model_family", "")), str(ctx.spec.get("model_variant", ""))
+    other = {"ORB": "orb-v3-conservative-20-mpa" if "inf" in var else "orb-v3-conservative-inf-mpa"}.get(fam)
+    ex = f"{fam}/{other}" if other else L("aile/sürüm", "family/variant")
+    return L(f"Belirsizlik izlemesi yapılmadı: otomatik karşılaştırma modeli MACE-MP'dir ve {fam} ortamında kurulu değildir. Sonucu etkilemez. İzleme "
+             f"isterseniz Belirsizlik izleme modelini \"elle\" yapıp bu ortamdaki başka bir modeli yazın ({ex}); istemezseniz \"izleme yok\" seçin.",
+             f"No uncertainty monitoring: the automatic check model is MACE-MP, which is not installed in the {fam} environment. The result is not "
+             f"affected. For monitoring set the check model to \"custom\" and enter another model of this environment ({ex}); otherwise choose \"no monitoring\".")
 
 
 def _mc_merge(runs):
@@ -3626,7 +3791,7 @@ def step_mc(ctx, atoms, p, kind, vac, d):
     try:
         unc_calc, unc_label = _uncertainty_member(ctx, str(p.get("uncertainty_model", "auto")), p.get("uncertainty_custom", ""))
     except Exception as exc:
-        warnings.append(L(f"Belirsizlik modeli kurulamadı, izleme yapılmadı: {exc}", f"The check model could not be built, no monitoring: {exc}"))
+        warnings.append(_check_model_note(ctx, exc))
     every = max(1, int(float(p.get("uncertainty_every", 5))))
     thr = float(p.get("uncertainty_threshold", 0.3))
     samples_path = d / "mc_trajectory.extxyz"
@@ -4092,6 +4257,7 @@ def gcmc_chain(atoms, calc, n_fw, rel, symbols, e_mol, e_host, temperature_k, fu
     st, sf = float(step_mol), float(step_fw)
     blk = {"move": [0, 0], "framework": [0, 0]}
     n_tr, u_tr = [], []
+    live_start("mc", atoms)
     for it in range(n_equil + n_prod):
         if cancelled is not None and cancelled():
             raise RuntimeError("stopped")
@@ -4174,6 +4340,8 @@ def gcmc_chain(atoms, calc, n_fw, rel, symbols, e_mol, e_host, temperature_k, fu
             u_tr.append(e_cur - e_host - nn * e_mol)
             if on_snapshot is not None:
                 on_snapshot(it - n_equil + 1, atoms, nn, (it - n_equil + 1) % thin == 0)
+        live_frame(atoms, lambda: {"step": it + 1, "steps": n_equil + n_prod, "equilibration": it < n_equil, "molecules": n_guests(atoms),
+                                   "temperature_set_k": float(temperature_k)})
         if progress is not None and (it + 1) % 100 == 0:
             progress(it + 1, n_equil + n_prod)
     return {"n": n_tr, "u_int": u_tr, "moves": moves, "atoms": atoms, "energy": e_cur, "calls": calls[0],
@@ -4309,7 +4477,7 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
     try:
         unc_calc, unc_label = _uncertainty_member(ctx, str(p.get("uncertainty_model", "auto")), p.get("uncertainty_custom", ""))
     except Exception as exc:
-        warnings.append(L(f"Belirsizlik modeli kurulamadı, izleme yapılmadı: {exc}", f"The check model could not be built, no monitoring: {exc}"))
+        warnings.append(_check_model_note(ctx, exc))
     every = max(1, int(float(p.get("uncertainty_every", 5))))
     thr = float(p.get("uncertainty_threshold", 0.3))
     unc = {"model": unc_label, "step": [], "max_force_diff_ev_a": [], "threshold_ev_a": thr, "n_flagged": 0}
@@ -4794,7 +4962,7 @@ def headline(sid, r):
         if sid == "ir":
             return L(f"{len(r['frequencies_cm1'])} mod", f"{len(r['frequencies_cm1'])} modes")
         if sid == "phon":
-            return L("en düşük frekans", "lowest frequency") + f" {r['min_freq_thz']:.3f} THz, " + L("kararlı", "stable") + f": {_yn(r['dynamically_stable'])}"
+            return L("en düşük frekans", "lowest frequency") + f" {r['min_freq_thz']:.3f} THz, " + L("kararlı", "stable") + ": " + (L("belirsiz (süper hücre küçük)", "undecided (small supercell)") if r["dynamically_stable"] is None else _yn(r["dynamically_stable"]))
         if sid == "neb":
             return f"Ea = {r['barrier_forward_ev']:.3f} eV, ΔE = {r['reaction_energy_ev']:.3f} eV, " + L("yakınsadı", "converged") + f": {_yn(r['converged'])}"
         if sid == "ts":
@@ -5411,6 +5579,7 @@ def run_job(spec_path: str, out_path: str) -> None:
                 temps.append(round(t_now, 2))
                 epots.append(round(ep_now, 6))
                 msds.append(round(msd_now, 5))
+                md_atoms.info["time_fs"] = round(nstep * dt_fs, 3)
                 write(str(traj_file), md_atoms, append=True)
                 print(f"[{workflow} {nstep}/{steps}] T={t_now:.1f} K | Epot={ep_now:.5f} eV/atom | MSD={msd_now:.4f} A^2", flush=True)
 
@@ -5473,6 +5642,7 @@ def run_job(spec_path: str, out_path: str) -> None:
 if __name__ == "__main__":
     try:
         _spec = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+        LIVE["dir"] = str(Path(sys.argv[1]).resolve().parent)
         if _spec.get("weights_mode"):
             fetch_weights(_spec, sys.argv[2])
         elif _spec.get("steps"):

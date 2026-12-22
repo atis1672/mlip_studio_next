@@ -66,8 +66,6 @@ def build_command(cfg: FineTuneConfig, python: str, name: str, train_file, valid
            f"--train_file={train_file}", f"--energy_key={KEY_ENERGY}", f"--forces_key={KEY_FORCES}",
            f"--seed={seed}"]
     optional = [
-        ("--valid_file", str(valid_file) if valid_file else None),
-        ("--stress_key", KEY_STRESS if (cfg.use_stress and has_stress) else None),
         ("--E0s", cfg.e0s),
         ("--max_num_epochs", str(cfg.max_epochs)),
         ("--lr", str(cfg.lr)),
@@ -78,6 +76,10 @@ def build_command(cfg: FineTuneConfig, python: str, name: str, train_file, valid
         ("--ema", None), ("--ema_decay", "0.99"), ("--amsgrad", None),
         ("--scaling", "rms_forces_scaling"),
     ]
+    if valid_file:
+        optional.insert(0, ("--valid_file", str(valid_file)))
+    if cfg.use_stress and has_stress:                                  # without stresses the option must be absent: "--stress_key" alone stops MACE
+        optional.insert(0, ("--stress_key", KEY_STRESS))
     if cfg.use_stress and has_stress:
         optional.append(("--loss", "universal"))
         if float(cfg.stress_weight) != 1.0:

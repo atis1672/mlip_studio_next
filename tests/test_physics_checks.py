@@ -71,6 +71,32 @@ check("vacancy in a small cell: the interaction with its images is reported", sa
 r = w.step_phon(ctx(), bulk("Cu"), {"supercell": "3x3x3", "npoints": 40, "dos_mesh": 6}, "bulk", None, tmp())
 check("phonons of copper: stable, no LO-TO note for an element", r["results"]["dynamically_stable"] and not r["warnings"], r["warnings"])
 
+# the interpolation between the q points that fit the supercell (stage 49): the 8-atom B2-like cell folds the bands, so ASE's fixed image is wrong there
+from ase.build import make_supercell
+long_cell = make_supercell(bulk("Cu", cubic=True), [[1, 0, 0], [0, 1, 0], [0, 0, 2]])
+phs = {}
+for n_ in ((2, 2, 1), (4, 4, 2)):
+    from ase.phonons import Phonons
+    a_ = long_cell.copy()
+    f_ = Phonons(a_, EMT(), supercell=n_, name=str(tmp() / "ph"), delta=0.01, use_mean_minimum_images=False)
+    f_.run()
+    phs[n_] = w._PhononBands(f_, a_, n_)
+q_ = np.random.default_rng(0).random((30, 3)) - 0.5
+big, small = (phs[k].omega(q_) * w.EV_TO_THZ for k in ((4, 4, 2), (2, 2, 1)))
+check("phonons at arbitrary q: a 7 Å supercell is close to a 14 Å one, no false imaginary mode", np.abs(big - small).max() < 0.6 and small.min() > 0, (np.abs(big - small).max(), small.min()))
+one = bulk("Cu", cubic=True)
+f_ = Phonons(one, EMT(), supercell=(2, 2, 2), name=str(tmp() / "ph"), delta=0.01, use_mean_minimum_images=False)
+f_.run()
+mine = np.sort((lambda b: b.omega(b.exact_q))(w._PhononBands(f_, one, (2, 2, 2))).ravel()) * w.EV_TO_THZ
+from ase.vibrations import Vibrations
+sup = one.repeat(2)
+sup.calc = EMT()
+vib = Vibrations(sup, name=str(tmp() / "vib"), delta=0.01)
+vib.run()
+e_ = vib.get_energies()
+direct = np.sort(np.where(np.abs(e_.imag) > e_.real, -np.abs(e_.imag), e_.real)) * w.EV_TO_THZ
+check("phonons at the q points of the supercell equal the vibrations of the whole supercell", np.abs(mine[3:] - direct[3:]).max() < 0.02, np.abs(mine[3:] - direct[3:]).max())
+
 bad = [n for n, k in results if not k]
 print(f"{len(results) - len(bad)}/{len(results)} passed")
 sys.exit(1 if bad else 0)

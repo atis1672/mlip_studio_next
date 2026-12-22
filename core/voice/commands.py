@@ -53,6 +53,7 @@ COMMANDS: tuple[Command, ...] = (
     Command("jobs", ("işler paneli", "işleri göster"), ("jobs panel", "show jobs")),
     Command("xrd", ("x ışını", "xrd deseni", "toz deseni"), ("x ray", "xrd pattern", "powder pattern")),
     Command("pores", ("gözenek analizi", "gözenekler"), ("pore analysis", "pores")),
+    Command("analysis", ("yapı analizi", "yörünge analizi"), ("structure analysis", "trajectory analysis")),
     Command("screening", ("toplu tarama",), ("batch screening", "screening")),
     Command("builder", ("yüzey kurucu", "kusur kurucu"), ("slab builder", "defect builder")),
 )

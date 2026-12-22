@@ -327,7 +327,8 @@ class VoiceController:
             "save": sc.do_save, "report": a.generate_project_report_pdf, "help": sc.do_help, "shortcuts": sc.do_list,
             "close": self._close_active, "commands": a.open_voice_window,
             "dark": lambda: theme("dark"), "light": lambda: theme("light"), "al": a.open_al_workspace,
-            "jobs": a.toggle_jobs_panel, "xrd": a.open_xrd, "pores": a.open_pores, "screening": a.open_screening,
+            "jobs": a.toggle_jobs_panel, "xrd": a.open_xrd, "pores": a.open_pores, "analysis": a.open_analysis,
+            "screening": a.open_screening,
             "builder": a.open_builder,
         }
 

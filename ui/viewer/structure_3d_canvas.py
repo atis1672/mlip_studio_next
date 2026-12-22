@@ -270,6 +270,11 @@ class Structure3DViewer(ttk.Frame):
         self.labels: str = "off"              # atom labels: "off" / "element" / "index" (element + number)
         self.bond_factor: float = BOND_FACTOR
         self.pbc: tuple[bool, bool, bool] = (True, True, True)
+        self.quiet = False                      # no title and hint lines over the picture (live view)
+        self.atom_rgb: list | None = None       # one colour per atom of the structure instead of the element's (live view)
+        self.vectors: np.ndarray | None = None   # one arrow per atom of the structure, in Å (live view: velocity or force)
+        self.trails: np.ndarray | None = None    # earlier positions, frames x atoms x 3, oldest first (live view)
+        self.wrap_ref: np.ndarray | None = None  # fractional positions that decide which images are drawn (live view)
         self._fit: tuple | None = None                                    # ((w, h, view), px per Å, world centre)
         self._hud_top = 46.0                    # px taken by the title and hint lines on top (they wrap on a narrow view)
         self._cube_center: tuple[float, float] | None = None
@@ -578,9 +583,14 @@ class Structure3DViewer(ttk.Frame):
                 self._limited = True
                 reps = [max(1, r - 1) for r in reps]
             frac = np.linalg.solve(cell.T, pos0.T).T
+            # In a moving picture the images are chosen once, from the reference: an atom that vibrates across a face
+            # would otherwise jump to the other side of the cell.
+            ref = self.wrap_ref if self.wrap_ref is not None and self.wrap_ref.shape == frac.shape else frac
+            shift = np.zeros_like(frac)
             for ax in range(3):
                 if pbc[ax]:
-                    frac[:, ax] -= np.floor(frac[:, ax] + 1e-9)
+                    shift[:, ax] = np.floor(ref[:, ax] + 1e-9)
+            frac, ref = frac - shift, ref - shift
             tol = 0.02
             rng = [range(-1, reps[ax] + 1) if pbc[ax] else range(0, 1) for ax in range(3)]
             shifts = sorted(((i, j, k) for i in rng[0] for j in rng[1] for k in rng[2]),
@@ -588,10 +598,11 @@ class Structure3DViewer(ttk.Frame):
             shells = np.array(shifts, dtype=float)
             allf = (frac[None, :, :] + shells[:, None, :]).reshape(-1, 3)
             allo = np.tile(np.arange(n0), len(shifts))
+            allr = (ref[None, :, :] + shells[:, None, :]).reshape(-1, 3)
             inside = np.ones(len(allf), dtype=bool)
             for ax in range(3):
                 if pbc[ax]:
-                    inside &= (allf[:, ax] >= -tol) & (allf[:, ax] <= reps[ax] - 1 + 1 + tol)
+                    inside &= (allr[:, ax] >= -tol) & (allr[:, ax] <= reps[ax] - 1 + 1 + tol)
             allp = allf @ cell
             disp_idx = np.nonzero(inside)[0]
             # the plain copies inside the box first, so atom i of the structure is drawn atom i
@@ -692,6 +703,26 @@ class Structure3DViewer(ttk.Frame):
                 pass
         self._rebuild_display(keep_selection=True)
         self.redraw()
+
+    def show_live(self, atoms, rgb=None, restart: bool = False) -> None:
+        """One frame of a running calculation: the camera stays, the same images stay drawn, atoms coloured by ``rgb``."""
+        cell = atoms.cell.array
+        periodic = atoms.cell.rank == 3 and atoms.cell.volume > 1e-6
+        frac = np.linalg.solve(cell.T, atoms.positions.T).T if periodic else None
+        if restart or frac is None or self.wrap_ref is None or self.wrap_ref.shape != frac.shape:
+            self.wrap_ref = None if frac is None else frac.copy()
+        else:                                        # an atom that has really travelled gets a new place in the cell
+            far = np.abs(frac - self.wrap_ref).max(axis=1) > 0.5
+            self.wrap_ref[far] = frac[far]
+        self.atom_rgb = rgb
+        first = restart or self.atoms is None or len(self.atoms) != len(atoms)
+        self.atoms, self.editor = atoms, None
+        self._show_atoms(self.structure_name, keep_view=not first)
+
+    def show_tools(self, on: bool) -> None:
+        """Show or hide the tool rows above the picture."""
+        bar = self._rows[0].master
+        bar.grid() if on else bar.grid_remove()
 
     def set_repeat(self, na: int, nb: int, nc: int) -> None:
         """Show the cell repeated na × nb × nc times (display only; the structure is unchanged)."""
@@ -939,6 +970,8 @@ class Structure3DViewer(ttk.Frame):
             if kind == "line":
                 _, x1, y1, x2, y2, col, width_, dash, arrow = it
                 _pil_line(draw, x1, y1, x2, y2, col, width_, dash, arrow)
+            elif kind == "path":
+                draw.line(it[1], fill=it[2], width=max(1, int(it[3])), joint="curve")
             elif kind == "sphere":
                 _, x, y, r, rgb, _idx = it
                 spr = Image.fromarray(sphere_rgba(rgb, r))
@@ -1298,9 +1331,21 @@ class Structure3DViewer(ttk.Frame):
             draw: list[tuple[float, int, int]] = [(float(z[i]), 1, i) for i in range(n)]       # (depth, kind, index)
             draw += [(float(mz[m_]), 0, m_) for m_ in range(len(segs))]
             draw.sort(key=lambda e: (e[0], e[1]))           # back to front; at equal depth the bond before its ball
+            n0 = len(self.coords)
+            moved = np.zeros((n, 3))                     # from an atom of the structure to the image that is drawn
+            if self.vectors is not None or self.trails is not None:
+                moved = self.disp_pos - np.array([self.coords[o][1:] for o in self.disp_origin], dtype=float)
+            if self.trails is not None and len(self.trails) > 1 and self.trails.shape[1] == n0:
+                tr = self.trails[:, self.disp_origin, :] + moved[None, :, :]
+                tx, ty, _tz, _tk = self._project_many(tr.reshape(-1, 3), c0, cx, cy, px_per_a)
+                tx, ty = tx.reshape(len(tr), n), ty.reshape(len(tr), n)
+                for i in range(n):
+                    if not ghost[i]:
+                        items.append(("path", np.column_stack([tx[:, i], ty[:, i]]).ravel().tolist(), col["dist"], 1.6 * S))
 
             def _rgb_of(i):
-                c_ = _mix(styles[self.disp_symbols[i]][0], bg_rgb, float(fog[i]))
+                own = self.atom_rgb[self.disp_origin[i]] if self.atom_rgb is not None else styles[self.disp_symbols[i]][0]
+                c_ = _mix(own, bg_rgb, float(fog[i]))
                 return _mix(c_, bg_rgb, 0.60) if ghost[i] else c_
 
             labels = self.labels
@@ -1333,6 +1378,13 @@ class Structure3DViewer(ttk.Frame):
                                   f"{self.disp_symbols[i]}{self.disp_origin[i] + 1 if i < len(self.disp_origin) else i + 1}",
                                   col["ink"], 8 * S, "center"))
                 hits.append((float(sx[i]), float(sy[i]), float(rad[i]) + 3.0, i))
+
+            if self.vectors is not None and len(self.vectors) == n0:
+                ends = self.disp_pos + np.asarray(self.vectors)[self.disp_origin]
+                ex, ey, _ez, _ek = self._project_many(ends, c0, cx, cy, px_per_a)
+                for i in range(n):
+                    if not ghost[i] and math.hypot(ex[i] - sx[i], ey[i] - sy[i]) > 4 * S:
+                        items.append(("line", float(sx[i]), float(sy[i]), float(ex[i]), float(ey[i]), col["ink"], 1.6 * S, None, "small"))
 
             # measurements on top of the atoms
             m = self.measurement()
@@ -1422,6 +1474,8 @@ class Structure3DViewer(ttk.Frame):
         if w < 100 or h < 100:
             w, h = 820, 500
         items, bg = self._build_scene(w, h)
+        if self.quiet:
+            items = [it for it in items if it[0] not in ("head", "hint")]
         cv.configure(bg=bg)
         text_w = max(140, w - (150 if self.flags.get("ViewCube", True) else 32))
         head_bottom = 28
@@ -1434,9 +1488,11 @@ class Structure3DViewer(ttk.Frame):
                 if dash:
                     kw["dash"] = dash
                 if arrow:
-                    kw["arrow"] = arrow
-                    kw["arrowshape"] = (8, 9, 3)
+                    kw["arrow"] = "last"
+                    kw["arrowshape"] = (5, 6, 2) if arrow == "small" else (8, 9, 3)
                 cv.create_line(x1, y1, x2, y2, **kw)
+            elif kind == "path":
+                cv.create_line(*it[1], fill=it[2], width=it[3], joinstyle="round", capstyle="round")
             elif kind == "sphere":
                 _, x, y, r, rgb, _i = it
                 if use_sprites:
@@ -1477,7 +1533,7 @@ class Structure3DViewer(ttk.Frame):
         self.last_redraw_s = _time.perf_counter() - t0
         # the hint wraps onto more lines on a narrow view: keep the structure below it (one more drawing when it changed)
         bb = cv.bbox("hint")
-        hud_top = max(46.0, float((bb[3] if bb else head_bottom) + 8))
+        hud_top = 16.0 if self.quiet else max(46.0, float((bb[3] if bb else head_bottom) + 8))
         if abs(hud_top - self._hud_top) > 4:
             self._hud_top = hud_top
             self._fit = None

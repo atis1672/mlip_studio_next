@@ -347,6 +347,8 @@ PLAN_UI_PAIRS: list[tuple[str, str]] = [
     ("Stop Job...", "İşi durdur..."),
     ("Keyboard Shortcuts...", "Klavye kısayolları..."),
     ("Model Weights (Offline Use)...", "Model ağırlıkları (çevrimdışı kullanım)..."),
+    ("Structure and Trajectory Analysis...", "Yapı ve yörünge analizi..."),
+    ("Find a Structure Online (COD)...", "İnternette yapı bul (COD)..."),
     ("Powder XRD...", "Toz XRD deseni..."),
     ("Pore Analysis (MOF)...", "Gözenek analizi (MOF)..."),
     ("Competing Phases (Materials Project)...", "Rakip fazlar (Materials Project)..."),

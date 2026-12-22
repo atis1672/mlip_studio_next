@@ -350,10 +350,13 @@ def render_elastic(p: StepPage, r: dict, step: dict) -> None:
 def render_phon(p: StepPage, r: dict, step: dict) -> None:
     stable = bool(r.get("dynamically_stable"))
     stxt, scol = _yes(stable, "r_stable", "r_unstable")
+    note = t("r_c_no_imag") if stable else t("r_c_imag")
+    if "dynamically_stable" in r and r["dynamically_stable"] is None:     # imaginary only between the q points that fit the supercell
+        stxt, scol, note = t("r_undecided"), None, t("r_c_small_sc")
     mf = r.get("min_freq_thz", 0.0)
     mf = 0.0 if abs(mf) < 5e-4 else mf
     sc = r.get("supercell", [1, 1, 1])
-    p.cards([(t("r_c_min_freq"), f"{mf:.3f} THz", t("r_c_min_freq_sub"), None), (t("r_c_dyn_stability"), stxt, t("r_c_no_imag") if stable else t("r_c_imag"), scol),
+    p.cards([(t("r_c_min_freq"), f"{mf:.3f} THz", t("r_c_min_freq_sub"), None), (t("r_c_dyn_stability"), stxt, note, scol),
              ("ZPE", f"{r.get('zpe_ev_per_cell', 0):.4f} eV", t("r_c_per_cell"), BLUE),
              ("F (300 K)", f"{_fmt(r.get('f_300k_ev'))} eV", t("r_c_vib_free"), None),
              ("Cv (300 K)", f"{(r.get('cv_300k_ev_k') or 0) * EV_K_TO_J_MOL_K:.1f} J/(mol·K)", t("r_c_supercell", s="×".join(map(str, sc))), None)])
@@ -1095,11 +1098,13 @@ def render_extras(p: StepPage, parent: tk.Frame, ex: dict) -> None:
 
 class WorkflowResultsWindow(tk.Toplevel):
     def __init__(self, master: tk.Misc, data: dict, on_load_structure: Callable[[str], Any] | None = None,
-                 on_send_md: Callable[[str], Any] | None = None, on_paper_project: Callable[[tk.Misc], Any] | None = None) -> None:
+                 on_send_md: Callable[[str], Any] | None = None, on_paper_project: Callable[[tk.Misc], Any] | None = None,
+                 on_analyse: Callable[[str], Any] | None = None) -> None:
         super().__init__(master)
         self.data = data
         self.on_load_structure = on_load_structure
         self.on_send_md = on_send_md
+        self.on_analyse = on_analyse
         self.on_paper_project = on_paper_project  # returns the Active Learning project folder to add to (or None)
         self.fill_area = lambda: (0, 0, self.winfo_screenwidth(), self.winfo_screenheight() - 60)
         self._fill_restore = None
@@ -1195,6 +1200,9 @@ class WorkflowResultsWindow(tk.Toplevel):
         self.btn_fig.pack(side="left", padx=(8, 0), pady=8)
         self.btn_folder = button(foot, t("r_open_step_folder"), self._open_step_folder, small=True)
         self.btn_folder.pack(side="left", padx=(8, 0), pady=8)
+        if self.on_analyse:
+            self.btn_analyse = button(foot, t("r_analyse"), self._analyse, small=True)
+            self.btn_analyse.pack(side="left", padx=(8, 0), pady=8)
         if self.on_send_md:
             self.btn_md = button(foot, t("r_send_md"), self._send_md, small=True)
             self.btn_md.pack(side="left", padx=(8, 0), pady=8)
@@ -1249,6 +1257,12 @@ class WorkflowResultsWindow(tk.Toplevel):
         files = (r or {}).get("files") or []
         return next((f for f in files if f.endswith(".extxyz") and "trajectory" in Path(f).name and "neb_images" not in f
                      and Path(f).exists()), None)
+
+    def _analyse(self) -> None:
+        """The step's trajectory, or its final structure when it has none, in the analysis window."""
+        path = self._trajectory_file() or self._structure_file()
+        if path:
+            self.on_analyse(path)
 
     def _send_md(self) -> None:
         path = self._trajectory_file()

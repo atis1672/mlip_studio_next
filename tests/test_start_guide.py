@@ -16,6 +16,8 @@ from services.i18n.strings import STRINGS, UI_PAIRS
 from services.i18n.strings_guide import GUIDE_STRINGS, GUIDE_UI_PAIRS
 
 ROOT = Path(__file__).resolve().parents[1]
+if hasattr(sys.stdout, "reconfigure"):                             # output sent to a file or a pipe on Windows
+    sys.stdout.reconfigure(errors="replace")
 results = []
 
 
@@ -147,7 +149,7 @@ check("texts: all start and guide texts are in the catalogue", all(k in STRINGS 
 check("texts: every text exists in Turkish and English", all(STRINGS[k].get("tr") and STRINGS[k].get("en") for k in keys))
 check("texts: placeholders match in both languages",
       all(all((ph in STRINGS[k]["tr"]) == (ph in STRINGS[k]["en"]) for ph in ("{n}", "{r}", "{msg}", "{calc}")) for k in keys))
-need = [f"start_{c}" for c in ("example", "wb", "al", "paper")] + [f"start_{c}_d" for c in ("example", "wb", "al", "paper")]
+need = [f"start_{c}" for c in ("example", "wb", "al", "lab", "paper")] + [f"start_{c}_d" for c in ("example", "wb", "al", "lab", "paper")]
 need += [f"start_paper_{s}" for s in start_menu.PAPER_STEPS]
 need += [f"guide_step_{s}" for s in guide.STEPS] + [f"guide_{s}" for s in guide.STEPS if s != "relax"] + ["guide_relax", "guide_running"]
 missing = [k for k in need if k not in STRINGS]
@@ -277,8 +279,9 @@ if root is not None:
     w3 = sw.StartWindow(root3)
     root3.update_idletasks()
     tx3 = texts(root3)
-    check("start cards: four cards, two with the window they open",
-          sorted(w3.cards) == ["al", "example", "paper", "wb"] and "MLIP Workbench" in tx3 and "MLIP Active Learning Studio" in tx3)
+    check("start cards: five cards, three with the window they open", "Particle Lab" in tx3 and
+          sorted(w3.cards) == ["al", "example", "lab", "paper", "wb"] and "MLIP Workbench" in tx3 and "MLIP Active Learning Studio" in tx3)
+    check("start window with recent work fits a laptop screen (768 px with title bar and taskbar)", root3.winfo_reqheight() <= 690, root3.winfo_reqheight())
     check("start cards: each card has its icon", all(any(isinstance(c, tk.Canvas) for c in w3.cards[k].winfo_children()) for k in w3.cards))
     check("recent work: one row per window, with name and round", len(w3.recent_rows) == 2
           and "Workbench: MIL125_Ti" in tx3 and "Active Learning: TiO2 Ovac (round 2)" in tx3)

@@ -44,6 +44,7 @@ COMMAND_HELP = {
     "light": "light theme",
     "al": "open the Active Learning workspace",
     "jobs": "show or hide the Jobs panel",
+    "analysis": "open structure and trajectory analysis (diffusion, hydrogen bonds, g(r), coordination, defects)",
     "xrd": "open powder XRD",
     "pores": "open pore analysis (MOF)",
     "screening": "open batch screening",
