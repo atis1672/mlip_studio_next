@@ -1,4 +1,7 @@
 """Tests for the comfort/DFT package: random selection, wording, Workbench bridge, paper package, TR/EN text parity."""
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import os, sys, tempfile, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

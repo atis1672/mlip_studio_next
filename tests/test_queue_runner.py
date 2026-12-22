@@ -1,5 +1,8 @@
 """The Workbench queue: jobs added with "Add to queue" run one after another when the Queue button is pressed.
 Checked without a display (tkinter replaced by a dummy; the window object is built without its widgets)."""
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import sys, tempfile, types
 from pathlib import Path
 

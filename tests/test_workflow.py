@@ -1,4 +1,7 @@
 """Unit tests: model registry, capability rules, planner, preflight, step params, i18n."""
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import os, sys, tempfile
 from pathlib import Path
 PROJ = Path(__file__).resolve().parents[1]

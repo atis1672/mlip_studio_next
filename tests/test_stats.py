@@ -1,4 +1,7 @@
 """Tests for active_learning/stats.py (bootstrap intervals, paired change, conformal scale). Invented data only."""
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import math, sys
 from pathlib import Path
 PROJ = Path(__file__).resolve().parents[1]

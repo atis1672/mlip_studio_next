@@ -7,6 +7,9 @@ scale with the factor (spread = 2 % of the value), the equilibrium volume does n
 committee that disagrees strongly gives the out-of-distribution warning. Program part: which models make a committee,
 the capability text, methods.txt. Window part (needs a display): the "Error bars" tab of the results window.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import json, os, subprocess, sys, tempfile
 from pathlib import Path
 

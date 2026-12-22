@@ -2,6 +2,9 @@
 
 tkinter is replaced by a dummy so the panel's logic can run where no display or tkinter exists;
 the panel object is built without its widgets and given the state the method reads."""
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import sys, types
 from pathlib import Path
 

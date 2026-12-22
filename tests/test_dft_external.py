@@ -1,6 +1,9 @@
 """External DFT (plan items 5, 6, 7, 7b): one DFT source per project, VASP inputs and outputs, the HPC package with the
 waiting round and partial import, the command line, and large structures as "external only". No window, no model package.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]

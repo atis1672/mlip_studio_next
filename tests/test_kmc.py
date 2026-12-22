@@ -7,6 +7,9 @@ Checks against exact results:
 * Arrhenius fit over four temperatures recovers the barrier entered and D0 = nu a^2;
 * a correlated path (A always hops right, B always left) gives D ~ 0 although the uncorrelated formula is not zero;
 * events are taken from a real NEB step of a Workbench run (O on Cu(111), fcc -> hcp, EMT)."""
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import json, math, subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np

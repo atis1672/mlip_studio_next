@@ -5,6 +5,9 @@ program's own logic (units, signs, atom matching, checks, the round, the HPC pac
 official pw.x test-suite outputs with forces of Quantum ESPRESSO 7.3.1 (scf, relax, md, vc-relax, spin-polarised,
 DFT+U, hybrid functionals): set MLIP_TEST_QE_BENCH to the q-e/test-suite folder to repeat that check (not shipped: GPL).
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import os, sys, tempfile, zipfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]

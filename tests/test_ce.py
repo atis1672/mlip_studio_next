@@ -8,6 +8,9 @@ checks print SKIP. EMT stands in for an MLIP. Checks against known results for A
   of the L1_2 cell within a few meV/site; the heat capacity has its peak at the ordering temperature, not at the ends;
 * semi-grand-canonical: a large negative / positive Delta mu empties / fills the lattice with Au;
 * vacancies (X) are taken out before the model energy."""
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import json, os, subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np

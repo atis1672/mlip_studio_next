@@ -5,6 +5,9 @@ the model-weight capture notes the files torch.load reads and hashes them. Text 
 the model, the settings with the program's defaults, only settings that were used, and numbered references from the
 checked lists. Window part (needs a display): the file is written when a job finishes and from the jobs menu.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import hashlib, importlib.util, json, os, subprocess, sys, tempfile, time, types
 from pathlib import Path
 

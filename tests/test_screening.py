@@ -7,6 +7,9 @@ opens in Excel (UTF-8 with BOM); a one-structure job gets no CSV.
 Queue part: the current setup is queued once for all chosen structures as a "Screening" job, or once per model.
 Window part (needs a display): Tools > Batch Screening, a folder, the queue, a finished job's table sorted, CSV saved.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import csv, json, os, subprocess, sys, tempfile
 from pathlib import Path
 

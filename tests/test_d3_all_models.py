@@ -5,6 +5,9 @@ MatterSim and CHGNet. Now the worker adds the same torch-dftd D3 (PBE parameters
 SumCalculator, exactly once, and skips models whose training data are not PBE or already hold dispersion. These checks
 use stand-in calculators, so neither torch nor torch-dftd is needed.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import importlib.util, sys
 from pathlib import Path
 

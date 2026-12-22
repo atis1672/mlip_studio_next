@@ -1,5 +1,8 @@
 """Tests for Monte Carlo sampling (active_learning/mcstats.py, mc.py, the 'mc' worker task, ALSession.monte_carlo).
 Invented data only (argon-like Lennard-Jones demo model)."""
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import sys
 import tempfile
 from pathlib import Path

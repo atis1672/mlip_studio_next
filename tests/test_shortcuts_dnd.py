@@ -6,6 +6,9 @@ shown in the menus, files dropped on the main window, on the reference compariso
 window. The drop itself is simulated (ui.dnd.drop), as no mouse can drag a file here; when tkinterdnd2 is installed the
 drop targets must really be registered.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import importlib.util, json, os, sys, tempfile, time
 from pathlib import Path
 

@@ -5,6 +5,9 @@ interface reads. They test the program's own logic (units, signs, atom matching,
 reader understands real DMol3 files: that needs a real .outmol from Materials Studio, and until then the program
 marks DMol3 as experimental.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import os, sys, tempfile, zipfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]

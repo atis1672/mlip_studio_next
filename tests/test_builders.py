@@ -10,6 +10,9 @@ Worker part (EMT stands in for a model): Cu3Au; the chemical-potential limits fo
 antisite does not depend on μ, a dopant sits at its own element, own μ values work, and the host is found from the note.
 Window part (needs a display): Tools > Slab and Defect Builder, a slab and a defect saved and loaded.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import json, os, subprocess, sys, tempfile
 from pathlib import Path
 

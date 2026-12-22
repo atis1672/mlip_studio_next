@@ -6,6 +6,9 @@ or the Python given in MLIP_TEST_SEVENN_PYTHON) also a whole round: SevenNet-0 c
 SevenNet's own trainer, the error before/after on held-out structures. The labels come from ASE's EMT potential, so the
 test measures that the training works, not physical accuracy.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import os, sys, tempfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]

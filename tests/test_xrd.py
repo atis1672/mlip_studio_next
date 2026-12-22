@@ -7,6 +7,9 @@ impurity peak: the matching must find every Si peak, the cell difference and the
 Calculation part (needs pymatgen here or in a model environment, skipped otherwise): Si (111) at 28.44° for Cu Kα.
 Window part (needs a display): Tools > Powder XRD, a run with the measured file, the table and the summary.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import json, os, sys, tempfile
 from pathlib import Path
 

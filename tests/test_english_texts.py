@@ -5,6 +5,9 @@ Workbench main window, its menus and setup windows) need Tk and a display (CI: x
 skipped. A text counts as Turkish when it holds a Turkish letter (ğ ı ş ç ö ü İ Ş Ğ Ç Ö Ü). Allowed: the language name
 "Türkçe" in the language menu and the authors' names.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import os, re, sys, tempfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]

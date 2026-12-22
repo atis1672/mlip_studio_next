@@ -1,4 +1,7 @@
 """Tests for active_learning/physics.py with invented 'models' (no ML packages)."""
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import sys
 from pathlib import Path
 PROJ = Path(__file__).resolve().parents[1]

@@ -207,4 +207,7 @@ def _print_safe(text: str) -> None:
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):                                # a Windows console (cp1254) cannot show R̂ or ≈: "?" instead of a failed step
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(errors="replace")
     sys.exit(main())

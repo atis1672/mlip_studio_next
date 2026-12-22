@@ -2,6 +2,9 @@
 
 Pure Python; runs without a display (a stub replaces tkinter when it is missing).
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import json
 import os
 import re

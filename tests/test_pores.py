@@ -11,6 +11,9 @@ Pure part (NumPy/SciPy/ASE only), against cases with a known answer:
 * the report files (md, json, csv, png).
 Window part (needs a display): Tools > Pore Analysis (MOF), a run on a CIF, the summary and the plot.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import json, math, os, sys, tempfile
 from pathlib import Path
 

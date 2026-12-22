@@ -268,6 +268,9 @@ def task_mc(spec, out_path):
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):                                # a Windows console (cp1254) cannot show R̂ or ≈: "?" instead of a failed step
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(errors="replace") if _s.isatty() else _s.reconfigure(encoding="utf-8", errors="replace")     # a pipe or a log file: UTF-8, as the program reads it
     try:
         spec = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
         task = spec.get("task", "predict")

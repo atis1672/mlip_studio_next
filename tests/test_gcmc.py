@@ -4,6 +4,9 @@ Lennard-Jones and EMT calculators stand in for an MLIP.
 Checks against known results: an ideal gas must give <N> = beta f V with a Poisson spread (var N = <N>), also when
 insertions are limited to half of the cell; with MLIP_TEST_GCMC_LONG=1 a Lennard-Jones gas is compared with the
 second-virial prediction ln(beta f) = ln(rho) + 2 B2 rho (a few minutes)."""
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import json, os, sys, tempfile
 from pathlib import Path
 import numpy as np

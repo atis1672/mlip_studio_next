@@ -6,6 +6,9 @@ models, atoms paired by position when the order differs, a model with another at
 rest. Report: Markdown, CSV and a picture. Window part (needs a display): the job list, unticking results with another
 atom count, the report in Reports/, the last reference remembered.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import csv, json, os, sys, tempfile, time
 from pathlib import Path
 

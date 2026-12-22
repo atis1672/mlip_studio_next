@@ -1,4 +1,7 @@
 """End-to-end worker runs with ASE's EMT potential (no ML packages needed)."""
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import json, os, subprocess, sys, tempfile, time
 from pathlib import Path
 PROJ = Path(__file__).resolve().parents[1]

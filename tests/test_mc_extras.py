@@ -8,6 +8,9 @@ exact results:
 * symmetric double well (DOUBLEWELL, barrier 0.5 eV): at 300 K a single chain never leaves the well it started in,
   parallel tempering visits both wells half of the time each;
 * blocking: on a correlated AR(1) series the error of the mean equals the exact one, sigma sqrt((1+phi)/(1-phi)/n)."""
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import os, sys, tempfile
 from pathlib import Path
 import numpy as np

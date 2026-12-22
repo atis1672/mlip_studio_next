@@ -3,6 +3,9 @@
 The logic part needs only the standard library (ase for the structure rows). The window part needs Tk and a display
 (CI: xvfb-run); it is skipped, and says so, when there is none.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import json, os, sys, tempfile, time
 from pathlib import Path
 

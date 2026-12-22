@@ -9,6 +9,9 @@ Program part: the linear-programming hull on a made-up system, settings, capabil
 client against a local server (sub-systems, key header, paging, a refused key without the key in the message, files).
 Window part (needs a display): the results page with the hull plot, Tools menu entry, the download window.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import json, os, subprocess, sys, tempfile, threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path

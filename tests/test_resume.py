@@ -7,6 +7,9 @@ last checkpoint, the EOS runs, and the resume folder is removed at the end. Need
 The window part (the job list saved in the project, the question at start, "Resume" in the jobs menu) is in
 tests/test_job_files.py style below and needs Tk and a display; it is skipped without one.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import json, os, subprocess, sys, tempfile, time
 from pathlib import Path
 

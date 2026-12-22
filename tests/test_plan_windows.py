@@ -4,6 +4,9 @@ Monte Carlo in the Workbench: settings window with its cost note, results page; 
 results window; the "draw the figures" box of the Active Learning paper package. Runs the worker with ASE's EMT
 potential, so no model package is needed.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import json, os, subprocess, sys, tempfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]

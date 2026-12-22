@@ -5,6 +5,9 @@ restart entry; how a copy knows how it was installed; git copies are updated wit
 local changes; reports hide the home folder, user, computer and e-mail and fit into GitHub's "new issue" address; the
 release helper writes the version everywhere. With Tk: the start-up question, the update window, the report window.
 """
+import sys as _sys
+if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
+    _sys.stdout.reconfigure(errors="replace")
 import hashlib
 import io
 import json
