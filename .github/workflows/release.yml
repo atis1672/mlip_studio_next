@@ -90,6 +90,8 @@ jobs:
           xvfb-run -a python tests/test_help_manual.py
           xvfb-run -a python tests/test_claude_link.py
           xvfb-run -a python tests/test_result_types.py
+          xvfb-run -a python tests/test_mc_methods.py
+          python tests/test_physics_checks.py
 
   windows-installer:
     # Runs on a manual run and on a version tag. Builds the installer and fails before anything is published if the built program is broken.

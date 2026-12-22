@@ -359,10 +359,14 @@ Adsorpsiyon      : adsorbat, yükseklik, site türleri,| site başına E_ads, en
 Yüzey enerjisi   : kristalde hkl/katman/vakum,       | γ (J/m²)
                    yüzeyde kristal referans dosyası  |
 Boşluk oluşumu   : atom no, süper hücre, μ           | E_f, kullanılan μ
-Monte Carlo      : T, adım sayısı, su hamlesi, yer   | kabul oranı, etkin örnek sayısı, enerji izi,
- (deneysel)        değiştiren çiftler, ikinci model, | hata çubuklu ortalama enerji, ısı sığası,
-                   paralel tavlama (en yüksek T,     | g(r), paralel tavlamada sıcaklık başına E
-                   kopya sayısı), g(r)               | ve ısı sığası, mc_trajectory.extxyz
+Monte Carlo      : yöntem (hibrit MC, Metropolis),   | kabul oranı, etkin örnek sayısı, yakınsama
+ (deneysel)        T, adım, bağımsız zincir sayısı,  | R̂, enerji izi, hata çubuklu ortalama enerji,
+                   sabit atomlar, sabit hacim ya da  | ısı sığası, g(r); sabit basınçta ortalama
+                   basınç, su ve yer değiştirme      | hacim ve hücre; paralel tavlamada sıcaklık
+                   hamleleri, paralel tavlama,       | başına E ve ısı sığası,
+                   ikinci model, g(r)                | mc_trajectory.extxyz
+ arama             benzetimli tavlama ya da havza    | bulunan yapılar enerji sırasıyla, kaç aramada
+                   sıçraması; arama adımı            | bulundukları, mc_lowest, mc_minima.extxyz
 Küme açılımı +   : yer değiştirmeler (ör. Cu: Cu, Au | CV hatası, ECI tablosu, uyum grafiği;
  MC (icet,          ya da O: O, X), kesme yarıçapları,| sıcaklık başına E, ısı sığası, kısa erim
  isteğe bağlı)      eğitim yapısı sayısı, MC türü,   | düzeni (kanonik) ya da bileşim (yarı-büyük
@@ -1071,10 +1075,14 @@ Adsorption       : adsorbate, height, site types,    | E_ads per site, most stab
 Surface energy   : bulk: hkl/layers/vacuum;          | γ (J/m²)
                    slab: bulk reference file         |
 Vacancy          : atom number, supercell, μ         | E_f, μ used
-Monte Carlo      : T, number of steps, water moves,  | acceptance, effective samples, energy trace,
- (experimental)    swap pairs, second model, paral-  | mean energy with error bar, heat capacity,
-                   lel tempering (top T, replicas),  | g(r), E and heat capacity per temperature
-                   g(r)                              | with tempering, mc_trajectory.extxyz
+Monte Carlo      : method (hybrid MC, Metropolis),   | acceptance, effective samples, convergence
+ (experimental)    T, steps, independent chains,     | R-hat, energy trace, mean energy with error
+                   fixed atoms, fixed volume or      | bar, heat capacity, g(r); mean volume and
+                   pressure, water and swap moves,   | cell at fixed pressure; E and heat capacity
+                   parallel tempering, second model, | per temperature with tempering,
+                   g(r)                              | mc_trajectory.extxyz
+ search            simulated annealing or basin      | structures found in order of energy, in how
+                   hopping; search steps             | many runs, mc_lowest, mc_minima.extxyz
 Cluster expansion: substitutions (e.g. Cu: Cu, Au or | CV error, ECI table, parity plot; per
  + MC (icet,        O: O, X), cutoffs, number of      | temperature E, heat capacity, short-range
  optional)          training structures, ensemble,    | order (canonical) or composition (semi-

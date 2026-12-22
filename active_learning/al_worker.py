@@ -172,7 +172,7 @@ def task_mc(spec, out_path):
     """Metropolis Monte Carlo on atom positions, one chain per start structure, with the first member.
 
     A step moves one atom by a Gaussian displacement (width ``step`` A) or, with probability ``p_all``, all atoms by a
-    smaller one (0.3 * step). A step is accepted with min(1, exp(-dE/kT)). During equilibration the step width is tuned
+    smaller one (0.3 * its own width; both widths are tuned separately). Atoms fixed in the structure stay fixed. A step is accepted with min(1, exp(-dE/kT)). During equilibration the step width is tuned
     towards an acceptance of 30-50 percent (if ``adapt``); it is then frozen for the production phase, so the production
     chain is a proper Markov chain. The energy after every production step is returned (the program computes the
     autocorrelation time from it); snapshots are written every ``thin`` production steps to ``<out>.samples.extxyz``."""
@@ -199,17 +199,26 @@ def task_mc(spec, out_path):
             e_cur = float(a.get_potential_energy())
             if not np.isfinite(e_cur):
                 raise ValueError("the starting energy is not finite")
-            st = step
+            st = {"atom": step, "all": step}
+            blk = {"atom": [0, 0], "all": [0, 0]}
+            fixed = sorted({int(i) for c in a.constraints if type(c).__name__ == "FixAtoms" for i in c.get_indices()})
+            free = [i for i in range(len(a)) if i not in set(fixed)]
+            if not free:
+                raise ValueError("every atom is fixed")
             res["start_energy"] = e_cur
-            energies, n_acc_prod, n_acc_blk, n_blk, n_acc_eq = [], 0, 0, 0, 0
+            energies, n_acc_prod, n_acc_eq = [], 0, 0
             for it in range(n_eq + n_prod):
                 old = a.positions.copy()
                 if rng.random() < p_all:
-                    a.positions = old + rng.normal(scale=0.3 * st, size=old.shape)
+                    kind = "all"
+                    dx = rng.normal(scale=0.3 * st["all"], size=old.shape)
+                    dx[fixed] = 0.0
+                    a.positions = old + dx
                 else:
-                    j = int(rng.integers(len(a)))
+                    kind = "atom"
+                    j = free[int(rng.integers(len(free)))]
                     pos = old.copy()
-                    pos[j] += rng.normal(scale=st, size=3)
+                    pos[j] += rng.normal(scale=st["atom"], size=3)
                     a.positions = pos
                 try:
                     e_new = float(a.get_potential_energy())
@@ -223,15 +232,18 @@ def task_mc(spec, out_path):
                     a.positions = old       # the energy of the kept state (e_cur) is already known
                 if it < n_eq:
                     n_acc_eq += int(accept)
-                    n_acc_blk += int(accept)
-                    n_blk += 1
-                    if adapt and n_blk == 50:
-                        r = n_acc_blk / n_blk
-                        if r > 0.5:
-                            st = min(st * 1.2, 0.5)
+                    b = blk[kind]
+                    b[0] += int(accept)
+                    b[1] += 1
+                    if adapt and b[1] >= (50 if kind == "atom" else 20):
+                        r, low = b[0] / b[1], (0.005 if kind == "atom" else 0.0005)
+                        if r < 0.05:
+                            st[kind] = max(st[kind] * 0.5, 0.0005)
+                        elif r > 0.5:
+                            st[kind] = min(st[kind] * 1.2, 0.5)
                         elif r < 0.3:
-                            st = max(st * 0.8, 0.005)
-                        n_acc_blk, n_blk = 0, 0
+                            st[kind] = max(st[kind] * 0.8, low)
+                        blk[kind] = [0, 0]
                 else:
                     n_acc_prod += int(accept)
                     energies.append(e_cur)
@@ -244,7 +256,7 @@ def task_mc(spec, out_path):
                         snaps.append(s)
                 if (it + 1) % 100 == 0:
                     log(f"[PROGRESS] mc chain {k + 1}/{len(frames)} step {it + 1}/{n_eq + n_prod}")
-            res.update({"step_final": st, "acceptance_equil": n_acc_eq / max(n_eq, 1), "acceptance_prod": n_acc_prod / max(n_prod, 1),
+            res.update({"step_final": st["atom"], "acceptance_equil": n_acc_eq / max(n_eq, 1), "acceptance_prod": n_acc_prod / max(n_prod, 1),
                         "energies": energies})
         except Exception as exc:
             res["error"] = f"Monte Carlo failed: {exc}"

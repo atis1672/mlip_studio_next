@@ -52,7 +52,11 @@ for lang in ("tr", "en"):
     dlg = StepSettingsDialog(root, "mc", [], {}, "bulk"); root.update()
     hint = dlg.hint_var.get()
     check(f"MC settings ({lang}): every parameter has a row, the note counts the energy evaluations",
-          "water_moves" in dlg.vars and "uncertainty_threshold" in dlg.vars and "1200" in hint, hint)
+          "water_moves" in dlg.vars and "uncertainty_threshold" in dlg.vars and "2500" in hint, hint)
+    from core.workflow.step_params import params_for as _pf0
+    from ui.workbench.step_dialogs import choice_label as _cl0
+    _m = {q.name: q for q in _pf0("mc")}
+    dlg.vars["method"].set(_cl0(_m["method"], "metropolis")); dlg.vars["steps_unit"].set(_cl0(_m["steps_unit"], "step")); dlg.vars["n_equil"].set("200"); root.update()
     dlg.vars["n_prod"].set("5000"); root.update()
     check(f"MC settings ({lang}): the note follows the settings", "5200" in dlg.hint_var.get(), dlg.hint_var.get())
     dlg.vars["swap_pairs"].set(""); root.update()

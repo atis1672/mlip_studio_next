@@ -706,21 +706,57 @@ def _render_rdf(p: StepPage, rdf: dict) -> None:
         p.tables.append(("rdf", cols, [list(z) for z in zip(*data)]))
 
 
+def _render_mc_search(p: StepPage, r: dict) -> None:
+    p.cards([(t("r_mc_best"), f"{r['final_energy_ev']:.5f} eV", f"{r['final_energy_ev'] / max(1, r.get('natoms', 1)):.5f} eV/{t('r_atom_short')}", BLUE),
+             (t("r_mc_gain"), f"{r.get('gain_ev', 0):+.4f} eV", "", None),
+             (t("r_mc_found"), f"{r.get('found_in_runs', 0)} / {r.get('n_chains', 1)}", "", GREEN if r.get("found_in_runs", 0) > 1 else ORANGE),
+             (t("r_mc_minima"), str(r.get("n_minima", 0)), "", None),
+             (t("r_mc_calls"), str(r.get("energy_calls", "—")), "", None)])
+    f0 = p.tab(t("r_mc_minima"))
+    bb = p.box(f0, t("r_mc_minima"))
+    p.table(bb, "mc_minima", [t("r_mc_rank"), "E (eV)", "ΔE (meV/atom)", t("r_mc_hits"), t("r_mc_found"), "fmax (eV/Å)"],
+            [[m["rank"], f"{m['energy_ev']:.5f}", f"{m['de_mev_atom']:.3f}", m["hits"], m["runs"], f"{m['fmax_ev_a']:.4f}"] for m in r["minima"]],
+            [60, 130, 130, 110, 130, 110], 10)
+    s = r.get("series") or {}
+    if s.get("step"):
+        f1 = p.tab(t("r_mc_trace"))
+        fig = p.figure(f1, "mc_search", 9.6, 3.6)
+        if fig is not None:
+            ax = fig.add_subplot(111)
+            ax.plot(s["step"], s["energy_ev_atom"], lw=1, color=BLUE)
+            ax.set_xlabel(t("r_mc_step"))
+            ax.set_ylabel(t("r_mc_e"))
+            p.show(fig, f1)
+        p.tables.append(("mc_search", ["step", "energy_eV_per_atom"], [list(z) for z in zip(s["step"], s["energy_ev_atom"])]))
+
+
 def render_mc(p: StepPage, r: dict, step: dict) -> None:
+    if r.get("minima"):
+        _render_mc_search(p, r)
+        return
     unc = r.get("uncertainty") or {}
-    items = [(t("r_mc_acc"), f"{r.get('acceptance_prod', 0):.2f}", f"{t('r_mc_step')}: {r.get('step_final_a', '—')} Å", BLUE),
+    items = [(t("r_mc_acc"), f"{r.get('acceptance_prod', 0):.2f}", f"Δt = {r['timestep_fs']:g} fs" if r.get("timestep_fs") else f"{t('r_mc_step')}: {r.get('step_final_a', '—')} Å", BLUE),
              (t("r_mc_ess"), f"{r.get('ess_saved', 0):.1f} / {r.get('n_saved', 0)}", "", None),
              (t("r_mc_tau"), f"{r.get('tau_steps', 0):.1f}", "" if r.get("tau_reliable") else "?", None),
              (t("r_c_avg", q="E"), f"{_fmt(r.get('mean_energy_ev_atom'))}",
               f"± {_fmt(r.get('energy_error_ev_atom'))} eV/{t('r_atom_short')}" if r.get("energy_error_ev_atom") is not None
               else f"eV/{t('r_atom_short')}", None)]
+    if r.get("rhat") is not None:
+        ok = r["rhat"] <= 1.05
+        items.append((t("r_mc_rhat"), f"{r['rhat']:.3f}", t("r_mc_rhat_ok" if ok else "r_mc_rhat_bad"), GREEN if ok else RED))
+    vol = r.get("volume") or {}
+    if vol:
+        items.append((t("r_mc_vol"), f"{vol['mean_a3']:.3f} Å³", f"± {vol['error_a3']:.3f} · {vol['pressure_gpa']:g} GPa", None))
     if r.get("cv_kb_atom") is not None:
         items.append((t("r_mc_cv"), f"{r['cv_kb_atom']:.3f} ± {r.get('cv_error_kb_atom') or 0:.3f}", t("r_mc_cv_unit"), None))
     if unc:
         items.append((t("r_mc_flag"), str(unc.get("n_flagged", 0)), f"> {unc.get('threshold_ev_a')} eV/Å · {unc.get('model')}",
                       RED if unc.get("n_flagged") else None))
     items.append((t("r_mc_steps"), f"{r.get('n_equil', 0)} + {r.get('n_prod', 0)}", t("r_c_atoms_n", n=r.get("natoms", "—")), None))
-    p.cards(items[:6])
+    p.cards(items[:7])
+    if vol:
+        p.note(p, t("r_mc_vol_line", a=", ".join(f"{x:.4f}" for x in vol["cell_lengths_a"]), d=f"{vol['density_g_cm3']:.4f}",
+                    b=f"{vol['bulk_modulus_gpa']:.0f}" if vol.get("bulk_modulus_gpa") else "—", r=vol.get("rhat") or "—"))
     if r.get("n_water"):
         p.note(p, t("r_mc_water", n=r["n_water"]))
     s = r.get("series") or {}
@@ -730,6 +766,8 @@ def render_mc(p: StepPage, r: dict, step: dict) -> None:
         if fig is not None:
             ax = fig.add_subplot(111)
             ax.plot(s["step"], s["energy_ev_atom"], lw=1, color=BLUE)
+            for x0 in (s.get("chain_starts") or [])[1:]:
+                ax.axvline(x0, color=C["muted"], ls=":", lw=1)
             ax.set_xlabel(t("r_mc_step"))
             ax.set_ylabel(t("r_mc_e"))
             p.show(fig, f1)
@@ -857,6 +895,15 @@ def render_ce(p: StepPage, r: dict, step: dict) -> None:
 
 
 def render_gcmc(p: StepPage, r: dict, step: dict) -> None:
+    if r.get("mode") == "widom":
+        q, dq = r.get("q_st0_kj_mol"), r.get("q_st0_err_kj_mol")
+        p.cards([(t("r_gcmc_kh"), f"{r['henry_mol_kg_pa']:.4g}", f"± {r['henry_err_mol_kg_pa']:.2g} mol/(kg·Pa)", BLUE),
+                 (t("r_gcmc_q0"), "—" if q is None else f"{q:.2f}", ("" if dq is None else f"± {dq:.2f} ") + "kJ/mol", None),
+                 (t("r_gcmc_neff"), f"{r['effective_insertions']:.0f} / {r['n_insertions']}", "", RED if r["effective_insertions"] < 30 else None),
+                 (t("r_gcmc_emol"), f"{r.get('e_mol_ev', 0):.4f} eV", f"{r.get('molecule', '')} · {r.get('temperature_k', '—')} K", None)])
+        p.tables.append(("widom", ["T_K", "K_H_mol_per_kg_Pa", "K_H_err", "q_st0_kJ_per_mol", "q_st0_err"],
+                         [[r["temperature_k"], r["henry_mol_kg_pa"], r["henry_err_mol_kg_pa"], q, dq]]))
+        return
     pts = r.get("points") or []
     unc = r.get("uncertainty") or {}
     fug = r.get("pressure_kind") == "fugacity"
@@ -873,9 +920,10 @@ def render_gcmc(p: StepPage, r: dict, step: dict) -> None:
         items.append((t("r_mc_flag"), str(unc.get("n_flagged", 0)), f"> {unc.get('threshold_ev_a')} eV/Å · {unc.get('model')}",
                       RED if unc.get("n_flagged") else None))
     p.cards(items[:5])
-    rows = [[q["value_kpa"], f"{q['mean_n']:.3f}", f"{q['err_n']:.3f}", f"{q[yk]:.4f}",
+    rows = [[q["value_kpa"], f"{q['mean_n']:.3f}", "—" if q["err_n"] is None else f"{q['err_n']:.3f}", f"{q[yk]:.4f}",
              "—" if q.get("u_int_per_molecule_ev") is None else f"{q['u_int_per_molecule_ev']:.4f}",
-             "—" if q.get("q_st_kj_mol") is None else f"{q['q_st_kj_mol']:.2f}",
+             "—" if q.get("q_st_kj_mol") is None else f"{q['q_st_kj_mol']:.2f}" + (
+                 f" ± {q['q_st_err_kj_mol']:.2f}" if q.get("q_st_err_kj_mol") is not None else ""),
              "—" if q["acceptance"].get("insert") is None else f"{q['acceptance']['insert']:.3f}"] for q in pts]
     f1 = p.tab(t("r_gcmc_iso"))
     fig = p.figure(f1, "gcmc_isotherm", 7.6, 3.8)
@@ -883,7 +931,7 @@ def render_gcmc(p: StepPage, r: dict, step: dict) -> None:
         ax = fig.add_subplot(111)
         xs = [q["value_kpa"] for q in pts]
         scale = 100.0 / (r.get("area_ab_a2") or 1.0) if surf else 1000.0 / (r.get("host_mass_g_mol") or 1.0)
-        ax.errorbar(xs, [q[yk] for q in pts], yerr=[scale * q["err_n"] for q in pts], marker="o", capsize=3, color=BLUE)
+        ax.errorbar(xs, [q[yk] for q in pts], yerr=[scale * (q["err_n"] or 0.0) for q in pts], marker="o", capsize=3, color=BLUE)
         if len(xs) > 1 and max(xs) / max(min(xs), 1e-30) > 50:
             ax.set_xscale("log")
         ax.set_xlabel(xl)

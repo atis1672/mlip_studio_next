@@ -1440,19 +1440,24 @@ def step_eos(ctx, atoms, p, kind, vac, d):
     fmax = float(p.get("fmax", 0.02))
     base = atoms.get_cell().copy()
     vols, ens = [], []
+    n_bad = 0
     for i, s in enumerate(np.linspace(1.0 - amp, 1.0 + amp, n)):
         at = atoms.copy()
         at.set_cell(base * s, scale_atoms=True)
         ctx.prep(at)
-        if relax:
-            run_optimizer(at, "BFGS", fmax, 200)
+        if relax and not run_optimizer(at, "BFGS", fmax, 200)[0]:
+            n_bad += 1
         vols.append(float(at.get_volume()))
         ens.append(float(at.get_potential_energy()))
         ctx.eb.keep("eos", i, at)
         log(f"[EOS {i + 1}/{n}] V = {vols[-1]:.3f} A^3 | E = {ens[-1]:.6f} eV")
     eos_type = str(p.get("eos_type", "birchmurnaghan"))
     eos = EquationOfState(vols, ens, eos=eos_type)
-    v0, e0, B = eos.fit()
+    try:
+        v0, e0, B = eos.fit()
+    except Exception:
+        raise ValueError(L("Hal denklemi uydurulamadı: enerjinin en düşük noktası büyük olasılıkla taranan hacimlerin dışında. Önce hücreyi gevşetin ya da gerinimi artırın.",
+                           "The equation of state could not be fitted: the energy minimum is most likely outside the volumes computed. Relax the cell first or use a larger strain."))
     res = dict(eos_type=eos_type, v0_a3=round(float(v0), 4), e0_ev=round(float(e0), 6),
                bulk_modulus_gpa=round(float(B / units.GPa), 3), volumes=np.round(vols, 4).tolist(),
                energies=np.round(ens, 6).tolist())
@@ -1467,7 +1472,13 @@ def step_eos(ctx, atoms, p, kind, vac, d):
         pass
     res["v0_per_atom_a3"] = round(float(v0) / len(atoms), 4)
     log(f"[EOS] V0 = {v0:.4f} A^3, B = {B / units.GPa:.2f} GPa")
-    return dict(results=res, files=[], out_atoms=None, warnings=[])
+    warnings = []
+    if not min(vols) < v0 < max(vols):
+        warnings.append(L("V0 taranan hacimlerin dışında: uydurma dışa uzatılmış, V0 ve B güvenilmez. Önce hücreyi gevşetin.",
+                          "V0 lies outside the volumes computed: the fit is extrapolated and V0 and B cannot be trusted. Relax the cell first."))
+    if n_bad:
+        warnings.append(L(f"{n_bad} hacimde atom gevşetmesi yakınsamadı.", f"The ionic relaxation did not converge at {n_bad} volumes."))
+    return dict(results=res, files=[], out_atoms=None, warnings=warnings)
 
 
 VOIGT_PAIRS = [(0, 0), (1, 1), (2, 2), (1, 2), (0, 2), (0, 1)]
@@ -1488,6 +1499,7 @@ def step_elastic(ctx, atoms, p, kind, vac, d):
     fixed = fixed_indices(atoms)
     cell0 = atoms.cell.array.copy()
     C = np.zeros((6, 6))
+    n_bad, s0 = 0, []
     total = len(comps) * len(strains)
     k = 0
     for j in comps:
@@ -1504,17 +1516,23 @@ def step_elastic(ctx, atoms, p, kind, vac, d):
             if fixed:
                 at.set_constraint(FixAtoms(indices=fixed))
             ctx.prep(at)
-            if relax:
-                run_optimizer(at, "BFGS", fmax, 300)
+            if relax and not run_optimizer(at, "BFGS", fmax, 300)[0]:
+                n_bad += 1
             stresses.append(at.get_stress(voigt=True))
             ctx.eb.keep("elastic", (j, float(e)), at)
             k += 1
             log(f"[ELASTIC {k}/{total}] strain component {j + 1}, e = {e:+.4f}")
         stresses = np.array(stresses)
         for i in range(6):
-            C[i, j] = np.polyfit(strains, stresses[:, i], 1)[0]
+            C[i, j], c0 = np.polyfit(strains, stresses[:, i], 1)
+            s0.append(abs(float(c0)))
     res = {}
     warnings = []
+    if n_bad:
+        warnings.append(L(f"{n_bad} gerinimde atom gevşetmesi yakınsamadı; Cij etkilenebilir.", f"The ionic relaxation did not converge at {n_bad} strains; Cij may be affected."))
+    if not two_d and max(s0) / units.GPa > 0.5:
+        warnings.append(L(f"Başlangıç hücresinde {max(s0) / units.GPa:.1f} GPa gerilme var: Cij gerilmesiz yapının değildir. Önce hücreyi gevşetin.",
+                          f"The starting cell carries a stress of {max(s0) / units.GPa:.1f} GPa: Cij is not that of the stress-free structure. Relax the cell first."))
     if two_d:
         h = axis_heights(cell0)[ax]
         idx = [j for j in range(6) if ax not in VOIGT_PAIRS[j]]  # e.g. xx, yy, xy
@@ -1589,6 +1607,18 @@ def _freq_check(ctx, atoms, d, name="ts_vib"):
     return {"n_imag": len(imag), "imag_cm1": imag}
 
 
+def rigid_modes(atoms, idx, kind):
+    """How many of the 3n modes are rigid motions (frequency zero apart from noise): 6 for a free molecule, 5 for a linear
+    one, 3 for an atom or a crystal whose atoms all move, 0 when some atoms are held."""
+    if len(idx) != len(atoms) or fixed_indices(atoms):
+        return 0
+    if kind != "molecule" or len(atoms) == 1:
+        return 3
+    x = atoms.positions - atoms.positions.mean(0)
+    sv = np.linalg.svd(x, compute_uv=False)
+    return 5 if sv[1] < 1e-2 * sv[0] else 6
+
+
 def step_freq(ctx, atoms, p, kind, vac, d):
     from ase.thermochemistry import HarmonicThermo
     from ase.vibrations import Vibrations
@@ -1600,20 +1630,25 @@ def step_freq(ctx, atoms, p, kind, vac, d):
         vib = Vibrations(atoms, indices=idx, name=str(Path(tmp) / "vib"), delta=float(p.get("delta", 0.01)),
                          nfree=int(str(p.get("nfree", "2"))))
         vib.run()
-        en = vib.get_energies()
         fr = vib.get_frequencies()
-        zpe = float(vib.get_zero_point_energy())
         vib.clean()
     freqs = [(-float(x.imag) if abs(x.imag) > 1e-8 else float(x.real)) for x in fr]
-    imag = [round(f, 2) for f in freqs if f < 0 and abs(f) > 1e-6]
-    real_e = sorted(float(e.real) for e in en if abs(e.imag) < 1e-8 and e.real > 0)
-    if kind == "molecule" and len(idx) == len(atoms) and len(real_e) > 6:
-        real_e = real_e[6:]  # drop translations / rotations
-    real_e = [e for e in real_e if e > 1e-3]
+    # rigid translations and rotations come out as small real or imaginary numbers: they are no vibrations
+    n_rigid = rigid_modes(atoms, idx, kind)
+    rigid = set(int(i) for i in np.argsort(np.abs(freqs))[:n_rigid])
+    vib_f = [f for i, f in enumerate(freqs) if i not in rigid]
+    imag = [round(f, 2) for f in vib_f if f < -1e-6]
+    real_e = sorted(f * units.invcm for f in vib_f if f > 0)
+    zpe = 0.5 * float(sum(real_e))
     T = float(p.get("temperature_k", 298.15))
-    res = dict(frequencies_cm1=np.round(freqs, 2).tolist(), n_imag=len(imag), imag_cm1=imag,
-               zpe_ev=round(zpe, 5), indices=[i + 1 for i in idx], temperature_k=T)
+    res = dict(frequencies_cm1=np.round(freqs, 2).tolist(), n_imag=len(imag), imag_cm1=imag, n_rigid=n_rigid,
+               rigid_cm1=[round(freqs[i], 2) for i in sorted(rigid)], zpe_ev=round(zpe, 5), indices=[i + 1 for i in idx], temperature_k=T)
     warnings = []
+    big = [freqs[i] for i in rigid if abs(freqs[i]) > 50.0]
+    if big:
+        warnings.append(L(f"Katı cisim (öteleme/dönme) modlarında {max(map(abs, big)):.0f} cm⁻¹ kalıntı var: yapı yeterince gevşememiş. Daha küçük fmax ile gevşetip yineleyin.",
+                          f"The rigid (translation/rotation) modes keep up to {max(map(abs, big)):.0f} cm⁻¹: the structure is not relaxed well enough. Relax with a smaller fmax and repeat."))
+    real_e = [e for e in real_e if e > 1e-3]
     if real_e:
         th = HarmonicThermo(vib_energies=real_e, potentialenergy=0.0)
         res.update(u_vib_ev=round(float(th.get_internal_energy(T, verbose=False)), 5),
@@ -1720,7 +1755,7 @@ def step_phon(ctx, atoms, p, kind, vac, d):
             ph.clean()
         except Exception:
             pass
-    min_thz = float(en.min() * EV_TO_THZ)
+    min_thz = float(min(en.min(), omega.min()) * EV_TO_THZ)       # the path and the whole mesh
     unstable = min_thz < -0.3
     res = dict(supercell=list(sc), band_x=np.round(x, 5).tolist(), band_special_x=np.round(X, 5).tolist(),
                band_labels=list(labels), band_thz=np.round(en * EV_TO_THZ, 4).tolist(),
@@ -1737,6 +1772,11 @@ def step_phon(ctx, atoms, p, kind, vac, d):
     if unstable:
         warnings.append(L(f"Sanal fonon modu var (en düşük {min_thz:.2f} THz): yapı dinamik olarak kararsız olabilir.",
                           f"Imaginary phonon modes (lowest {min_thz:.2f} THz): the structure may be dynamically unstable."))
+        warnings.append(L("Sanal modlar serbest enerji, entropi ve ısı sığasına katılmadı; bu değerler kararsız yapıda anlamlı değildir.",
+                          "The imaginary modes were left out of the free energy, entropy and heat capacity; these have no meaning for an unstable structure."))
+    if len(set(at.get_chemical_symbols())) > 1:
+        warnings.append(L("Polar kristallerde LO–TO yarılması yoktur: MLIP uzun erimli dipol etkileşimini (Born yükleri) vermez; Γ yakınındaki optik dallar DFT ile kıyaslanmalı.",
+                          "No LO-TO splitting in polar crystals: the MLIP gives no long-range dipole interaction (Born charges); compare the optical branches near Γ with DFT."))
     log(f"[PHONON] lowest frequency {min_thz:.3f} THz, ZPE {zpe:.4f} eV/cell")
     return dict(results=res, files=[], out_atoms=None, warnings=warnings)
 
@@ -1828,13 +1868,39 @@ def _msd(frames, times_fs, symbols, p, kind, vac):
     return out
 
 
+def msd_check(msd, p, thermostat=""):
+    """Reasons not to trust D: the atoms only vibrate, the MSD is not linear in the fit window, or the thermostat slows them."""
+    out = []
+    m, t_ = np.asarray(msd.get("msd_a2") or [], float), np.asarray(msd.get("lag_fs") or [], float)
+    if len(m) < 6:
+        return out
+    best = max([m[-1]] + [v["msd_a2"][-1] for v in (msd.get("per_element") or {}).values()])
+    i0 = max(1, int(float(p.get("msd_fit_start_pct", 20.0)) / 100.0 * (len(m) - 1)))
+    i1 = max(i0 + 3, int(float(p.get("msd_fit_end_pct", 80.0)) / 100.0 * (len(m) - 1)))
+    msd["exponent"] = None
+    if np.all(m[i0:i1] > 0):
+        msd["exponent"] = round(float(np.polyfit(np.log(t_[i0:i1]), np.log(m[i0:i1]), 1)[0]), 3)
+    if best < 1.0:
+        out.append(L(f"MSD en çok {best:.2f} Å²: atomlar yalnız titreşiyor, difüzyon görülmedi. D değeri anlamlı değildir.",
+                     f"The MSD reaches only {best:.2f} Å²: the atoms only vibrate and no diffusion was seen. D has no meaning."))
+    elif msd["exponent"] is not None and not 0.8 <= msd["exponent"] <= 1.2:
+        out.append(L(f"MSD zamanla doğrusal artmıyor (üs {msd['exponent']:.2f}, difüzyonda 1): D için daha uzun MD gerekir.",
+                     f"The MSD is not linear in time (exponent {msd['exponent']:.2f}, 1 for diffusion): D needs a longer MD."))
+    if thermostat in ("Langevin", "Andersen"):
+        out.append(L(f"{thermostat} termostatı atomların hareketini sürtünme ya da çarpışmayla değiştirir: D olduğundan küçük çıkar. Difüzyon için Bussi, "
+                     "Nosé–Hoover ya da NVE kullanın.",
+                     f"The {thermostat} thermostat changes the motion by friction or collisions: D comes out too small. For diffusion use Bussi, "
+                     "Nosé-Hoover or NVE."))
+    return out
+
+
 def _rdf(frame_atoms, p):
     from ase.geometry.rdf import get_rdf
 
     at0 = frame_atoms[0]
     if not is_periodic(at0):
         return {}
-    hmin = float(axis_heights(at0.cell.array).min())
+    hmin = min(float(axis_heights(a.cell.array).min()) for a in frame_atoms)      # the cell changes at constant pressure
     rmax = min(float(p.get("rdf_rmax", 6.0)), 0.5 * hmin - 1e-3)
     if rmax < 1.5:
         return {"error": L("Hücre RDF için çok küçük.", "Cell too small for RDF.")}
@@ -1937,6 +2003,11 @@ def step_md(ctx, atoms, p, kind, vac, d, ensemble="nvt", analyses=()):
     res = {"thermostat": name, "steps": steps, "natoms": n,
            "avg_temperature_k": round(float(T_arr.mean()), 2), "std_temperature_k": round(float(T_arr.std()), 2),
            "avg_epot_ev_atom": round(float(np.mean(rec["epot_ev_atom"][prod])), 6) if nf else None}
+    if ensemble == "nve" and not keep and T > 0 and abs(T_arr.mean() / T - 1) > 0.15:
+        md_warnings.append(L(f"Ortalama sıcaklık {T_arr.mean():.0f} K, istenen {T:.0f} K: NVE'de sıcaklık denetlenmez; gevşemiş yapıda verilen kinetik enerjinin "
+                             "yarısı potansiyel enerjiye geçer. Önce NVT ile dengeleyin.",
+                             f"The mean temperature is {T_arr.mean():.0f} K, not {T:.0f} K: NVE does not control it, and in a relaxed structure half of the kinetic "
+                             "energy given turns into potential energy. Equilibrate with NVT first."))
     if ensemble == "nve" and nf > 2:
         t_ps = np.array(rec["time_fs"]) / 1000.0
         res["energy_drift_ev_atom_ps"] = float(f"{np.polyfit(t_ps, rec['etot_ev_atom'], 1)[0]:.4e}")
@@ -1951,6 +2022,7 @@ def step_md(ctx, atoms, p, kind, vac, d, ensemble="nvt", analyses=()):
     res["series"] = series
     if "msd" in analyses:
         res["msd"] = _msd(frames[k0:], rec["time_fs"][k0:], atoms.get_chemical_symbols(), p, kind, vac)
+        md_warnings += msd_check(res["msd"], p, name)
         if res["msd"].get("D_cm2_s") is not None:
             log(f"[MSD] D = {res['msd']['D_cm2_s']:.3e} cm^2/s")
     if "rdf" in analyses:
@@ -1984,6 +2056,13 @@ def step_neb(ctx, atoms, p, kind, vac, d):
         log(L("[NEB] Uç yapılar optimize ediliyor...", "[NEB] Optimising endpoints..."))
         run_optimizer(IS, "BFGS", ef, 500)
         run_optimizer(FS, "BFGS", ef, 500)
+    dd = FS.positions - IS.positions
+    if is_periodic(IS):
+        fr = dd @ np.linalg.inv(IS.cell.array)
+        dd = (fr - np.round(fr)) @ IS.cell.array
+    if float(np.linalg.norm(dd, axis=1).max()) < 0.1:
+        raise ValueError(L("Başlangıç ve bitiş yapıları aynı (en büyük fark 0,1 Å'dan küçük): gevşetme ikisini aynı minimuma götürmüş olabilir. NEB yolu yok.",
+                           "The initial and final structures are the same (largest difference below 0.1 Å): relaxing may have taken both to one minimum. There is no path."))
     n = int(float(p.get("n_images", 7)))
     guess_path = str(p.get("ts_guess_file", "") or "").strip()
     method = str(p.get("interpolation", "idpp"))
@@ -2377,6 +2456,11 @@ def step_ads(ctx, atoms, p, kind, vac, d):
     if any(r["lateral_shift_a"] > 1.0 for r in rows):
         warnings.append(L("Bazı adsorbatlar başka bir siteye kaydı (yanal kayma > 1 Å).",
                           "Some adsorbates moved to another site (lateral shift > 1 Å)."))
+    if not rows[kb]["converged"]:
+        warnings.append(L("En kararlı sitede gevşetme yakınsamadı; E_ads kesin değil.", "The relaxation of the most stable site did not converge; E_ads is not final."))
+    if rows[kb]["height_a"] > 3.5:
+        warnings.append(L(f"En kararlı durumda adsorbat yüzeyden {rows[kb]['height_a']:.1f} Å uzakta: tutunmamış olabilir.",
+                          f"In the most stable case the adsorbate is {rows[kb]['height_a']:.1f} Å above the surface: it may not be adsorbed."))
     if name == "O2":
         warnings.append(L("O₂ referansı (üçlü durum) MLIP'lerde zayıf tanımlanabilir.", "The O₂ (triplet) reference may be poorly described by MLIPs."))
     files = save_structure(conf_b, d, "best_adsorption") + save_structure(slab, d, "clean_slab", poscar=False)
@@ -2394,6 +2478,9 @@ def step_surf(ctx, atoms, p, kind, vac, d):
     if kind == "bulk":
         bulk_at = atoms.copy()
         ctx.prep(bulk_at)
+        if str(p.get("relax_slab", True)).lower() in ("true", "1"):
+            # the slab's atoms are relaxed below: with an unrelaxed bulk part of the bulk's own relaxation would count as surface energy
+            run_optimizer(bulk_at, "BFGS", fmax, 500)
         slab = build_slab(bulk_at, parse_hkl(p.get("hkl", "1,1,1")), int(float(p.get("layers", 6))), float(p.get("vacuum_a", 12.0)))
     elif kind == "slab":
         bp = str(p.get("bulk_file", "")).strip()
@@ -2415,8 +2502,9 @@ def step_surf(ctx, atoms, p, kind, vac, d):
         raise ValueError(L("Yüzey stokiyometrik değil; yüzey enerjisi tanımsız.", "The slab is not stoichiometric; surface energy is undefined."))
     ctx.prep(slab)
     slab.set_constraint()
-    if str(p.get("relax_slab", True)).lower() in ("true", "1"):
-        run_optimizer(slab, "BFGS", fmax, 500)
+    warnings = []
+    if str(p.get("relax_slab", True)).lower() in ("true", "1") and not run_optimizer(slab, "BFGS", fmax, 500)[0]:
+        warnings.append(L("Yüzey gevşetmesi yakınsamadı; γ kesin değil.", "The slab relaxation did not converge; γ is not final."))
     e_slab = float(slab.get_potential_energy())
     area = float(np.linalg.norm(np.cross(slab.cell[0], slab.cell[1])))
     gamma = (e_slab - r * e_bulk) / (2.0 * area)
@@ -2426,7 +2514,7 @@ def step_surf(ctx, atoms, p, kind, vac, d):
                e_bulk_per_atom_ev=round(e_bulk / len(bulk_at), 6), area_a2=round(area, 4), slab_natoms=len(slab),
                n_bulk_units=round(r, 3))
     log(f"[SURF] gamma = {gamma * EV_A2_TO_J_M2:.3f} J/m^2")
-    return dict(results=res, files=save_structure(slab, d, "slab"), out_atoms=None, warnings=[])
+    return dict(results=res, files=save_structure(slab, d, "slab"), out_atoms=None, warnings=warnings)
 
 
 def elemental_mu(ctx, symbol):
@@ -2483,7 +2571,16 @@ def step_vac(ctx, atoms, p, kind, vac, d):
     res = dict(removed_element=sym, removed_index=idx + 1, e_perfect_ev=round(e_perf, 5), e_defect_ev=round(e_def, 5),
                mu_ev=round(mu, 5), mu_source=src, e_vacancy_ev=round(ef, 4), host_natoms=len(host))
     log(f"[VAC] E_f({sym}) = {ef:.3f} eV")
-    return dict(results=res, files=save_structure(defect, d, "vacancy"), out_atoms=None, warnings=[])
+    warnings = []
+    if is_periodic(host) and kind != "molecule":
+        hs = [h for i, h in enumerate(axis_heights(host.cell.array)) if not (kind == "slab" and i == (vac if vac is not None else 2))]
+        if min(hs) < 8.0:
+            warnings.append(L(f"Boşluğun en yakın görüntüsü {min(hs):.1f} Å uzakta: boşluklar etkileşir. En az 10 Å süper hücre kullanın.",
+                              f"The nearest image of the vacancy is {min(hs):.1f} Å away: the vacancies interact. Use a supercell of at least 10 Å."))
+    if sym == "O" and "O₂" in str(src):
+        warnings.append(L("Oksijen kimyasal potansiyeli modelin ½ E(O₂) değeridir; PBE, O₂'yi fazla bağlar (yaklaşık 0,5 eV/O'ya varan hata). DFT düzeltmesiyle kıyaslayın.",
+                          "The oxygen chemical potential is the model's ½ E(O₂); PBE overbinds O₂ (an error of up to about 0.5 eV per O). Compare with a corrected reference."))
+    return dict(results=res, files=save_structure(defect, d, "vacancy"), out_atoms=None, warnings=warnings)
 
 
 # ---------------------------------------------------------------------------
@@ -2814,6 +2911,9 @@ def step_defect(ctx, atoms, p, kind, vac, d):
 # positions of two atoms of different elements (dopant / site disorder). The worker is a standalone script, so the
 # small statistics helpers are repeated here (same formulas as active_learning/mcstats.py).
 
+MIN_TAUS = 50      # a series shorter than this many autocorrelation times cannot give a trustworthy tau
+
+
 def mc_autocorr_time(x, c=5.0):
     x = np.asarray(x, dtype=float)
     n = len(x)
@@ -2829,8 +2929,38 @@ def mc_autocorr_time(x, c=5.0):
     tau_m = np.concatenate([[1.0], 1.0 + 2.0 * np.cumsum(rho[1:])])
     ok = np.nonzero(np.arange(n) >= c * tau_m)[0]
     if len(ok):
-        return float(max(tau_m[int(ok[0])], 1.0)), True
+        tau = float(max(tau_m[int(ok[0])], 1.0))
+        return tau, bool(n >= MIN_TAUS * tau)      # a shorter series underestimates its own tau
     return float(max(tau_m[-1], 1.0)), False
+
+
+def mc_equilibration(x, n_grid=20):
+    """Start of the equilibrated part of a series: the t0 that leaves the most effective samples, max (n - t0) / tau(t0)
+    (Chodera, J. Chem. Theory Comput. 12, 1799 (2016)). It finds a drift at the start; it cannot prove equilibrium."""
+    x = np.asarray(x, float)
+    n = len(x)
+    if n < 40 or not np.all(np.isfinite(x)) or x.std() <= 1e-300:
+        return 0
+    best, t_best = -1.0, 0
+    for t0 in np.linspace(0, 0.8 * n, n_grid, dtype=int):
+        ess = (n - t0) / mc_autocorr_time(x[t0:])[0]
+        if ess > best * 1.05:
+            best, t_best = ess, int(t0)
+    return t_best
+
+
+def split_rhat(chains):
+    """Gelman-Rubin R-hat over the two halves of every chain (Gelman & Rubin 1992; split form of Gelman et al., BDA3).
+    Close to 1 when all halves sample the same distribution; it also works for one chain (first half against second)."""
+    h = min((len(c) // 2 for c in chains), default=0)
+    if h < 10:
+        return None
+    parts = np.array([np.asarray(q, float) for c in chains for q in (c[:h], c[len(c) - h:])])
+    W = float(parts.var(axis=1, ddof=1).mean())
+    B = float(parts.mean(axis=1).var(ddof=1))
+    if W <= 1e-300:
+        return 1.0 if B <= 1e-300 else float("inf")
+    return float(np.sqrt((h - 1) / h + B / W))
 
 
 def find_water(atoms, oh_max=1.25):
@@ -2873,8 +3003,9 @@ def _rotation(axis, angle):
                      [z * x * C - y * s, z * y * C + x * s, c + z * z * C]])
 
 
-def _mc_pairs(atoms, swap_pairs):
-    sym = np.array(atoms.get_chemical_symbols())
+def _mc_pairs(atoms, swap_pairs, fixed=()):
+    sym = np.array(atoms.get_chemical_symbols(), dtype=object)
+    sym[list(fixed)] = ""          # a fixed atom does not change places
     pairs = []
     for pa in swap_pairs:
         ia, ib = np.where(sym == pa[0])[0], np.where(sym == pa[1])[0]
@@ -2883,35 +3014,48 @@ def _mc_pairs(atoms, swap_pairs):
     return pairs
 
 
-def _mc_propose(a, old, rng, st, p_all, pm, ps, molecules, pairs, rot):
+def _mc_propose(a, old, rng, st, p_all, pm, ps, molecules, pairs, rot, free=None):
     """Make one trial move on ``a`` (positions ``old`` before the move). Same random numbers, in the same order, as
-    Active Learning's chain when only the default moves are on. Returns the kind of move."""
+    Active Learning's chain when only the default moves are on. ``st`` holds one width per kind of move, ``free`` the atoms
+    that may move (None: all). Returns the kind of move."""
     u = rng.random()
     if u < p_all:
-        a.positions = old + rng.normal(scale=0.3 * st, size=old.shape)
+        dx = rng.normal(scale=0.3 * st["all"], size=old.shape)
+        if free is not None:
+            keep = np.zeros(len(old), bool)
+            keep[free] = True
+            dx[~keep] = 0.0
+        a.positions = old + dx
         return "all"
     if pm and u < p_all + pm:
         m = molecules[int(rng.integers(len(molecules)))]
         p = _unwrapped(a, m)
         masses = a.get_masses()[m]
         com = (masses[:, None] * p).sum(0) / masses.sum()
-        R = _rotation(rng.normal(size=3), rng.uniform(-rot, rot))
+        rr = min(rot * st["molecule"] / st["molecule0"], np.pi)
+        R = _rotation(rng.normal(size=3), rng.uniform(-rr, rr))
         pos = old.copy()
-        pos[m] = com + (p - com) @ R.T + rng.normal(scale=st, size=3)
+        pos[m] = com + (p - com) @ R.T + rng.normal(scale=st["molecule"], size=3)
         a.positions = pos
         return "molecule"
     if ps and u < p_all + pm + ps:
-        ia, ib = pairs[int(rng.integers(len(pairs)))]
-        i, j = int(ia[int(rng.integers(len(ia)))]), int(ib[int(rng.integers(len(ib)))])
-        pos = old.copy()
-        pos[[i, j]] = pos[[j, i]]
-        a.positions = pos
+        _mc_swap(a, old, rng, pairs)
         return "swap"
-    j = int(rng.integers(len(a)))
+    n_free = len(a) if free is None else len(free)
+    j = int(rng.integers(n_free))
+    j = j if free is None else int(free[j])
     pos = old.copy()
-    pos[j] += rng.normal(scale=st, size=3)
+    pos[j] += rng.normal(scale=st["atom"], size=3)
     a.positions = pos
     return "atom"
+
+
+def _mc_swap(a, old, rng, pairs):
+    ia, ib = pairs[int(rng.integers(len(pairs)))]
+    i, j = int(ia[int(rng.integers(len(ia)))]), int(ib[int(rng.integers(len(ib)))])
+    pos = old.copy()
+    pos[[i, j]] = pos[[j, i]]
+    a.positions = pos
 
 
 def _mc_energy(a):
@@ -2921,69 +3065,260 @@ def _mc_energy(a):
         return float("inf")
 
 
-def _mc_tune(st, n_acc, n):
+TUNE_BLOCK = {"atom": 50, "molecule": 50, "all": 20}
+
+
+def _mc_widths(step):
+    return {"atom": float(step), "all": float(step), "molecule": float(step), "molecule0": float(step)}
+
+
+def _mc_tune_kind(st, blk, kind, accept):
+    """Each kind of move tunes its own width: a shake of N atoms needs a much smaller one than a single-atom move."""
+    if kind not in TUNE_BLOCK:
+        return
+    b = blk.setdefault(kind, [0, 0])
+    b[0] += int(accept)
+    b[1] += 1
+    if b[1] >= TUNE_BLOCK[kind]:
+        if b[0] / b[1] < 0.05:
+            st[kind] = max(st[kind] * 0.5, 0.0005)
+        else:
+            st[kind] = _mc_tune(st[kind], b[0], b[1]) if kind != "all" else _mc_tune(st[kind], b[0], b[1], 0.0005)
+        blk[kind] = [0, 0]
+
+
+def _mc_tune(st, n_acc, n, smallest=0.005):
     r = n_acc / n
     if r > 0.5:
         return min(st * 1.2, 0.5)
     if r < 0.3:
-        return max(st * 0.8, 0.005)
+        return max(st * 0.8, smallest)
     return st
 
 
-def mc_chain(atoms, calc, temperature_k=300.0, n_equil=500, n_prod=2000, thin=20, step=0.05, p_all=0.1, adapt=True, seed=0,
-             molecules=(), p_mol=0.0, rot_deg=30.0, swap_pairs=(), p_swap=0.0, on_snapshot=None, progress=None, cancelled=None):
-    """One Metropolis chain. Returns energies of every production step, acceptance numbers per move and the final state.
+def _hmc_masses(atoms):
+    """Masses of the fictitious dynamics. Averages over positions do not depend on them, so light atoms are made heavier:
+    the time step is then not dictated by O-H vibrations."""
+    return np.maximum(atoms.get_masses(), 12.0)[:, None]
 
-    Move choice per step: u = random(); u < p_all -> all atoms shaken by 0.3*step; then, if molecules are given,
-    u < p_all + p_mol -> one molecule moved rigidly; then, if swap pairs are given, u < ... + p_swap -> two atoms of a
-    pair exchange positions; otherwise one atom is displaced by a Gaussian of width ``step``. The step width is tuned
-    in the equilibration phase only (as in Active Learning: towards an acceptance of 0.3-0.5) and then frozen."""
+
+def _hmc_trajectory(a, rng, kT, dt, n_leap, free_mask, f0):
+    """Fresh Gaussian momenta and ``n_leap`` velocity-Verlet steps. Returns (energy, forces, change of kinetic energy).
+    Verlet is reversible and keeps phase-space volume for any force field that depends on positions only, so accepting with
+    exp(-(dU + dK) / kT) samples the canonical distribution exactly, whatever the time step (also for models whose
+    forces are not exact derivatives of the energy; those only lose acceptance)."""
+    m = _hmc_masses(a)
+    v = rng.normal(size=(len(a), 3)) * np.sqrt(kT / m) * free_mask
+    k0 = 0.5 * float((m * v * v).sum())
+    f = f0
+    e = float("inf")
+    for _ in range(n_leap):
+        v = v + 0.5 * dt * f / m * free_mask
+        a.positions = a.positions + dt * v
+        try:
+            f = a.get_forces(apply_constraint=False)
+            e = float(a.get_potential_energy())
+        except Exception:
+            return float("inf"), f0, 0.0
+        if not (np.isfinite(e) and np.all(np.isfinite(f))):
+            return float("inf"), f0, 0.0
+        v = v + 0.5 * dt * f / m * free_mask
+    return e, f, 0.5 * float((m * v * v).sum()) - k0
+
+
+def mc_chain(atoms, calc, temperature_k=300.0, n_equil=500, n_prod=2000, thin=20, step=0.05, p_all=0.1, adapt=True, seed=0,
+             molecules=(), p_mol=0.0, rot_deg=30.0, swap_pairs=(), p_swap=0.0, on_snapshot=None, progress=None, cancelled=None,
+             fixed=(), method="metropolis", timestep_fs=2.0, n_leap=10, pressure_ev_a3=None, p_vol=0.05, vol_step=0.01,
+             cell_shape="iso", schedule=None):
+    """One Markov chain. Returns energies of every production step, acceptance numbers per move and the final state.
+
+    ``method`` "metropolis": u = random(); u < p_all -> all atoms shaken; then, if molecules are given, u < p_all + p_mol
+    -> one molecule moved rigidly; then, if swap pairs are given, u < ... + p_swap -> two atoms of a pair exchange
+    positions; otherwise one atom is displaced by a Gaussian. ``method`` "hmc": hybrid (Hamiltonian) Monte Carlo, Duane et
+    al. (1987): a short trajectory with fresh momenta moves all atoms at once (or, with probability p_swap, a swap).
+    ``fixed`` atoms never move. ``pressure_ev_a3`` (not None) samples NPT: with probability p_vol the volume is changed
+    by a uniform step in ln V, accepted with min(1, exp(-(dU + P dV)/kT + (N + 1) ln(V'/V))); ``cell_shape`` "iso" scales the
+    cell, "aniso" one cell vector at a time. Widths and time step are tuned in the equilibration phase only and then
+    frozen. ``schedule(it)`` gives a temperature per step (simulated annealing: a search, not an ensemble; widths are
+    then tuned all the way)."""
     rng = np.random.default_rng(seed)
     a = atoms
     a.calc = calc
     kT = float(temperature_k) * units.kB
-    molecules = [list(m) for m in molecules]
-    pairs = _mc_pairs(a, swap_pairs)
+    fixed = sorted({int(i) for i in fixed})
+    molecules = [list(m) for m in molecules if not set(m) & set(fixed)]
+    pairs = _mc_pairs(a, swap_pairs, fixed)
     pm = float(p_mol) if molecules else 0.0
     ps = float(p_swap) if pairs else 0.0
     rot = np.radians(float(rot_deg))
+    free = None
+    free_mask = np.ones((len(a), 1))
+    if fixed:
+        free = np.array([i for i in range(len(a)) if i not in set(fixed)], int)
+        free_mask[fixed] = 0.0
+        if not len(free):
+            raise ValueError("every atom is fixed")
+    npt = pressure_ev_a3 is not None
+    if npt and fixed:
+        raise ValueError("a run at constant pressure cannot have fixed atoms")
+    hmc = method == "hmc"
     e_cur = float(a.get_potential_energy())
     if not np.isfinite(e_cur):
         raise ValueError("the starting energy is not finite")
-    st = float(step)
-    moves = {k: [0, 0] for k in ("atom", "all", "molecule", "swap")}
-    energies = []
-    n_acc_prod = n_acc_blk = n_blk = n_acc_eq = 0
+    f_cur = a.get_forces(apply_constraint=False) if hmc else None
+    calls = 1
+    st = _mc_widths(step)
+    dt, dlnv = float(timestep_fs) * units.fs, float(vol_step)
+    kinds = ("atom", "all", "molecule", "swap") + (("trajectory",) if hmc else ()) + (("volume",) if npt else ())
+    moves = {k: [0, 0] for k in kinds}
+    energies, volumes, cells = [], [], []
+    best = (e_cur, a.positions.copy())
+    n_acc_prod = n_acc_eq = 0
+    blk = {}
     for it in range(n_equil + n_prod):
         if cancelled is not None and cancelled():
             raise RuntimeError("stopped")
+        if schedule is not None:
+            kT = float(schedule(it)) * units.kB
         old = a.positions.copy()
-        kind = _mc_propose(a, old, rng, st, p_all, pm, ps, molecules, pairs, rot)
-        e_new = _mc_energy(a)
-        d = e_new - e_cur
-        accept = bool(np.isfinite(e_new) and (d <= 0 or rng.random() < np.exp(-d / kT)))
+        f_new = None
+        extra = 0.0                     # what the move adds to -beta dU
+        old_cell = None
+        if npt and rng.random() < p_vol:
+            kind = "volume"
+            old_cell = a.cell.array.copy()
+            v0 = a.get_volume()
+            x = rng.uniform(-dlnv, dlnv)
+            scale = np.full(3, np.exp(x / 3.0))
+            if cell_shape == "aniso":
+                scale = np.ones(3)
+                scale[int(rng.integers(3))] = np.exp(x)
+            a.set_cell(old_cell * scale[:, None], scale_atoms=True)
+            extra = -(float(pressure_ev_a3) * (a.get_volume() - v0)) / kT + (len(a) + 1) * x
+            e_new = _mc_energy(a)
+            calls += 1
+        elif hmc and not (ps and rng.random() < ps):
+            kind = "trajectory"
+            L_ = max(1, int(round(n_leap * rng.uniform(0.5, 1.5))))     # a random length avoids resonance with a vibration
+            e_new, f_new, dk = _hmc_trajectory(a, rng, kT, dt, L_, free_mask, f_cur)
+            extra = -dk / kT
+            calls += L_
+        elif hmc:
+            kind = "swap"
+            _mc_swap(a, old, rng, pairs)
+            e_new = _mc_energy(a)
+            calls += 1
+        else:
+            kind = _mc_propose(a, old, rng, st, p_all, pm, ps, molecules, pairs, rot, free)
+            e_new = _mc_energy(a)
+            calls += 1
+        lx = -(e_new - e_cur) / kT + extra if np.isfinite(e_new) else -np.inf
+        accept = bool(np.isfinite(e_new) and (lx >= 0 or rng.random() < np.exp(lx)))
         moves[kind][0] += 1
         moves[kind][1] += int(accept)
         if accept:
             e_cur = e_new
+            if hmc:
+                f_cur = f_new if f_new is not None else a.get_forces(apply_constraint=False)
+            if e_cur < best[0]:
+                best = (e_cur, a.positions.copy())
         else:
+            if old_cell is not None:
+                a.set_cell(old_cell, scale_atoms=False)
             a.positions = old
+        if it < n_equil or schedule is not None:
+            if adapt:
+                if kind in ("trajectory", "volume"):
+                    b = blk.setdefault(kind, [0, 0])
+                    b[0] += int(accept)
+                    b[1] += 1
+                    if b[1] >= 10:
+                        r = b[0] / b[1]
+                        if kind == "trajectory":
+                            dt = min(dt * (1.4 if r > 0.99 else 1.15), 12.0 * units.fs) if r > 0.85 else (dt * (0.5 if r < 0.2 else 0.85) if r < 0.65 else dt)
+                        else:
+                            dlnv = min(dlnv * 1.3, 0.3) if r > 0.6 else (max(dlnv * 0.75, 1e-5) if r < 0.35 else dlnv)
+                        blk[kind] = [0, 0]
+                else:
+                    _mc_tune_kind(st, blk, kind, accept)
         if it < n_equil:
             n_acc_eq += int(accept)
-            n_acc_blk += int(accept)
-            n_blk += 1
-            if adapt and n_blk == 50:
-                st = _mc_tune(st, n_acc_blk, n_blk)
-                n_acc_blk, n_blk = 0, 0
         else:
             n_acc_prod += int(accept)
             energies.append(e_cur)
+            if npt:
+                volumes.append(float(a.get_volume()))
+                cells.append(a.cell.lengths())
             if on_snapshot is not None and (it - n_equil + 1) % thin == 0:
                 on_snapshot(it - n_equil + 1, e_cur)
-        if progress is not None and (it + 1) % 100 == 0:
+        if progress is not None and (it + 1) % (10 if hmc else 100) == 0:
             progress(it + 1, n_equil + n_prod)
-    return {"energies": energies, "step_final": st, "acceptance_equil": n_acc_eq / max(n_equil, 1),
-            "acceptance_prod": n_acc_prod / max(n_prod, 1), "moves": moves, "energy": e_cur}
+    return {"energies": energies, "step_final": st["atom"], "widths": {k: v for k, v in st.items() if k != "molecule0"},
+            "acceptance_equil": n_acc_eq / max(n_equil, 1), "acceptance_prod": n_acc_prod / max(n_prod, 1), "moves": moves, "energy": e_cur,
+            "timestep_fs": dt / units.fs, "vol_step": dlnv, "volumes": volumes, "cell_lengths": cells, "calls": calls, "best": best}
+
+
+def basin_hopping(atoms, calc, temperature_k=1000.0, n_steps=50, step=0.3, fmax=0.05, relax_steps=100, seed=0, swap_pairs=(),
+                  p_swap=0.0, fixed=(), progress=None, cancelled=None, e_tol=1e-3):
+    """Basin hopping (Li & Scheraga 1987; Wales & Doye, J. Phys. Chem. A 101, 5111 (1997)): shake (or swap two atoms), relax,
+    accept the relaxed energy with the Metropolis rule. A search for low minima, not an ensemble: no averages from it.
+    Returns the distinct minima, lowest first (two minima are the same when their energies agree within ``e_tol`` eV)."""
+    rng = np.random.default_rng(seed)
+    kT = float(temperature_k) * units.kB
+    fixed = sorted({int(i) for i in fixed})
+    a = atoms
+    a.calc = calc
+    a.set_constraint(FixAtoms(indices=fixed) if fixed else None)
+    mask = np.ones((len(a), 1))
+    mask[fixed] = 0.0
+    pairs = _mc_pairs(a, swap_pairs, fixed)
+    calls = [0]
+
+    def relax():
+        try:
+            opt = FIRE(a, logfile=None)
+            opt.run(fmax=fmax, steps=relax_steps)
+            calls[0] += int(opt.nsteps) + 1
+            return float(a.get_potential_energy())
+        except Exception:
+            return float("inf")
+
+    e_cur = relax()
+    if not np.isfinite(e_cur):
+        raise ValueError("the starting structure could not be relaxed")
+    minima = [{"energy": e_cur, "positions": a.positions.copy(), "hits": 1, "first_step": 0}]
+    trace, st, acc, blk = [e_cur], float(step), 0, [0, 0]
+    for it in range(1, n_steps + 1):
+        if cancelled is not None and cancelled():
+            raise RuntimeError("stopped")
+        old = a.positions.copy()
+        if pairs and p_swap and rng.random() < p_swap:
+            _mc_swap(a, old, rng, pairs)
+        else:
+            a.positions = old + rng.uniform(-st, st, size=old.shape) * mask
+        e_new = relax()
+        ok = bool(np.isfinite(e_new) and (e_new <= e_cur or rng.random() < np.exp(-(e_new - e_cur) / kT)))
+        blk[0] += int(ok)
+        blk[1] += 1
+        if blk[1] == 10:
+            st = min(st * 1.1, 3.0) if blk[0] > 5 else max(st * 0.9, 0.02)
+            blk = [0, 0]
+        if np.isfinite(e_new):
+            same = next((m for m in minima if abs(m["energy"] - e_new) <= e_tol), None)
+            if same is not None:
+                same["hits"] += 1
+            else:
+                minima.append({"energy": e_new, "positions": a.positions.copy(), "hits": 1, "first_step": it})
+        if ok:
+            e_cur = e_new
+            acc += 1
+        else:
+            a.positions = old
+        trace.append(e_cur)
+        if progress is not None:
+            progress(it, n_steps)
+    minima.sort(key=lambda m: m["energy"])
+    return {"minima": minima, "trace": trace, "acceptance": acc / max(n_steps, 1), "step_final": st, "calls": calls[0]}
 
 
 def tempering_temperatures(t_min, t_max, n):
@@ -2997,7 +3332,7 @@ def tempering_temperatures(t_min, t_max, n):
 
 def pt_chains(atoms, calc, temperatures, n_equil=500, n_prod=2000, swap_every=10, thin=20, step=0.05, p_all=0.1, adapt=True,
               seed=0, molecules=(), p_mol=0.0, rot_deg=30.0, swap_pairs=(), p_swap=0.0, on_snapshot=None, progress=None,
-              cancelled=None):
+              cancelled=None, fixed=()):
     """Parallel tempering (replica exchange; Swendsen & Wang 1986, Geyer 1991; Earl & Deem, PCCP 7, 3910 (2005)).
 
     One Metropolis chain per temperature, all started from ``atoms``; every ``swap_every`` steps neighbouring
@@ -3012,8 +3347,12 @@ def pt_chains(atoms, calc, temperatures, n_equil=500, n_prod=2000, swap_every=10
     for r in reps:
         r.calc = calc
     beta = [1.0 / (t * units.kB) for t in temps]
-    molecules = [list(m) for m in molecules]
-    pairs = _mc_pairs(atoms, swap_pairs)
+    fixed = sorted({int(i) for i in fixed})
+    free = np.array([i for i in range(len(atoms)) if i not in set(fixed)], int) if fixed else None
+    if free is not None and not len(free):
+        raise ValueError("every atom is fixed")
+    molecules = [list(m) for m in molecules if not set(m) & set(fixed)]
+    pairs = _mc_pairs(atoms, swap_pairs, fixed)
     pm = float(p_mol) if molecules else 0.0
     ps = float(p_swap) if pairs else 0.0
     rot = np.radians(float(rot_deg))
@@ -3021,10 +3360,10 @@ def pt_chains(atoms, calc, temperatures, n_equil=500, n_prod=2000, swap_every=10
     if not np.isfinite(e0):
         raise ValueError("the starting energy is not finite")
     e = [e0] * nrep
-    st = [float(step)] * nrep
+    st = [_mc_widths(step) for _ in range(nrep)]
     walker = list(range(nrep))          # which starting replica's configuration sits at each temperature now
     moves = [{k: [0, 0] for k in ("atom", "all", "molecule", "swap")} for _ in range(nrep)]
-    acc_eq, acc_prod, blk = [0] * nrep, [0] * nrep, [[0, 0] for _ in range(nrep)]
+    acc_eq, acc_prod, blk = [0] * nrep, [0] * nrep, [{} for _ in range(nrep)]
     sw_try, sw_acc = [0] * (nrep - 1), [0] * (nrep - 1)
     energies = [[] for _ in range(nrep)]
     trips, last_end = [0] * nrep, [None] * nrep    # round trips of each walker: bottom -> top -> bottom
@@ -3036,7 +3375,7 @@ def pt_chains(atoms, calc, temperatures, n_equil=500, n_prod=2000, swap_every=10
         for k in range(nrep):
             a = reps[k]
             old = a.positions.copy()
-            kind = _mc_propose(a, old, rng, st[k], p_all, pm, ps, molecules, pairs, rot)
+            kind = _mc_propose(a, old, rng, st[k], p_all, pm, ps, molecules, pairs, rot, free)
             e_new = _mc_energy(a)
             d = e_new - e[k]
             accept = bool(np.isfinite(e_new) and (d <= 0 or rng.random() < np.exp(-d * beta[k])))
@@ -3048,11 +3387,8 @@ def pt_chains(atoms, calc, temperatures, n_equil=500, n_prod=2000, swap_every=10
                 a.positions = old
             if it < n_equil:
                 acc_eq[k] += int(accept)
-                blk[k][0] += int(accept)
-                blk[k][1] += 1
-                if adapt and blk[k][1] == 50:
-                    st[k] = _mc_tune(st[k], *blk[k])
-                    blk[k] = [0, 0]
+                if adapt:
+                    _mc_tune_kind(st[k], blk[k], kind, accept)
             else:
                 acc_prod[k] += int(accept)
         if (it + 1) % max(1, int(swap_every)) == 0:
@@ -3081,7 +3417,7 @@ def pt_chains(atoms, calc, temperatures, n_equil=500, n_prod=2000, swap_every=10
                 on_snapshot(it - n_equil + 1, e[0])
         if progress is not None and (it + 1) % 100 == 0:
             progress(it + 1, n_tot)
-    return {"temperatures": temps, "energies": energies, "step_final": st,
+    return {"temperatures": temps, "energies": energies, "step_final": [x["atom"] for x in st],
             "acceptance_equil": [x / max(n_equil, 1) for x in acc_eq], "acceptance_prod": [x / max(n_prod, 1) for x in acc_prod],
             "swap_tried": sw_try, "swap_accepted": sw_acc, "round_trips": int(sum(trips)), "moves": moves, "energy": e[0]}
 
@@ -3157,6 +3493,108 @@ def _uncertainty_member(ctx, choice, custom):
     return build_calculator(spec2), f"{fam2}/{var2}"
 
 
+def _mc_merge(runs):
+    """One summary of several chains: moves added up, rates averaged, the last chain's final state."""
+    out = dict(runs[-1])
+    out["energies"] = [x for r in runs for x in r["energies"]]
+    out["moves"] = {k: [sum(r["moves"][k][0] for r in runs), sum(r["moves"][k][1] for r in runs)] for k in runs[0]["moves"]}
+    for k in ("acceptance_equil", "acceptance_prod"):
+        out[k] = float(np.mean([r[k] for r in runs]))
+    return out
+
+
+def _step_mc_search(ctx, atoms, p, kind, d, method, fixed, warnings):
+    """Simulated annealing or basin hopping: looks for low-energy structures. No averages, no ensemble."""
+    T = float(p.get("temperature_k", 300.0))
+    n = int(float(p.get("search_steps", 200)))
+    n_runs = max(1, int(float(p.get("n_chains", 1))))
+    seed = int(float(p.get("seed", 0)))
+    fmax = float(p.get("search_fmax", 0.05))
+    pairs = _parse_swap_pairs(p.get("swap_pairs", ""))
+    p_swap = float(p.get("swap_prob", 0.1))
+    nat = len(atoms)
+    start = atoms.positions.copy()
+    e_start = float(ctx.prep(atoms).get_potential_energy())
+    found, traces, calls = [], [], 1
+    log(f"[MC] {method}: {n_runs} x {n} steps, {nat} atoms ({len(fixed)} fixed), swap pairs {pairs or '-'}")
+    for c in range(n_runs):
+        atoms.set_constraint()
+        atoms.positions = start
+        tick = lambda i, m, _c=c: log(f"[MC run {_c + 1}/{n_runs} {i}/{m}]")  # noqa: E731
+        if method == "basin":
+            r = basin_hopping(atoms, ctx.calc, T, n, float(p.get("hop_step", 0.3)), fmax, 100, seed + 1009 * c, pairs, p_swap, fixed, tick)
+            calls += r["calls"]
+            traces.append(r["trace"])
+            found += [dict(m, run=c + 1) for m in r["minima"]]
+        else:
+            t_hi = float(p.get("anneal_t_max_k", 1500.0))
+            if t_hi <= T:
+                raise ValueError(L("Tavlamanın başlangıç sıcaklığı son sıcaklıktan yüksek olmalı.", "The starting temperature of the annealing must be above the final one."))
+            r = mc_chain(atoms, ctx.calc, t_hi, 0, n, max(1, n), seed=seed + 1009 * c, swap_pairs=pairs, p_swap=p_swap, fixed=fixed, method="hmc",
+                         timestep_fs=float(p.get("hmc_timestep_fs", 2.0)), n_leap=int(float(p.get("hmc_steps", 10))),
+                         schedule=lambda i: t_hi * (T / t_hi) ** (i / max(1, n - 1)), progress=tick)
+            calls += r["calls"]
+            traces.append(r["energies"])
+            for pos in (atoms.positions.copy(), r["best"][1]):       # the end of the cooling, and the lowest point on the way
+                b = atoms.copy()
+                b.positions = pos
+                b.set_constraint(FixAtoms(indices=fixed) if fixed else None)
+                ctx.prep(b)
+                opt = FIRE(b, logfile=None)
+                opt.run(fmax=fmax, steps=300)
+                calls += int(opt.nsteps) + 1
+                found.append({"energy": float(b.get_potential_energy()), "positions": b.positions.copy(), "hits": 1, "run": c + 1})
+    found.sort(key=lambda m: m["energy"])
+    minima = []
+    for m in found:
+        same = next((q for q in minima if abs(q["energy"] - m["energy"]) <= 1e-3), None)
+        if same is None:
+            minima.append(dict(m, runs={m["run"]}))
+        else:
+            same["hits"] += m["hits"]
+            same["runs"].add(m["run"])
+    fmaxes = []
+    path = d / "mc_minima.extxyz"
+    for i, m in enumerate(minima[:20]):
+        b = atoms.copy()
+        b.positions = m["positions"]
+        b.set_constraint(FixAtoms(indices=fixed) if fixed else None)
+        fmaxes.append(max_force(ctx.prep(b)))
+        b.calc = None
+        b.info.update({"rank": i + 1, "energy_ev": float(m["energy"])})
+        write(str(path), b, append=i > 0)
+    best = minima[0]
+    atoms.positions = best["positions"]
+    atoms.set_constraint(FixAtoms(indices=fixed) if fixed else None)
+    rows = [{"rank": i + 1, "energy_ev": round(m["energy"], 6), "de_mev_atom": round((m["energy"] - best["energy"]) / nat * 1000.0, 4),
+             "hits": int(m["hits"]), "runs": len(m["runs"]), "fmax_ev_a": round(fmaxes[i], 5)} for i, m in enumerate(minima[:20])]
+    if fmaxes[0] > 2.0 * fmax:
+        warnings.append(L("En düşük yapı tam gevşemedi; Yapı optimizasyonu ile bitirin.", "The lowest structure is not fully relaxed; finish it with a geometry optimisation."))
+    if n_runs == 1:
+        warnings.append(L("Tek arama yapıldı: aynı en düşük yapının başka başlangıçlardan da bulunup bulunmadığı bilinmiyor. Zincir sayısını 3 ya da daha çok yapın.",
+                          "Only one search was made: whether other runs find the same lowest structure is unknown. Use 3 or more chains."))
+    elif len(best["runs"]) == 1:
+        warnings.append(L(f"En düşük yapı {n_runs} aramanın yalnız birinde bulundu: daha düşüğü olabilir, aramayı uzatın.",
+                          f"The lowest structure was found in only one of {n_runs} searches: there may be a lower one, search longer."))
+    warnings.append(L("Bu bir aramadır: bulunan yapının en düşük enerjili yapı olduğu kanıtlanmış olmaz ve ortalama değer verilmez.",
+                      "This is a search: it does not prove that the structure found is the global minimum, and it gives no averages."))
+    tr = [x / nat for q in traces for x in q]
+    res = {"method": method, "temperature_k": T, "natoms": nat, "n_fixed": len(fixed), "n_chains": n_runs, "search_steps": n, "energy_calls": calls,
+           "start_energy_ev": round(e_start, 6), "final_energy_ev": round(best["energy"], 6), "gain_ev": round(best["energy"] - e_start, 6),
+           "found_in_runs": len(best["runs"]), "minima": rows, "n_minima": len(minima), "swap_pairs": ["-".join(x) for x in pairs],
+           "series": {"step": decimate(list(range(1, len(tr) + 1))), "energy_ev_atom": decimate([round(x, 7) for x in tr])}}
+    return dict(results=res, files=[str(path)] + save_structure(atoms, d, "mc_lowest"), out_atoms=atoms, warnings=warnings)
+
+
+def _parse_swap_pairs(text):
+    out = []
+    for tok in str(text or "").replace(";", ",").split(","):
+        ab = [x.strip() for x in tok.split("-")]
+        if len(ab) == 2 and ab[0] and ab[1]:
+            out.append((ab[0], ab[1]))
+    return out
+
+
 def step_mc(ctx, atoms, p, kind, vac, d):
     ctx.prep(atoms)
     d.mkdir(parents=True, exist_ok=True)
@@ -3164,19 +3602,26 @@ def step_mc(ctx, atoms, p, kind, vac, d):
     n_eq, n_prod = int(float(p.get("n_equil", 200))), int(float(p.get("n_prod", 1000)))
     thin = max(1, int(float(p.get("thin", 10))))
     warnings = []
+    method = str(p.get("method", "metropolis"))
+    fixed = [int(i) for i in (apply_fix(atoms, p.get("fix", "auto"), p.get("fix_value", "2"), kind, vac if vac is not None else 2) or [])]
+    if len(fixed) >= len(atoms):
+        raise ValueError(L("Bütün atomlar sabit: oynatılacak atom yok.", "Every atom is fixed: nothing can move."))
+    if method in ("anneal", "basin"):
+        return _step_mc_search(ctx, atoms, p, kind, d, method, fixed, warnings)
+    if str(p.get("steps_unit", "step")) == "sweep" and method == "metropolis":
+        k_sw = len(atoms) - len(fixed)          # one sweep: as many moves as there are free atoms
+        n_eq, n_prod, thin = n_eq * k_sw, n_prod * k_sw, thin * k_sw
+    npt = str(p.get("ensemble", "nvt")) == "npt"
+    if npt and kind != "bulk":
+        raise ValueError(L("Sabit basınç (NPT) yalnız kristalde kullanılır; yüzeyde ve molekülde boşluğun hacmi basınçla çöker.",
+                           "Constant pressure (NPT) is for crystals only; in a slab or a molecule the vacuum would collapse."))
     water = []
     wm = str(p.get("water_moves", "auto"))
     if wm != "off":
         water = find_water(atoms)
         if wm == "on" and not water:
             warnings.append(L("Su hamlesi açık ama yapıda su molekülü bulunamadı.", "Water moves are on but no water molecule was found."))
-    pairs = []
-    for tok in str(p.get("swap_pairs", "") or "").replace(";", ",").split(","):
-        tok = tok.strip()
-        if tok:
-            ab = [x.strip() for x in tok.split("-")]
-            if len(ab) == 2 and ab[0] and ab[1]:
-                pairs.append((ab[0], ab[1]))
+    pairs = _parse_swap_pairs(p.get("swap_pairs", ""))
     unc_calc, unc_label = None, None
     try:
         unc_calc, unc_label = _uncertainty_member(ctx, str(p.get("uncertainty_model", "auto")), p.get("uncertainty_custom", ""))
@@ -3191,11 +3636,12 @@ def step_mc(ctx, atoms, p, kind, vac, d):
             f.unlink()
     unc = {"model": unc_label, "step": [], "max_force_diff_ev_a": [], "threshold_ev_a": thr, "n_flagged": 0}
     n_saved = [0]
+    cur_chain = [0]
 
     def snap(k, e):
         s = atoms.copy()
         s.calc = None
-        s.info.update({"mc_step": int(k), "mc_energy": float(e)})
+        s.info.update({"mc_step": int(k), "mc_energy": float(e), "mc_chain": cur_chain[0]})
         n_saved[0] += 1
         if unc_calc is not None and (n_saved[0] - 1) % every == 0:
             try:
@@ -3214,7 +3660,8 @@ def step_mc(ctx, atoms, p, kind, vac, d):
                     warnings.append(L(f"Belirsizlik izlemesi bir karede başarısız: {exc}", f"Monitoring failed on a frame: {exc}"))
         write(str(samples_path), s, append=True)
 
-    tempering = str(p.get("tempering", "off")) == "on"
+    tempering = str(p.get("tempering", "off")) == "on" and method == "metropolis" and not npt
+    n_chains = 1 if tempering else max(1, int(float(p.get("n_chains", 1))))
     temps = tempering_temperatures(T, float(p.get("t_max_k", 3.0 * T)), int(float(p.get("n_replicas", 4)))) if tempering else [T]
     frames = []
     want_rdf = str(p.get("rdf", True)).lower() in ("true", "1") and is_periodic(atoms)
@@ -3227,25 +3674,46 @@ def step_mc(ctx, atoms, p, kind, vac, d):
             f.calc = None
             frames.append(f)
 
-    log(f"[MC] T={T} K, {n_eq}+{n_prod} steps, {len(atoms)} atoms, water molecules: {len(water)}, swap pairs: {pairs or '-'}"
+    log(f"[MC] {method}, T={T} K, {n_chains} x ({n_eq}+{n_prod}) steps, {len(atoms)} atoms ({len(fixed)} fixed), water molecules: {len(water)}, swap pairs: {pairs or '-'}"
         + (f", check model {unc_label}" if unc_label else "")
         + (f", parallel tempering: {len(temps)} replicas {', '.join(f'{t:.0f}' for t in temps)} K" if tempering else ""))
     kw = dict(thin=thin, step=float(p.get("step", 0.05)), p_all=float(p.get("p_all", 0.1)),
               adapt=bool(p.get("adapt", True)) if not isinstance(p.get("adapt"), str) else p.get("adapt") == "True",
               seed=int(float(p.get("seed", 0))), molecules=water, p_mol=float(p.get("water_move_prob", 0.3)),
               rot_deg=float(p.get("rotation_deg", 30.0)), swap_pairs=pairs, p_swap=float(p.get("swap_prob", 0.1)),
-              on_snapshot=snap, progress=lambda i, n: log(f"[MC {i}/{n}]"))
+              on_snapshot=snap, progress=lambda i, n: log(f"[MC {i}/{n}]"), fixed=fixed)
     pt = None
+    runs = []
     if tempering:
         pt = pt_chains(atoms, ctx.calc, temps, n_eq, n_prod, swap_every=int(float(p.get("swap_every", 10))), **kw)
         r = {"energies": pt["energies"][0], "step_final": pt["step_final"][0], "acceptance_equil": pt["acceptance_equil"][0],
              "acceptance_prod": pt["acceptance_prod"][0], "moves": pt["moves"][0], "energy": pt["energy"]}
     else:
-        r = mc_chain(atoms, ctx.calc, T, n_eq, n_prod, **kw)
-    e = np.asarray(r["energies"], float)
-    tau, reliable = mc_autocorr_time(e)
+        kw.update(method=method, timestep_fs=float(p.get("hmc_timestep_fs", 2.0)), n_leap=int(float(p.get("hmc_steps", 10))),
+                  pressure_ev_a3=float(p.get("mc_pressure_gpa", 0.0)) * units.GPa if npt else None, p_vol=float(p.get("volume_move_prob", 0.5)),
+                  cell_shape=str(p.get("cell_shape", "iso")))
+        start, cell0 = atoms.positions.copy(), atoms.cell.array.copy()
+        seed0 = kw.pop("seed")
+        for c in range(n_chains):
+            if c:
+                atoms.set_cell(cell0, scale_atoms=False)
+                atoms.positions = start
+                log(f"[MC chain {c + 1}/{n_chains}]")
+            cur_chain[0] = c + 1
+            runs.append(mc_chain(atoms, ctx.calc, T, n_eq, n_prod, seed=seed0 + 1009 * c, **kw))
+        r = _mc_merge(runs)
+    chains = [np.asarray(x["energies"], float) for x in runs] or [np.asarray(r["energies"], float)]
+    # leave out what is still drifting at the start of each production run
+    t0s = [mc_equilibration(c) for c in chains]
+    cut = max(t0s)
+    cut = cut if cut >= 0.05 * len(chains[0]) else 0
+    used = [c[cut:] for c in chains]
+    rhat = split_rhat(used)
+    e = np.concatenate(used)
+    stats = [mc_autocorr_time(c) for c in used]
+    tau, reliable = float(np.mean([x[0] for x in stats])), all(x[1] for x in stats)
     n_steps = len(e)
-    ess_chain = float(min(n_steps, max(1.0, n_steps / max(tau, 1.0)))) if n_steps else 0.0
+    ess_chain = float(sum(min(len(c), max(1.0, len(c) / x[0])) for c, x in zip(used, stats))) if n_steps else 0.0
     nat = len(atoms)
     res = {"temperature_k": T, "n_equil": n_eq, "n_prod": n_prod, "thin": thin, "natoms": nat,
            "acceptance_equil": round(r["acceptance_equil"], 4), "acceptance_prod": round(r["acceptance_prod"], 4),
@@ -3255,8 +3723,53 @@ def step_mc(ctx, atoms, p, kind, vac, d):
            "std_energy_ev_atom": round(float(e.std()) / nat, 7) if n_steps else None,
            "n_water": len(water), "swap_pairs": ["-".join(x) for x in pairs],
            "moves": {k: {"proposed": v[0], "accepted": v[1]} for k, v in r["moves"].items() if v[0]},
-           "series": {"step": decimate(list(range(1, n_steps + 1))), "energy_ev_atom": decimate([round(x / nat, 7) for x in e])}}
-    ba = block_average(e) if n_steps else {}
+           "series": {"step": decimate(list(range(1, sum(map(len, chains)) + 1))),
+                      "energy_ev_atom": decimate([round(x / nat, 7) for c in chains for x in c])},
+           "method": method, "ensemble": "npt" if npt else "nvt", "n_chains": n_chains, "n_fixed": len(fixed), "discarded_steps": int(cut),
+           "rhat": None if rhat is None or not np.isfinite(rhat) else round(rhat, 4),
+           "energy_calls": int(sum(x["calls"] for x in runs)) if runs else (n_eq + n_prod) * len(temps) + 1}
+    if n_chains > 1:
+        res["series"]["chain_starts"] = [1 + i * n_prod for i in range(n_chains)]
+        res["chain_means_ev_atom"] = [round(float(c.mean()) / nat, 7) for c in used]
+    if method == "hmc":
+        res["timestep_fs"] = round(r["timestep_fs"], 3)
+        res["step_final_a"] = None        # hybrid MC has a time step, no displacement width
+    if rhat is not None and rhat > 1.05:
+        warnings.append(L(f"Zincir yakınsamadı: R̂ = {rhat:.2f} (1,05'in altında olmalı). Parçaların ortalamaları birbirini tutmuyor; dengeleme ve "
+                          "üretim adımlarını artırın, bu ortalamaları kullanmayın.",
+                          f"The chain has not converged: R-hat = {rhat:.2f} (should be below 1.05). Its parts disagree on the mean; use more "
+                          "equilibration and production steps and do not use these averages."))
+    if cut:
+        warnings.append(L(f"Her zincirin ilk {cut} üretim adımı hâlâ dengeye geliyordu ve ortalamalara katılmadı.",
+                          f"The first {cut} production steps of every chain were still equilibrating and were left out of the averages."))
+    if not reliable:
+        warnings.append(L(f"Zincir özilişki süresinin {MIN_TAUS} katından kısa: süre (≈ {tau:.0f} adım) ve hata çubukları olduğundan küçük çıkar.",
+                          f"The chain is shorter than {MIN_TAUS} autocorrelation times: that time (≈ {tau:.0f} steps) and the error bars come out too small."))
+    if npt:
+        vv = [np.asarray(x["volumes"], float)[cut:] for x in runs]
+        V = np.concatenate(vv)
+        bv = [block_average(x) for x in vv]
+        kT_ = T * units.kB
+        res["volume"] = {"pressure_gpa": float(p.get("mc_pressure_gpa", 0.0)), "mean_a3": round(float(V.mean()), 4),
+                         "error_a3": round(float(np.sqrt(sum(x["error"] ** 2 for x in bv))) / len(bv), 4),
+                         "cell_lengths_a": np.round(np.concatenate([np.asarray(x["cell_lengths"])[cut:] for x in runs]).mean(0), 5).tolist(),
+                         "density_g_cm3": round(float(atoms.get_masses().sum() / (V.mean() * 0.602214076)), 5),
+                         "series": decimate([round(float(x), 4) for x in V]), "shape": str(p.get("cell_shape", "iso"))}
+        if V.var() > 0:
+            res["volume"]["bulk_modulus_gpa"] = round(float(kT_ * V.mean() / V.var() / units.GPa), 3)
+        rv = split_rhat(vv)
+        if rv is not None and rv > 1.05:
+            warnings.append(L(f"Hacim yakınsamadı: R̂ = {rv:.2f}. Daha uzun çalıştırın.", f"The volume has not converged: R-hat = {rv:.2f}. Run longer."))
+        res["volume"]["rhat"] = None if rv is None or not np.isfinite(rv) else round(rv, 4)
+    if fixed:
+        warnings.append(L(f"{len(fixed)} atom sabit tutuldu; ısı sığası ve atom başına değerler bütün atomlara bölünür.",
+                          f"{len(fixed)} atoms were kept fixed; the heat capacity and per-atom values are divided by all atoms."))
+    ba = {}
+    if n_steps:
+        parts = [block_average(c) for c in used]
+        ba = {"error": float(np.sqrt(sum(x["error"] ** 2 for x in parts))) / len(parts), "plateau": all(x["plateau"] for x in parts)}
+        if len(used) >= 4:          # independent chains: their own spread is a second, assumption-free estimate
+            ba["error"] = max(ba["error"], float(np.std([c.mean() for c in used], ddof=1) / np.sqrt(len(used))))
     cv = heat_capacity(e, T, nat, tau=tau)
     res["energy_error_ev_atom"] = round(ba["error"] / nat, 7) if ba and np.isfinite(ba.get("error", np.nan)) else None
     res["energy_error_plateau"] = bool(ba.get("plateau")) if ba else False
@@ -3265,6 +3778,9 @@ def step_mc(ctx, atoms, p, kind, vac, d):
     if n_steps and not res["energy_error_plateau"]:
         warnings.append(L("Enerjinin hata çubuğu blok uzunluğuyla hâlâ büyüyor: zincir özilişki süresine göre kısa, hata olduğundan küçük görünebilir.",
                           "The energy error bar still grows with the block length: the chain is short for its correlation time and the error may be underestimated."))
+    if npt:
+        res["cv_kb_atom"] = res["cv_error_kb_atom"] = None      # energy fluctuations give Cv only at constant volume
+        cv = {"cv_kb_atom": None, "blocks_long_enough": True}
     if cv["cv_kb_atom"] is not None and not cv["blocks_long_enough"]:
         warnings.append(L("Isı sığasının hata çubuğu için bloklar özilişki süresine göre kısa: hata olduğundan küçük olabilir; zinciri uzatın.",
                           "The heat-capacity blocks are short compared with the correlation time: the error may be underestimated; run longer."))
@@ -3311,9 +3827,15 @@ def step_mc(ctx, atoms, p, kind, vac, d):
                               "Bu kareler mc_flagged_frames.extxyz dosyasında; Aktif Öğrenme'ye aday olarak gönderilebilir.",
                               f"On {unc['n_flagged']} frames the force difference between the two models exceeded {thr} eV/Å: the model may be "
                               "unreliable there. These frames are in mc_flagged_frames.extxyz and can be sent to Active Learning as candidates."))
+    low_acc = {k: v[1] / v[0] for k, v in r["moves"].items() if v[0] >= 50 and v[1] / v[0] < 0.01}
+    if low_acc:
+        nm = {"atom": L("tek atom", "single atom"), "all": L("tüm atomları sarsma", "shaking all atoms"), "molecule": L("su molekülü", "water molecule"),
+              "swap": L("değiş tokuş", "swap"), "trajectory": L("kısa MD", "short MD"), "volume": L("hacim", "volume")}
+        warnings.append(L(f"Neredeyse hiç kabul edilmeyen hamle: {', '.join(nm[k] for k in low_acc)}. Bu hamle zincire katkı vermiyor.",
+                          f"Moves almost never accepted: {', '.join(nm[k] for k in low_acc)}. They add nothing to the chain."))
     if r["acceptance_prod"] < 0.10:
         warnings.append(L("Kabul oranı çok düşük: adım çok büyük, zincir takılıyor.", "Acceptance very low: step too large, the chain sticks."))
-    elif r["acceptance_prod"] > 0.70:
+    elif r["acceptance_prod"] > 0.70 and method != "hmc":
         warnings.append(L("Kabul oranı çok yüksek: adım çok küçük, yapı uzayı yavaş taranıyor.", "Acceptance very high: step too small, slow exploration."))
     if n_saved[0] and res["ess_saved"] < 0.5 * n_saved[0]:
         warnings.append(L("Kareler hâlâ ilişkili: daha seyrek kare alın ya da zinciri uzatın.", "Snapshots are still correlated: thin more or run longer."))
@@ -3414,6 +3936,72 @@ def gcmc_reference(ctx, calc, mol, relax=True):
     return m.positions - com, e, m
 
 
+# critical temperature (K), critical pressure (Pa), acentric factor (NIST reference equations of state)
+PR_GASES = {"water": (647.096, 22.064e6, 0.3443), "co2": (304.128, 7.3773e6, 0.22394), "ch4": (190.564, 4.5992e6, 0.01142),
+            "n2": (126.192, 3.3958e6, 0.0372), "h2": (33.145, 1.2964e6, -0.219), "ar": (150.687, 4.863e6, -0.00219)}
+
+
+def peng_robinson_fugacity(gas, temperature_k, pressure_pa):
+    """(fugacity in Pa, True when the stable phase at this T and P is the liquid) from the Peng-Robinson equation of state
+    (Ind. Eng. Chem. Fundam. 15, 59 (1976)); of several roots the one with the lowest fugacity is the stable phase."""
+    tc, pc, om = PR_GASES[gas]
+    T, P = float(temperature_k), float(pressure_pa)
+    kappa = 0.37464 + 1.54226 * om - 0.26992 * om * om
+    alpha = (1.0 + kappa * (1.0 - np.sqrt(T / tc))) ** 2
+    A = 0.45724 * alpha * (P / pc) / (T / tc) ** 2
+    B = 0.07780 * (P / pc) / (T / tc)
+    z = np.roots([1.0, B - 1.0, A - 3.0 * B * B - 2.0 * B, -(A * B - B * B - B ** 3)])
+    z = sorted(float(x.real) for x in z if abs(x.imag) < 1e-9 and x.real > B)
+    r2 = np.sqrt(2.0)
+    ln_phi = [x - 1.0 - np.log(x - B) - A / (2.0 * r2 * B) * np.log((x + (1.0 + r2) * B) / (x + (1.0 - r2) * B)) for x in z]
+    k = int(np.argmin(ln_phi))
+    return P * float(np.exp(ln_phi[k])), bool(len(z) > 1 and k == 0 and z[-1] - z[0] > 1e-6)
+
+
+def jackknife_qst(u, n, kT, tau, n_blocks=20):
+    """Isosteric heat kT - cov(U, N) / var(N) in kJ/mol and its jackknife error over blocks."""
+    u, n = np.asarray(u, float), np.asarray(n, float)
+
+    def q(a, b):
+        v = b.var()
+        return (kT - (np.mean(a * b) - a.mean() * b.mean()) / v) * 96.485332 if v > 1e-12 else np.nan
+    nb = int(min(n_blocks, max(2, len(n) // max(1, int(5 * tau)))))
+    L_ = len(n) // nb
+    jk = np.array([q(np.concatenate([u[: i * L_], u[(i + 1) * L_:]]), np.concatenate([n[: i * L_], n[(i + 1) * L_:]])) for i in range(nb)])
+    err = float(np.sqrt((nb - 1) / nb * ((jk - jk.mean()) ** 2).sum())) if nb >= 5 and np.all(np.isfinite(jk)) else None
+    return float(q(u, n)), err
+
+
+def widom_insertion(atoms, calc, rel, symbols, e_mol, e_host, temperature_k, n_trials, d_min=1.5, zrange=(0.0, 1.0), rng=None, prep=None,
+                    progress=None):
+    """Widom test-particle insertion into the empty host: the Boltzmann factor of every random insertion (0 when an atom is
+    closer than d_min) and its interaction energy. Exact in the limit of zero loading, and every insertion is independent."""
+    rng = rng if rng is not None else np.random.default_rng(0)
+    cell, pbc = atoms.cell.array, atoms.pbc
+    kT = float(temperature_k) * units.kB
+    z0, z1 = zrange
+    w, du, calls = np.zeros(n_trials), np.zeros(n_trials), 0
+    for i in range(n_trials):
+        R = _random_rotation(rng) if len(symbols) > 1 else np.eye(3)
+        pos = np.array([rng.random(), rng.random(), z0 + (z1 - z0) * rng.random()]) @ cell + rel @ R.T
+        if not _too_close(pos, atoms.positions, cell, pbc, d_min):
+            t = atoms + Atoms(symbols, positions=pos)
+            t.set_constraint()
+            if prep is not None:
+                prep(t)
+            t.calc = calc
+            calls += 1
+            try:
+                e = float(t.get_potential_energy()) - e_host - e_mol
+            except Exception:
+                e = np.inf
+            if np.isfinite(e):
+                w[i], du[i] = np.exp(min(-e / kT, 700.0)), e
+        if progress is not None and (i + 1) % 100 == 0:
+            progress(i + 1, n_trials)
+    return {"w": w, "du": du, "calls": calls}
+
+
 def _random_rotation(rng):
     """Rotation matrix drawn uniformly over all orientations (Shoemake's random unit quaternion)."""
     u1, u2, u3 = rng.random(3)
@@ -3435,7 +4023,7 @@ def _too_close(pos, others, cell, pbc, d_min):
 
 def gcmc_chain(atoms, calc, n_fw, rel, symbols, e_mol, e_host, temperature_k, fugacity_pa, n_equil, n_prod, thin=10,
                zrange=(0.0, 1.0), d_min=1.5, p_exchange=0.5, p_fw=0.0, step_mol=0.3, rot_deg=30.0, step_fw=0.03,
-               adapt=True, rng=None, max_guests=500, prep=None, on_snapshot=None, progress=None, cancelled=None):
+               adapt=True, rng=None, max_guests=500, prep=None, on_snapshot=None, progress=None, cancelled=None, fixed_fw=()):
     """One grand-canonical chain at one fugacity. ``atoms``: host atoms first (``n_fw`` of them), then the guests as
     consecutive blocks in the order of ``symbols``. Move choice per step: u < p_exchange -> insertion or deletion (half
     each); u < p_exchange + p_fw -> one host atom displaced; else one guest moved and turned rigidly. Steps are tuned in
@@ -3456,6 +4044,13 @@ def gcmc_chain(atoms, calc, n_fw, rel, symbols, e_mol, e_host, temperature_k, fu
     w = Atoms(symbols).get_masses()
     rot = np.radians(float(rot_deg))
     calls = [0]
+    fw_free = [i for i in range(n_fw) if i not in set(fixed_fw)]
+    p_fw = p_fw if fw_free else 0.0
+
+    def in_region(c):
+        fz = (c @ inv)[2]
+        fz -= np.floor(fz)
+        return z0 <= fz < z1
 
     def n_guests(a):
         return (len(a) - n_fw) // msize
@@ -3530,7 +4125,7 @@ def gcmc_chain(atoms, calc, n_fw, rel, symbols, e_mol, e_host, temperature_k, fu
                         log_acc = np.log(len(reg)) - log_bfv - beta * (e_new + e_mol - e_cur)
         elif p_fw and u < p_exchange + p_fw:
             kind = "framework"
-            j = int(rng.integers(n_fw))
+            j = fw_free[int(rng.integers(len(fw_free)))]
             new = atoms.positions[j] + rng.normal(scale=sf, size=3)
             if not (n and _too_close(new[None, :], atoms.positions[n_fw:], cell, pbc, d_min)):
                 trial = atoms.copy()
@@ -3544,9 +4139,12 @@ def gcmc_chain(atoms, calc, n_fw, rel, symbols, e_mol, e_host, temperature_k, fu
             idx = block(k)
             c, pp = com(atoms, k)
             R = _rotation(rng.normal(size=3), rng.uniform(-rot, rot)) if msize > 1 else np.eye(3)
-            new = c + (pp - c) @ R.T + rng.normal(scale=st, size=3)
+            shift = rng.normal(scale=st, size=3)
+            new = c + (pp - c) @ R.T + shift
             rest = np.delete(atoms.positions, idx, axis=0)
-            if not _too_close(new, rest, cell, pbc, d_min):
+            # with an insertion region no guest may cross its border: otherwise the guests leak into the rest of the cell
+            crosses = not full and in_region(c) != in_region(c + shift)
+            if not crosses and not _too_close(new, rest, cell, pbc, d_min):
                 trial = atoms.copy()
                 trial.positions[idx] = new
                 e_new = energy(trial)
@@ -3587,6 +4185,48 @@ def _gcmc_density_grid(atoms, n_fw, spacing=0.5):
     return tuple(int(min(60, max(8, round(x / spacing)))) for x in L_)
 
 
+def _step_widom(host, calc, rel, symbols, label, e_mol, e_host, T, p, d, d_min, zr, rng, prep, m_host, warnings, d3, n_removed, kind):
+    """Henry constant and isosteric heat at zero loading from Widom insertion."""
+    n = int(float(p.get("n_insertions", 5000)))
+    kT = T * units.kB
+    r = widom_insertion(host, calc, rel, symbols, e_mol, e_host, T, n, d_min, zr, rng, prep, lambda i, m: log(f"[WIDOM {i}/{m}]"))
+    w, du = r["w"], r["du"]
+    vol = abs(float(np.linalg.det(host.cell.array))) * (zr[1] - zr[0])
+    mean = float(w.mean())
+    err = float(w.std(ddof=1) / np.sqrt(n))
+    conv = vol * EV_A3_PER_PA / kT * 1000.0 / m_host      # molecules per cell and Pa -> mol/(kg Pa)
+    kh, kh_err = mean * conv, err * conv
+    qst = qerr = None
+    if mean > 0:
+        qst = (kT - float((w * du).mean()) / mean) * 96.485332
+        nb = 20
+        L_ = n // nb
+        if L_ >= 5:
+            jk = []
+            for i in range(nb):
+                k = np.r_[0:i * L_, (i + 1) * L_:n]
+                jk.append((kT - (w[k] * du[k]).mean() / w[k].mean()) * 96.485332 if w[k].mean() > 0 else np.nan)
+            jk = np.array(jk)
+            qerr = float(np.sqrt((nb - 1) / nb * ((jk - jk.mean()) ** 2).sum())) if np.all(np.isfinite(jk)) else None
+    top = float(w.max() / w.sum()) if w.sum() > 0 else 1.0
+    n_eff = float(w.sum() ** 2 / (w * w).sum()) if w.sum() > 0 else 0.0
+    if n_removed:
+        warnings.append(L(f"Yapıdaki {n_removed} su çıkarıldı: Henry sabiti boş konak içindir.", f"The {n_removed} waters of the structure were removed: the Henry constant is for the empty host."))
+    if n_eff < 30:
+        warnings.append(L(f"Sonuç yalnızca {n_eff:.0f} etkin yerleştirmeye dayanıyor (tek bir yerleştirmenin payı %{100 * top:.0f}): yerleştirme sayısını artırın.",
+                          f"The result rests on only {n_eff:.0f} effective insertions (a single one carries {100 * top:.0f} %): use more insertions."))
+    if d3 == "none":
+        warnings.append(L("Dispersiyon (D3) kapalı: fiziksel tutunma eksik kalabilir, Henry sabiti düşük çıkabilir.", "Dispersion (D3) is off: physisorption may be missing and the Henry constant too low."))
+    warnings.append(L("Henry sabiti sıfır yüklemede geçerlidir: konak sabit, moleküller birbirini görmez. Düşük basınçta yükleme = K_H · P.",
+                      "The Henry constant holds at zero loading: rigid host, no guest-guest interaction. At low pressure the loading is K_H * P."))
+    res = {"mode": "widom", "temperature_k": T, "molecule": label, "e_mol_ev": round(e_mol, 6), "n_insertions": n, "energy_calls": r["calls"],
+           "henry_mol_kg_pa": float(f"{kh:.6g}"), "henry_err_mol_kg_pa": float(f"{kh_err:.3g}"),
+           "q_st0_kj_mol": None if qst is None else round(qst, 3), "q_st0_err_kj_mol": None if qerr is None else round(qerr, 3),
+           "mean_boltzmann": float(f"{mean:.6g}"), "effective_insertions": round(n_eff, 1), "host_atoms": len(host), "host_mass_g_mol": round(m_host, 4),
+           "min_distance_a": d_min, "region_z": list(zr), "natoms": len(host), "kind": kind}
+    return dict(results=res, files=[], out_atoms=None, warnings=warnings)
+
+
 def step_gcmc(ctx, atoms, p, kind, vac, d):
     ctx.prep(atoms)
     d.mkdir(parents=True, exist_ok=True)
@@ -3595,7 +4235,13 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
     vals = parse_numlist(p.get("pressures_kpa", "1"))
     if not vals or any(v <= 0 for v in vals):
         raise ValueError(L("Basınç listesi boş ya da sıfırdan küçük değer içeriyor.", "The pressure list is empty or has a value that is not positive."))
-    as_fug = str(p.get("pressure_kind", "ideal")) == "fugacity"
+    if str(p.get("gcmc_mode", "isotherm")) == "widom":
+        p = dict(p, uncertainty_model="none")
+    p_kind = str(p.get("pressure_kind", "ideal"))
+    as_fug = p_kind == "fugacity"
+    if p_kind == "pr" and str(p.get("molecule", "water")) not in PR_GASES:
+        raise ValueError(L("Peng–Robinson yalnız listedeki gazlar için var; dosyadan alınan molekülde fugasiteyi kendiniz girin.",
+                           "Peng-Robinson is available for the listed gases only; for a molecule from a file enter the fugacity yourself."))
     n_eq, n_prod = int(float(p.get("n_equil", 500))), int(float(p.get("n_prod", 2000)))
     thin = max(1, int(float(p.get("thin", 20))))
     d_min = float(p.get("min_distance_a", 1.5))
@@ -3677,6 +4323,9 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
     wmol = Atoms(symbols).get_masses()
     kT = T * units.kB
     area_ab = float(np.linalg.norm(np.cross(a.cell.array[0], a.cell.array[1])))  # A^2, for loadings on a surface
+    if str(p.get("gcmc_mode", "isotherm")) == "widom":
+        return _step_widom(host_atoms, calc, rel, symbols, label, e_mol, e_host, T, p, d, d_min, (z0, z1), rng, prep, m_host, warnings,
+                           ctx.spec.get("d3_dispersion", "none"), len(guests0), kind)
     points, series_step, series_n, files = [], [], [], []
     moves_total = {k: [0, 0] for k in ("insert", "delete", "move", "framework")}
     n_calls = 1 + 1 + int(mol_relaxed.info.get("energy_calls", 1))  # host + start + single molecule
@@ -3687,6 +4336,11 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
         f"region z {z0}-{z1}, d_min {d_min} A" + (f", check model {unc_label}" if unc_label else ""))
     for ip, val in enumerate(vals):
         f_pa = val * 1000.0
+        if p_kind == "pr":
+            f_pa, liquid = peng_robinson_fugacity(str(p.get("molecule", "water")), T, val * 1000.0)
+            if liquid:
+                warnings.append(L(f"{val} kPa: bu sıcaklıkta gaz sıvılaşır (Peng–Robinson). Fugasite sıvınınkidir; gözenek dışı da dolu olur.",
+                                  f"{val} kPa: at this temperature the gas condenses (Peng-Robinson). The fugacity is the liquid's."))
         hist = np.zeros(grid)
         cur_p = {"i": ip}
 
@@ -3727,19 +4381,18 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
         log(f"[GCMC point {ip + 1}/{len(vals)}] {'f' if as_fug else 'P'} = {val} kPa")
         r = gcmc_chain(a, calc, n_fw, rel, symbols, e_mol, e_host, T, f_pa, n_eq, n_prod, thin, (z0, z1), d_min, p_ex, p_fw,
                        st_mol, float(p.get("rotation_deg", 30.0)), st_fw, True, rng, max_guests, prep, snap,
-                       lambda i, n: log(f"[GCMC {ip + 1}/{len(vals)} {i}/{n}]"))
+                       lambda i, n: log(f"[GCMC {ip + 1}/{len(vals)} {i}/{n}]"), fixed_fw=fixed_indices(host_atoms))
         a, st_mol, st_fw = r["atoms"], r["step_mol"], r["step_fw"]
         n_calls += r["calls"]
         nn = np.asarray(r["n"], float)
         uu = np.asarray(r["u_int"], float)
         mean_n = float(nn.mean())
         var_n = float(nn.var())
-        tau, reliable = mc_autocorr_time(nn) if var_n > 0 else (1.0, True)
+        tau, reliable = mc_autocorr_time(nn)
         err = float(np.sqrt(var_n * tau / max(len(nn), 1)))
-        qst = None
-        if var_n > 1e-12:
-            cov = float(np.mean(uu * nn) - uu.mean() * nn.mean())
-            qst = (kT - cov / var_n) * 96.485332  # kJ/mol
+        exchanged = r["moves"]["insert"][1] + r["moves"]["delete"][1]
+        rhat = split_rhat([nn]) if var_n > 0 else None
+        qst, qst_err = jackknife_qst(uu, nn, kT, tau) if var_n > 1e-12 else (None, None)
         u_per = float(uu.mean() / mean_n) if mean_n > 1e-9 else None
         mv = {k: {"proposed": v[0], "accepted": v[1]} for k, v in r["moves"].items() if v[0]}
         for k, v in r["moves"].items():
@@ -3757,9 +4410,11 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
         if grid[0] * grid[1] <= 3600:
             area = float(np.linalg.norm(np.cross(a.cell.array[0], a.cell.array[1])))
             proj = np.round(hist.sum(2) / max(len(nn), 1) / (area / (grid[0] * grid[1])), 6).tolist()  # molecules per A^2
-        points.append({"value_kpa": val, "fugacity_kpa": val, "pressure_kind": "fugacity" if as_fug else "ideal",
+        points.append({"value_kpa": val, "fugacity_kpa": round(f_pa / 1000.0, 6), "pressure_kind": p_kind,
                        "mean_n": round(mean_n, 4), "std_n": round(float(np.sqrt(var_n)), 4), "err_n": round(err, 4),
-                       "tau_steps": round(tau, 2), "tau_reliable": bool(reliable),
+                       "tau_steps": round(tau, 2), "tau_reliable": bool(reliable), "exchanges": int(exchanged),
+                       "rhat": None if rhat is None or not np.isfinite(rhat) else round(rhat, 4),
+                       "q_st_err_kj_mol": None if qst_err is None else round(qst_err, 3),
                        "mmol_g": round(1000.0 * mean_n / m_host, 5), "per_nm2": round(100.0 * mean_n / area_ab, 5),
                        "u_int_per_molecule_ev": None if u_per is None else round(u_per, 5),
                        "q_st_kj_mol": None if qst is None else round(qst, 3),
@@ -3768,6 +4423,16 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
         off = len(series_n)
         series_step.extend(range(off + 1, off + len(nn) + 1))
         series_n.extend(int(x) for x in nn)
+        if exchanged == 0:
+            points[-1]["err_n"] = None         # no exchange: the count is the starting value, its error is unknown, not zero
+            if mean_n >= 1:
+                warnings.append(L(f"{val} kPa: üretimde hiçbir ekleme ya da çıkarma kabul edilmedi. Molekül sayısı ({mean_n:.0f}) başlangıç değeridir, denge değeri "
+                                  "değildir; hatası bilinmiyor. Bu noktayı kullanmayın.",
+                                  f"{val} kPa: no insertion or removal was accepted in production. The count ({mean_n:.0f}) is the starting value, not an "
+                                  "equilibrium one, and its error is unknown. Do not use this point."))
+        elif rhat is not None and rhat > 1.05:
+            warnings.append(L(f"{val} kPa: molekül sayısı yakınsamadı (R̂ = {rhat:.2f}); dengeleme ve üretim adımlarını artırın.",
+                              f"{val} kPa: the molecule count has not converged (R-hat = {rhat:.2f}); use more equilibration and production steps."))
         if acc.get("insert") is not None and acc["insert"] < 0.001 and mean_n < 1:
             warnings.append(L(f"{val} kPa: hiçbir ekleme kabul edilmedi. Gözenek çok dar, en kısa mesafe çok büyük ya da basınç çok düşük olabilir.",
                               f"{val} kPa: no insertion was accepted. The pores may be too narrow, the minimum distance too large or the pressure too low."))
@@ -3780,12 +4445,14 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
     # isotherm table, and the figure when matplotlib is there
     csv_path = d / "gcmc_isotherm.csv"
     head = ["pressure_kPa" if not as_fug else "fugacity_kPa", "mean_N", "std_N", "err_N", "tau_steps", "mmol_per_g",
-            "u_int_per_molecule_eV", "q_st_kJ_per_mol", "acc_insert", "acc_delete", "acc_move", "molecules_per_nm2_ab"]
+            "u_int_per_molecule_eV", "q_st_kJ_per_mol", "acc_insert", "acc_delete", "acc_move", "molecules_per_nm2_ab", "fugacity_used_kPa",
+            "q_st_err_kJ_per_mol", "R_hat"]
     lines = [",".join(head)]
     for q in points:
         ac = q["acceptance"]
         row = [q["value_kpa"], q["mean_n"], q["std_n"], q["err_n"], q["tau_steps"], q["mmol_g"], q["u_int_per_molecule_ev"],
-               q["q_st_kj_mol"], ac.get("insert"), ac.get("delete"), ac.get("move"), q["per_nm2"]]
+               q["q_st_kj_mol"], ac.get("insert"), ac.get("delete"), ac.get("move"), q["per_nm2"], q["fugacity_kpa"],
+               q["q_st_err_kj_mol"], q["rhat"]]
         lines.append(",".join("" if x is None else str(x) for x in row))
     csv_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     files.append(str(csv_path))
@@ -3797,7 +4464,7 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
 
         fig, ax = plt.subplots(figsize=(5.2, 3.6))
         xs = [q["value_kpa"] for q in points]
-        ax.errorbar(xs, [q["mmol_g"] for q in points], yerr=[1000.0 * q["err_n"] / m_host for q in points], marker="o", capsize=3)
+        ax.errorbar(xs, [q["mmol_g"] for q in points], yerr=[1000.0 * (q["err_n"] or 0.0) / m_host for q in points], marker="o", capsize=3)
         if len(xs) > 1 and max(xs) / min(xs) > 50:
             ax.set_xscale("log")
         ax.set_xlabel(("f" if as_fug else "P") + " (kPa)")
@@ -3832,7 +4499,7 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
     files += save_structure(last, d, "gcmc_last_frame")
     w_ = tmpl.get_masses()
     res = {"temperature_k": T, "molecule": label, "e_mol_ev": round(e_mol, 6), "template_relaxed": bool(relax and len(symbols) > 1),
-           "pressure_kind": "fugacity" if as_fug else "ideal", "n_equil": n_eq, "n_prod": n_prod, "thin": thin,
+           "pressure_kind": p_kind, "n_equil": n_eq, "n_prod": n_prod, "thin": thin,
            "host_atoms": n_fw, "host_mass_g_mol": round(m_host, 4), "host_energy_ev": round(e_host, 6),
            "cell_volume_a3": round(abs(float(np.linalg.det(a.cell.array))), 4),
            "region_z": [z0, z1], "region_volume_a3": round(abs(float(np.linalg.det(a.cell.array))) * (z1 - z0), 4),
@@ -4045,6 +4712,10 @@ def step_ce(ctx, atoms, p, kind, vac, d):
                       "The cluster expansion trusts the model: check with a few DFT calculations that the MLIP gets the mixing "
                       "energies right. The cell is fixed, so there is no volume change and no vibrational entropy."))
     m = fit.get("mc") or {}
+    short = [f"{x['temperature_k']:g}" for x in m.get("rows", []) if x.get("tau_reliable") is False]
+    if short:
+        warnings.append(L(f"{', '.join(short)} K: MC, enerjinin özilişki süresinin {MIN_TAUS} katından kısa; hata çubukları olduğundan küçük çıkar. Tur sayısını artırın.",
+                          f"{', '.join(short)} K: the MC run is shorter than {MIN_TAUS} autocorrelation times of the energy; the error bars come out too small. Use more sweeps."))
     if m.get("enlarged"):
         warnings.append(L(f"MC süper hücresi kesme yarıçapının iki katından geniş olacak biçimde {'x'.join(str(x) for x in m['supercell'])} yapıldı "
                           "(daha küçük hücrede küme kendi görüntüsüyle etkileşir).",
@@ -4140,11 +4811,21 @@ def headline(sid, r):
         if sid == "hull":
             return (f"ΔH_f = {r['formation_energy_ev_atom']:.3f} eV/atom, E_hull = {r['e_above_hull_ev_atom']:.3f} eV/atom"
                     + (", " + L("kararlı", "stable") if r.get("stable") else ""))
+        if sid == "mc" and r.get("minima"):
+            return (L("en düşük", "lowest") + f" E = {r['final_energy_ev']:.5f} eV ({r['gain_ev']:+.4f}), " + L("bulan arama", "found in")
+                    + f" {r['found_in_runs']}/{r['n_chains']}")
         if sid == "mc":
             s = L("kabul", "acceptance") + f" {r['acceptance_prod']:.2f}, " + L("etkin örnek", "effective samples") + f" {r['ess_saved']:.1f}/{r['n_saved']}"
+            if r.get("rhat") is not None:
+                s += f", R̂ = {r['rhat']:.3f}"
+            if r.get("volume"):
+                s += f", V = {r['volume']['mean_a3']:.2f} ± {r['volume']['error_a3']:.2f} Å³"
             if r.get("uncertainty"):
                 s += ", " + L("eşik üstü kare", "frames above threshold") + f" {r['uncertainty']['n_flagged']}"
             return s
+        if sid == "gcmc" and r.get("mode") == "widom":
+            return f"K_H = {r['henry_mol_kg_pa']:.3g} ± {r['henry_err_mol_kg_pa']:.1g} mol/(kg·Pa)" + (
+                f", q_st⁰ = {r['q_st0_kj_mol']:.1f} kJ/mol" if r.get("q_st0_kj_mol") is not None else "")
         if sid == "gcmc":
             pts = r.get("points") or []
             s = ", ".join(f"{q['value_kpa']:g} kPa: <N> = {q['mean_n']:.2f}" for q in pts[:4]) + (" …" if len(pts) > 4 else "")

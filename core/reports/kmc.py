@@ -4,7 +4,9 @@ One tracer hops between site types; each hop ("event") has a barrier Ea from a N
 and a displacement. The rate is harmonic transition-state theory, k = nu exp(-Ea / kB T). The simulation is
 rejection-free (Bortz, Kalos & Lebowitz 1975; Gillespie 1977): from the current site the total rate R is summed, the
 clock moves by -ln(u)/R and one event is chosen with probability k/R. Many independent walkers give the tracer
-diffusion coefficient D = <dr^2> / (2 d t) with an error bar from the spread between walkers, the time fraction spent
+diffusion coefficient D = <dr^2> / (2 d <t>) with a jackknife error bar over the walkers (every walker makes the same
+number of hops, so the averages of dr^2 and t are taken separately: the mean of dr^2 / t is far too large when a rare
+deep trap makes the times very unequal), the time fraction spent
 on each site type and, over several temperatures, an Arrhenius fit (effective barrier and D0).
 
 A displacement is either a vector (x, y, z in A; the D tensor then follows the geometry, also when the path has
@@ -126,6 +128,20 @@ def uncorrelated_d(events: list[Event], temperature_k: float, dim: int = 3) -> d
     return {"d_m2_s": s / (2 * dim), "exact": bool(exact)}
 
 
+def drift_velocity(events: list[Event], temperature_k: float) -> float:
+    """Net velocity (m/s) of the tracer from the rates. In equilibrium it is zero; anything else means the barriers entered
+    do not belong to one energy landscape (a hop without its reverse hop, or barriers that break detailed balance)."""
+    pi = stationary(events, temperature_k)
+    v, scale = np.zeros(3), 0.0
+    for e in events:
+        if e.vector is not None:
+            q = pi[e.from_site] * e.rate(temperature_k)
+            v += q * np.asarray(e.vector, float)
+            scale += q * e.hop_length()
+    s = float(np.linalg.norm(v))
+    return s * 1e-10 if s > 1e-6 * max(scale, 1e-300) else 0.0
+
+
 def _random_unit(rng, n):
     v = rng.normal(size=(n, 3))
     return v / np.linalg.norm(v, axis=1)[:, None]
@@ -182,18 +198,25 @@ def simulate(events: list[Event], temperature_k: float, n_walkers: int = 200, n_
     ok = t_walk > 0
     r2 = (r_walk[ok] * 1e-10) ** 2                       # m2, per component
     tt = t_walk[ok]
-    d_comp = r2 / (2.0 * tt[:, None])                    # per walker, per axis (1D formula per component)
-    d_iso = r2.sum(1) / (2.0 * dim * tt)
     n_ok = int(ok.sum())
-    se = lambda x: float(x.std(ddof=1) / math.sqrt(len(x))) if len(x) > 1 else float("nan")
+
+    def ratio(x):
+        """sum x / (2 sum t) and its jackknife error over walkers."""
+        if n_ok < 2:
+            return None, None
+        full = float(x.sum() / (2.0 * tt.sum()))
+        jk = (x.sum() - x) / (2.0 * (tt.sum() - tt))
+        return full, float(np.sqrt((n_ok - 1) / n_ok * ((jk - jk.mean()) ** 2).sum()))
+    d_iso, d_err = ratio(r2.sum(1) / dim)
+    comp = [ratio(r2[:, i]) for i in range(3)]
     tot = sum(t_site.values())
     unc = uncorrelated_d(events, T, dim)
     return {
         "temperature_k": T, "n_walkers": n_walkers, "n_hops": n_hops, "seed": seed, "start_site": start,
-        "d_m2_s": float(d_iso.mean()) if n_ok else None, "d_err_m2_s": se(d_iso) if n_ok else None,
-        "d_cm2_s": float(d_iso.mean()) * 1e4 if n_ok else None,
-        "d_tensor_diag_m2_s": d_comp.mean(0).tolist() if n_ok else None,
-        "d_tensor_err_m2_s": [se(d_comp[:, i]) for i in range(3)] if n_ok else None,
+        "d_m2_s": d_iso, "d_err_m2_s": d_err, "d_cm2_s": d_iso * 1e4 if d_iso is not None else None,
+        "d_tensor_diag_m2_s": [x[0] for x in comp] if d_iso is not None else None,
+        "d_tensor_err_m2_s": [x[1] for x in comp] if d_iso is not None else None,
+        "drift_m_s": drift_velocity(events, T),
         "time_fraction": {s: float(t_site[s] / tot) if tot > 0 else 0.0 for s in sites},
         "time_fraction_exact": stationary(events, T),
         "mean_wait_s": float(tot / max(n_walkers * n_hops, 1)),
@@ -316,6 +339,15 @@ def report_lines(res: dict, tr: bool) -> list[str]:
         if p["dead_ends"]:
             out.append((f"   Çıkışı olmayan yer: {', '.join(p['dead_ends'])}; yürüyücü orada kalır, D anlamsız." if tr else
                         f"   Site with no way out: {', '.join(p['dead_ends'])}; walkers stay there, D is meaningless."))
+        if p.get("drift_m_s"):
+            out.append(("   UYARI: iz parçacık bir yöne sürükleniyor. Girilen bariyerler ayrıntılı dengeyi sağlamıyor (geri sıçraması eksik ya da "
+                        "bariyeri tutarsız bir yol var); D anlamsız." if tr else
+                        "   WARNING: the tracer drifts in one direction. The barriers entered break detailed balance (a hop without its reverse, or "
+                        "an inconsistent barrier); D is meaningless."))
+        off = max((abs(v - p["time_fraction_exact"][k]) for k, v in p["time_fraction"].items()), default=0.0)
+        if off > 0.05 and not p["dead_ends"]:
+            out.append(("   UYARI: yerlerde geçen süre kesin değerden uzak: seyrek bir yere yeterince uğranmadı. Sıçrama sayısını artırın." if tr else
+                        "   WARNING: the time fractions are far from the exact ones: a rare site was not visited often enough. Use more hops."))
         if not p["uncorrelated_exact"]:
             out.append(("   Yollar arasında ilişki var (yerlerde net ortalama yer değiştirme sıfır değil): doğru D benzetimdekidir." if tr else
                         "   Hops are correlated (a site has a net mean displacement): the simulated D is the right one."))

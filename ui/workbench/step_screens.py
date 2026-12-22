@@ -51,12 +51,17 @@ SECTIONS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
     "vac": [("ss_sec_vacancy", ("index", "supercell")), ("ss_sec_mu", ("mu", "mu_value")), ("ss_sec_relax", ("relax", "fmax"))],
 }
 _MC_CHECK = ("uncertainty_model", "uncertainty_custom", "uncertainty_every", "uncertainty_threshold")
-SECTIONS["mc"] = [("ss_sec_mc_sampling", ("temperature_k", "n_equil", "n_prod", "thin", "seed")),
-                  ("ss_sec_mc_moves", ("step", "p_all", "adapt", "water_moves", "water_move_prob", "rotation_deg", "swap_pairs", "swap_prob")),
+SECTIONS["mc"] = [("ss_sec_mc_method", ("method", "temperature_k", "n_chains", "seed")),
+                  ("ss_sec_mc_sampling", ("steps_unit", "n_equil", "n_prod", "thin")),
+                  ("ss_sec_mc_search", ("search_steps", "anneal_t_max_k", "hop_step", "search_fmax")),
+                  ("ss_sec_mc_moves", ("hmc_steps", "hmc_timestep_fs", "step", "p_all", "adapt", "water_moves", "water_move_prob", "rotation_deg",
+                                       "swap_pairs", "swap_prob")),
+                  ("ss_sec_mc_ensemble", ("ensemble", "mc_pressure_gpa", "cell_shape", "volume_move_prob")),
+                  ("ss_sec_fix", _FIX),
                   ("ss_sec_mc_tempering", ("tempering", "t_max_k", "n_replicas", "swap_every")),
                   ("ss_sec_mc_observers", ("rdf", "rdf_rmax")),
                   ("ss_sec_mc_check", _MC_CHECK)]
-SECTIONS["gcmc"] = [("ss_sec_gcmc_guest", ("molecule", "molecule_file", "relax_template", "existing")),
+SECTIONS["gcmc"] = [("ss_sec_gcmc_guest", ("gcmc_mode", "n_insertions", "molecule", "molecule_file", "relax_template", "existing")),
                     ("ss_sec_gcmc_reservoir", ("temperature_k", "pressure_kind", "pressures_kpa")),
                     ("ss_sec_mc_sampling", ("n_equil", "n_prod", "thin", "seed", "max_molecules")),
                     ("ss_sec_mc_moves", ("exchange_prob", "step", "rotation_deg", "framework", "framework_move_prob")),
@@ -81,24 +86,40 @@ def _f(v: Any, default: float = 0.0) -> float:
         return default
 
 
-def mc_cost(cid: str, v: dict) -> tuple[int, int, int]:
-    """Upper bound of energy evaluations for Monte Carlo / GCMC, the check-model force evaluations and the number of
-    pressure points. GCMC adds the host energy, the start energy and up to 300 steps relaxing the single molecule."""
+def mc_cost(cid: str, v: dict, n_free: int = 1) -> tuple[int, int, int]:
+    """Estimated energy evaluations for Monte Carlo / GCMC, the check-model force evaluations and the number of pressure
+    points. ``n_free``: atoms that may move (a sweep is that many steps). GCMC adds the host energy, the start energy and
+    up to 300 steps relaxing the single molecule."""
     from core.workflow.step_params import parse_numlist
 
     n_eq, n_prod = int(_f(v.get("n_equil"), 0)), int(_f(v.get("n_prod"), 0))
     thin = max(1, int(_f(v.get("thin"), 1)))
     every = max(1, int(_f(v.get("uncertainty_every"), 1)))
+    relax_mol = 300 if v.get("relax_template", True) in (True, "True") and str(v.get("molecule")) != "ar" else 1
+    if cid == "gcmc" and str(v.get("gcmc_mode")) == "widom":
+        return int(_f(v.get("n_insertions"), 0)) + 2 + relax_mol, 0, 1
+    method = str(v.get("method", "metropolis")) if cid == "mc" else ""
+    chains = max(1, int(_f(v.get("n_chains"), 1))) if cid == "mc" else 1
+    leap = max(1, int(_f(v.get("hmc_steps"), 10)))
+    if method in ("anneal", "basin"):
+        n = int(_f(v.get("search_steps"), 0))
+        return chains * (n * leap + 600 if method == "anneal" else (n + 1) * 100), 0, 1
     pts = 1
     if cid == "gcmc":
         pts = len(parse_numlist(str(v.get("pressures_kpa", ""))) or [1])
-    saved = (n_prod // thin) * pts
+    tempering = method == "metropolis" and str(v.get("tempering", "off")) == "on" and str(v.get("ensemble", "nvt")) != "npt"
+    chains = 1 if tempering else chains
+    saved = (n_prod // thin) * pts * chains
     check = 0 if str(v.get("uncertainty_model")) == "none" else -(-saved // every) * 2
-    calls = pts * (n_eq + n_prod)
-    if cid == "mc" and str(v.get("tempering", "off")) == "on":
+    calls = pts * (n_eq + n_prod) * chains
+    if method == "hmc":
+        calls *= leap
+    elif method == "metropolis" and str(v.get("steps_unit", "step")) == "sweep":
+        calls *= max(1, n_free)
+    if tempering:
         calls *= max(2, int(_f(v.get("n_replicas"), 2)))
     if cid == "gcmc":
-        calls += 2 + (300 if v.get("relax_template", True) in (True, "True") and str(v.get("molecule")) != "ar" else 1)
+        calls += 2 + relax_mol
     return calls, check, pts
 
 
@@ -200,6 +221,9 @@ class StepScreen(tk.Toplevel):
         self.values.update(panel.step_params.get(cid, {}))
         self.vars: dict[str, tk.Variable] = {}
         self.boxes: dict[str, tk.Widget] = {}
+        self.sec_cards: dict[str, tuple[tk.Frame, tk.Label]] = {}
+        self.sec_names: dict[str, list[str]] = {}
+        self._shown: set[str] | None = None
         self.section_hints: dict[str, tk.Label] = {}
         self.result: dict | None = None
         self._pending = False
@@ -247,7 +271,9 @@ class StepScreen(tk.Toplevel):
     def sec(self, num: int, title_key: str) -> tuple[tk.Frame, tk.Frame]:
         o, b = card(self.left)
         o.pack(fill="x", pady=(0, 8))
-        section(b, str(num), t(title_key)).pack(fill="x", pady=(0, 4))
+        lbl = section(b, str(num), t(title_key))
+        lbl.pack(fill="x", pady=(0, 4))
+        self.sec_cards[title_key] = (o, lbl)
         g = tk.Frame(b, bg=C["card"])
         g.pack(fill="x")
         h = hint(b, "", wrap=600)
@@ -313,6 +339,7 @@ class StepScreen(tk.Toplevel):
             n += 1
             b, g = self.sec(n, key)
             self.place_fields(g, names)
+            self.sec_names[key] = names
             self.after_section(key, b, g)
             listed.update(names)
         rest = [p.name for p in self.params if p.name not in listed and p.name not in HIDDEN]
@@ -371,14 +398,43 @@ class StepScreen(tk.Toplevel):
             self._pending = True
             self.after_idle(self.refresh)
 
+    def _arrange(self, shown: set[str]) -> None:
+        """The settings of the chosen method side by side without holes; a section with nothing to set is not shown."""
+        if shown == self._shown:
+            return
+        self._shown = set(shown)
+        for o, _lbl in self.sec_cards.values():
+            o.pack_forget()
+        n = 0
+        for key, names in self.sec_names.items():
+            names = [x for x in names if x in shown and x in self.boxes]
+            if not names:
+                continue
+            n += 1
+            r = c = 0
+            for name in names:
+                wide = self.pdefs[name].kind in WIDE_KINDS
+                if wide and c:
+                    r, c = r + 1, 0
+                self.boxes[name].grid_configure(row=r, column=c)
+                c += 1
+                if wide or c >= 3:
+                    r, c = r + 1, 0
+            o, lbl = self.sec_cards[key]
+            lbl.configure(text=f"{n} · {t(key)}")
+            o.pack(fill="x", pady=(0, 8))
+
     def refresh(self) -> None:
         self._pending = False
         if not self.winfo_exists():
             return
         v = self.raw()
         sv = {k: str(x) for k, x in v.items()}
+        shown = {name for name in self.boxes if self.pdefs[name].visible(sv, self.kind)}
+        if self.cid in ("mc", "gcmc"):
+            self._arrange(shown)
         for name, box in self.boxes.items():
-            if self.pdefs[name].visible(sv, self.kind):
+            if name in shown:
                 box.grid()
             else:
                 box.grid_remove()
@@ -451,7 +507,10 @@ class StepScreen(tk.Toplevel):
                 rows.append((t("ss_surface"), f"({''.join(str(x) for x in hkl)}) · {v.get('layers')} {t('ss_layers')}" if hkl else "—"))
             rows.append((t("ss_formula"), "γ = (E_slab − n·E_bulk) / 2A"))
         if self.cid in ("mc", "gcmc"):
-            n_calls, n_check, n_pts = mc_cost(self.cid, v)
+            n_fix = fixed_count(self.atoms, v.get("fix", "auto"), v.get("fix_value", "2"), self.kind, self.vac_axis) if self.cid == "mc" else 0
+            n_calls, n_check, n_pts = mc_cost(self.cid, v, max(1, len(self.atoms) - n_fix) if self.atoms is not None else 1)
+            if n_fix:
+                rows.append((t("ss_fixed_atoms"), str(n_fix)))
             if self.cid == "gcmc":
                 rows.append((t("ss_gcmc_points"), str(n_pts)))
                 p = self.pdefs["pressure_kind"]
@@ -475,6 +534,10 @@ class StepScreen(tk.Toplevel):
             out.append(t("ss_note_cell_slab"))
         if self.cid == "surf" and self.kind == "slab" and not str(v.get("bulk_file", "")).strip():
             out.append(t("ss_note_surf_bulk"))
+        if self.cid == "mc":
+            out.append(t("ss_note_mc_" + str(v.get("method", "hmc"))))
+            if str(v.get("method")) in ("hmc", "metropolis") and int(_f(v.get("n_chains"), 1)) < 2 and str(v.get("tempering")) != "on":
+                out.append(t("ss_note_mc_chains"))
         if self.cid == "gcmc":
             out.append(t("ss_note_gcmc_cost"))
             if getattr(self.panel, "d3", "none") in ("none", "", None):

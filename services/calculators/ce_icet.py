@@ -219,6 +219,20 @@ def _block_error(x, min_blocks=8):
     return max(errs) if errs else float(x.std(ddof=1) / np.sqrt(n))
 
 
+def _tau(x, c=5.0):
+    """Integrated autocorrelation time in samples (Sokal's window), at least 1."""
+    x = np.asarray(x, float)
+    n = len(x)
+    x = x - x.mean()
+    if n < 4 or not (x * x).sum() > 0:
+        return 1.0
+    f = np.fft.rfft(x, 2 * n)
+    ac = np.fft.irfft(f * np.conjugate(f))[:n]
+    t = np.concatenate([[1.0], 1.0 + 2.0 * np.cumsum(ac[1:] / ac[0])])
+    ok = np.nonzero(np.arange(n) >= c * t)[0]
+    return float(max(t[int(ok[0])] if len(ok) else t[-1], 1.0))
+
+
 def _cv(e_total, T, nsites, nb=10):
     e = np.asarray(e_total, float)
     n = len(e)
@@ -372,7 +386,16 @@ def _run_mc(ce, cs, prim, allowed, mc, out_dir, seed):
         Ep = E[half:]
         row = {"temperature_k": T, "mean_energy_ev_site": round(float(Ep.mean()) / n_sites, 7),
                "energy_error_ev_site": round(_block_error(Ep) / n_sites, 7)}
-        cv, cve = _cv(Ep, T, n_sites)
+        # at fixed chemical potentials the fluctuating quantity is E - sum mu N, not E (they agree only for all mu = 0)
+        H = Ep.copy()
+        if mode != "canonical":
+            for s_, mu_ in mus.items():
+                if mu_:
+                    H = H - mu_ * np.asarray(dc.get(f"{s_}_count"), float)[half:]
+        cv, cve = _cv(H, T, n_sites)
+        tau = _tau(Ep)
+        row["tau_sweeps"] = round(tau, 2)
+        row["tau_reliable"] = bool(len(Ep) >= 50 * tau or Ep.std() <= 1e-12 * max(1.0, abs(Ep.mean())))
         row["cv_kb_site"] = round(cv, 4) if cv is not None else None
         row["cv_error_kb_site"] = round(cve, 4) if cve is not None else None
         try:

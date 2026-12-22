@@ -219,6 +219,23 @@ klasik toplam ısı sığası için atom başına 3/2 k_B ekleyin; Debye sıcakl
 altındaki kuantum etkileri yoktur. Paralel tavlama, düşük sıcaklıktaki zincirin
 enerji engellerinde takılmasını yüksek sıcaklıklarla takas ederek önler.
 
+    Hibrit MC              : P = min(1, exp[−(ΔU + ΔK) / k_B T])
+    Sabit basınç (NPT)     : P = min(1, exp[−(ΔU + P ΔV)/k_B T + (N+1) ln(V'/V)])
+    Yakınsama ölçütü       : R̂ = √[(n−1)/n + B/W]   (B, W: parçalar arası ve parça içi varyans)
+
+Hibrit MC her adımda rastgele hızlarla kısa bir MD yapar ve sonunu toplam enerji
+değişimiyle kabul eder: bütün atomlar birlikte hareket eder ve dağılım zaman
+adımından bağımsız olarak kesindir. Kristalde tek atom hamlelerinden çok daha az
+enerji hesabı ister. Metropolis'te bir "tur", serbest atom sayısı kadar hamledir.
+R̂, zincirlerin ilk ve ikinci yarılarını karşılaştırır; 1,05'in üstündeyse
+ortalamalar henüz güvenilir değildir. R̂'nin küçük olması dengeyi kanıtlamaz:
+hiçbir zincirin uğramadığı bir bölge görünmez kalır. Sabit atomlar hiçbir
+hamlede oynatılmaz (yüzeyde varsayılan: en alttaki iki katman).
+
+Benzetimli tavlama ve havza sıçraması (sarsma + gevşetme) en düşük enerjili
+yapıyı arar; ortalama vermez ve bulunanın en düşük olduğunu kanıtlamaz. Aynı
+yapının birkaç bağımsız aramada bulunması iyi bir işarettir.
+
 16. BÜYÜK KANONİK MONTE CARLO (GCMC) VE ADSORPSİYON İZOTERMİ
 ---------------------------------------------------------------------------------
     Ekleme : P = min(1, β f V / (N+1) · exp(−β (U_yeni − U_eski − E_mol)))
@@ -230,12 +247,19 @@ deposundaki kaçışkanlık f ile verilir (ideal gazda f = P; doygunluğa yakın
 basınçlarda kaçışkanlığı kendiniz girin). Çatı sabit tutulur, moleküller katı
 cisim olarak eklenir, silinir, kaydırılır ve döndürülür. Her basınçtaki ⟨N⟩
 izoterm noktasıdır (mmol/g). Sonuç modelin molekül–çatı etkileşimi kadar iyidir.
+"Gerçek gaz" seçilirse kaçışkanlık basınçtan Peng–Robinson denklemiyle bulunur.
+
+    Henry sabiti (Widom)          : K_H = β V ⟨exp(−β ΔU)⟩ / m_çatı
+    Sıfır yüklemede izosterik ısı : q_st = k_B T − ⟨ΔU e^(−βΔU)⟩ / ⟨e^(−βΔU)⟩
+
+Widom yerleştirmesi boş çatıya rastgele deneme molekülleri koyar; düşük basınçta
+yükleme K_H · P olur. İzotermden çok daha az hesap ister, iyi bir ilk adımdır.
 
 17. KİNETİK MONTE CARLO (KMC)
 ---------------------------------------------------------------------------------
     Hız (harmonik geçiş durumu kuramı) : k = m · ν · exp(−E_a / k_B T)
     Zaman adımı : Δt = −ln(u) / R ,  R = Σ k   (u ∈ (0,1] rastgele)
-    Difüzyon    : D = ⟨Δr²⟩ / (2 d t)   (d: boyut sayısı)
+    Difüzyon    : D = ⟨Δr²⟩ / (2 d ⟨t⟩)   (d: boyut sayısı; yürüyücüler üzerinden)
     Arrhenius   : D(T) = D₀ exp(−E_a,etkin / k_B T)
 
 Reddetmesiz algoritma (Bortz–Kalos–Lebowitz / Gillespie): her adımda bir olay
@@ -513,6 +537,23 @@ quantum effects below the Debye temperature are not included. Parallel tempering
 keeps the low-temperature chain from getting stuck behind energy barriers by
 swapping with hotter chains.
 
+    Hybrid MC                  : P = min(1, exp[−(ΔU + ΔK) / k_B T])
+    Fixed pressure (NPT)       : P = min(1, exp[−(ΔU + P ΔV)/k_B T + (N+1) ln(V'/V)])
+    Convergence test           : R̂ = √[(n−1)/n + B/W]   (B, W: variance between and within parts)
+
+Hybrid MC runs a short MD with random velocities in every step and accepts its
+end with the change of the total energy: all atoms move together and the
+distribution is exact whatever the time step. In a crystal it needs far fewer
+energy evaluations than single-atom moves. A Metropolis "sweep" is as many moves
+as there are free atoms. R̂ compares the first and second halves of the chains;
+above 1.05 the averages cannot be trusted yet. A small R̂ does not prove
+equilibrium: a region no chain has visited stays invisible. Fixed atoms are not
+moved by any move (default for a slab: the bottom two layers).
+
+Simulated annealing and basin hopping (shake + relax) search for the structure
+of lowest energy; they give no averages and do not prove that the structure found
+is the global minimum. Finding it in several independent searches is a good sign.
+
 16. GRAND-CANONICAL MONTE CARLO (GCMC) AND ADSORPTION ISOTHERMS
 ---------------------------------------------------------------------------------
     Insertion : P = min(1, β f V / (N+1) · exp(−β (U_new − U_old − E_mol)))
@@ -524,13 +565,21 @@ of an ideal reservoir of the same rigid molecule (f = P for an ideal gas; near
 saturation enter fugacities yourself). The framework is kept fixed; molecules are
 inserted, deleted, moved and rotated as rigid bodies. ⟨N⟩ at each pressure is a
 point of the isotherm (mmol/g). The result is as good as the model's
-molecule–framework interaction.
+molecule–framework interaction. With "real gas" the fugacity is computed from the
+pressure with the Peng–Robinson equation of state.
+
+    Henry constant (Widom)         : K_H = β V ⟨exp(−β ΔU)⟩ / m_framework
+    Isosteric heat at zero loading : q_st = k_B T − ⟨ΔU e^(−βΔU)⟩ / ⟨e^(−βΔU)⟩
+
+Widom insertion places random test molecules in the empty framework; at low
+pressure the loading is K_H · P. It needs far fewer evaluations than an isotherm
+and is a good first step.
 
 17. KINETIC MONTE CARLO (KMC)
 ---------------------------------------------------------------------------------
     Rate (harmonic transition-state theory) : k = m · ν · exp(−E_a / k_B T)
     Time step : Δt = −ln(u) / R ,  R = Σ k   (u random in (0,1])
-    Diffusion : D = ⟨Δr²⟩ / (2 d t)   (d: number of dimensions)
+    Diffusion : D = ⟨Δr²⟩ / (2 d ⟨t⟩)   (d: number of dimensions; over the walkers)
     Arrhenius : D(T) = D₀ exp(−E_a,eff / k_B T)
 
 Rejection-free algorithm (Bortz–Kalos–Lebowitz / Gillespie): each step picks one

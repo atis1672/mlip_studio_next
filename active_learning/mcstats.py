@@ -10,13 +10,14 @@ from __future__ import annotations
 import numpy as np
 
 WINDOW_C = 5.0   # Sokal's window constant
+MIN_TAUS = 50    # a series shorter than this many autocorrelation times underestimates its own tau
 
 
 def integrated_autocorr_time(x, c: float = WINDOW_C) -> dict:
     """Integrated autocorrelation time of the series ``x`` in steps, plus whether the estimate can be trusted.
 
-    ``tau`` is at least 1. ``reliable`` is False when the series is too short for the window rule (the window must fit
-    ``c`` times into the series) or has no variation at all (then ``tau`` is the series length, the worst case)."""
+    ``tau`` is at least 1. ``reliable`` is False when the series is shorter than ``MIN_TAUS`` autocorrelation times (tau then
+    comes out too small) or has no variation at all (then ``tau`` is the series length, the worst case)."""
     x = np.asarray(x, dtype=float)
     n = len(x)
     if n < 4 or not np.all(np.isfinite(x)):
@@ -34,7 +35,7 @@ def integrated_autocorr_time(x, c: float = WINDOW_C) -> dict:
     ok = np.nonzero(m >= c * tau_m)[0]
     if len(ok):
         w = int(ok[0])
-        return {"tau": float(max(tau_m[w], 1.0)), "reliable": True, "window": w}
+        return {"tau": float(max(tau_m[w], 1.0)), "reliable": bool(n >= MIN_TAUS * max(tau_m[w], 1.0)), "window": w}
     return {"tau": float(max(tau_m[-1], 1.0)), "reliable": False, "window": n - 1}
 
 

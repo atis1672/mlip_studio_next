@@ -116,6 +116,24 @@ def _ase_ref() -> str:
         return ""
 
 
+def _mc_sentence(r: dict, p: dict) -> str:
+    """Monte Carlo from what the worker reports it did (a job from before stage 44 has no method: it was Metropolis)."""
+    m = r.get("method") or "metropolis"
+    n, k = r.get("n_chains") or 1, r.get("search_steps")
+    fixed = f" with {r['n_fixed']} atoms kept fixed" if r.get("n_fixed") else ""
+    if m == "anneal":
+        return (f"Low-energy structures were searched by simulated annealing{fixed} from {_g(p.get('anneal_t_max_k'))} to {_g(r.get('temperature_k'))} K "
+                f"({n} run(s) of {_g(k)} hybrid Monte Carlo steps), followed by relaxation.")
+    if m == "basin":
+        return f"Low-energy structures were searched by basin hopping{fixed} ({n} run(s) of {_g(k)} steps, {_g(r.get('temperature_k'))} K)."
+    alg = "hybrid (Hamiltonian) Monte Carlo" if m == "hmc" else "Metropolis Monte Carlo" + (" with parallel tempering" if r.get("tempering") else "")
+    vol = r.get("volume") or {}
+    ens = f"isothermal-isobaric ensemble at {_g(vol.get('pressure_gpa'))} GPa and" if vol else "canonical ensemble at"
+    out = (f"Configurations{fixed} were sampled in the {ens} {_g(r.get('temperature_k'))} K by {alg}: {n} chain(s) of {_g(r.get('n_equil'))} equilibration and "
+           f"{_g(r.get('n_prod'))} production steps; errors are from block averages")
+    return out + (f", and the split R-hat of the energy was {r['rhat']:.3f}." if r.get("rhat") is not None else ".")
+
+
 def step_sentence(step: dict, res: dict | None = None) -> str:
     sid = str(step.get("id"))
     p = _params(step)
@@ -189,6 +207,11 @@ def step_sentence(step: dict, res: dict | None = None) -> str:
                 f"optimiser to a residual force below {_num(p.get('fmax'))} eV/Å.")
     if sid == "ts":
         return "Transition states were refined with the dimer method."
+    if sid == "mc":
+        return _mc_sentence(step.get("results") or {}, p)
+    if sid == "gcmc" and (step.get("results") or {}).get("mode") == "widom":
+        return (f"Henry constants were computed by Widom test-particle insertion ({_g((step['results']).get('n_insertions'))} insertions, "
+                f"rigid host and guest) at {_g(p.get('temperature_k'))} K.")
     names = {"ads": "Adsorption energies were computed on the relaxed surface sites.",
              "surf": "Surface energies were computed from relaxed slabs and the bulk reference.",
              "vac": "Vacancy formation energies were computed in a supercell with relaxed atomic positions.",
@@ -198,7 +221,6 @@ def step_sentence(step: dict, res: dict | None = None) -> str:
              "hull": "Formation energies and energies above the convex hull were computed with every reference phase "
                      "relaxed with the same model; gas elements were referenced to half the energy of the isolated "
                      "molecule, and no empirical energy corrections were applied.",
-             "mc": "Monte Carlo sampling was performed with the Metropolis algorithm.",
              "gcmc": "Grand-canonical Monte Carlo sampling was performed for the guest molecules.",
              "ce": "A cluster expansion was fitted with icet and sampled with Monte Carlo."}
     return names.get(sid, f"A '{sid}' calculation was carried out.")

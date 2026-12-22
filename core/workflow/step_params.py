@@ -123,6 +123,27 @@ def _kind(*kinds) -> Callable[[dict, str], bool]:
     return lambda v, k: k in kinds
 
 
+# Monte Carlo: which settings belong to which method (sampling an ensemble, or searching for low minima)
+def _mc_sampling(v: dict, k: str) -> bool:
+    return str(v.get("method", "metropolis")) in ("hmc", "metropolis")
+
+
+def _mc_water(v: dict, k: str) -> bool:
+    return str(v.get("method", "metropolis")) == "metropolis" and str(v.get("water_moves")) != "off"
+
+
+def _mc_npt(v: dict, k: str) -> bool:
+    return k == "bulk" and _mc_sampling(v, k) and str(v.get("ensemble")) == "npt"
+
+
+def _mc_pt(v: dict, k: str) -> bool:
+    return str(v.get("method", "metropolis")) == "metropolis" and str(v.get("ensemble")) != "npt" and str(v.get("tempering")) == "on"
+
+
+def _mc_unc(v: dict, k: str) -> bool:
+    return _mc_sampling(v, k) and str(v.get("uncertainty_model")) != "none"
+
+
 OPTIMIZERS = ("BFGS", "LBFGS", "FIRE", "MDMin")
 FIX = ParamDef("fix", "choice", "auto", ("auto", "none", "bottom_layers", "z_below", "indices"))
 FIX_VALUE = ParamDef("fix_value", "text", "2", optional=True, show_if=_eq("fix", "bottom_layers", "z_below", "indices"))
@@ -194,30 +215,44 @@ PARAMS: dict[str, tuple[ParamDef, ...]] = {
                  show_if=_eq("barostat", "berendsen_iso", "berendsen_aniso")),
     ),
     "mc": (
+        ParamDef("method", "choice", "hmc", ("hmc", "metropolis", "anneal", "basin")),
         ParamDef("temperature_k", "float", 300.0, min=1.0, max=10000.0, unit="K"),
-        ParamDef("n_equil", "int", 200, min=0, max=10_000_000),
-        ParamDef("n_prod", "int", 1000, min=1, max=10_000_000),
-        ParamDef("thin", "int", 10, min=1, max=100000),
-        ParamDef("step", "float", 0.05, min=0.001, max=1.0, unit="Å"),
-        ParamDef("p_all", "float", 0.1, min=0.0, max=1.0),
-        ParamDef("adapt", "bool", True),
+        ParamDef("steps_unit", "choice", "sweep", ("sweep", "step"), show_if=_eq("method", "metropolis")),
+        ParamDef("n_equil", "int", 50, min=0, max=10_000_000, show_if=_mc_sampling),
+        ParamDef("n_prod", "int", 200, min=1, max=10_000_000, show_if=_mc_sampling),
+        ParamDef("thin", "int", 5, min=1, max=100000, show_if=_mc_sampling),
+        ParamDef("n_chains", "int", 1, min=1, max=64),
         ParamDef("seed", "int", 0, min=0, max=2**31 - 1),
-        ParamDef("water_moves", "choice", "auto", ("auto", "on", "off")),
-        ParamDef("water_move_prob", "float", 0.3, min=0.0, max=1.0, show_if=lambda v, k: str(v.get("water_moves")) != "off"),
-        ParamDef("rotation_deg", "float", 30.0, min=0.0, max=180.0, unit="°", show_if=lambda v, k: str(v.get("water_moves")) != "off"),
+        ParamDef("hmc_steps", "int", 10, min=1, max=1000, show_if=_eq("method", "hmc", "anneal")),
+        ParamDef("hmc_timestep_fs", "float", 2.0, min=0.05, max=20.0, unit="fs", show_if=_eq("method", "hmc", "anneal")),
+        ParamDef("step", "float", 0.05, min=0.001, max=1.0, unit="Å", show_if=_eq("method", "metropolis")),
+        ParamDef("p_all", "float", 0.1, min=0.0, max=1.0, show_if=_eq("method", "metropolis")),
+        ParamDef("adapt", "bool", True, show_if=_mc_sampling),
+        ParamDef("water_moves", "choice", "auto", ("auto", "on", "off"), show_if=_eq("method", "metropolis")),
+        ParamDef("water_move_prob", "float", 0.3, min=0.0, max=1.0, show_if=_mc_water),
+        ParamDef("rotation_deg", "float", 30.0, min=0.0, max=180.0, unit="°", show_if=_mc_water),
         ParamDef("swap_pairs", "text", "", optional=True),
         ParamDef("swap_prob", "float", 0.1, min=0.0, max=1.0, show_if=lambda v, k: bool(str(v.get("swap_pairs") or "").strip())),
-        ParamDef("tempering", "choice", "off", ("off", "on")),
-        ParamDef("t_max_k", "float", 900.0, min=2.0, max=20000.0, unit="K", show_if=_eq("tempering", "on")),
-        ParamDef("n_replicas", "int", 4, min=2, max=32, show_if=_eq("tempering", "on")),
-        ParamDef("swap_every", "int", 10, min=1, max=100000, show_if=_eq("tempering", "on")),
-        ParamDef("rdf", "bool", True),
-        ParamDef("rdf_rmax", "float", 6.0, min=2.0, max=30.0, unit="Å", show_if=lambda v, k: str(v.get("rdf", True)).lower() in ("true", "1")),
-        ParamDef("uncertainty_model", "choice", "auto", ("auto", "none", "custom")),
-        ParamDef("uncertainty_custom", "text", "", optional=True, show_if=_eq("uncertainty_model", "custom")),
-        ParamDef("uncertainty_every", "int", 5, min=1, max=100000, show_if=lambda v, k: str(v.get("uncertainty_model")) != "none"),
-        ParamDef("uncertainty_threshold", "float", 0.3, min=0.001, max=100.0, unit="eV/Å",
-                 show_if=lambda v, k: str(v.get("uncertainty_model")) != "none"),
+        FIX, FIX_VALUE,
+        ParamDef("ensemble", "choice", "nvt", ("nvt", "npt"), show_if=lambda v, k: k == "bulk" and _mc_sampling(v, k)),
+        ParamDef("mc_pressure_gpa", "float", 0.0, min=-1000.0, max=10000.0, unit="GPa", show_if=_mc_npt),
+        ParamDef("cell_shape", "choice", "iso", ("iso", "aniso"), show_if=_mc_npt),
+        ParamDef("volume_move_prob", "float", 0.5, min=0.001, max=0.9, show_if=_mc_npt),
+        ParamDef("search_steps", "int", 200, min=2, max=10_000_000, show_if=_eq("method", "anneal", "basin")),
+        ParamDef("anneal_t_max_k", "float", 1500.0, min=2.0, max=20000.0, unit="K", show_if=_eq("method", "anneal")),
+        ParamDef("hop_step", "float", 0.3, min=0.01, max=3.0, unit="Å", show_if=_eq("method", "basin")),
+        ParamDef("search_fmax", "float", 0.05, min=0.001, max=1.0, unit="eV/Å", show_if=_eq("method", "anneal", "basin")),
+        ParamDef("tempering", "choice", "off", ("off", "on"), show_if=lambda v, k: str(v.get("method")) == "metropolis" and str(v.get("ensemble")) != "npt"),
+        ParamDef("t_max_k", "float", 900.0, min=2.0, max=20000.0, unit="K", show_if=_mc_pt),
+        ParamDef("n_replicas", "int", 4, min=2, max=32, show_if=_mc_pt),
+        ParamDef("swap_every", "int", 10, min=1, max=100000, show_if=_mc_pt),
+        ParamDef("rdf", "bool", True, show_if=_mc_sampling),
+        ParamDef("rdf_rmax", "float", 6.0, min=2.0, max=30.0, unit="Å",
+                 show_if=lambda v, k: _mc_sampling(v, k) and str(v.get("rdf", True)).lower() in ("true", "1")),
+        ParamDef("uncertainty_model", "choice", "auto", ("auto", "none", "custom"), show_if=_mc_sampling),
+        ParamDef("uncertainty_custom", "text", "", optional=True, show_if=lambda v, k: _mc_sampling(v, k) and str(v.get("uncertainty_model")) == "custom"),
+        ParamDef("uncertainty_every", "int", 5, min=1, max=100000, show_if=_mc_unc),
+        ParamDef("uncertainty_threshold", "float", 0.3, min=0.001, max=100.0, unit="eV/Å", show_if=_mc_unc),
     ),
     "ce": (
         ParamDef("substitutions", "text", "Cu: Cu, Au"),
@@ -239,25 +274,27 @@ PARAMS: dict[str, tuple[ParamDef, ...]] = {
         ParamDef("seed", "int", 0, min=0, max=2**31 - 1),
     ),
     "gcmc": (
+        ParamDef("gcmc_mode", "choice", "isotherm", ("isotherm", "widom")),
+        ParamDef("n_insertions", "int", 5000, min=20, max=10_000_000, show_if=_eq("gcmc_mode", "widom")),
         ParamDef("temperature_k", "float", 298.15, min=1.0, max=5000.0, unit="K"),
         ParamDef("molecule", "choice", "water", ("water", "co2", "ch4", "n2", "h2", "ar", "file")),
         ParamDef("molecule_file", "file", "", show_if=_eq("molecule", "file")),
         ParamDef("relax_template", "bool", True),
-        ParamDef("pressure_kind", "choice", "ideal", ("ideal", "fugacity")),
-        ParamDef("pressures_kpa", "numlist", "0,1; 1; 3", min=1e-9, max=1e7, unit="kPa"),
-        ParamDef("n_equil", "int", 500, min=0, max=10_000_000),
-        ParamDef("n_prod", "int", 2000, min=1, max=10_000_000),
-        ParamDef("thin", "int", 20, min=1, max=100000),
-        ParamDef("exchange_prob", "float", 0.5, min=0.05, max=1.0),
-        ParamDef("step", "float", 0.3, min=0.01, max=3.0, unit="Å"),
-        ParamDef("rotation_deg", "float", 30.0, min=0.0, max=180.0, unit="°"),
+        ParamDef("pressure_kind", "choice", "ideal", ("ideal", "pr", "fugacity"), show_if=_eq("gcmc_mode", "isotherm")),
+        ParamDef("pressures_kpa", "numlist", "0,1; 1; 3", min=1e-9, max=1e7, unit="kPa", show_if=_eq("gcmc_mode", "isotherm")),
+        ParamDef("n_equil", "int", 500, min=0, max=10_000_000, show_if=_eq("gcmc_mode", "isotherm")),
+        ParamDef("n_prod", "int", 2000, min=1, max=10_000_000, show_if=_eq("gcmc_mode", "isotherm")),
+        ParamDef("thin", "int", 20, min=1, max=100000, show_if=_eq("gcmc_mode", "isotherm")),
+        ParamDef("exchange_prob", "float", 0.5, min=0.05, max=1.0, show_if=_eq("gcmc_mode", "isotherm")),
+        ParamDef("step", "float", 0.3, min=0.01, max=3.0, unit="Å", show_if=_eq("gcmc_mode", "isotherm")),
+        ParamDef("rotation_deg", "float", 30.0, min=0.0, max=180.0, unit="°", show_if=_eq("gcmc_mode", "isotherm")),
         ParamDef("min_distance_a", "float", 1.5, min=0.0, max=4.0, unit="Å"),
         ParamDef("region_z_min", "float", 0.0, min=0.0, max=0.99),
         ParamDef("region_z_max", "float", 1.0, min=0.01, max=1.0),
         ParamDef("existing", "choice", "exchangeable", ("exchangeable", "fixed"), show_if=_eq("molecule", "water")),
-        ParamDef("framework", "choice", "fixed", ("fixed", "free")),
+        ParamDef("framework", "choice", "fixed", ("fixed", "free"), show_if=_eq("gcmc_mode", "isotherm")),
         ParamDef("framework_move_prob", "float", 0.1, min=0.0, max=0.9, show_if=_eq("framework", "free")),
-        ParamDef("max_molecules", "int", 500, min=1, max=100000),
+        ParamDef("max_molecules", "int", 500, min=1, max=100000, show_if=_eq("gcmc_mode", "isotherm")),
         ParamDef("seed", "int", 0, min=0, max=2**31 - 1),
         ParamDef("uncertainty_model", "choice", "auto", ("auto", "none", "custom")),
         ParamDef("uncertainty_custom", "text", "", optional=True, show_if=_eq("uncertainty_model", "custom")),

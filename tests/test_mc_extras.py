@@ -32,11 +32,12 @@ from core.workflow.step_params import validate_params, defaults_for
 from ui.workbench.step_screens import mc_cost
 d = dict(defaults_for("mc"))
 check("settings: Monte Carlo defaults validate, tempering off by default", not validate_params("mc", d, "bulk") and d["tempering"] == "off")
+d.update(method="metropolis")
 n_off, _, _ = mc_cost("mc", d)
 d.update(tempering="on", n_replicas=5)
 n_on, _, _ = mc_cost("mc", d)
 check("settings: with tempering the energy-evaluation estimate is multiplied by the number of replicas", n_on == 5 * n_off, (n_off, n_on))
-check("settings: fewer than 2 replicas is refused", validate_params("mc", {"tempering": "on", "n_replicas": 1}, "bulk") == [("n_replicas", "v_min")])
+check("settings: fewer than 2 replicas is refused", validate_params("mc", {"method": "metropolis", "tempering": "on", "n_replicas": 1}, "bulk") == [("n_replicas", "v_min")])
 
 # ---- temperature ladder --------------------------------------------------------------------------------------------------
 tt = w.tempering_temperatures(300, 1200, 3)

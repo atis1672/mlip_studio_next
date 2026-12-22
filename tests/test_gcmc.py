@@ -53,7 +53,7 @@ n, m, pts = mc_cost("gcmc", d)
 check("settings: energy-evaluation estimate = points x (equilibration + production) + host, start and molecule relaxation",
       pts == 3 and n == 3 * (500 + 2000) + 2 + 300 and m == 2 * (-(-(3 * 2000 // 20) // 5)), (n, m, pts))
 n2, _m, _p = mc_cost("mc", dict(defaults_for("mc")))
-check("settings: the Monte Carlo estimate is unchanged", n2 == 1200)
+check("settings: the Monte Carlo estimate counts every step of the short MD", n2 == (50 + 200) * 10)
 
 # ---- uniform random orientation --------------------------------------------------------------------------------------
 rng = np.random.default_rng(0)
@@ -76,14 +76,14 @@ for f_kpa, steps in ((8000.0, 60000),):
     err = np.sqrt(nn.var() * tau / len(nn))
     check(f"ideal gas {f_kpa:g} kPa: <N> = beta f V within 4 sigma ({nn.mean():.2f} vs {bfv:.2f} +- {err:.2f})", abs(nn.mean() - bfv) < 4 * err + 0.02 * bfv)
     check("ideal gas: var N = <N> (Poisson) within 10 %", abs(nn.var() / nn.mean() - 1) < 0.1, nn.var() / nn.mean())
-    # insertions limited to half the cell: the guests spread over the whole cell, so <N_total> = beta f V_total still
+    # with a region no guest crosses its border (stage 44; before, guests leaked into the rest of the cell): <N> = beta f V_region
     r2 = w.gcmc_chain(host.copy(), Zero(), 1, np.zeros((1, 3)), ["Ar"], 0.0, 0.0, T, f_kpa * 1000, 2000, steps, zrange=(0.0, 0.5),
                       d_min=0.0, p_exchange=0.5, step_mol=6.0, adapt=False, rng=np.random.default_rng(12))
     n2_ = np.array(r2["n"], float)
     tau2, _ = w.mc_autocorr_time(n2_)
     err2 = np.sqrt(n2_.var() * tau2 / len(n2_))
-    check(f"ideal gas, insertion region z 0-0.5: total <N> = beta f V_cell ({n2_.mean():.2f} vs {bfv:.2f} +- {err2:.2f})",
-          abs(n2_.mean() - bfv) < 4 * err2 + 0.03 * bfv and abs(r2["volume_a3"] - 0.5 * 25.0 ** 3) < 1e-6)
+    check(f"ideal gas, insertion region z 0-0.5: <N> = beta f V_region ({n2_.mean():.2f} vs {bfv / 2:.2f} +- {err2:.2f})",
+          abs(n2_.mean() - bfv / 2) < 4 * err2 + 0.03 * bfv and abs(r2["volume_a3"] - 0.5 * 25.0 ** 3) < 1e-6)
 
 # ---- isotherm with the full step: porous Lennard-Jones host, Ar guests ----------------------------------------------
 spec = {"model_family": "LJ", "model_options": {"sigma": 3.4, "epsilon": 0.0104}, "lang": "en"}
