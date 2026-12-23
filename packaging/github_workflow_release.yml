@@ -58,6 +58,7 @@ jobs:
           python tests/test_kmc.py
           python tests/test_ce.py
           python tests/test_orb_compile.py
+          python tests/test_d3_cutoff.py
           python tests/test_multi_model_queue.py
           python tests/test_queue_runner.py
           python tests/test_particle_lab.py
