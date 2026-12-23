@@ -7,9 +7,9 @@ T = {
     **COMMON,
     "title": ("Optik ve Lazer Laboratuvarı", "Optics & Laser Lab"),
     "cmd_hint": ("örnek: çift yarık başlat · 532 nm · KTP", "example: double slit start · 532 nm · KTP"),
-    "beam": ("Işın", "Beam"), "polar": ("Polarizasyon", "Polarisation"), "waves": ("Kırınım ve girişim", "Diffraction"), "film": ("İnce film", "Thin film"), "laser": ("Lazer", "Laser"), "shg": ("İkinci harmonik", "Second harmonic"),
+    "beam": ("Işın", "Beam"), "polar": ("Polarizasyon", "Polarisation"), "waves": ("Kırınım ve girişim", "Diffraction"), "film": ("İnce film", "Thin film"), "laser": ("Lazer", "Laser"), "shg": ("İkinci harmonik", "Second harmonic"), "photon": ("Fotonik", "Photonics"),
     "beam_d": ("Gauss demeti ve rezonatörler.", "Gaussian beams and resonators."), "polar_d": ("Polarize ışık ve elektro-optik aygıtlar.", "Polarised light and electro-optic devices."),
-    "waves_d": ("Kırınım ve girişim.", "Diffraction and interference."), "film_d": ("Kaplamalar ve aynalar.", "Coatings and mirrors."), "laser_d": ("Lazerin zaman içindeki davranışı.", "How a laser behaves in time."), "shg_d": ("Yarı dalga boyunda ışık.", "Light at half the wavelength."),
+    "waves_d": ("Kırınım ve girişim.", "Diffraction and interference."), "film_d": ("Kaplamalar ve aynalar.", "Coatings and mirrors."), "laser_d": ("Lazerin zaman içindeki davranışı.", "How a laser behaves in time."), "shg_d": ("Yarı dalga boyunda ışık.", "Light at half the wavelength."), "photon_d": ("Kılavuzlanan ışık, kaynaklar ve algılayıcılar.", "Guided light, sources and detectors."),
     "out_range": ("{m}: {l:.4g} nm, verinin aralığı dışında ({a:.4g} … {b:.4g} nm).", "{m}: {l:.4g} nm is outside of its data ({a:.4g} … {b:.4g} nm)."),
     # forms
     "kind": ("Deney", "Experiment"), "lam": ("Dalga boyu (nm)", "Wavelength (nm)"), "example": ("Örnek", "Example"), "system": ("Elemanlar (mm)", "Elements (mm)"), "w0": ("Bel yarıçapı w₀ (mm)", "Waist radius w₀ (mm)"),
@@ -85,6 +85,37 @@ T = {
     "p_train": ("Darbe dizisi", "Pulse train"), "trips": ("tur", "round trips"), "per_mode": ("mod başına", "per mode"), "p_one": ("Tek darbe", "One pulse"), "p_modes": ("Modların gücü", "Power of the modes"), "mode_n": ("mod", "mode"),
     "k_period": ("Darbe aralığı {t} (mod aralığı {f})", "Time between pulses {t} (mode spacing {f})"), "k_width": ("Darbe süresi {w}", "Pulse width {w}"), "k_none": ("Fazlar kilitli değil: düzenli darbe yok", "Phases not locked: no clean pulse"), "k_peak": ("Tepe, ortalama gücün {p:.3g} katı", "Peak {p:.3g} times the mean power"),
     "k_limit": ("Bu ortamın bandına {m} mod sığar; en kısa darbe {t} (Gauss) ya da {s} (sech²)", "{m} modes fit into this medium; shortest pulse {t} (Gaussian) or {s} (sech²)"), "k_cap": ("Kavitedeki ışık: modların toplamı", "Light in the cavity: the sum of the modes"),
+    # photonics
+    "k_fiber": ("Optik fiber", "Optical fibre"), "k_guide": ("Dalga kılavuzu", "Waveguide"), "k_coupler": ("Bağlaştırıcı", "Coupler"), "k_ring": ("Halka rezonatör", "Ring resonator"), "k_source": ("LED ve lazer", "LED and laser"), "k_detector": ("Fotodiyot", "Photodiode"), "k_crystal": ("Fotonik kristal", "Photonic crystal"),
+    "core2": ("Çekirdek çapı (µm), Δ (%)", "Core (µm), Δ (%)"), "fmode": ("Mod (1: LP01)", "Mode (1: LP01)"), "joint": ("Ek: kayma, boşluk (µm)", "Joint: offset, gap (µm)"), "n3": ("İndis: çekirdek, alt", "Index: core, below"), "ntop": ("Üst ortamın indisi", "Index above"), "thick": ("Kalınlık (nm)", "Thickness (nm)"),
+    "gmode": ("Mod numarası (0'dan)", "Mode number (from 0)"), "n2c": ("İndis: çekirdek, kılıf", "Index: core, cladding"), "size2": ("Kılavuz eni, ara (nm)", "Guide width, gap (nm)"), "len_um": ("Bağlaşma boyu (µm)", "Coupling length (µm)"), "detune": ("İndis farkı Δn", "Index difference Δn"),
+    "ring2": ("Yarıçap (µm), n_g", "Radius (µm), n_g"), "kk": ("Bağlaşma K₁, K₂ (%)", "Coupling K₁, K₂ (%)"), "loss_cm": ("Kayıp (dB/cm)", "Loss (dB/cm)"), "semi": ("Yarı iletken", "Semiconductor"), "temp": ("Sıcaklık (K)", "Temperature (K)"), "current": ("Akım (mA)", "Current (mA)"),
+    "ld2": ("Eşik (mA), T₀ (K)", "Threshold (mA), T₀ (K)"), "slope": ("Eğim verimi (%)", "Slope efficiency (%)"), "eta": ("Kuantum verimi (%)", "Quantum efficiency (%)"), "dbm": ("Ortalama güç (dBm)", "Mean power (dBm)"), "rb": ("Direnç (Ω), karanlık (nA)", "Resistance (Ω), dark (nA)"),
+    "rate": ("Bit hızı (Gb/s)", "Bit rate (Gb/s)"), "apd": ("Çığ kazancı, x", "Avalanche gain, x"), "lattice": ("Örgü", "Lattice"), "c_rods3": ("üçgen, çubuk", "triangular rods"), "c_rods4": ("kare, çubuk", "square rods"), "c_holes3": ("üçgen, delik", "triangular holes"), "c_stack": ("tek boyutlu", "one-dimensional"),
+    "nn": ("Yüksek ve düşük indis", "High and low index"), "ratio_r": ("r/a (tek boyutta: pay)", "r/a (1D: share)"), "period": ("Periyot a (nm)", "Period a (nm)"), "band": ("Resimdeki bant", "Band in the picture"),
+    "p_modei": ("Mod şiddeti", "Mode intensity"), "core_s": ("çekirdek", "core"), "p_disp": ("LP01 dağılımı", "Dispersion of LP01"), "p_splice": ("Ek kaybı", "Loss of the joint"), "off_ax": ("kayma (µm)", "offset (µm)"), "p_across": ("Kesitte şiddet", "Intensity across"), "p_neffl": ("Dalga boyuna göre etkin indis", "Effective index by wavelength"), "p_gapmap": ("Yasak bölgeler", "Forbidden regions"), "share_ax": ("yüksek indisin payı", "share of the high index"), "p_neff": ("Kalınlığa göre etkin indis", "Effective index by thickness"), "thick_ax": ("kalınlık (nm)", "thickness (nm)"),
+    "p_share": ("Güç paylaşımı", "Sharing of the power"), "guide_a": ("kılavuz A", "guide A"), "guide_b": ("kılavuz B", "guide B"), "p_lc": ("Araya göre tam geçiş boyu", "Transfer length by gap"), "gap_ax": ("ara (nm)", "gap (nm)"), "p_split": ("Dalga boyuna göre B'ye geçen", "Into B by wavelength"),
+    "p_ring": ("Geçen güç", "Transmission"), "through": ("düz", "through"), "dropped": ("ayrılan", "drop"), "p_build": ("Halkadaki güç / gelen", "Power in the ring / in"), "p_crit": ("Rezonansta geçen", "Transmission on resonance"), "k_ax": ("bağlaşma K₁ (%)", "coupling K₁ (%)"),
+    "p_led": ("LED tayfı", "LED spectrum"), "p_li": ("Diyot lazer: güç – akım", "Laser diode: power – current"), "p_mod": ("Doğrudan kipleme yanıtı", "Direct modulation"), "p_eye": ("Göz diyagramı", "Eye diagram"), "bit_ax": ("zaman (bit)", "time (bits)"), "p_ber": ("Bit hata oranı", "Bit error rate"), "p_noise": ("Gürültü akımı", "Noise current"), "shot": ("atış", "shot"), "thermal": ("ısıl", "thermal"),
+    "p_bands": ("Bantlar", "Bands"), "p_tm": ("TM bantları (E çubuk boyunca)", "TM bands (E along the rods)"), "p_te": ("TE bantları", "TE bands"), "p_dbr": ("12 çiftin yansıtması", "Reflectivity of 12 pairs"), "p_along": ("y = 0 boyunca şiddet", "Intensity along y = 0"),
+    "ph_v": ("V = {v:.4g}, sayısal açıklık NA = {na:.4g}", "V = {v:.4g}, numerical aperture NA = {na:.4g}"), "ph_single": ("Tek modlu", "Single mode"), "ph_multi": ("{g} LP grubu, polarizasyonlarla {n} mod", "{g} LP groups, {n} modes with polarisations"), "ph_cut": ("Tek mod sınırı (kuramsal): {c:.4g} nm üstü", "Single mode above {c:.4g} nm (theory)"),
+    "ph_mfd": ("Mod alan çapı {a:.4g} µm (Petermann II); Marcuse {b:.4g} µm", "Mode field diameter {a:.4g} µm (Petermann II); Marcuse {b:.4g} µm"), "ph_core": ("{k}: gücün %{p:.3g} kadarı çekirdekte", "{k}: {p:.3g} % of the power in the core"), "ph_disp": ("Dağılım {d:.3g} ps/(nm·km), grup indisi {g:.5g}", "Dispersion {d:.3g} ps/(nm·km), group index {g:.5g}"),
+    "ph_splice": ("Ek ({o:.3g} µm kayma, {g:.3g} µm boşluk): {d:.3g} dB", "Joint ({o:.3g} µm offset, {g:.3g} µm gap): {d:.3g} dB"), "ph_step": ("Basamak indisli, kılıfı saf kuvars sayılan fiber; bükülme kaybı yok.", "Step index, cladding of pure silica; no bending loss."),
+    "ph_many": ("V = {v:.3g}: çok fazla mod. Çekirdeği küçültün ya da dalga boyunu artırın.", "V = {v:.3g}: too many modes. Use a smaller core or a longer wavelength."), "ph_nomode": ("Bu fiberde {n} mod var; numarayı küçültün.", "This fibre has {n} modes; use a smaller number."), "ph_index": ("Çekirdeğin (yüksek) indisi ötekinden büyük olmalı.", "The core (high) index must be the larger one."),
+    "ph_noguide": ("Bu kalınlıkta {n} {p} modu var.", "At this thickness there are {n} {p} modes."), "ph_pair": ("Tek (odd) mod kılavuzlanmıyor: kılavuzlar çok ince ya da çok yakın.", "The odd mode is not guided: the guides are too thin or too close."),
+    "ph_modes": ("{n} {p} modu kılavuzlanır", "{n} {p} modes are guided"), "ph_neff": ("{p}{k}: etkin indis {n:.6g}", "{p}{k}: effective index {n:.6g}"), "ph_decay": ("Alanın sönme uzunluğu: altta {a:.4g} nm, üstte {b:.4g} nm", "Decay length of the field: below {a:.4g} nm, above {b:.4g} nm"), "ph_one": ("Tek modluluk sınırı: {d:.4g} nm kalınlık", "Single mode up to {d:.4g} nm"),
+    "ph_slab": ("Düzlemsel (2B) model: yanlardan sınırlama hesapta yok.", "Planar (2D) model: no confinement from the sides."), "ph_long": ("Resmin boyu {l:.3g} µm", "Length of the picture {l:.3g} µm"),
+    "ph_even": ("Çift ve tek mod: {a:.6g} ve {b:.6g}", "Even and odd mode: {a:.6g} and {b:.6g}"), "ph_lc": ("Tam geçiş boyu {l:.4g} µm", "Full transfer after {l:.4g} µm"), "ph_half": ("50:50 bölücü için {l:.4g} µm", "50:50 splitter: {l:.4g} µm"), "ph_now": ("{l:.4g} µm sonunda A %{a:.3g}, B %{b:.3g}", "After {l:.4g} µm: A {a:.3g} %, B {b:.3g} %"), "ph_max": ("İndis farkı yüzünden en çok %{m:.3g} geçer", "The index difference limits the transfer to {m:.3g} %"),
+    "ph_fsr": ("Rezonans aralığı {a:.4g} nm ({b:.4g} GHz)", "Resonance distance {a:.4g} nm ({b:.4g} GHz)"), "ph_q": ("Q = {q:.4g}, incelik {f:.4g}", "Q = {q:.4g}, finesse {f:.4g}"), "ph_width": ("Çizgi genişliği {w:.4g} pm, foton ömrü {t}", "Line width {w:.4g} pm, photon lifetime {t}"), "ph_inside": ("Rezonansta halkadaki güç gelenin {i:.4g} katı", "On resonance the ring holds {i:.4g} times the incoming power"),
+    "ph_res": ("Rezonansta düz çıkış %{a:.3g}, ayrılan %{b:.3g}", "On resonance through {a:.3g} %, drop {b:.3g} %"), "ph_crit": ("Kritik bağlaşma K₁ = %{k:.4g}: düz çıkış sıfır olur", "Critical coupling K₁ = {k:.4g} %: nothing goes through"), "ph_capr": ("Δλ = {l:.4g} pm   düz çıkış %{t:.3g}   halkada {i:.3g} kat", "Δλ = {l:.4g} pm   through {t:.3g} %   in the ring {i:.3g} times"),
+    "ph_gap": ("Bant aralığı {e:.4g} eV → {l:.4g} nm", "Band gap {e:.4g} eV → {l:.4g} nm"), "ph_led": ("LED çizgi genişliği {e:.3g} meV (1,8 kT) = {l:.3g} nm", "LED line width {e:.3g} meV (1.8 kT) = {l:.3g} nm"), "ph_ith": ("{t:.4g} K'de eşik akımı {i:.4g} mA", "Threshold at {t:.4g} K: {i:.4g} mA"), "ph_ldp": ("Diyot lazer çıkışı {p:.4g} mW", "Laser output {p:.4g} mW"),
+    "ph_ldoff": ("Akım eşiğin altında: lazer değil, LED gibi ışır", "Below threshold: it shines like an LED, no laser"), "ph_bw": ("Rezonans {r:.3g} GHz, −3 dB bant genişliği {b:.3g} GHz", "Resonance {r:.3g} GHz, −3 dB bandwidth {b:.3g} GHz"), "ph_wall": ("Eğim {s:.4g} mW/A", "Slope {s:.4g} mW/A"), "ph_typ": ("Kipleme katsayıları tipik değerlerdir (2,5 GHz/√mA; K = 0,3 ns).", "The modulation constants are typical (2.5 GHz/√mA; K = 0.3 ns)."),
+    "ph_caplas": ("Uyarılmış ışıma: tek yönde, eş fazlı", "Stimulated emission: one direction, in phase"), "ph_capled": ("Kendiliğinden ışıma: her yöne", "Spontaneous emission: in all directions"),
+    "ph_resp": ("Duyarlılık {r:.4g} A/W, akım {i}", "Responsivity {r:.4g} A/W, current {i}"), "ph_noise": ("Gürültü: atış {a}, ısıl {b}", "Noise: shot {a}, thermal {b}"), "ph_snr": ("SNR {s:.4g} dB", "SNR {s:.4g} dB"), "ph_ber": ("Q = {q:.3g}, bit hata oranı {b:.2g}", "Q = {q:.3g}, bit error rate {b:.2g}"), "ph_sens": ("10⁻⁹ hata için gereken güç {p:.4g} dBm", "Power for 10⁻⁹ errors {p:.4g} dBm"),
+    "ph_quant": ("Bit başına ortalama {n:.3g} foton (kuantum sınırı {m:.3g})", "{n:.3g} photons per bit on average (quantum limit {m:.3g})"), "ph_nep": ("Gürültüye eşdeğer güç {n}", "Noise equivalent power {n}"), "ph_cap": ("Bit hata oranı {b:.2g}", "Bit error rate {b:.2g}"),
+    "ph_gapl": ("{n}. aralık: a/λ = {a:.4g}–{b:.4g}, yani {l:.4g}–{m:.4g} nm", "Gap {n}: a/λ = {a:.4g}–{b:.4g}, that is {l:.4g}–{m:.4g} nm"), "ph_gap2": ("{p}, {n}. bandın üstü: {a:.4g}–{b:.4g} (%{w:.3g}), {l:.4g}–{m:.4g} nm", "{p}, above band {n}: {a:.4g}–{b:.4g} ({w:.3g} %), {l:.4g}–{m:.4g} nm"), "ph_full": ("Her iki polarizasyonda yasak: {l:.4g}–{m:.4g} nm", "Forbidden for both polarisations: {l:.4g}–{m:.4g} nm"),
+    "ph_nogap": ("Bant aralığı yok", "No band gap"), "ph_scale": ("Frekanslar a/λ biriminde: periyodu büyütürseniz dalga boyu aynı oranda büyür.", "Frequencies in a/λ: a larger period moves the wavelengths in proportion."), "ph_pwe": ("Düzlem dalga açılımı, 2B; indis dalga boyundan bağımsız.", "Plane waves, 2D; the index does not depend on the wavelength."),
+    "ph_cap1": ("λ = {l:.4g} nm, ilk aralığın ortası: ışık yapıya giremez, söner", "λ = {l:.4g} nm, middle of the first gap: the light dies out and is reflected"), "ph_cap0": ("λ = {l:.4g} nm: ışık yapıdan geçer", "λ = {l:.4g} nm: the light passes"), "ph_cap2": ("{b}. TM bandı, {k} noktası: E alanı", "TM band {b} at {k}: E field"),
     # second harmonic
     "p_convert": ("İkinci harmoniğe dönen güç", "Power in the second harmonic"), "p_tune": ("Açı sapmasına göre verim (küçük sinyal)", "Efficiency by angle error (small signal)"), "p_index": ("Kırılma indisleri", "Refractive indices"), "matched": ("tam eşleme", "matched"), "now": ("şimdi", "now"),
     "s_angle": ("Eşleme açısı θ = {a:.2f}°, φ = {b:.2f}°", "Matching angle θ = {a:.2f}°, φ = {b:.2f}°"), "s_eff": ("Kristal sonunda dönüşüm %{e:.4g}", "Conversion at the end {e:.4g} %"), "s_dk": ("Δk = {d:.3g} 1/cm, eşevre uzunluğu {l:.4g} µm", "Δk = {d:.3g} 1/cm, coherence length {l:.4g} µm"), "s_dk0": ("Δk = 0 (tam eşleme)", "Δk = 0 (matched)"),
@@ -98,6 +129,7 @@ HELP = ("""KOMUTLAR (yazın ya da 🎤 / Ctrl+Boşluk ile söyleyin)
   rezonatör                    mercek            Pockels 3 kV
   Brewster                     ayna              altın film
   Q anahtar başlat             mod kilitleme     KTP başlat
+  fiber                        halka rezonatör   fotonik kristal
   durdur, tekrar, yavaş, hızlı, yakınlaş, uzaklaş, sola dön, sağa dön, sığdır
   resim kaydet, animasyon kaydet, veri kaydet
 
@@ -117,6 +149,7 @@ NE GERÇEK, NE YALINLAŞTIRILMIŞ?
 • İnce film: düz ve düzgün katmanlar için kesin; pürüz ve tabanın arka yüzü yoktur.
 • Lazer: noktasal oran denklemleri; ısınma ve uzaysal delik yanması yoktur.
 • İkinci harmonik: düzlem dalgalar; odaklama ve ısınma yoktur.
+• Fotonik: zayıf kılavuzlayan fiber (LP modları), düzlemsel kılavuz, 2B fotonik kristal; yandan sınırlama ve bükülme kaybı yoktur.
 • 3B Maxwell çözümü ve lazer güvenlik sınıfı yoktur. Gözlük ya da güvenli uzaklık için bu programı kullanmayın.
 """, """COMMANDS (type them, or say them with 🎤 / Ctrl+Space)
 
@@ -124,6 +157,7 @@ NE GERÇEK, NE YALINLAŞTIRILMIŞ?
   resonator                    lens              Pockels 3 kV
   Brewster                     mirror            gold film
   Q switch start               mode locking      KTP start
+  fiber                        ring resonator    photonic crystal
   stop, replay, slower, faster, zoom in, zoom out, turn left, turn right, fit
   save picture, save animation, save data
 
@@ -143,6 +177,7 @@ WHAT IS REAL AND WHAT IS SIMPLIFIED?
 • Thin film: exact for flat uniform layers; no roughness, no back side of the substrate.
 • Laser: rate equations without space; no heating, no spatial hole burning.
 • Second harmonic: plane waves; no focusing, no heating.
+• Photonics: weakly guiding fibre (LP modes), planar guides, 2D photonic crystals; no confinement from the sides, no bending loss.
 • No 3D Maxwell solver and no laser safety class. Do not use this program to choose goggles or a safe distance.
 """)
 

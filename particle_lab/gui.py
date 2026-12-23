@@ -1,4 +1,4 @@
-"""Particle Lab window: four pages (matter, events, ring, crystal), one 3D view, three graphs, a command line and voice.
+"""Particle Lab window: six pages (nucleus, matter, events, ring, light sources, crystal), one 3D view, three graphs, a command line and voice.
 
 Calculations run in a thread and report through a queue; only the Tk thread draws."""
 from __future__ import annotations
@@ -18,6 +18,7 @@ from particle_lab import crystal as X
 from particle_lab import events as V
 from particle_lab import matter as M
 from particle_lab import transport as TR
+from particle_lab.gui_light import LightPage
 from particle_lab.gui_nuclear import NuclearPage
 from particle_lab.particles import BEAMS, COLOR, ID, KEYS, MASS, P, beta_gamma
 from particle_lab.texts import HELP, text
@@ -808,7 +809,7 @@ class CrystalPage(Page):
 
 class App(shell.LabApp):
     NAME, FILES, HELP, commands = "Particle Lab", "particle_lab_", HELP, commands
-    PAGES = {"nuclear": NuclearPage, "matter": MatterPage, "events": EventsPage, "ring": RingPage, "crystal": CrystalPage}
+    PAGES = {"nuclear": NuclearPage, "matter": MatterPage, "events": EventsPage, "ring": RingPage, "light": LightPage, "crystal": CrystalPage}
 
     def text(self, key, **kw):
         return text(self.lang, key, **kw)
@@ -816,11 +817,13 @@ class App(shell.LabApp):
     def route(self, d):
         if "topic" in d or "nuclide" in d:
             return "nuclear"
+        if "kind" in d:
+            return "light"
         if "process" in d:
             return "events"
         if "metal" in d or "direction" in d or "threshold" in d:
             return "crystal"
-        if "preset" in d or "material" in d or "thickness" in d or "beam" in d and self.page.key not in ("matter", "ring", "crystal"):
+        if "preset" in d or "material" in d or "thickness" in d or "beam" in d and self.page.key not in ("matter", "ring", "light", "crystal"):
             return "matter"
         return None
 

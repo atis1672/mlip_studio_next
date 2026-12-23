@@ -129,9 +129,9 @@ class View3D(tk.Canvas):
     def _background(self, w, h, k):
         img = Image.new("RGB", (w, h), BG)
         if self.image is not None:
-            s = max(8, int(0.94 * min(w, h) * self.zoom))
             iw, ih = self.image.size
-            s, t = (s, max(1, s * ih // iw)) if iw >= ih else (max(1, s * iw // ih), s)
+            f = 0.94 * min(w / iw, h / ih) * self.zoom
+            s, t = max(2, int(iw * f)), max(2, int(ih * f))
             img.paste(self.image.resize((s, t), 2), (int((w - s) / 2 + self.pan[0]), int((h - t) / 2 + self.pan[1])))
         for pts, col, alpha in self.faces:
             x, y, _d = self.project(pts, w, h)

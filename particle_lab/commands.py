@@ -17,6 +17,9 @@ COUNT = ("parcacik", "particle", "tane", "adet", "olay", "event")
 
 # (first letters of a word or phrase, action, value); longer phrases are tried first
 WORDS = [
+    ("isik kaynak", "page", "light"), ("light source", "page", "light"), ("sinkrotron isi", "kind", "bend"), ("synchrotron radiation", "kind", "bend"), ("synchrotron light", "kind", "bend"), ("dipol", "kind", "bend"), ("bending magnet", "kind", "bend"),
+    ("ondulator", "kind", "undulator"), ("undulator", "kind", "undulator"), ("cok bukumlu", "kind", "mba"), ("multi bend", "kind", "mba"), ("achromat", "kind", "mba"), ("akromat", "kind", "mba"), ("mba", "kind", "mba"), ("depolama halka", "kind", "mba"), ("storage ring", "kind", "mba"),
+    ("serbest elektron lazer", "kind", "fel"), ("free electron laser", "kind", "fel"), ("fel", "kind", "fel"), ("plazma", "kind", "plasma"), ("plasma", "kind", "plasma"), ("wakefield", "kind", "plasma"), ("iz alani", "kind", "plasma"),
     ("parcacik demeti", "page", "ring"), ("hizlandirici", "page", "ring"), ("accelerator", "page", "ring"), ("ring", "page", "ring"), ("halka", "page", "ring"),
     ("carpisma", "page", "events"), ("carpistir", "page", "events"), ("collision", "page", "events"), ("collide", "page", "events"), ("bozunum", "page", "events"), ("decay", "page", "events"),
     ("cekirdek", "page", "nuclear"), ("nucle", "page", "nuclear"), ("nukle", "page", "nuclear"),
@@ -42,7 +45,7 @@ WORDS = [
 ] + ACTIONS
 WORDS.sort(key=lambda w: -len(w[0]))
 EXACT = {"air": ("material", "air"), "havaya": ("material", "air"), "su": ("material", "water"), "suya": ("material", "water"), "suda": ("material", "water"), "suyun": ("material", "water"), "z": ("process", "z_mumu")}
-SHORT = {"dur", "run", "fit", "fire", "ring", "atom", "lead", "hava", "dus", "send"}       # must be a whole word (or an ending listed in ENDINGS)
+SHORT = {"dur", "run", "fit", "fire", "ring", "atom", "lead", "hava", "dus", "send", "fel", "mba"}       # must be a whole word (or an ending listed in ENDINGS)
 # element names people say; any symbol works too ("Th 232", "U-238")
 ELEMENTS = {"hidrojen": "H", "hydrogen": "H", "doteryum": "d", "deuterium": "d", "trityum": "t", "tritium": "t", "helyum": "He", "helium": "He", "lityum": "Li", "lithium": "Li", "berilyum": "Be", "beryllium": "Be",
             "karbon": "C", "carbon": "C", "azot": "N", "nitrogen": "N", "oksijen": "O", "oxygen": "O", "kalsiyum": "Ca", "calcium": "Ca", "demir": "Fe", "iron": "Fe", "kobalt": "Co", "cobalt": "Co", "nikel": "Ni",
@@ -50,7 +53,7 @@ ELEMENTS = {"hidrojen": "H", "hydrogen": "H", "doteryum": "d", "deuterium": "d",
             "xenon": "Xe", "sezyum": "Cs", "cesium": "Cs", "caesium": "Cs", "kursun": "Pb", "lead": "Pb", "bizmut": "Bi", "bismuth": "Bi", "polonyum": "Po", "polonium": "Po", "radon": "Rn", "radyum": "Ra", "radium": "Ra",
             "toryum": "Th", "thorium": "Th", "uranyum": "U", "uranium": "U", "plutonyum": "Pu", "plutonium": "Pu", "amerikyum": "Am", "americium": "Am", "kaliforniyum": "Cf", "californium": "Cf", "potasyum": "K", "potassium": "K",
             "tellur": "Te", "tellurium": "Te", "altin": "Au", "gold": "Au", "bakir": "Cu", "copper": "Cu"}
-SETTINGS = ("page", "topic", "nuclide", "preset", "process", "beam", "material", "metal", "direction", "energy", "field", "thickness", "count")
+SETTINGS = ("page", "kind", "topic", "nuclide", "preset", "process", "beam", "material", "metal", "direction", "energy", "field", "thickness", "count")
 
 
 def _nuclide(toks: list) -> str | None:
@@ -108,6 +111,8 @@ def parse(text: str) -> list[tuple]:
             rest.append(w)
         i += 1
     match(rest, WORDS, EXACT, SHORT, SETTINGS, found, actions)
+    if "kind" in found:                                                # "plasma accelerator", "MBA ring": the light source, not the page of that word
+        found.pop("page", None)
     return [(k, found[k]) for k in SETTINGS if k in found] + actions
 
 
@@ -115,12 +120,12 @@ def vocabulary(lang: str) -> list[str]:
     """Words for the speech recogniser (it hears these best)."""
     tr = ["başlat", "çalıştır", "gönder", "durdur", "tekrar", "yakınlaş", "uzaklaş", "sola dön", "sağa dön", "sığdır", "yavaş", "hızlan", "eşik", "yardım",
           "proton", "elektron", "pozitron", "gama", "foton", "müon", "pion", "alfa", "karbon", "su", "kurşun", "demir", "alüminyum", "silisyum", "plastik", "hava",
-          "bakır", "nikel", "altın", "gümüş", "platin", "madde", "çarpışma", "bozunum", "hızlandırıcı", "kristal", "z bozonu", "higgs", "lambda", "kaon",
+          "bakır", "nikel", "altın", "gümüş", "platin", "madde", "çarpışma", "bozunum", "hızlandırıcı", "ondülatör", "dipol", "serbest elektron lazeri", "plazma", "akromat", "kristal", "z bozonu", "higgs", "lambda", "kaon",
           "duş", "sis odası", "kalorimetre", "tesla", "mega", "giga", "santim", "parçacık", "resim kaydet", "veri kaydet", "animasyon kaydet", "ses aç", "ses kapat", "çekirdek", "izotop", "zincir", "fisyon", "füzyon", "kabuk", "uranyum", "toryum", "radyum", "radon", "plütonyum",
           "sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan", "yüz", "bin", "buçuk", "nokta"]
     en = ["start", "run", "send", "stop", "replay", "zoom in", "zoom out", "turn left", "turn right", "fit", "slower", "faster", "threshold", "help",
           "proton", "electron", "positron", "gamma", "photon", "muon", "pion", "alpha", "carbon", "water", "lead", "iron", "aluminum", "silicon", "plastic", "air",
-          "copper", "nickel", "gold", "silver", "platinum", "matter", "collision", "decay", "accelerator", "crystal", "z boson", "higgs", "lambda", "kaon", "shower",
+          "copper", "nickel", "gold", "silver", "platinum", "matter", "collision", "decay", "accelerator", "undulator", "bending magnet", "free electron laser", "plasma", "achromat", "crystal", "z boson", "higgs", "lambda", "kaon", "shower",
           "cloud chamber", "calorimeter", "tesla", "mega", "giga", "centimeters", "particles", "save picture", "save data", "save animation", "sound on", "sound off", "nucleus", "isotope", "chain", "fission", "fusion", "shell", "uranium", "thorium", "radium", "radon", "plutonium",
           "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "thousand", "point"]
     return tr if lang == "tr" else en

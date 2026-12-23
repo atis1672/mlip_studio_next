@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from lab_common.texts import COMMON
+from particle_lab import texts_light as _L
 from particle_lab import texts_nuclear as _N
 
 T = {
-    **COMMON, **_N.T,
+    **COMMON, **_N.T, **_L.T,
     "title": ("Parçacık Laboratuvarı", "Particle Lab"),
     "matter": ("Maddeden geçiş", "Through matter"), "events": ("Çarpışma ve bozunum", "Collisions and decays"),
     "ring": ("Hızlandırıcı", "Accelerator"), "crystal": ("Kristale çarpma", "Crystal hit"),
@@ -86,7 +87,7 @@ HELP = ("""KOMUTLAR (yazın ya da 🎤 / Ctrl+Boşluk ile söyleyin)
   demir 20 cm        manyetik alan 2 tesla        2000 parçacık
   Higgs çarpışması başlat        J/psi        lambda        kaon
   hızlandırıcı başlat
-  bakıra 110 yönünde 40 eV çalıştır        eşik
+@L  bakıra 110 yönünde 40 eV çalıştır        eşik
   durdur, tekrar, yavaş, hızlan, yakınlaş, uzaklaş, sola dön, sağa dön, sığdır
   resim kaydet, animasyon kaydet, veri kaydet, ses aç, ses kapat
 
@@ -99,7 +100,7 @@ NE GERÇEK, NE YALINLAŞTIRILMIŞ?
 • Çarpışma ve bozunum: enerji-momentum, kütle dağılımı ve manyetik alandaki sarmallar kesindir; olay oranları temsilidir.
 • Hızlandırıcı: ince mercekli FODO halkası; dağılım, kromatiklik ve sekstupoller, RF kovası, hızlandırma, sinkrotron
   ışıması ve sönümlemesi izlenen demete uygulanır. Uzay yükü, iz alanları ve mıknatıs hataları yoktur.
-• Kristale çarpma: EMT potansiyeli, çok yakın atomlarda ZBL itmesi. Elektronlara giden enerji yoktur; eşik değeri
+@K• Kristale çarpma: EMT potansiyeli, çok yakın atomlarda ZBL itmesi. Elektronlara giden enerji yoktur; eşik değeri
   kabaca 10 eV içinde güvenilirdir.
 • Saat gerçek laboratuvar zamanını gösterir; oynatma hızı ise boş aralıklarda kendiliğinden artar.
 """, """COMMANDS (type them, or say them with 🎤 / Ctrl+Space)
@@ -109,7 +110,7 @@ NE GERÇEK, NE YALINLAŞTIRILMIŞ?
   iron 20 cm        2 tesla        2000 particles
   Higgs collision start        J/psi        lambda        kaon
   accelerator start
-  copper 110 40 eV run        threshold
+@L  copper 110 40 eV run        threshold
   stop, replay, slower, faster, zoom in, zoom out, turn left, turn right, fit
   save picture, save animation, save data, sound on, sound off
 
@@ -122,11 +123,11 @@ WHAT IS REAL AND WHAT IS SIMPLIFIED?
 • Collisions and decays: energy-momentum, mass distribution and helices in the field are exact; the rates are illustrative.
 • Accelerator: a FODO ring of thin lenses; dispersion, chromaticity and sextupoles, the RF bucket, acceleration,
   synchrotron radiation and damping act on the tracked beam. No space charge, no wake fields, no magnet errors.
-• Crystal hit: EMT potential with ZBL repulsion for atoms pressed together. Energy lost to electrons is left out; a
+@K• Crystal hit: EMT potential with ZBL repulsion for atoms pressed together. Energy lost to electrons is left out; a
   threshold is good to roughly 10 eV.
 • The clock shows real laboratory time; the playback speeds up by itself where nothing happens.
 """)
-HELP = tuple(h.replace("@C", c).replace("@F", f) for h, c, f in zip(HELP, _N.HELP_COMMANDS, _N.HELP_FACTS))
+HELP = tuple(h.replace("@C", c).replace("@F", f).replace("@L", x).replace("@K", y) for h, c, f, x, y in zip(HELP, _N.HELP_COMMANDS, _N.HELP_FACTS, _L.HELP_COMMANDS, _L.HELP_FACTS))
 
 
 def text(lang: str, key: str, **kw) -> str:

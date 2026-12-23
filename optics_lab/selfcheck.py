@@ -8,7 +8,7 @@ import numpy as np
 
 
 def run_physics_check(log=print) -> None:
-    from optics_lab import beams, diffraction, laser, materials, nonlinear, polarization, thinfilm
+    from optics_lab import beams, diffraction, laser, materials, nonlinear, photonics, polarization, thinfilm
     f = diffraction.propagate(diffraction.opening("circle", 1e-3), 633e-9, 0.8)
     q = laser.Laser(pump=0.5).q_switch(3e-4)
     lam = np.array([0.55])
@@ -22,6 +22,8 @@ def run_physics_check(log=print) -> None:
         ("photons of a giant pulse against the used inversion", q["inside"] / laser.Laser(pump=0.5).inversion_threshold() / (q["x0"] - q["xf"]), 1.0, 1e-4),
         ("KDP type I at 1064 nm, degrees (41.2)", float(np.degrees(nonlinear.cut("KDP", 1.064)[0])), 41.2, 0.1),
         ("KTP type II at 1064 nm, degrees (23.5)", float(np.degrees(nonlinear.cut("KTP", 1.064, 2)[1])), 23.5, 0.2),
+        ("mode field diameter of SMF-28 at 1550 nm, um (10.4 +- 0.5)", 1e6 * photonics.Fiber().mode_field_diameter(1.55e-6), 10.4, 0.5),
+        ("photonic crystal of rods: lower edge of the TM gap (0.2751)", photonics.gaps(photonics.Crystal().bands("TM"))[0][1], 0.2751, 0.001),
     ]
     for name, got, want, tol in rows:
         log(f"{'ok' if abs(got - want) <= tol else 'WRONG'}: {name}: {got:.6g} (expected {want:g})")
@@ -37,7 +39,7 @@ def run_window_check(log=print) -> None:
     errors = []
     root.report_callback_exception = lambda *e: errors.append(e[1])
     app = App(root)
-    for s in ("mercek başlat", "resonator start", "Pockels 3 kV başlat", "double slit start", "ince film başlat", "Q switch start", "mod kilitleme başlat", "KTP start"):
+    for s in ("mercek başlat", "resonator start", "Pockels 3 kV başlat", "double slit start", "ince film başlat", "Q switch start", "mod kilitleme başlat", "KTP start", "fiber başlat", "photonic crystal start"):
         if not app.command(s):
             raise RuntimeError(f"not understood: {s}")
         end = time.time() + 20

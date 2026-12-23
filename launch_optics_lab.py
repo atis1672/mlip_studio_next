@@ -1,6 +1,6 @@
 """Optics & Laser Lab: beams, polarised light, diffraction, thin films, lasers, second harmonic.
 
-    python launch_optics_lab.py [--page beam|polar|waves|film|laser|shg] [--selftest | --guitest | --version]"""
+    python launch_optics_lab.py [--page beam|polar|waves|film|laser|shg|photon] [--selftest | --guitest | --version]"""
 import sys
 from pathlib import Path
 

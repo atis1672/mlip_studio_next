@@ -77,15 +77,15 @@ Linux/macOS: run `bash installer/install.sh` (creates the same Python 3.12 envir
 
 ## Particle Lab
 
-*Türkçe:* Üçüncü pencere: çekirdek ve parçacık fiziği, canlı 3B. Nüklid haritası ve bozunma zincirleri (NUBASE2020), füzyon ve fisyon, parçacıkların maddeden geçişi, çarpışmalar, FODO hızlandırıcısı, metal kristalde atoma çarpma; Türkçe/İngilizce yazılı ve sesli komut. `Particle_Lab.bat` ya da *Araçlar > Parçacık Laboratuvarı*. Yöntemler, sınamalar ve sınırlar: [`PARTICLE_LAB.md`](PARTICLE_LAB.md).
+*Türkçe:* Üçüncü pencere: çekirdek ve parçacık fiziği, canlı 3B. Nüklid haritası ve bozunma zincirleri (NUBASE2020), füzyon ve fisyon, parçacıkların maddeden geçişi, çarpışmalar, FODO hızlandırıcısı, ışık kaynakları (ondülatör, MBA halkası, serbest elektron lazeri, plazma hızlandırıcı), metal kristalde atoma çarpma; Türkçe/İngilizce yazılı ve sesli komut. `Particle_Lab.bat` ya da *Araçlar > Parçacık Laboratuvarı*. Yöntemler, sınamalar ve sınırlar: [`PARTICLE_LAB.md`](PARTICLE_LAB.md).
 
-*English:* A third window for nuclear and particle physics, live in 3D: nuclide chart and decay chains (NUBASE2020), fusion and fission, particles through matter, collisions, a FODO accelerator, a hit on an atom of a metal crystal; typed and spoken commands. `Particle_Lab.bat` or *Tools > Particle Lab*. Methods, checks and limits: [`PARTICLE_LAB.md`](PARTICLE_LAB.md). Not for dose or shielding decisions.
+*English:* A third window for nuclear and particle physics, live in 3D: nuclide chart and decay chains (NUBASE2020), fusion and fission, particles through matter, collisions, a FODO accelerator, light sources (undulator, MBA ring, free-electron laser, plasma accelerator), a hit on an atom of a metal crystal; typed and spoken commands. `Particle_Lab.bat` or *Tools > Particle Lab*. Methods, checks and limits: [`PARTICLE_LAB.md`](PARTICLE_LAB.md). Not for dose or shielding decisions.
 
 ## Optics & Laser Lab
 
-*Türkçe:* Dördüncü pencere: Gauss demetleri ve rezonatörler, polarizasyon ve elektro-optik aygıtlar, kırınım ve girişim, ince filmler (kendi n, k verinizle), lazer dinamiği, ikinci harmonik; canlı 3B, Türkçe/İngilizce komut. `Optics_Lab.bat` ya da *Araçlar > Optik ve Lazer Laboratuvarı*. Yöntemler, sınamalar ve sınırlar: [`OPTICS_LAB.md`](OPTICS_LAB.md). Lazer güvenlik sınıfı hesaplanmaz.
+*Türkçe:* Dördüncü pencere: Gauss demetleri ve rezonatörler, polarizasyon ve elektro-optik aygıtlar, kırınım ve girişim, ince filmler (kendi n, k verinizle), lazer dinamiği, ikinci harmonik, fotonik (fiber, halka rezonatör, fotodiyot, fotonik kristal); canlı 3B, Türkçe/İngilizce komut. `Optics_Lab.bat` ya da *Araçlar > Optik ve Lazer Laboratuvarı*. Yöntemler, sınamalar ve sınırlar: [`OPTICS_LAB.md`](OPTICS_LAB.md). Lazer güvenlik sınıfı hesaplanmaz.
 
-*English:* A fourth window: Gaussian beams and resonators, polarisation and electro-optic devices, diffraction and interference, thin films (with your own n, k data), laser dynamics, second harmonic generation; live in 3D, commands in Turkish and English. `Optics_Lab.bat` or *Tools > Optics & Laser Lab*. Methods, checks and limits: [`OPTICS_LAB.md`](OPTICS_LAB.md). No laser safety class is calculated.
+*English:* A fourth window: Gaussian beams and resonators, polarisation and electro-optic devices, diffraction and interference, thin films (with your own n, k data), laser dynamics, second harmonic generation, photonics (fibre, ring resonator, photodiode, photonic crystal); live in 3D, commands in Turkish and English. `Optics_Lab.bat` or *Tools > Optics & Laser Lab*. Methods, checks and limits: [`OPTICS_LAB.md`](OPTICS_LAB.md). No laser safety class is calculated.
 
 ## MLIP Active Learning Studio (v2.0)
 

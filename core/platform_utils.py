@@ -163,7 +163,7 @@ def lab_command(lab: str) -> list[str]:
 
 def open_lab(lab: str, page: str | None = None) -> subprocess.Popen:
     """Start a laboratory as a separate program. particle: nuclear, matter, events, ring, crystal; optics: beam, polar, waves,
-    film, laser, shg."""
+    film, laser, shg, photon."""
     cmd = lab_command(lab)
     run_dir = Path(cmd[-1]).resolve().parent
     if page:

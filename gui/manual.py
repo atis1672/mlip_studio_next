@@ -749,7 +749,7 @@ pencerede) ya da başlangıç ekranındaki "Modeli DFT ile iyileştir" kartı.
 
 23. PARÇACIK LABORATUVARI
 ---------------------------------------------------------------------------------
-Ayrı bir penceredir; MLIP kullanmaz. Beş sayfası vardır:
+Ayrı bir penceredir; MLIP kullanmaz. Altı sayfası vardır:
 * Çekirdek: NUBASE2020'nin ölçülmüş nüklidleri (3B kararlılık vadisi, tıklayınca
   kütle, yarı ömür, bozunma), bozunma zinciri, reaksiyon enerjisi ve füzyon,
   fisyon ve reaktör kinetiği, Rutherford saçılması, kabuk modeli. "Son gelişmeler"
@@ -758,6 +758,9 @@ Ayrı bir penceredir; MLIP kullanmaz. Beş sayfası vardır:
 * Çarpışma ve bozunum: Z, Higgs, J/ψ, Υ, φ, K⁰, Λ; kütle tepesi olay olay belirir.
 * Hızlandırıcı: FODO halkası, betatron ve sinkrotron salınımı, hızlandırma. Elektron
   seçilince ışıma demeti söndürür; "Kromatikliği düzelt" iki sekstupolü ayarlar.
+* Işık kaynakları: dipol ışıması, ondülatör, çok bükümlü akromat (MBA) halkası,
+  serbest elektron lazeri, lazer-plazma hızlandırıcı. Örnekler gerçek düzenekler:
+  MAX IV halkası, LCLS lazeri.
 * Kristale çarpma: metal kristalde bir atoma çarpma ve eşik enerjisi araması.
 Alttaki komut satırına yazın ya da 🎤 / Ctrl+Boşluk ile söyleyin: "uranyum 238
 zinciri başlat", "kurşuna 5 GeV elektron gönder", "hızlandırıcı başlat". Ses için
@@ -767,7 +770,7 @@ Yardım düğmesinde ve PARTICLE_LAB.md dosyasında yazar.
 
 24. OPTİK VE LAZER LABORATUVARI
 ---------------------------------------------------------------------------------
-Ayrı bir penceredir; MLIP kullanmaz. Altı sekmesi vardır:
+Ayrı bir penceredir; MLIP kullanmaz. Yedi sekmesi vardır:
 * Işın: mercek, ayna, plaka ve GRIN çubuğundan geçen Gauss demeti; rezonatör.
 * Polarizasyon: dalga plakası, Pockels, Kerr ve Faraday hücreleri, Mach–Zehnder
   kipleyicisi, yüzeyde yansıma; dalga ya da Poincaré küresi olarak.
@@ -777,6 +780,8 @@ Ayrı bir penceredir; MLIP kullanmaz. Altı sekmesi vardır:
   "Kendi n, k dosyam" ölçümden ya da DFT'den gelen optik sabitleri yükler.
 * Lazer: açılış, sürekli çıkış, Q-anahtarlama, mod kilitleme.
 * İkinci harmonik: BBO, KTP, LiNbO₃, KDP, KD*P kristallerinde faz eşleme ve verim.
+* Fotonik: fiber, dalga kılavuzu, bağlaştırıcı, halka rezonatör, LED ve diyot
+  lazer, fotodiyot (göz diyagramı, bit hatası), fotonik kristal bantları.
 Komut örnekleri: "çift yarık başlat", "532 nm", "Pockels 3 kV", "KTP başlat".
 Lazer güvenlik sınıfı ya da güvenli uzaklık hesaplanmaz; gözlük seçmek için
 kullanmayın. Yöntemler, kaynaklar ve sınırlar OPTICS_LAB.md dosyasındadır.
@@ -1564,7 +1569,7 @@ start screen.
 
 23. PARTICLE LAB
 ---------------------------------------------------------------------------------
-A separate window that does not use an MLIP. It has five pages:
+A separate window that does not use an MLIP. It has six pages:
 * Nucleus: the measured nuclides of NUBASE2020 (3D valley of stability; a click
   gives mass, half-life, decay), decay chains, reaction energies and fusion,
   fission and reactor kinetics, Rutherford scattering, the shell model. "Latest
@@ -1574,6 +1579,9 @@ A separate window that does not use an MLIP. It has five pages:
   event.
 * Accelerator: a FODO ring with betatron and synchrotron motion and acceleration.
   Radiation damps an electron beam; "Correct the chromaticity" sets both sextupoles.
+* Light sources: dipole radiation, undulator, a ring of multi-bend achromats (MBA),
+  free-electron laser, laser-plasma accelerator. The examples are real machines:
+  the MAX IV ring, the LCLS laser.
 * Crystal hit: a knock on one atom of a metal crystal and a threshold search.
 Type into the command line at the bottom or speak (🎤 / Ctrl+Space): "uranium 238
 chain start", "send 5 GeV electrons into lead", "accelerator start". Speech uses
@@ -1583,7 +1591,7 @@ under Help in that window and in PARTICLE_LAB.md.
 
 24. OPTICS & LASER LAB
 ---------------------------------------------------------------------------------
-A window of its own; it uses no MLIP. It has six tabs:
+A window of its own; it uses no MLIP. It has seven tabs:
 * Beam: a Gaussian beam through lenses, mirrors, plates and a GRIN rod; a resonator.
 * Polarisation: wave plate, Pockels, Kerr and Faraday cells, Mach–Zehnder modulator,
   reflection at a surface; as a wave or on the Poincaré sphere.
@@ -1593,6 +1601,8 @@ A window of its own; it uses no MLIP. It has six tabs:
   "My n, k file" loads optical constants from a measurement or from DFT.
 * Laser: switching on, steady output, Q-switching, mode locking.
 * Second harmonic: phase matching and efficiency in BBO, KTP, LiNbO₃, KDP and KD*P.
+* Photonics: fibre, waveguide, coupler, ring resonator, LED and laser diode,
+  photodiode (eye diagram, bit errors), bands of photonic crystals.
 Examples of commands: "double slit start", "532 nm", "Pockels 3 kV", "KTP start".
 No laser safety class or safe distance is calculated; do not choose goggles with it.
 Methods, sources and limits are in OPTICS_LAB.md.

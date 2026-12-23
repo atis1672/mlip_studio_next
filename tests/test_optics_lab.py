@@ -18,6 +18,7 @@ from optics_lab import diffraction as D
 from optics_lab import laser as L
 from optics_lab import materials as M
 from optics_lab import nonlinear as N
+from optics_lab import photonics as F
 from optics_lab import polarization as P
 from optics_lab import thinfilm as T
 from optics_lab.commands import PAGE_OF, parse
@@ -48,7 +49,7 @@ def refused(name, fn, kind=ValueError):
 deg = np.degrees
 
 # ---- no window in the physics ----------------------------------------------------------------------------------------
-for f in ("beams", "polarization", "thinfilm", "diffraction", "laser", "nonlinear", "materials", "constants", "commands"):
+for f in ("beams", "polarization", "thinfilm", "diffraction", "laser", "nonlinear", "photonics", "materials", "constants", "commands"):
     check(f"optics_lab/{f}.py needs no tkinter", "tkinter" not in (ROOT / "optics_lab" / f"{f}.py").read_text(encoding="utf-8"))
 
 # ---- materials: published indices ------------------------------------------------------------------------------------
@@ -264,10 +265,106 @@ near("matched conversion with depletion: tanh^2", float(N.convert(150, 0, 0.01)[
 near("weak and mismatched: sinc^2", float(N.convert(1, 700, 0.01)[1][-1]), 1e-4 * np.sinc(3.5 / np.pi) ** 2, rel=1e-3)
 near("drive: 1 GW/cm2 on 1 mm of BBO, d = 2 pm/V", (N.drive(2e-12, 1e13, 1.064, 1.6545, 1.6545) * 1e-3) ** 2, 8 * np.pi ** 2 * 4e-24 * 1e-6 * 1e13 / (8.8541878e-12 * C * 1.6545 ** 3 * (1.064e-6) ** 2), rel=1e-6)
 
+# ---- photonics --------------------------------------------------------------------------------------------------------
+smf = F.Fiber(8.2e-6, 0.0036)                                       # Corning SMF-28: core 8.2 um, index difference 0.36 %
+near("SMF-28: numerical aperture (data sheet 0.12)", smf.na(1.31e-6), 0.12, tol=0.005)
+near("SMF-28: mode field diameter at 1310 nm, um (9.2 +- 0.4)", 1e6 * smf.mode_field_diameter(1.31e-6), 9.2, tol=0.4)
+near("SMF-28: mode field diameter at 1550 nm, um (10.4 +- 0.5)", 1e6 * smf.mode_field_diameter(1.55e-6), 10.4, tol=0.5)
+near("SMF-28: group index at 1550 nm (1.4677)", smf.group_index(1.55e-6), 1.4677, tol=1e-3)
+check("SMF-28: dispersion at 1550 nm, 16 ... 18 ps/(nm km) (limit 18)", 16 < smf.dispersion(1.55e-6) < 18, smf.dispersion(1.55e-6))
+from scipy.optimize import brentq
+
+near("SMF-28: no dispersion near 1310 nm (1304 ... 1324; a pure step index gives a little less)", 1e9 * brentq(smf.dispersion, 1.2e-6, 1.4e-6), 1314, tol=20)
+check("SMF-28: one mode at 1550 nm, two at 1310 nm in theory", len(smf.modes(1.55e-6)) == 1 and len(smf.modes(1.31e-6)) == 2)
+mm = F.Fiber(50e-6, 0.01)
+near("multimode fibre: number of modes V^2/2", sum(2 if q[0] == 0 else 4 for q in mm.modes(0.85e-6)), mm.v(0.85e-6) ** 2 / 2, rel=0.03)
+r = np.linspace(1e-8, 9e-6, 200001)
+for order, k, u in F.Fiber(8.2e-6, 0.01).modes(0.85e-6)[:4]:
+    y = F.Fiber(8.2e-6, 0.01).field(0.85e-6, order, u, r)
+    d = np.gradient(y, r)
+    i = np.argmin(abs(r - 4.1e-6))
+    check(f"LP{order}{k}: field and slope are continuous at the core", abs(y[i + 2] - y[i - 2]) < 1e-3 and abs(d[i + 3] - d[i - 3]) < 2e-3 * np.abs(d).max(), (d[i - 3], d[i + 3]))
+near("joint with 1 um offset: exp(-(d/w)^2)", F.gaussian_coupling(5.2e-6, 5.2e-6, 1e-6), np.exp(-(1 / 5.2) ** 2), rel=1e-9)
+near("joint of two spot sizes: (2 w1 w2/(w1^2 + w2^2))^2", F.gaussian_coupling(4e-6, 5.2e-6), (2 * 4 * 5.2 / (16 + 5.2 ** 2)) ** 2, rel=1e-9)
+near("joint with a gap of 50 um", F.gaussian_coupling(5.2e-6, 5.2e-6, gap=50e-6), 1 / (1 + (50e-6 * 1.55e-6 / (2 * np.pi * 5.2e-6 ** 2)) ** 2), rel=1e-9)
+
+
+def by_grid(edges, index, lam, count=2, lo=-4e-6, hi=4.8e-6, m=22001):
+    """Effective indices from a finite-difference eigenvalue problem (TE), independent of optics_lab.photonics."""
+    from scipy.linalg import eigh_tridiagonal
+    x = np.linspace(lo, hi, m)
+    h, k0, e, eps = x[1] - x[0], 2 * np.pi / lam, [lo - 1e-5, *edges, hi + 1e-5], np.zeros(m)
+    for left, right, n in zip(e[:-1], e[1:], index):               # mean of n^2 over each cell
+        eps += n * n * np.clip(np.minimum(x + h / 2, right) - np.maximum(x - h / 2, left), 0, None) / h
+    w = eigh_tridiagonal(-2 / h ** 2 + k0 ** 2 * eps, np.full(m - 1, 1 / h ** 2), eigvals_only=True, select="i", select_range=(m - count, m - 1))
+    return np.sqrt(w[::-1]) / k0
+
+
+a, b = F.slab_modes(2.0, 1.444, 1.0, 0.8e-6, 1.55e-6), by_grid([0, 0.8e-6], [1.444, 2.0, 1.0], 1.55e-6)
+check("waveguide: effective indices of a finite-difference solution", len(a) == 2 and np.abs(np.array(a) - b).max() < 1e-6, (a, b))
+check("waveguide, TM: lower index than TE", F.slab_modes(2.0, 1.444, 1.0, 0.8e-6, 1.55e-6, "TM")[0] < a[0])
+near("symmetric waveguide: a second mode at d = lambda/(2 sqrt(n1^2 - n2^2)): count just above", len(F.slab_modes(2.0, 1.5, 1.5, 1.0001 * 1.55e-6 / (2 * np.sqrt(4 - 2.25)), 1.55e-6)), 2)
+near("  and just below", len(F.slab_modes(2.0, 1.5, 1.5, 0.9999 * 1.55e-6 / (2 * np.sqrt(4 - 2.25)), 1.55e-6)), 1)
+ne, no = F.pair_modes(2.0, 1.444, 0.5e-6, 0.3e-6, 1.55e-6)
+b = by_grid([-0.25e-6, 0.25e-6, 0.55e-6, 1.05e-6], [1.444, 2.0, 1.444, 2.0, 1.444], 1.55e-6)
+check("coupler: even and odd mode of a finite-difference solution", abs(ne - b[0]) < 1e-6 and abs(no - b[1]) < 1e-6, (ne, no, b))
+one = F.slab_modes(2.0, 1.444, 1.444, 0.5e-6, 1.55e-6)[0]
+f1, f2 = F.pair_modes(2.0, 1.444, 0.5e-6, 3e-6, 1.55e-6)
+check("coupler: far apart both modes become that of the single guide", abs(f1 - one) < 1e-5 and abs(f2 - one) < 1e-5 and f1 > one > f2, (f1, one, f2))
+kap = np.pi * (ne - no) / 1.55e-6
+near("coupler: everything over after pi/(2 kappa)", float(F.coupled_power(kap, np.pi / (2 * kap))), 1.0, rel=1e-12)
+near("coupler: a mismatch equal to kappa leaves one half", float(F.coupled_power(kap, np.pi / (2 * np.sqrt(2) * kap), kap)), 0.5, rel=1e-12)
+ring = F.Ring()
+wl = ring.lam + np.linspace(-0.45, 0.45, 900001) * ring.fsr()
+near("ring: finesse = peak distance over measured width", ring.fsr() / L.fwhm(wl, ring.inside(wl)), ring.finesse(), rel=1e-4)
+near("ring: critical coupling lets nothing through", float(replace(ring, k1=ring.critical()).through(ring.lam)), 0.0, tol=1e-20)
+free = replace(ring, k2=0.05, loss_db_cm=0.0)
+check("ring without loss: through + drop = 1", np.allclose(free.through(wl[::500]) + free.drop(wl[::500]), 1))
+near("ring without loss, equal couplers: all goes to the drop", float(free.drop(ring.lam)), 1.0, rel=1e-12)
+near("GaAs: 1.424 eV in nm", 1e9 * F.gap_wavelength(1.424), 870.7, tol=0.1)
+near("LED line width, kT", F.led_width(300) / (300 * 8.617333e-5), 1.795, tol=0.001)
+ld = F.LaserDiode(k_factor=1e-14)
+near("laser diode, weak damping: bandwidth sqrt(1 + sqrt 2) times the resonance", ld.bandwidth(0.05) / ld.resonance(0.05), np.sqrt(1 + np.sqrt(2)), rel=2e-3)
+near("laser diode: threshold rises e-fold in T0", ld.threshold(360) / ld.threshold(300), np.e, rel=1e-12)
+pd = F.Detector()
+near("photodiode: 1.55 um, 80 %: A/W", pd.responsivity(), 0.8 * 1.55 / 1.239842, rel=1e-6)
+near("photodiode: thermal noise of 1 kohm, pA/sqrt(Hz)", 1e12 * float(pd.noise(0.0)[1]) / np.sqrt(pd.bandwidth), 4.07, tol=0.01)
+near("bit errors at Q = 6", float(F.bit_errors(6)), 9.87e-10, rel=1e-3)
+near("quantum limit for 1e-9: photons per bit", F.quantum_limit(1e-9), 10.0, tol=0.05)
+near("sensitivity really gives 1e-9", float(np.log10(F.bit_errors(pd.q(pd.sensitivity())))), -9, tol=1e-6)
+p0 = pd.sensitivity(0.02)
+_t, cur, bits = F.eye(pd, p0, 40000, per_bit=16)
+s0, s1 = float(np.hypot(*pd.noise(0.0))), float(np.hypot(*pd.noise(2 * p0)))
+mid = float(pd.current(2 * p0)) * s0 / (s0 + s1)
+near("eye diagram: counted bit errors against the formula", float(np.mean((cur.reshape(-1, 16)[:, 8] > mid) != bits)), 0.02, rel=0.12)
+n1, n2 = 2.5, 1.5
+w = np.linspace(0.6, 1.4, 200001) * 2 * np.pi * C / 1e-6
+bad = w[abs(F.stack_bloch(n1, n2, 0.25e-6 / n1, 0.25e-6 / n2, w)) > 1]
+near("1D crystal: gap of a quarter-wave stack, 4/pi asin", (bad[-1] - bad[0]) / (2 * np.pi * C / 1e-6), F.quarter_gap(n1, n2), rel=1e-4)
+rr = T.solve([1.0] + [n1, n2] * 40 + [1.0], [0.25 / n1, 0.25 / n2] * 40, 2e6 * np.pi * C / np.array([0.99 * bad[-1], 1.01 * bad[0], 1.03 * bad[-1]]))["R"]
+check("1D crystal: 40 pairs reflect inside the gap (thin-film code), not beside it", rr[0] > 0.99 and rr[1] > 0.99 and rr[2] < 0.9, rr)
+mid = 4 * np.pi * C / (bad[-1] + bad[0])                           # wavelength in the middle of the gap
+xs = np.linspace(-1e-6, 4e-6, 20001)
+per = 0.25e-6 / n1 + 0.25e-6 / n2
+ef = abs(F.stack_field(n1, n2, 0.25e-6 / n1, 0.25e-6 / n2, 40, mid, xs))
+near("1D crystal: field falls by exp(-arccosh|cos K|) per period", np.interp(5.1 * per, xs, ef) / np.interp(4.1 * per, xs, ef), float(np.exp(-np.arccosh(abs(F.stack_bloch(n1, n2, 0.25e-6 / n1, 0.25e-6 / n2, 2 * np.pi * C / mid))))), rel=2e-3)
+check("  and is continuous at every surface", abs(np.diff(ef)).max() < 0.01, abs(np.diff(ef)).max())
+tri = F.Crystal("triangular", 0.2, 12.0)
+tm = F.gaps(tri.bands("TM"))
+near("2D crystal, triangular rods (MIT MPB: 0.27507): lower edge", tm[0][1], 0.275066, rel=0.004)
+near("  upper edge (0.44629)", tm[0][2], 0.446290, rel=0.004)
+near("  second gap, bands 3-4 (0.56358)", tm[1][1], 0.563583, rel=0.01)
+near("  (0.59306)", tm[1][2], 0.593059, rel=0.004)
+check("  no TE gap below band 4, as MPB finds", all(q[0] >= 4 for q in F.gaps(tri.bands("TE"), 0.02)), F.gaps(tri.bands("TE"), 0.02))
+sq = F.gaps(F.Crystal("square", 0.2, 8.9).bands("TM"))[0]
+near("square rods, eps 8.9, r = 0.2 a (textbook 31.4 %): size of the gap, %", 200 * (sq[2] - sq[1]) / (sq[2] + sq[1]), 31.4, tol=0.5)
+same = F.Crystal("square", 0.3, 2.25, 2.25)
+near("no contrast: light of a uniform medium", float(same.solve([0.5, 0.2], "TE", 1)[0]), np.hypot(0.5, 0.2) / 1.5 / (2 * np.pi), rel=1e-9)
+
 # ---- commands and texts -----------------------------------------------------------------------------------------------
 for s, want in (("çift yarık başlat", [("kind", "double"), ("run", None)]), ("beş yüz otuz iki nanometre", [("lam", 532.0)]), ("Pockels 3 kV", [("kind", "pockels"), ("volts", 3000.0)]), ("KD*P başlat", [("kind", "KD*P"), ("run", None)]),
                 ("double slit start", [("kind", "double"), ("run", None)]), ("Q switch start", [("kind", "active"), ("run", None)]), ("mod kilitleme", [("kind", "locked")]), ("yansıma önleyici", [("kind", "ar")]), ("kırınım ağı", [("kind", "grating")]),
-                ("ikinci harmonik 1064 nm", [("page", "shg"), ("lam", 1064.0)]), ("ekran 2 m", [("z", 2.0)]), ("Ti:safir lazer", [("page", "laser"), ("medium", "Ti:Al2O3")]), ("durdur", [("stop", None)]), ("bla bla", [])):
+                ("ikinci harmonik 1064 nm", [("page", "shg"), ("lam", 1064.0)]), ("ekran 2 m", [("z", 2.0)]), ("fotonik kristal başlat", [("kind", "crystal"), ("run", None)]), ("ring resonator", [("kind", "ring")]), ("rezonatör", [("kind", "cavity")]), ("LED", [("kind", "source")]), ("fiber 1310 nm", [("kind", "fiber"), ("lam", 1310.0)]), ("Ti:safir lazer", [("page", "laser"), ("medium", "Ti:Al2O3")]), ("durdur", [("stop", None)]), ("bla bla", [])):
     check(f"command: {s}", parse(s) == want, parse(s))
 import re
 
@@ -277,7 +374,7 @@ from optics_lab.texts import T as TEXTS
 field = lambda s: sorted(re.findall(r"\{(\w+)", s))  # noqa: E731
 check("texts: Turkish and English with the same fields", all(len(v) == 2 and v[0] and v[1] and field(v[0]) == field(v[1]) for v in TEXTS.values()), [k for k, v in TEXTS.items() if field(v[0]) != field(v[1])])
 check("help says that no laser safety class is given", "güvenlik sınıfı" in HELP[0] and "safety class" in HELP[1])
-src = "".join((ROOT / "optics_lab" / "pages" / f).read_text(encoding="utf-8") for f in ("beam.py", "polar.py", "waves.py", "film.py", "laser.py", "shg.py", "base.py"))
+src = "".join((ROOT / "optics_lab" / "pages" / f).read_text(encoding="utf-8") for f in ("beam.py", "polar.py", "waves.py", "film.py", "laser.py", "shg.py", "photon.py", "base.py"))
 used = set(re.findall(r'\bt\("([\w*:]+)"', src))
 check("texts: every key in the pages exists", all(k in TEXTS for k in used if not k.endswith("_")), [k for k in used if k not in TEXTS and not k.endswith("_")])
 
@@ -331,7 +428,7 @@ if root is not None:
     app.start()
     check("own n, k file: usable by its name, absorbs below 390 nm", app.page.ready and app.page.table()[1][0][3] > 0.02 and app.page.table()[1][-1][3] < 1e-9, app.status.cget("text"))
     for page, kind, name, value, word in (("film", "own", "stack", "Unobtanium 50", "Unobtanium"), ("film", "own", "back", "wood", "wood"), ("beam", "path", "system", "100; q7", "q7"), ("shg", "BBO", "lam", 3000, "BBO"), ("waves", "circle", "size", 20, "20"),
-                                          ("laser", "passive", "pump", 0.2, ""), ("beam", "path", "lam", "abc", app.t("lam"))):
+                                          ("laser", "passive", "pump", 0.2, ""), ("photon", "fiber", "mode", 9, ""), ("photon", "guide", "ncore", 1.2, ""), ("photon", "coupler", "thick", 60, ""), ("beam", "path", "lam", "abc", app.t("lam"))):
         app.show_page(page)
         app.page.set_kind(kind)
         app.page.put(name, value)
