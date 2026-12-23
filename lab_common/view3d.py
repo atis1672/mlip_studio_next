@@ -1,4 +1,4 @@
-"""The 3D picture of the Particle Lab: glowing tracks and points on a dark background, drawn with Pillow (no OpenGL needed).
+"""The 3D picture of the laboratories: glowing tracks and points on a dark background, drawn with Pillow (no OpenGL needed).
 
 Tracks appear in the order of the laboratory clock. While the camera rests only what is new is drawn, so a shower of ten
 thousand pieces still runs smoothly; turning the view draws everything again."""
@@ -27,6 +27,7 @@ class View3D(tk.Canvas):
         super().__init__(master, bg="#%02x%02x%02x" % BG, highlightthickness=0, width=640, height=360, **kw)
         self.yaw, self.pitch, self.zoom, self.pan = -0.5, 0.35, 1.0, [0.0, 0.0]
         self.center, self.radius = np.zeros(3), 1.0
+        self.image = None                     # a flat picture (PIL) in the middle, behind everything else
         self.frames: list[tuple] = []         # wire: (points n x 3, colour, width, closed)
         self.faces: list[tuple] = []          # translucent quads: (4 x 3 points, colour, alpha)
         self.lines = None                     # dict(a, b, col, w) sorted by time
@@ -118,7 +119,7 @@ class View3D(tk.Canvas):
         self.shown, self._drawn, self._key = 0, 0, None
 
     def clear(self):
-        self.lines = self.dots = None
+        self.lines = self.dots = self.image = None
         self.shown = self._drawn = 0
         self.labels, self.caption = [], []
         self.soft = 1.0
@@ -127,6 +128,11 @@ class View3D(tk.Canvas):
     # ----------------------------------------------------------------- drawing
     def _background(self, w, h, k):
         img = Image.new("RGB", (w, h), BG)
+        if self.image is not None:
+            s = max(8, int(0.94 * min(w, h) * self.zoom))
+            iw, ih = self.image.size
+            s, t = (s, max(1, s * ih // iw)) if iw >= ih else (max(1, s * iw // ih), s)
+            img.paste(self.image.resize((s, t), 2), (int((w - s) / 2 + self.pan[0]), int((h - t) / 2 + self.pan[1])))
         for pts, col, alpha in self.faces:
             x, y, _d = self.project(pts, w, h)
             over = Image.new("L", (w, h), 0)
@@ -199,6 +205,9 @@ class View3D(tk.Canvas):
             dr.text((26 * k, y), text, fill=(190, 198, 212), font=f)
         return img
 
+    def show_image(self, img):
+        self.image, self._key = img, None
+
     def draw(self):
         w, h = self.winfo_width(), self.winfo_height()
         if w < 40 or h < 40:
@@ -233,6 +242,10 @@ class Plot(tk.Canvas):
         """series: (kind, x, y, colour, name[, error]) with kind bars | line | points | scatter; bars take edges as x."""
         self.spec = dict(title=title, series=list(series), xlabel=xlabel, ylabel=ylabel, logx=logx, logy=logy, xlim=xlim, ylim=ylim, marks=marks, note=note, xticks=xticks)
         self.redraw()
+
+    def blank(self):
+        self.spec = None
+        self.delete("all")
 
     def redraw(self):
         self.delete("all")

@@ -1,4 +1,4 @@
-"""What every page of the Particle Lab window has: a small form, a run/tick/seek cycle and a table to save."""
+"""What every page of a laboratory window has: a small form, a run/tick/seek cycle and a table to save."""
 from __future__ import annotations
 
 import tkinter as tk
@@ -72,6 +72,24 @@ class Page:
             self.put(name, value)
         self._row += 1
 
+    def wide(self, name, label, value):
+        """An entry over the whole width, below its label (for lists of elements or layers)."""
+        p = self.app.pal
+        tk.Label(self.frame, text=self.t(label), bg=p["bg"], fg=p["ink"], anchor="w").grid(row=self._row, column=0, columnspan=2, sticky="w", pady=(2, 0))
+        self.vars[name] = tk.StringVar(master=self.frame)
+        w = ttk.Entry(self.frame, textvariable=self.vars[name])
+        w.bind("<Return>", lambda _e: self.app.start())
+        w.grid(row=self._row + 1, column=0, columnspan=2, sticky="ew", pady=(0, 4))
+        self._row += 2
+        self.put(name, value)
+        return w
+
+    def button(self, label, command):
+        w = ttk.Button(self.frame, text=self.t(label), command=lambda: self.app.guard(command))
+        w.grid(row=self._row, column=0, columnspan=2, sticky="ew", pady=2)
+        self._row += 1
+        return w
+
     def get(self, name):
         v = self.vars[name].get()
         if name in self.maps:
@@ -92,6 +110,16 @@ class Page:
 
     def build(self): ...
     def scene(self): ...
+
+    def halt(self):
+        """The Stop button, another page, or a new start."""
+        self.running = False
+
+    def reset(self): ...                      # the page is shown again: forget the last result
+    def opened(self): ...                     # after the first drawing
+
+    def changed(self):                        # a command changed a setting
+        self.scene()
     def start(self): ...
     def tick(self, dt): ...
     def replay(self): ...

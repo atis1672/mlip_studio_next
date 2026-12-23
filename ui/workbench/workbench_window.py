@@ -444,6 +444,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Send Structures to Active Learning...", command=self.send_to_active_learning)
         m_tools.add_separator()
         m_tools.add_command(label="Particle Lab...", command=self.open_particle_lab)
+        m_tools.add_command(label="Optics & Laser Lab...", command=self.open_optics_lab)
 
         # Window: the same Active Learning place as Tools and step 4 of the strip, its views as child windows,
         # and arranging every child window (hybrid MDI: the explorer and the 3D view stay fixed).
@@ -3117,11 +3118,18 @@ class MaterialsWorkbenchApp:
 
     def open_particle_lab(self) -> None:
         """Starts the Particle Lab (separate window: nuclei, particles through matter, collisions, accelerator, crystal hits)."""
-        from core.platform_utils import open_particle_lab
+        self._open_lab("particle", "Particle Lab")
+
+    def open_optics_lab(self) -> None:
+        """Starts the Optics & Laser Lab (separate window: beams, polarised light, diffraction, thin films, lasers, second harmonic)."""
+        self._open_lab("optics", "Optics & Laser Lab")
+
+    def _open_lab(self, lab: str, title: str) -> None:
+        from core.platform_utils import open_lab
         try:
-            open_particle_lab()
+            open_lab(lab)
         except Exception as exc:
-            messagebox.showerror("Particle Lab", f"{exc}", parent=self.root)
+            messagebox.showerror(title, f"{exc}", parent=self.root)
 
     def send_to_active_learning(self) -> None:
         """Puts the structures loaded in this window into an Active Learning pool (new or existing project) and offers to open it."""

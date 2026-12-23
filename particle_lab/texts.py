@@ -1,10 +1,11 @@
 """Texts of the Particle Lab window, Turkish and English (the language is shared with the other two windows)."""
 from __future__ import annotations
 
+from lab_common.texts import COMMON
 from particle_lab import texts_nuclear as _N
 
 T = {
-    **_N.T,
+    **COMMON, **_N.T,
     "title": ("Parçacık Laboratuvarı", "Particle Lab"),
     "matter": ("Maddeden geçiş", "Through matter"), "events": ("Çarpışma ve bozunum", "Collisions and decays"),
     "ring": ("Hızlandırıcı", "Accelerator"), "crystal": ("Kristale çarpma", "Crystal hit"),
@@ -12,13 +13,9 @@ T = {
     "events_d": ("Kütle tepesi olay olay belirir.", "A mass peak appears event by event."),
     "ring_d": ("Demet FODO halkasında döner.", "A beam goes round a FODO ring."),
     "crystal_d": ("Bir atom yerinden çıkar mı?", "Does an atom leave its site?"),
-    "run": ("▶ Başlat", "▶ Start"), "stop": ("■ Durdur", "■ Stop"), "replay": ("↺ Tekrar", "↺ Replay"), "fit": ("Sığdır", "Fit"),
-    "glow": ("ışıma", "glow"), "spin": ("döndür", "spin"), "sound": ("ses", "sound"), "speed": ("Hız", "Speed"),
-    "save_picture": ("Resim…", "Picture…"), "save_animation": ("Animasyon…", "Animation…"), "save_data": ("Veri…", "Data…"), "help": ("Yardım", "Help"),
-    "cmd": ("Komut:", "Command:"), "cmd_go": ("Uygula", "Do it"), "mic": ("🎤 Konuş", "🎤 Speak"), "mic_on": ("● Dinliyorum…", "● Listening…"),
     "cmd_hint": ("örnek: kurşuna 5 GeV elektron gönder", "example: send 5 GeV electrons into lead"),
     "preset": ("Hazır deney", "Ready experiment"), "beam": ("Parçacık", "Particle"), "energy": ("Kinetik enerji", "Kinetic energy"),
-    "material": ("Malzeme", "Material"), "thickness": ("Kalınlık (cm)", "Thickness (cm)"), "second": ("İkinci katman", "Second layer"), "none": ("yok", "none"),
+    "material": ("Malzeme", "Material"), "thickness": ("Kalınlık (cm)", "Thickness (cm)"), "second": ("İkinci katman", "Second layer"),
     "repeat": ("Katman tekrarı", "Repeat layers"), "field": ("Manyetik alan (T)", "Magnetic field (T)"), "n_show": ("Çizilen parçacık", "Particles drawn"),
     "n_total": ("İstatistik için toplam", "Total for statistics"), "process": ("Olay türü", "Process"), "n_events": ("Çarpışma sayısı", "Collisions"),
     "metal": ("Metal", "Metal"), "direction": ("Çarpma yönü", "Direction"), "energy_ev": ("Atoma verilen enerji (eV)", "Energy given to the atom (eV)"),
@@ -28,7 +25,7 @@ T = {
     "cells": ("Hücre sayısı", "Number of cells"), "cell_m": ("Hücre boyu (m)", "Cell length (m)"), "focal": ("Odak uzaklığı (m)", "Focal length (m)"),
     "momentum": ("Momentum (GeV/c)", "Momentum (GeV/c)"), "emit": ("Emitans (mm·mrad)", "Emittance (mm·mrad)"), "dp": ("Momentum yayılımı (%)", "Momentum spread (%)"),
     "sext": ("Sekstupol, QF (1/m²)", "Sextupole, QF (1/m²)"), "sext_d": ("Sekstupol, QD (1/m²)", "Sextupole, QD (1/m²)"),
-    "accel": ("Tur başına kazanç (MeV)", "Energy gain per turn (MeV)"), "radiate": ("Sinkrotron ışıması", "Synchrotron radiation"), "on": ("Açık", "On"), "off": ("Kapalı", "Off"),
+    "accel": ("Tur başına kazanç (MeV)", "Energy gain per turn (MeV)"), "radiate": ("Sinkrotron ışıması", "Synchrotron radiation"),
     "cells2": ("Hücre: sayı, boy (m)", "Cells: number, length (m)"), "beam2": ("Emitans (µm), Δp/p (%)", "Emittance (µm), Δp/p (%)"),
     "volt2": ("Kavite (MV), kazanç (MeV)", "Cavity (MV), gain (MeV)"), "sext2": ("Sekstupol QF, QD (1/m²)", "Sextupole QF, QD (1/m²)"), "volt": ("Kavite gerilimi (MV)", "Cavity voltage (MV)"), "offset": ("Başlangıç sapması (mm)", "Starting offset (mm)"),
     "m_vacuum": ("boşluk", "vacuum"), "m_air": ("hava", "air"), "m_water": ("su", "water"), "m_plastic": ("plastik (polistiren)", "plastic (polystyrene)"),
@@ -40,10 +37,6 @@ T = {
     "ps_cloud": ("Sis odası: havada alfa", "Cloud chamber: alphas in air"), "ps_muon": ("Müon durur ve bozunur", "A muon stops and decays"),
     "ps_curl": ("Manyetik alanda elektron", "Electrons in a magnetic field"), "ps_gammas": ("Kurşunda ¹³⁷Cs gaması", "¹³⁷Cs gammas in lead"),
     "ps_pions": ("Demirde hadron duşu", "Hadron shower in iron"),
-    "ready": ("Hazır. Bir deney seçip Başlat'a basın ya da komut yazın.", "Ready. Pick an experiment and press Start, or type a command."),
-    "computing": ("Hesaplanıyor…", "Computing…"), "running": ("Çalışıyor", "Running"), "stopped": ("Durduruldu.", "Stopped."), "done": ("Bitti.", "Done."),
-    "bad": ("Geçersiz değer: {f}", "Not a valid value: {f}"), "bad_cmd": ("Anlaşılmadı: “{t}”. Örnekler için Yardım'a basın.", "Not understood: “{t}”. Press Help for examples."),
-    "did": ("Anlaşılan: {t}", "Understood: {t}"), "error": ("Hata: {e}", "Error: {e}"), "saved": ("Kaydedildi: {f}", "Saved: {f}"), "nothing": ("Kaydedilecek sonuç yok.", "There is no result to save."),
     "p_depth": ("Derinliğe göre bırakılan enerji", "Energy left at each depth"), "p_loss": ("Enerji kaybı", "Energy loss"), "p_atten": ("Foton zayıflaması", "Photon attenuation"),
     "p_layers": ("Çıkan parçacıklar / ikinciller", "Particles leaving / made"), "depth": ("derinlik (cm)", "depth (cm)"), "per": ("MeV/cm, parçacık başına", "MeV/cm per particle"),
     "total": ("toplam", "total"), "pe": ("fotoelektrik", "photoelectric"), "compton": ("Compton", "Compton"), "pair": ("çift oluşumu", "pair"), "ion": ("iyonlaşma", "ionisation"), "rad": ("ışıma", "radiation"),
@@ -85,9 +78,6 @@ T = {
     "c_thr": ("Bulunan eşik: {e} eV ({m} <{d}>, adım 5 eV, tek deneme)", "Threshold found: {e} eV ({m} <{d}>, step 5 eV, one try each)"), "c_thr_none": ("120 eV'a kadar kalıcı kusur oluşmadı.", "No lasting defect up to 120 eV."), "c_try": ("{e:.0f} eV deneniyor…", "trying {e:.0f} eV…"),
     "c_nrt": ("NRT kestirimi: {n:.2g} çift (E_d = {d} eV)", "NRT estimate: {n:.2g} pairs (E_d = {d} eV)"), "c_atoms": ("{n} atom", "{n} atoms"),
     "l_hot": ("hızlı atom", "fast atom"), "l_vac": ("boş örgü noktası", "empty site"), "l_int": ("ara yerdeki atom", "atom sharing a site"),
-    "voice_off": ("Sesli komut kapalı. Workbench'te Araçlar > Voice Commands penceresinden bir kez açın.", "Voice commands are off. Turn them on once in the Workbench: Tools > Voice Commands."),
-    "voice_missing": ("Ses tanıma için eksik: {p}. Workbench'te Araçlar > Voice Commands penceresine bakın.", "Missing for speech recognition: {p}. See Tools > Voice Commands in the Workbench."),
-    "voice_none": ("Bir şey duyulmadı.", "Nothing was heard."), "voice_heard": ("Duyulan: “{t}”", "Heard: “{t}”"),
 }
 HELP = ("""KOMUTLAR (yazın ya da 🎤 / Ctrl+Boşluk ile söyleyin)
 

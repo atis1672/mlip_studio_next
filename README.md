@@ -2,7 +2,7 @@
 
 <p align="center"><img src="assets/logo_512.png" alt="MLIP Active Learning Studio logo" width="180"></p>
 
-*Türkçe:* Eski adı MLIP Studio Next. Üç pencere: **MLIP Workbench**, **MLIP Active Learning Studio** ve **Parçacık Laboratuvarı**. / *English:* Formerly MLIP Studio Next. Three windows: **MLIP Workbench**, **MLIP Active Learning Studio** and **Particle Lab**.
+*Türkçe:* Eski adı MLIP Studio Next. Dört pencere: **MLIP Workbench**, **MLIP Active Learning Studio**, **Parçacık Laboratuvarı** ve **Optik ve Lazer Laboratuvarı**. / *English:* Formerly MLIP Studio Next. Four windows: **MLIP Workbench**, **MLIP Active Learning Studio**, **Particle Lab** and **Optics & Laser Lab**.
 
 `mlip_studio_next` is a desktop simulation and visualization workbench for computational materials science with Machine Learning Interatomic Potentials (MLIPs): MACE, SevenNet, ORB, MatterSim and CHGNet.
 
@@ -80,6 +80,12 @@ Linux/macOS: run `bash installer/install.sh` (creates the same Python 3.12 envir
 *Türkçe:* Üçüncü pencere: çekirdek ve parçacık fiziği, canlı 3B. Nüklid haritası ve bozunma zincirleri (NUBASE2020), füzyon ve fisyon, parçacıkların maddeden geçişi, çarpışmalar, FODO hızlandırıcısı, metal kristalde atoma çarpma; Türkçe/İngilizce yazılı ve sesli komut. `Particle_Lab.bat` ya da *Araçlar > Parçacık Laboratuvarı*. Yöntemler, sınamalar ve sınırlar: [`PARTICLE_LAB.md`](PARTICLE_LAB.md).
 
 *English:* A third window for nuclear and particle physics, live in 3D: nuclide chart and decay chains (NUBASE2020), fusion and fission, particles through matter, collisions, a FODO accelerator, a hit on an atom of a metal crystal; typed and spoken commands. `Particle_Lab.bat` or *Tools > Particle Lab*. Methods, checks and limits: [`PARTICLE_LAB.md`](PARTICLE_LAB.md). Not for dose or shielding decisions.
+
+## Optics & Laser Lab
+
+*Türkçe:* Dördüncü pencere: Gauss demetleri ve rezonatörler, polarizasyon ve elektro-optik aygıtlar, kırınım ve girişim, ince filmler (kendi n, k verinizle), lazer dinamiği, ikinci harmonik; canlı 3B, Türkçe/İngilizce komut. `Optics_Lab.bat` ya da *Araçlar > Optik ve Lazer Laboratuvarı*. Yöntemler, sınamalar ve sınırlar: [`OPTICS_LAB.md`](OPTICS_LAB.md). Lazer güvenlik sınıfı hesaplanmaz.
+
+*English:* A fourth window: Gaussian beams and resonators, polarisation and electro-optic devices, diffraction and interference, thin films (with your own n, k data), laser dynamics, second harmonic generation; live in 3D, commands in Turkish and English. `Optics_Lab.bat` or *Tools > Optics & Laser Lab*. Methods, checks and limits: [`OPTICS_LAB.md`](OPTICS_LAB.md). No laser safety class is calculated.
 
 ## MLIP Active Learning Studio (v2.0)
 

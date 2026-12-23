@@ -170,9 +170,11 @@ check("the built program has a --selftest and the installer job runs it", "--sel
 check("Particle Lab: in the spec, the shortcuts, the bundle check and the workflow", "launch_particle_lab.py" in spec and '"particle_lab"' in spec and "Particle Lab.exe" in iss
       and "Particle Lab (console).exe\" --selftest" in _wf and "tests/test_particle_lab.py" in _wf)
 check("iss: shortcuts for Active Learning Studio", "MLIP Active Learning Studio.exe" in iss and "aldesktopicon" in iss)
+check("Optics Lab: in the spec, the shortcuts, the bundle check and the workflow", "launch_optics_lab.py" in spec and '"optics_lab"' in spec and '"lab_common"' in spec and "Optics Lab.exe" in iss
+      and "Optics Lab (console).exe\" --selftest" in _wf and "Optics Lab (console).exe\") --guitest" in _wf and "tests/test_optics_lab.py" in _wf)
 # A "/" or "\\" in a shortcut name makes Inno create a sub-folder and the install fails (path not found).
-_names = re.findall(r"^(?:turkish|english)\.(Engines|RemoveEngines|Console|AlConsole|LabConsole)=(.*)$", iss, re.M)
-check("iss: shortcut names have no slash", len(_names) == 10 and not any(("/" in v or "\\" in v) for _, v in _names))
+_names = re.findall(r"^(?:turkish|english)\.(Engines|RemoveEngines|Console|AlConsole|LabConsole|OpticsConsole)=(.*)$", iss, re.M)
+check("iss: shortcut names have no slash", len(_names) == 12 and not any(("/" in v or "\\" in v) for _, v in _names))
 wf = (PROJ / "packaging/github_workflow_release.yml").read_text(encoding="utf-8")
 check("workflow runs the Active Learning tests", "test_active_learning.py" in wf and "test_active_learning_gui.py" in wf and "test_worker_e2e.py" in wf)
 check("both workflow copies are identical", (PROJ / ".github/workflows/release.yml").read_text(encoding="utf-8") == wf if (PROJ / ".github/workflows/release.yml").exists() else True)

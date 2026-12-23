@@ -7,9 +7,9 @@ from tkinter import ttk
 
 import numpy as np
 
+from lab_common.page import C1, C2, C3, C4, Page
 from particle_lab import nuclear as N
 from particle_lab.news import CHECKED, NEWS
-from particle_lab.page import C1, C2, C3, C4, Page
 
 TOPICS = ("chart", "chain", "reaction", "fission", "rutherford", "shell")
 MODE_COLOR = {"stable": (245, 245, 250), "B-": (80, 150, 255), "B+": (255, 95, 95), "A": (255, 215, 70), "SF": (90, 220, 130), "p": (255, 150, 60), "n": (190, 120, 255), "?": (110, 115, 130)}
@@ -50,6 +50,9 @@ def heat(u):
 
 class NuclearPage(Page):
     key = "nuclear"
+
+    def opened(self):
+        self.set_topic(self.topic)
 
     def build(self):
         self.topic, self.nuc = "chart", N.find("U-238")

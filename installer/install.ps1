@@ -385,6 +385,7 @@ if ($NoShortcuts) {
     $wb = '"' + (Join-Path $ProjectDir 'launch_workbench.py') + '"'
     $al = '"' + (Join-Path $ProjectDir 'launch_active_learning.py') + '"'
     $lab = '"' + (Join-Path $ProjectDir 'launch_particle_lab.py') + '"'
+    $optics = '"' + (Join-Path $ProjectDir 'launch_optics_lab.py') + '"'
     # Masaüstünde tek kapı: başlangıç ekranı doğru pencereyi açar. İki pencere Başlat menüsünde ayrıca durur.
     $startArgs = $wb + ' --start'
     if (New-AppShortcut (Join-Path $desktop "$StartName.lnk") $guiPyw $startArgs $ProjectDir "$AppName - başlangıç ekranı") {
@@ -394,6 +395,7 @@ if ($NoShortcuts) {
     $null = New-AppShortcut (Join-Path $startDir "$WbName.lnk") $guiPyw $wb $ProjectDir "$WbName - Materials AI Workbench"
     $null = New-AppShortcut (Join-Path $startDir "$AppName.lnk") $guiPyw $al $ProjectDir "$AppName"
     $null = New-AppShortcut (Join-Path $startDir "Particle Lab.lnk") $guiPyw $lab $ProjectDir "Particle Lab"
+    $null = New-AppShortcut (Join-Path $startDir "Optics Lab.lnk") $guiPyw $optics $ProjectDir "Optics & Laser Lab"
     # Eski kurulumların "MLIP Vertical Studio" kısayolu (kullanılmayan eski pencere) Başlat menüsünden kalkar.
     $oldVs = Join-Path $startDir 'MLIP Vertical Studio.lnk'
     if (Test-Path $oldVs) { Remove-Item -Path $oldVs -Force -ErrorAction SilentlyContinue }

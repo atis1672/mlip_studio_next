@@ -279,7 +279,7 @@ if root is not None:
     w3 = sw.StartWindow(root3)
     root3.update_idletasks()
     tx3 = texts(root3)
-    check("start cards: four cards, three with the window they open", "Particle Lab" in tx3 and
+    check("start cards: four cards, three with the windows they open", "Particle Lab ›" in tx3 and "Optics Lab ›" in tx3 and
           sorted(w3.cards) == ["al", "lab", "paper", "wb"] and "MLIP Workbench" in tx3 and "MLIP Active Learning Studio" in tx3)
     check("start window with recent work fits a laptop screen (768 px with title bar and taskbar)", root3.winfo_reqheight() <= 690, root3.winfo_reqheight())
     check("start cards: each card has its icon", all(any(isinstance(c, tk.Canvas) for c in w3.cards[k].winfo_children()) for k in w3.cards))
@@ -289,6 +289,13 @@ if root is not None:
     calls = []
     w3._launch_al = lambda project=None, demo=False: calls.append((project, demo))
     w3.cards["paper"]._command  # every card keeps its action
+    labs = []
+    w3.open_lab = labs.append
+    root3.deiconify(); root3.update()
+    for k in ("particle", "optics"):
+        w3.cards["lab"]._doors[k].event_generate("<Button-1>")
+    root3.update(); root3.withdraw()
+    check("start cards: each badge of the laboratories opens its own window", labs == ["particle", "optics"], labs)
     w3.recent_rows[1]._command()
     check("recent work: the Active Learning row opens that project", calls == [(str(tmp / "alproj"), False)])
     sw_set = w3.open_settings()

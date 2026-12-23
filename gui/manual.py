@@ -34,8 +34,9 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 3. BAŞLANGIÇ EKRANI
 ---------------------------------------------------------------------------------
 * Dört kart: Bir yapıyı hesapla (MLIP Workbench) · Modeli DFT ile
-  iyileştir (MLIP Active Learning Studio) · Parçacık ve çekirdek fiziği (Particle
-  Lab) · Makaleye giden yol. Kartın her yeri tıklanır; klavyede Tab ile kartlar arasında gezilir, Enter açar.
+  iyileştir (MLIP Active Learning Studio) · Fizik laboratuvarları (Particle Lab ve
+  Optics Lab; her adın kendi düğmesi var) · Makaleye giden yol. Kartın her yeri
+  tıklanır; klavyede Tab ile kartlar arasında gezilir, Enter açar.
 * "Son çalışmaya devam": son Workbench projesi ve son Aktif Öğrenme projesi (tur
   numarasıyla). Satırın üstünde durunca tam klasör yolu görünür.
 * Alttaki "Ayarlar": dil (Türkçe / English) ve tema (Açık / Koyu / Sistem). Seçim
@@ -220,6 +221,8 @@ Araçlar
   Aktif Öğrenme (ayrı pencerede)... : aynı program kendi penceresinde (bölüm 22).
   Parçacık Laboratuvarı...          : çekirdek ve parçacık fiziği penceresi
                                       (bölüm 23).
+  Optik ve Lazer Laboratuvarı...    : optik, elektro-optik ve lazer penceresi
+                                      (bölüm 24).
   Yapıları Aktif Öğrenme'ye gönder...
                                     : yüklü yapıları yeni ya da var olan bir Aktif
                                       Öğrenme projesinin havuzuna ekler.
@@ -762,7 +765,23 @@ Workbench'teki Araçlar > Sesli komut ayarı kullanılır. Resim, animasyon (GIF
 veri (CSV) kaydedilir. Neyin gerçek, neyin yalınlaştırılmış olduğu o pencerenin
 Yardım düğmesinde ve PARTICLE_LAB.md dosyasında yazar.
 
-24. UYARI
+24. OPTİK VE LAZER LABORATUVARI
+---------------------------------------------------------------------------------
+Ayrı bir penceredir; MLIP kullanmaz. Altı sekmesi vardır:
+* Işın: mercek, ayna, plaka ve GRIN çubuğundan geçen Gauss demeti; rezonatör.
+* Polarizasyon: dalga plakası, Pockels, Kerr ve Faraday hücreleri, Mach–Zehnder
+  kipleyicisi, yüzeyde yansıma; dalga ya da Poincaré küresi olarak.
+* Kırınım ve girişim: delik, yarıklar, kırınım ağı; ekran uzaklaşırken desen değişir.
+  Michelson ve Fabry–Pérot.
+* İnce film: yansıma önleyici, ayna, süzgeç, altın film ya da kendi yığınınız.
+  "Kendi n, k dosyam" ölçümden ya da DFT'den gelen optik sabitleri yükler.
+* Lazer: açılış, sürekli çıkış, Q-anahtarlama, mod kilitleme.
+* İkinci harmonik: BBO, KTP, LiNbO₃, KDP, KD*P kristallerinde faz eşleme ve verim.
+Komut örnekleri: "çift yarık başlat", "532 nm", "Pockels 3 kV", "KTP başlat".
+Lazer güvenlik sınıfı ya da güvenli uzaklık hesaplanmaz; gözlük seçmek için
+kullanmayın. Yöntemler, kaynaklar ve sınırlar OPTICS_LAB.md dosyasındadır.
+
+25. UYARI
 ---------------------------------------------------------------------------------
 MLIP'in veremedikleri: bir MLIP yalnız enerji, kuvvet ve gerilme verir; elektron
 yoktur. Bu yüzden bant yapısı, durum yoğunluğu (DOS), bant aralığı, yüklü
@@ -808,8 +827,8 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
 3. START SCREEN
 ---------------------------------------------------------------------------------
 * Four cards: Calculate a structure (MLIP Workbench) · Improve a
-  model with DFT (MLIP Active Learning Studio) · Particle and nuclear physics
-  (Particle Lab) · Path to a paper. The whole card
+  model with DFT (MLIP Active Learning Studio) · Physics laboratories (Particle Lab
+  and Optics Lab, a button for each) · Path to a paper. The whole card
   can be clicked; Tab moves between the cards, Enter opens one.
 * "Continue recent work": the last Workbench project and the last Active Learning
   project (with its round). Hovering over a row shows the full folder.
@@ -1009,6 +1028,8 @@ Tools
                                       (section 22).
   Particle Lab...                   : nuclear and particle physics window
                                       (section 23).
+  Optics & Laser Lab...             : optics, electro-optics and laser window
+                                      (section 24).
   Send Structures to Active Learning...
                                     : adds the loaded structures to the pool of a
                                       new or existing Active Learning project.
@@ -1560,7 +1581,23 @@ the setting in the Workbench under Tools > Voice Commands. Pictures, animations
 (GIF) and data (CSV) can be saved. What is real and what is simplified is written
 under Help in that window and in PARTICLE_LAB.md.
 
-24. NOTE
+24. OPTICS & LASER LAB
+---------------------------------------------------------------------------------
+A window of its own; it uses no MLIP. It has six tabs:
+* Beam: a Gaussian beam through lenses, mirrors, plates and a GRIN rod; a resonator.
+* Polarisation: wave plate, Pockels, Kerr and Faraday cells, Mach–Zehnder modulator,
+  reflection at a surface; as a wave or on the Poincaré sphere.
+* Diffraction: hole, slits, grating; the pattern changes while the screen moves away.
+  Michelson and Fabry–Pérot.
+* Thin film: antireflection coating, mirror, filter, gold film or your own stack.
+  "My n, k file" loads optical constants from a measurement or from DFT.
+* Laser: switching on, steady output, Q-switching, mode locking.
+* Second harmonic: phase matching and efficiency in BBO, KTP, LiNbO₃, KDP and KD*P.
+Examples of commands: "double slit start", "532 nm", "Pockels 3 kV", "KTP start".
+No laser safety class or safe distance is calculated; do not choose goggles with it.
+Methods, sources and limits are in OPTICS_LAB.md.
+
+25. NOTE
 ---------------------------------------------------------------------------------
 What an MLIP cannot give: an MLIP gives energies, forces and stresses only; it has
 no electrons. So band structures, the density of states (DOS), band gaps, charged

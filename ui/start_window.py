@@ -48,7 +48,7 @@ def show_paper_path(parent) -> tk.Toplevel:
 
 # Card look of each choice: icon, tint and the window it opens (badge).
 CARDS = (("wb", "structure", "indigo", "MLIP Workbench"),
-         ("al", "cycle", "sky", "MLIP Active Learning Studio"), ("lab", "atom", "teal", "Particle Lab"), ("paper", "flow", "amber", None))
+         ("al", "cycle", "sky", "MLIP Active Learning Studio"), ("lab", "atom", "teal", (("Particle Lab", "particle"), ("Optics Lab", "optics"))), ("paper", "flow", "amber", None))
 
 
 DESC_WRAP = 470           # card descriptions: two lines at most in both languages (tests/test_start_guide.py)
@@ -98,7 +98,7 @@ class StartWindow:
         self._label(head, t("start_lang") + ":", fg=p["muted"]).pack(side="right", padx=4)
         self._label(body, t("start_tagline"), wrap=560, fg=p["muted"]).pack(anchor="w", pady=(4, 6))
 
-        actions = {"wb": self.open_workbench, "al": self.open_active_learning, "lab": self.open_particle_lab,
+        actions = {"wb": self.open_workbench, "al": self.open_active_learning, "lab": self.choose_lab,
                    "paper": self.paper_path}
         for key, kind, tint, badge in CARDS:
             self.cards[key] = self._card(body, key, kind, tint, badge, actions[key])
@@ -142,8 +142,16 @@ class StartWindow:
         row.columnconfigure(1, weight=0)
         title = self._label(row, t(f"start_{key}"), 12, True)
         title.grid(row=0, column=0, sticky="w")
+        doors = []                                    # a card with two windows: each badge opens its own
         if badge:
-            b = theme.keep(tk.Label(row, text=badge, bg=p["badge_bg"], fg=p["badge_ink"], font=(theme.FONT, 8, "bold"), padx=6, pady=1))
+            if isinstance(badge, str):
+                b = theme.keep(tk.Label(row, text=badge, bg=p["badge_bg"], fg=p["badge_ink"], font=(theme.FONT, 8, "bold"), padx=6, pady=1))
+            else:
+                b = tk.Frame(row, bg=bg)
+                for text, lab in badge:
+                    d = theme.keep(tk.Label(b, text=text + " ›", bg=p["accent"], fg="#ffffff", font=(theme.FONT, 8, "bold"), padx=8, pady=2, cursor="hand2"))
+                    d.pack(side="left", padx=(6, 0))
+                    doors.append((d, lab))
             b.grid(row=0, column=1, sticky="ne", padx=(8, 0))
             row.bind("<Configure>", lambda e, tl=title, bl=b: tl.configure(wraplength=max(120, e.width - bl.winfo_reqwidth() - 12)), add="+")
         desc = self._label(txt, t(f"start_{key}_d"), 9, fg=p["muted"], wrap=DESC_WRAP)
@@ -160,6 +168,9 @@ class StartWindow:
             if self.root.focus_get() is not card:
                 card.configure(highlightbackground=line, highlightthickness=1, padx=8, pady=8)
         widgets.bind_all(card, "<Button-1>", lambda _e: command())
+        for d, lab in doors:
+            d.bind("<Button-1>", lambda _e, k=lab: self.open_lab(k))
+        card._doors = dict((lab, d) for d, lab in doors)
         widgets.bind_all(card, "<Enter>", enter)
         widgets.bind_all(card, "<Leave>", leave)
         card.bind("<FocusIn>", enter)
@@ -256,10 +267,21 @@ class StartWindow:
     def open_active_learning(self) -> None:
         self._launch_al()
 
-    def open_particle_lab(self) -> None:
+    def choose_lab(self) -> None:
+        """The card itself (mouse beside the two badges, or Enter): a small menu with both laboratories."""
+        m = tk.Menu(self.root, tearoff=0)
+        m.add_command(label="Particle Lab: " + t("start_lab_p"), command=lambda: self.open_lab("particle"))
+        m.add_command(label="Optics & Laser Lab: " + t("start_lab_o"), command=lambda: self.open_lab("optics"))
+        c = self.cards["lab"]
         try:
-            from core.platform_utils import open_particle_lab
-            open_particle_lab()
+            m.tk_popup(c.winfo_rootx() + 60, c.winfo_rooty() + c.winfo_height() // 2)
+        finally:
+            m.grab_release()
+
+    def open_lab(self, lab: str) -> None:
+        try:
+            from core.platform_utils import open_lab
+            open_lab(lab)
         except Exception as exc:
             messagebox.showerror(t("start_title"), t("start_err", msg=str(exc)), parent=self.root)
             return

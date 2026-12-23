@@ -141,25 +141,30 @@ def open_active_learning(project=None, demo: bool = False) -> subprocess.Popen:
                             close_fds=True)
 
 
-def particle_lab_command() -> list[str]:
-    """Command that starts the Particle Lab next to this program (same rules as ``active_learning_command``)."""
+LABS = {"particle": ("Particle Lab", "launch_particle_lab.py"), "optics": ("Optics Lab", "launch_optics_lab.py")}
+
+
+def lab_command(lab: str) -> list[str]:
+    """Command that starts a laboratory window next to this program (same rules as ``active_learning_command``)."""
+    name, launcher = LABS[lab]
     if is_frozen():
-        exe = Path(sys.executable).resolve().parent / ("Particle Lab" + (".exe" if sys.platform.startswith("win") else ""))
+        exe = Path(sys.executable).resolve().parent / (name + (".exe" if sys.platform.startswith("win") else ""))
         if not exe.exists():
-            raise FileNotFoundError(f"Particle Lab was not found next to this program: {exe}")
+            raise FileNotFoundError(f"{name} was not found next to this program: {exe}")
         return [str(exe)]
-    script = Path(__file__).resolve().parents[1] / "launch_particle_lab.py"
+    script = Path(__file__).resolve().parents[1] / launcher
     if not script.exists():
-        raise FileNotFoundError(f"launch_particle_lab.py was not found: {script}")
+        raise FileNotFoundError(f"{launcher} was not found: {script}")
     py = Path(sys.executable)
     if sys.platform.startswith("win") and py.name.lower() == "python.exe" and (py.parent / "pythonw.exe").exists():
         py = py.parent / "pythonw.exe"
     return [str(py), str(script)]
 
 
-def open_particle_lab(page: str | None = None) -> subprocess.Popen:
-    """Start the Particle Lab as a separate program; ``page``: nuclear, matter, events, ring or crystal."""
-    cmd = particle_lab_command()
+def open_lab(lab: str, page: str | None = None) -> subprocess.Popen:
+    """Start a laboratory as a separate program. particle: nuclear, matter, events, ring, crystal; optics: beam, polar, waves,
+    film, laser, shg."""
+    cmd = lab_command(lab)
     run_dir = Path(cmd[-1]).resolve().parent
     if page:
         cmd = cmd + ["--page", page]

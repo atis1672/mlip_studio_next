@@ -59,6 +59,7 @@ jobs:
           python tests/test_multi_model_queue.py
           python tests/test_queue_runner.py
           python tests/test_particle_lab.py
+          python tests/test_optics_lab.py
           python tests/test_analysis.py
       - name: Worker end-to-end and window tests (Linux)
         if: runner.os == 'Linux'
@@ -96,6 +97,7 @@ jobs:
           xvfb-run -a python tests/test_mc_methods.py
           xvfb-run -a python tests/test_live_view.py
           xvfb-run -a python tests/test_particle_lab.py
+          xvfb-run -a python tests/test_optics_lab.py
           xvfb-run -a python tests/test_analysis.py
           xvfb-run -a python tests/test_online.py
           xvfb-run -a python tests/test_clipboard.py
@@ -132,6 +134,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "selftest failed with exit code $LASTEXITCODE" }
           & "dist\MLIPStudioNext\Particle Lab (console).exe" --selftest
           if ($LASTEXITCODE -ne 0) { throw "selftest of the Particle Lab failed with exit code $LASTEXITCODE" }
+          & "dist\MLIPStudioNext\Optics Lab (console).exe" --selftest
+          if ($LASTEXITCODE -ne 0) { throw "selftest of the Optics Lab failed with exit code $LASTEXITCODE" }
       - name: Checksum
         shell: pwsh
         run: |
@@ -158,6 +162,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "window test of the installed program failed with exit code $LASTEXITCODE" }
           & (Join-Path $target "Particle Lab (console).exe") --guitest
           if ($LASTEXITCODE -ne 0) { throw "window test of the installed Particle Lab failed with exit code $LASTEXITCODE" }
+          & (Join-Path $target "Optics Lab (console).exe") --guitest
+          if ($LASTEXITCODE -ne 0) { throw "window test of the installed Optics Lab failed with exit code $LASTEXITCODE" }
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
