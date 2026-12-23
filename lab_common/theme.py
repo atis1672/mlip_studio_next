@@ -1,0 +1,365 @@
+"""Light / dark / system theme of the laboratories: a trimmed copy of ui/theme.py, so that they need nothing from the
+Workbench. The palettes are the same as the Workbench's; the choice is read from lab_common.settings (for now the same
+file and key as the Workbench, so every window opens in the same theme).
+
+``apply_ttk`` also installs, once per Tk interpreter, what every laboratory window gets: dark title bars, colours for
+child windows, F11 / the maximize button (lab_common.maximize), copy and the right-click menu (lab_common.clipboard) and
+the clean-up of timers of closed windows (lab_common.timers). Those three are imported at the top of this module, so a
+missing piece fails loudly instead of quietly taking the feature away; ``FOLLOW_ERROR`` keeps any error of the
+installation itself for the tests.
+"""
+from __future__ import annotations
+
+import sys
+
+from lab_common import clipboard, maximize, settings, timers
+
+MODES = ("light", "dark", "system")
+FOLLOW_ERROR = None                         # an error while installing the window helpers (see install_auto_follow)
+
+# Shared tokens. The Workbench used the light values as its design tokens before (bg, surface, ink, muted, line,
+# accent, accent_dk, ok, err, sel, hover); they stay the same so nothing that was light changes colour.
+# Card tints (teal, indigo, sky, amber) are the start screen cards and the soft panels of the sketches.
+LIGHT = {
+    "bg": "#F4F5F7", "surface": "#FFFFFF", "ink": "#1B2430", "muted": "#5A6575", "line": "#D9DEE5",
+    "accent": "#2459D6", "accent_dk": "#1D4AB3", "ok": "#1E8E5A", "err": "#C0392B", "sel": "#E3EBFB",
+    "hover": "#EEF1F5", "shadow": "#DCE1E8", "warn": "#B7791F", "hint": "#EEF3FD", "field": "#FFFFFF",
+    "teal_bg": "#E7F5F1", "teal_line": "#A7D8CB", "teal_ink": "#2A8C7A",
+    "indigo_bg": "#ECEEF8", "indigo_line": "#B9C0E3", "indigo_ink": "#4A55A2",
+    "sky_bg": "#E8F2FB", "sky_line": "#ADCDEB", "sky_ink": "#2F7CC0",
+    "amber_bg": "#FDF3E1", "amber_line": "#EBCB8F", "amber_ink": "#B7791F",
+    "badge_bg": "#E3EBFB", "badge_ink": "#1D4AB3", "run_bg": "#1E8E5A", "run_dk": "#176F46",
+    "stop_bg": "#C0392B", "stop_dk": "#9E2E22",
+}
+DARK = {
+    "bg": "#1E222A", "surface": "#262B35", "ink": "#E6EDF3", "muted": "#9AA4B2", "line": "#3A4150",
+    "accent": "#4C7DF0", "accent_dk": "#3B6AD8", "ok": "#3FB97A", "err": "#E06C5F", "sel": "#2B4C7E",
+    "hover": "#303746", "shadow": "#15181E", "warn": "#E8B45A", "hint": "#24304A", "field": "#2C323D",
+    "teal_bg": "#1F3833", "teal_line": "#2F6B5E", "teal_ink": "#5CC8B2",
+    "indigo_bg": "#272B45", "indigo_line": "#4A5290", "indigo_ink": "#9AA3E8",
+    "sky_bg": "#1F3247", "sky_line": "#2F5A85", "sky_ink": "#6FB0EA",
+    "amber_bg": "#3A2F1C", "amber_line": "#7A5E2A", "amber_ink": "#E8B45A",
+    "badge_bg": "#2B4C7E", "badge_ink": "#DCE7FF", "run_bg": "#2E9E66", "run_dk": "#257F52",
+    "stop_bg": "#C94A3C", "stop_dk": "#A83C30",
+}
+
+FONT = "Segoe UI" if sys.platform.startswith("win") else "DejaVu Sans"
+
+
+def get_mode() -> str:
+    """The stored choice: 'light' (default), 'dark' or 'system'."""
+    try:
+        return settings.theme_mode()
+    except Exception:
+        return "light"
+
+
+def _windows_light() -> bool | None:
+    try:
+        import winreg  # noqa: PLC0415
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            val, _ = winreg.QueryValueEx(k, "AppsUseLightTheme")
+            return int(val) == 1
+    except Exception:
+        return None
+
+
+def effective(mode: str | None = None) -> str:
+    """'light' or 'dark' for a choice ('system' asks Windows; light where that cannot be read)."""
+    mode = (mode or get_mode()).lower()
+    if mode == "system":
+        light = _windows_light()
+        return "dark" if light is False else "light"
+    return "dark" if mode == "dark" else "light"
+
+
+def palette(mode: str | None = None) -> dict:
+    return dict(DARK if effective(mode) == "dark" else LIGHT)
+
+
+# ---------------------------------------------------------------------------------------------------- Tk helpers
+def apply_ttk(root, pal: dict | None = None) -> None:
+    """The ttk styles every window shares (clam base, palette colours). Safe to call again after a change."""
+    import tkinter as tk
+    from tkinter import ttk
+
+    install_auto_follow(root)
+
+    p = pal or palette()
+    st = ttk.Style(root)
+    try:
+        st.theme_use("clam")
+    except tk.TclError:
+        pass
+    try:
+        root.configure(bg=p["bg"])
+    except tk.TclError:
+        pass
+    st.configure(".", font=(FONT, 9), background=p["bg"], foreground=p["ink"], fieldbackground=p["field"])
+    for name in ("TFrame", "TPanedwindow"):
+        st.configure(name, background=p["bg"])
+    st.configure("TLabel", background=p["bg"], foreground=p["ink"])
+    st.configure("Muted.TLabel", background=p["bg"], foreground=p["muted"])
+    st.configure("TCheckbutton", background=p["bg"], foreground=p["ink"])
+    st.map("TCheckbutton", background=[("active", p["bg"])])
+    st.configure("TRadiobutton", background=p["bg"], foreground=p["ink"])
+    st.map("TRadiobutton", background=[("active", p["bg"])])
+    st.configure("TLabelframe", background=p["bg"], bordercolor=p["line"])
+    st.configure("TLabelframe.Label", background=p["bg"], foreground=p["muted"], font=(FONT, 9, "bold"))
+    st.configure("TNotebook", background=p["bg"], bordercolor=p["line"])
+    st.configure("TNotebook.Tab", padding=(12, 6), font=(FONT, 9), background=p["bg"], foreground=p["muted"])
+    st.map("TNotebook.Tab", background=[("selected", p["surface"])], foreground=[("selected", p["ink"])])
+    st.configure("TButton", padding=(10, 5), background=p["surface"], foreground=p["ink"], bordercolor=p["line"], relief="flat")
+    st.map("TButton", background=[("active", p["hover"]), ("disabled", p["bg"])], foreground=[("disabled", p["muted"])],
+                  relief=[("disabled", "solid")], bordercolor=[("disabled", p["line"])])   # disabled: framed, not a bare label
+    st.configure("Accent.TButton", padding=(12, 5), background=p["accent"], foreground="#FFFFFF", bordercolor=p["accent"],
+                 font=(FONT, 9, "bold"))
+    st.map("Accent.TButton", background=[("active", p["accent_dk"]), ("disabled", p["bg"])], foreground=[("disabled", p["muted"])])
+    st.configure("Run.TButton", padding=(12, 5), background=p["run_bg"], foreground="#FFFFFF", bordercolor=p["run_bg"],
+                 font=(FONT, 9, "bold"))
+    st.map("Run.TButton", background=[("disabled", p["bg"]), ("active", p["run_dk"])], foreground=[("disabled", p["muted"])],
+           relief=[("disabled", "solid")], bordercolor=[("disabled", p["line"])])
+    st.configure("Treeview", font=(FONT, 9), rowheight=26, background=p["surface"], foreground=p["ink"],
+                 fieldbackground=p["surface"], bordercolor=p["line"], lightcolor=p["line"], darkcolor=p["line"])
+    st.map("Treeview", background=[("selected", p["sel"])], foreground=[("selected", p["ink"])])
+    st.configure("Treeview.Heading", background=p["bg"], foreground=p["ink"], font=(FONT, 9, "bold"),
+                 bordercolor=p["line"], lightcolor=p["bg"], darkcolor=p["line"])      # no light frame around headings
+    st.configure("Horizontal.TProgressbar", troughcolor=p["line"], background=p["accent"], bordercolor=p["line"],
+                 lightcolor=p["accent"], darkcolor=p["accent"])
+    st.configure("TScrollbar", background=p["line"], troughcolor=p["bg"], bordercolor=p["line"], arrowcolor=p["muted"],
+                 lightcolor=p["line"], darkcolor=p["line"])
+    # clam paints a scrollbar with nothing to scroll ("disabled") in its own light grey: keep the theme's colours
+    st.map("TScrollbar", background=[("disabled", p["bg"]), ("active", p["hover"] if effective() == "dark" else p["shadow"])],
+           lightcolor=[("disabled", p["bg"])], darkcolor=[("disabled", p["bg"])], arrowcolor=[("disabled", p["line"])])
+    # check boxes and radio buttons: the box itself follows the theme too (clam draws it white)
+    st.configure("TCheckbutton", indicatorbackground=p["field"], indicatorforeground=p["ink"])
+    st.configure("TRadiobutton", indicatorbackground=p["field"], indicatorforeground=p["ink"])
+    st.map("TCheckbutton", indicatorbackground=[("disabled", p["bg"]), ("pressed", p["hover"])])
+    st.map("TRadiobutton", indicatorbackground=[("disabled", p["bg"]), ("pressed", p["hover"])])
+    st.configure("TCombobox", fieldbackground=p["field"], background=p["surface"], foreground=p["ink"], arrowcolor=p["muted"],
+                 bordercolor=p["line"])
+    st.map("TCombobox", fieldbackground=[("readonly", p["field"])], foreground=[("readonly", p["ink"])],
+           selectbackground=[("readonly", p["field"])], selectforeground=[("readonly", p["ink"])])
+    st.configure("TEntry", fieldbackground=p["field"], foreground=p["ink"], bordercolor=p["line"], insertcolor=p["ink"])
+    st.map("TEntry", fieldbackground=[("readonly", p["bg"])], foreground=[("readonly", p["ink"])])
+    st.configure("TSpinbox", fieldbackground=p["field"], foreground=p["ink"], bordercolor=p["line"], arrowcolor=p["muted"])
+    for name in ("TEntry", "TCombobox", "TSpinbox"):      # clam's inner bevel is white: use the theme's line colour
+        st.configure(name, lightcolor=p["line"], darkcolor=p["line"])
+    combobox_lists(root, p)
+
+
+def combobox_lists(root, p: dict | None = None) -> None:
+    """The drop-down list of a combobox is a plain Tk listbox that Tk builds on the first click: the option database
+    gives new ones the theme's colours, and the lists already built are recoloured here (white lists in the dark theme
+    otherwise)."""
+    import tkinter as tk
+
+    p = p or palette()
+    opts = {"background": p["surface"], "foreground": p["ink"], "selectBackground": p["sel"], "selectForeground": p["ink"]}
+    for k, v in opts.items():
+        try:
+            root.option_add(f"*TCombobox*Listbox.{k}", v, "interactive")
+        except tk.TclError:
+            pass
+
+    def walk(path: str) -> None:
+        try:
+            kids = root.tk.splitlist(root.tk.call("winfo", "children", path))
+        except tk.TclError:
+            return
+        for ch in kids:
+            ch = str(ch)
+            if ch.endswith(".popdown.f.l"):
+                try:
+                    root.tk.call(ch, "configure", "-background", p["surface"], "-foreground", p["ink"],
+                                 "-selectbackground", p["sel"], "-selectforeground", p["ink"])
+                except tk.TclError:
+                    pass
+            walk(ch)
+
+    walk(".")
+
+
+def keep(widget):
+    """Mark a widget whose own colours (a coloured badge, the 3D canvas) must survive ``recolor_tree``."""
+    try:
+        widget._theme_keep = True
+    except Exception:
+        pass
+    return widget
+
+
+_BG_KEYS = ("bg", "surface", "line", "sel", "hover", "hint", "field", "shadow", "badge_bg",
+            "teal_bg", "teal_line", "indigo_bg", "indigo_line", "sky_bg", "sky_line", "amber_bg", "amber_line")
+_FG_KEYS = ("ink", "muted", "teal_ink", "indigo_ink", "sky_ink", "amber_ink", "badge_ink")
+# Tk / Windows default colours and plain whites and blacks of the older windows, read as light-theme colours.
+_LEGACY_BG = {"#ffffff": "surface", "white": "surface", "#f4f6f9": "bg", "#f0f0f0": "bg", "#d9d9d9": "bg",
+              "systembuttonface": "bg", "systemwindow": "surface", "#fafbfc": "surface", "#f4f4f4": "surface",
+              "#eeeeee": "hover", "#f1f2f4": "hover"}
+_LEGACY_FG = {"#000000": "ink", "black": "ink", "systembuttontext": "ink", "systemwindowtext": "ink", "#1f2328": "ink",
+              "#555": "muted", "#555555": "muted"}
+
+
+def _swap_maps(old: dict, new: dict) -> tuple[dict, dict]:
+    bg, fg = {}, {}
+    for k in _BG_KEYS:
+        if k in old and k in new:
+            bg.setdefault(old[k].lower(), new[k])
+    for k in _FG_KEYS:
+        if k in old and k in new:
+            fg.setdefault(old[k].lower(), new[k])
+    if old is LIGHT or old == LIGHT:
+        for c, k in _LEGACY_BG.items():
+            bg.setdefault(c, new[k])
+        for c, k in _LEGACY_FG.items():
+            fg.setdefault(c, new[k])
+    return bg, fg
+
+
+def recolor_tree(root, pal: dict | None = None, old: dict | None = None) -> None:
+    """Re-colour plain Tk widgets (frames, labels, buttons, text boxes, canvases, menus) of ``root`` and its child
+    windows.
+
+    With ``old`` (the palette the widgets were built with) only colours of that palette are swapped, background
+    colours for backgrounds and text colours for text, so badges, white text on a blue button and other states keep
+    their colours. Without it every plain widget gets the base colours (the old Workbench behaviour). Widgets marked
+    with ``keep`` (and their children) are never touched."""
+    import tkinter as tk
+
+    p = pal or palette()
+    bg_map, fg_map = _swap_maps(old, p) if old else ({}, {})
+    stack = [root]
+    seen = set()
+    while stack:
+        w = stack.pop()
+        if id(w) in seen:
+            continue
+        seen.add(id(w))
+        if getattr(w, "_theme_keep", False):
+            continue
+        try:
+            stack.extend(w.winfo_children())
+        except Exception:
+            pass
+        try:
+            if isinstance(w, tk.Menu):
+                w.configure(bg=p["surface"], fg=p["ink"], activebackground=p["sel"], activeforeground=p["ink"])
+                continue
+            if old:
+                for opts, mp in ((("bg", "highlightbackground", "activebackground", "selectbackground", "troughcolor"), bg_map),
+                                 (("fg", "insertbackground", "activeforeground", "selectforeground"), fg_map)):
+                    for opt in opts:
+                        try:
+                            cur = str(w.cget(opt)).lower()
+                        except (tk.TclError, AttributeError):
+                            continue
+                        if cur in mp:
+                            w.configure(**{opt: mp[cur]})
+                continue
+            if isinstance(w, (tk.Text, tk.Listbox)):
+                w.configure(bg=p["surface"], fg=p["ink"], insertbackground=p["ink"])
+            elif isinstance(w, (tk.Toplevel, tk.Tk, tk.Frame, tk.LabelFrame, tk.PanedWindow)):
+                w.configure(bg=p["bg"])
+            elif isinstance(w, tk.Label):
+                w.configure(bg=p["bg"], fg=p["ink"])
+            elif isinstance(w, tk.Button):
+                w.configure(bg=p["surface"], fg=p["ink"])
+        except Exception:
+            pass
+
+
+def follow(win) -> None:
+    """Give a window built with Tk's light default colours (plain frames, white text boxes, black text) the dark
+    palette when the dark theme is on. Colours that already belong to the dark palette, and widgets marked with
+    ``keep``, stay as they are. Does nothing in the light theme."""
+    try:
+        if effective() != "dark" or not win.winfo_exists():
+            return
+    except Exception:
+        return
+    recolor_tree(win, palette(), old=LIGHT)
+
+
+def set_titlebar_dark(win, dark: bool | None = None) -> bool:
+    """Windows 10/11: a dark (or light again) title bar for ``win`` through DwmSetWindowAttribute
+    (DWMWA_USE_IMMERSIVE_DARK_MODE = 20, 19 on older Windows 10 builds). Does nothing elsewhere; never raises.
+    Returns True when Windows accepted the change."""
+    if not sys.platform.startswith("win"):
+        return False
+    try:
+        import ctypes
+
+        if dark is None:
+            dark = effective() == "dark"
+        win.update_idletasks()
+        hwnd = ctypes.windll.user32.GetParent(win.winfo_id()) or win.winfo_id()
+        val = ctypes.c_int(1 if dark else 0)
+        ok = False
+        for attr in (20, 19):
+            if ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(val), ctypes.sizeof(val)) == 0:
+                ok = True
+                break
+        if ok:   # repaint the frame now (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE)
+            ctypes.windll.user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0020 | 0x0010)
+        return ok
+    except Exception:
+        return False
+
+
+def update_titlebars(root) -> None:
+    """Title bars of ``root`` and every open child window after a theme change (Windows only)."""
+    if not sys.platform.startswith("win"):
+        return
+    stack = [root]
+    while stack:
+        w = stack.pop()
+        try:
+            if w.winfo_class() in ("Tk", "Toplevel"):
+                set_titlebar_dark(w)
+            stack.extend(w.winfo_children())
+        except Exception:
+            pass
+
+
+def install_auto_follow(root) -> None:
+    """Every child window (Help, Interpret, reports, ...) follows the theme when it first appears, and once more a
+    moment later for content its builder adds after the window is shown. Safe to call more than once."""
+    try:
+        if int(root.tk.call("info", "exists", "::lab_theme_follow")):      # once per Tk interpreter
+            return
+        root.tk.call("set", "::lab_theme_follow", 1)
+        timers.install_timer_sweep(root)        # no timers left over from closed windows
+        maximize.install(root)                  # F11: whole screen
+        clipboard.install(root)                 # copy, select all and the right-click menu in every window
+
+        def _on_map(event):
+            w = event.widget
+            if getattr(w, "_theme_followed", False):
+                return
+            try:
+                w._theme_followed = True
+                set_titlebar_dark(w)            # dark title bar on Windows (no-op elsewhere and in light mode)
+                if w.winfo_class() == "Tk":
+                    return
+                follow(w)
+                w.after(150, lambda: follow(w))
+                w.after(200, lambda: w.winfo_exists() and maximize.add_button(w))
+            except Exception:
+                pass
+
+        root.bind_class("Toplevel", "<Map>", _on_map, add="+")
+        root.bind_class("Tk", "<Map>", _on_map, add="+")
+    except Exception as exc:                    # the window still opens; the tests read FOLLOW_ERROR
+        global FOLLOW_ERROR
+        FOLLOW_ERROR = exc
+
+
+def apply(root, mode: str | None = None, old: dict | None = None) -> dict:
+    """ttk styles + plain widgets of a window for ``mode`` (default: the stored choice). Returns the palette."""
+    p = palette(mode)
+    try:
+        apply_ttk(root, p)
+    except Exception:
+        pass
+    recolor_tree(root, p, old=old)
+    return p

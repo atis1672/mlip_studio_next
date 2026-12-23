@@ -15,9 +15,9 @@ from tkinter import filedialog, messagebox, ttk
 
 import numpy as np
 
-from active_learning.lang import save_language, shared_language
+from lab_common import theme
+from lab_common.settings import save_language, shared_language
 from lab_common.view3d import Plot, View3D
-from ui import theme
 
 
 class LabApp:
@@ -51,7 +51,7 @@ class LabApp:
         self.page = None
         self._after = None
         try:
-            from core.app_icon import apply_app_icon
+            from lab_common.icon import apply_app_icon
             apply_app_icon(root)
         except Exception:
             pass
@@ -334,7 +334,7 @@ class LabApp:
 
     # ------------------------------------------------------------------- voice
     def listen(self):
-        from core.voice import models as VM
+        from lab_common.voice import models as VM
         if self.recorder is not None:
             self.recorder.finished.set()
             return
@@ -347,7 +347,7 @@ class LabApp:
             self.say(self.t("voice_missing", p=", ".join(miss)), error=True)
             return
         try:
-            from core.voice.listen import Recorder
+            from lab_common.voice.listen import Recorder
             self.recorder = Recorder(auto_stop=True)
             self.recorder.start()
         except Exception as exc:
@@ -377,8 +377,8 @@ class LabApp:
 
     def _recognise(self, pcm, lang):
         try:
-            from core.voice import models as VM
-            from core.voice.listen import make_recognizer
+            from lab_common.voice import models as VM
+            from lab_common.voice.listen import make_recognizer
             st = VM.load_settings()
             key = (st["engine"], lang, st["whisper_size"])
             if getattr(self, "_recogniser", (None,))[0] != key:

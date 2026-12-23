@@ -50,4 +50,5 @@ jobs:
           python tests/test_queue_runner.py
           python tests/test_particle_lab.py
           python tests/test_optics_lab.py
+          python tests/test_lab_independence.py
           python tests/test_analysis.py

@@ -63,6 +63,7 @@ jobs:
           python tests/test_queue_runner.py
           python tests/test_particle_lab.py
           python tests/test_optics_lab.py
+          python tests/test_lab_independence.py
           python tests/test_analysis.py
       - name: Worker end-to-end and window tests (Linux)
         if: runner.os == 'Linux'
@@ -101,6 +102,7 @@ jobs:
           xvfb-run -a python tests/test_live_view.py
           xvfb-run -a python tests/test_particle_lab.py
           xvfb-run -a python tests/test_optics_lab.py
+          xvfb-run -a python tests/test_lab_independence.py
           xvfb-run -a python tests/test_analysis.py
           xvfb-run -a python tests/test_online.py
           xvfb-run -a python tests/test_clipboard.py

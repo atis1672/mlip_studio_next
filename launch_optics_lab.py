@@ -26,7 +26,7 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(errors="replace")      # a cp1254 console cannot show every letter
     argv = sys.argv[1:]
     if "--version" in argv:
-        from core.version import __version__
+        from lab_common.version import __version__
         print(__version__)
         sys.exit(0)
     if "--selftest" in argv:
