@@ -193,8 +193,8 @@ Araçlar
                                       Exports klasörüne (ya da OBSIDIAN_VAULT_DIR'deki
                                       kasaya) yazar.
   Simülasyon ve çalışma alanı ayarları...
-                                    : dil, çalışma alanı kipi, CUDA (ekran kartı)
-                                      durumu, tema ve yapay zekâ ayarları düğmesi.
+                                    : dil, CUDA (ekran kartı) durumu, tema ve
+                                      yapay zekâ ayarları düğmesi.
   Yapay zekâ ayarları...            : bölüm 8.
   MD / EOS / RDF / MSD grafikleri...: Hesap kurulumu sekmesindeki karşılaştırma alanı.
   İş akışı sonuçları...             : son iş akışının sonuç penceresi (bölüm 14).
@@ -980,7 +980,7 @@ Tools
   Sync to Obsidian / Markdown       : writes a project summary as a Markdown note to
                                       the Exports folder (or the vault in
                                       OBSIDIAN_VAULT_DIR).
-  Simulation & Workspace Settings...: language, workspace mode, CUDA (graphics card)
+  Simulation & Workspace Settings...: language, CUDA (graphics card)
                                       status, theme and an AI settings button.
   AI Settings...                    : section 8.
   MD / EOS / RDF / MSD Plots...     : the comparison area on the Compute setup tab.

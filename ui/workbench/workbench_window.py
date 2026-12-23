@@ -186,7 +186,6 @@ class MaterialsWorkbenchApp:
         self.lang_var = tk.StringVar(value=i18n.get_language())
         self._last_workflow_result: dict | None = None
         self.lang_var.trace_add("write", lambda *_args: self._on_lang_change())
-        self.mode_var = tk.StringVar(value="single_user")
         self.proj_name_var = tk.StringVar(value=self.project.name)
         self.status_var = tk.StringVar(value=i18n.t("sb_ready", p=self._project_label()))
         self.job_monitor_var = tk.StringVar(value="")
@@ -3012,9 +3011,11 @@ class MaterialsWorkbenchApp:
         frm = ttk.Frame(win, padding=14)
         frm.pack(fill="both", expand=True)
         ttk.Label(frm, text="Language:").grid(row=0, column=0, sticky="w", pady=6)
-        ttk.Combobox(frm, textvariable=self.lang_var, values=["en", "tr"], state="readonly", width=12).grid(row=0, column=1, sticky="w", pady=6)
-        ttk.Label(frm, text="Workspace Mode:").grid(row=1, column=0, sticky="w", pady=6)
-        ttk.Combobox(frm, textvariable=self.mode_var, values=["single_user", "multi_user"], state="readonly", width=16).grid(row=1, column=1, sticky="w", pady=6)
+        names = {"tr": "Türkçe", "en": "English"}
+        shown = tk.StringVar(master=win, value=names.get(self.lang_var.get(), "English"))
+        lang = ttk.Combobox(frm, textvariable=shown, values=list(names.values()), state="readonly", width=20)
+        lang.grid(row=0, column=1, sticky="w", pady=6)
+        lang.bind("<<ComboboxSelected>>", lambda _e: self.lang_var.set(next(k for k, v in names.items() if v == shown.get())))
         ttk.Label(frm, text="Active CUDA:").grid(row=2, column=0, sticky="w", pady=6)
         ttk.Label(frm, text="Available" if HAS_CUDA else "Not available (using CPU)").grid(row=2, column=1, sticky="w", pady=6)
 
@@ -3039,6 +3040,17 @@ class MaterialsWorkbenchApp:
         ttk.Label(frm, text="AI Assistant:").grid(row=4, column=0, sticky="w", pady=6)
         ttk.Button(frm, text="AI Settings...", command=self.open_ai_settings).grid(row=4, column=1, sticky="w", pady=6)
         ttk.Button(frm, text="Close", command=win.destroy).grid(row=5, column=1, sticky="e", pady=(18, 0))
+        win.geometry("")                                # as large as its few rows need; filling the screen with them makes no sense
+        win.resizable(False, False)
+        win.transient(self.root)
+
+        def small() -> None:
+            """Windows opened it over the whole screen on one computer: back to its own size."""
+            if win.winfo_exists() and win.state() == "zoomed":
+                win.state("normal")
+                win.geometry("")
+        for ms in (30, 300):
+            win.after(ms, small)
 
     def set_theme(self, mode: str) -> None:
         """Light / dark / system for this window and its open child windows; stored for all windows."""
