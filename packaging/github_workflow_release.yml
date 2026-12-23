@@ -167,7 +167,7 @@ jobs:
           & (Join-Path $target "Optics Lab (console).exe") --guitest
           if ($LASTEXITCODE -ne 0) { throw "window test of the installed Optics Lab failed with exit code $LASTEXITCODE" }
       - name: Upload installer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: MLIPStudioNext-windows-installer
           path: |
@@ -189,7 +189,7 @@ jobs:
           VER=$(python -c "from core.version import __version__; print(__version__)")
           test "v$VER" = "${GITHUB_REF_NAME}" || { echo "Tag ${GITHUB_REF_NAME} != version v$VER"; exit 1; }
       - name: Download the installer
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: MLIPStudioNext-windows-installer
           path: installer_files
@@ -203,7 +203,7 @@ jobs:
           done
           tail -4 release_body.md
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           body_path: release_body.md
           files: |
