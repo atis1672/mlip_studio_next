@@ -1,0 +1,53 @@
+# Copy this file to .github/workflows/macos.yml. The unit tests of release.yml on a Mac, started by hand
+# (Actions > macos > Run workflow). It does not run on each push, because GitHub's free Mac runners are often all busy, and a job that
+# never gets one is cancelled and turns the run red. Nothing waits for this workflow; the installer and the release do not need it.
+# tests/test_release.py checks that its "Unit tests" step is the same as the one in release.yml.
+name: macos
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests-macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install ase numpy scipy matplotlib
+      - name: Unit tests
+        shell: bash
+        run: |
+          python tests/test_workflow.py
+          python tests/test_release.py
+          python tests/test_active_learning.py
+          python tests/test_stats.py
+          python tests/test_physics.py
+          python tests/test_selection_dopt.py
+          python tests/test_mc.py
+          python tests/test_dft_runner.py
+          python tests/test_comfort_pack.py
+          python tests/test_start_guide.py
+          python tests/test_geometry_compare.py
+          python tests/test_dft_external.py
+          python tests/test_dmol3.py
+          python tests/test_sevenn_finetune.py
+          python tests/test_qe.py
+          python tests/test_gcmc.py
+          python tests/test_update_report.py
+          python tests/test_mc_extras.py
+          python tests/test_kmc.py
+          python tests/test_ce.py
+          python tests/test_orb_compile.py
+          python tests/test_d3_cutoff.py
+          python tests/test_multi_model_queue.py
+          python tests/test_queue_runner.py
+          python tests/test_particle_lab.py
+          python tests/test_optics_lab.py
+          python tests/test_analysis.py

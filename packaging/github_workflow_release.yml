@@ -1,7 +1,7 @@
 # Copy this file to .github/workflows/release.yml to enable CI (tests; Windows installer; GitHub release on version tags).
 name: release
 
-# Tests run on every push / pull request. Pushing a tag such as v1.5.2 builds the Windows installer, checks it (bundle contents,
+# Tests run on every push / pull request (Linux and Windows; macOS by hand in macos.yml). Pushing a tag such as v1.5.2 builds the Windows installer, checks it (bundle contents,
 # a whole demo round and the window in the built program, a silent install and the same checks on the installed program) and only
 # then creates the GitHub release: bilingual notes from RELEASE_NOTES.md, the installer, its .sha256 file and the SHA-256 line.
 # A manual run (Actions > release > Run workflow) builds and checks the installer too and keeps it as a downloadable artifact.
@@ -20,9 +20,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # A manual run and a version tag build the Windows installer and do not wait for a Mac: GitHub often has none free. Every push
-        # to main (and so every commit that is tagged later) is tested on all three systems.
-        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')) && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        # Linux and Windows only. GitHub's free Mac runners are often all busy, so a macOS job waited, was cancelled after about
+        # 15 minutes and turned every run red. The same unit tests run on a Mac in macos.yml, started by hand (Actions > macos > Run workflow).
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5

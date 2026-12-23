@@ -155,7 +155,7 @@ if HAVE_BASH and (reqdir / "mace.txt").exists():
         ["bash", "-c", "grep -viE '^(colorama|win32-setctime|pywin32|pywinpty)==' installer/requirements/mace.txt"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=PROJ).stdout
     check("Windows-only pins are filtered for Linux/macOS", "colorama==" not in out and "ase==" in out)
-for rel_path in ("packaging/mlip_studio.spec", "packaging/windows/MLIPStudioNext.iss", "packaging/build_windows.bat", "packaging/github_workflow_release.yml"):
+for rel_path in ("packaging/mlip_studio.spec", "packaging/windows/MLIPStudioNext.iss", "packaging/build_windows.bat", "packaging/github_workflow_release.yml", "packaging/github_workflow_macos.yml"):
     check(f"{rel_path} exists", (PROJ / rel_path).exists())
 spec = (PROJ / "packaging/mlip_studio.spec").read_text(encoding="utf-8")
 compile(spec, "mlip_studio.spec", "exec")
@@ -170,8 +170,26 @@ check("the built program has a --selftest and the installer job runs it", "--sel
 check("Particle Lab: in the spec, the shortcuts, the bundle check and the workflow", "launch_particle_lab.py" in spec and '"particle_lab"' in spec and "Particle Lab.exe" in iss
       and "Particle Lab (console).exe\" --selftest" in _wf and "tests/test_particle_lab.py" in _wf)
 _os = next(x for x in _wf.splitlines() if x.strip().startswith("os: "))
-check("workflow: a push is tested on three systems; the installer does not wait for a Mac", "workflow_dispatch" in _os and "refs/tags/v" in _os
-      and _os.split("&&")[1].count("macos-latest") == 1 and "macos" not in _os.split("&&")[1].split("||")[0])
+check("workflow: a push is tested on Linux and Windows, no Mac (a busy Mac runner turned every run red)",
+      "ubuntu-latest" in _os and "windows-latest" in _os and "macos" not in _os and "runs-on: macos" not in _wf)
+_mac_path = PROJ / "packaging/github_workflow_macos.yml"
+_mac = _mac_path.read_text(encoding="utf-8") if _mac_path.exists() else ""
+
+
+def _unit_step(text):
+    start = text.find("      - name: Unit tests\n")
+    if start < 0:
+        return ""
+    end = text.find("\n      - ", start + 1)
+    return text[start:] if end < 0 else text[start:end]
+
+
+check("macOS workflow: started by hand only, on a Mac, with a time limit, and nothing waits for it",
+      "workflow_dispatch:" in _mac and "push:" not in _mac and "schedule:" not in _mac and "runs-on: macos-latest" in _mac
+      and "timeout-minutes:" in _mac and "needs:" not in _mac)
+check("macOS workflow runs the same unit tests as release.yml", _unit_step(_mac) != "" and _unit_step(_mac).rstrip() == _unit_step(_wf).rstrip())
+check("both macOS workflow copies are identical",
+      (PROJ / ".github/workflows/macos.yml").read_text(encoding="utf-8") == _mac if (PROJ / ".github/workflows/macos.yml").exists() else True)
 check("iss: the last page of the installer opens the start screen", re.search(r'Parameters: "--start"; Description: "MLIP Start"; Flags: postinstall', iss) is not None)
 check("iss: shortcuts for Active Learning Studio", "MLIP Active Learning Studio.exe" in iss and "aldesktopicon" in iss)
 check("Optics Lab: in the spec, the shortcuts, the bundle check and the workflow", "launch_optics_lab.py" in spec and '"optics_lab"' in spec and '"lab_common"' in spec and "Optics Lab.exe" in iss
