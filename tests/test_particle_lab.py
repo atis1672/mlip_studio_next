@@ -355,7 +355,7 @@ if root is not None:
     check("ring: electrons get a momentum and a voltage that suit them", (pg.get("p_gev"), pg.get("volt")) == ("5", "6") and pg.read().sin_phase() < A.SIN_MAX)
     pg.put("accel", 1)
     app.start()
-    pump(1.5)
+    pump(20, lambda: pg.beam.turn > 0)                   # one cell per picture: a busy computer needs longer for the first turn
     check("ring: runs with radiation and acceleration, results are listed", pg.running and pg.beam.turn > 0 and pg.beam.ring.p_gev > 5 and len(pg.info_lines) == 8 and not errors, (errors, pg.info_lines))
     check("the results can be read in full (scrolled) and copied", app.info_box.get("1.0", "end-1c") == "\n".join(pg.info_lines))
     app.stop()
@@ -372,6 +372,16 @@ if root is not None:
         pump(0.5)
         check(f"ring: {ion} circulates", pg.running and pg.beam.alive.all() and not errors, errors)
         app.stop()
+    app.start()
+    for speed in (4.0, 10.0, 50.0):                      # whole turns alone drew the beam at the same place in every picture: it looked frozen
+        app.set_speed(speed)
+        turn, seen = pg.beam.turn, set()
+        for _ in range(30):
+            pg.tick(0.03)
+            seen.add(pg.beam.cell)
+        check(f"ring: at {speed:g}x the beam moves on from picture to picture and the turns run faster", len(seen) >= 6 and pg.beam.turn - turn >= 30 * 4 * 0.9, (len(seen), pg.beam.turn - turn))
+    app.set_speed(1.0)
+    app.stop()
     v = app.view
     app.show_page("nuclear")
     app.page.set_topic("chart")
