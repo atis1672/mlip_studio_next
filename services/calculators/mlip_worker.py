@@ -66,12 +66,19 @@ def _opts(spec):
     return spec.get("model_options") or {}
 
 
+D3_CUTOFF_BOHR = 40.0   # D3 pair and coordination-number cutoff, in Bohr (as mace-torch uses)
+
+
 def _d3_calculator(device, dtype, damping):
     from torch_dftd.torch_dftd3_calculator import TorchDFTD3Calculator
     import torch
 
+    from ase.units import Bohr
+    # The same cutoffs as the MACE-MP path (mace-torch: 40 Bohr for both). torch-dftd's own default of 95 Bohr (~50 Å)
+    # holds about 11 times as many atom pairs: a 500-atom MOF then needs more than 15 GB and the job is killed,
+    # while forces and geometries agree with the 40 Bohr result to the fourth decimal.
     return TorchDFTD3Calculator(
-        device=device, damping=damping, xc="pbe",
+        device=device, damping=damping, xc="pbe", cutoff=D3_CUTOFF_BOHR * Bohr, cnthr=D3_CUTOFF_BOHR * Bohr,
         dtype=torch.float64 if dtype == "float64" else torch.float32,
     )
 
