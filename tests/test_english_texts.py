@@ -111,7 +111,8 @@ if root is not None:
         wb.open_simulation_settings_window(); wtop.update()
         for t in set(wtop.winfo_children()) | set(root.winfo_children()):
             if isinstance(t, tk.Toplevel) and t not in before:
-                left += [s for s in texts(t) if turkish(s)]
+                left += [s for s in texts(t) if turkish(s) and s != "Türkçe"]
+                check("settings window: a few rows, so its size is fixed (no maximize button, no empty screen)", not any(int(v) for v in t.resizable()) and t.winfo_reqwidth() < 700, t.resizable())
         check("Workbench in English: main window, menus, setup, catalog, matrix and settings windows have no Turkish text", not left, left[:5])
     root.destroy()
 

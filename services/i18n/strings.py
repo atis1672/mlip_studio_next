@@ -503,7 +503,7 @@ UI_PAIRS: list[tuple[str, str]] = [
     ("📂 Load Structure", "📂 Yapı yükle"), ("▶ Run", "▶ Çalıştır"), ("⏹ Stop", "⏹ Durdur"), ("⏭ Queue", "⏭ Kuyruk"), ("⚙ Settings", "⚙ Ayarlar"),
     ("Print", "Yazdır"), ("Search:", "Ara:"), ("Find", "Bul"), ("Reports & Recent Results", "Raporlar ve son sonuçlar"),
     ("Research Knowledge Graph", "Araştırma bilgi grafiği"), ("Global Activity Feed", "Etkinlik akışı"),
-    ("Comparison Analytics", "Karşılaştırma analizi"), ("Language:", "Dil:"), ("Workspace Mode:", "Çalışma alanı kipi:"),
+    ("Comparison Analytics", "Karşılaştırma analizi"), ("Language:", "Dil:"), ("Not available (using CPU)", "Yok (işlemci kullanılıyor)"),
     ("Active CUDA:", "Etkin CUDA:"), ("Available", "Mevcut"), ("Theme:", "Tema:"),
     ("Not available", "Mevcut değil"),
     # Vertical Studio window

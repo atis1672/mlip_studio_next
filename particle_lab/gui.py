@@ -513,15 +513,19 @@ class RingPage(Page):
         if not self.running or self.beam is None:
             return
         b = self.beam
-        k = max(1, int(round(self.app.speed)))
-        if self.app.speed >= 4:
-            b.turns(int(self.app.speed))
-        else:
-            for _ in range(k):
-                b.step_cell()
+        fast = self.app.speed >= 4
+        if fast:                                   # whole turns, as many as fit into 30 ms ...
+            end = time.perf_counter() + 0.03
+            for _ in range(int(self.app.speed)):
+                b.turns(1)
+                if time.perf_counter() > end:
+                    break
+        # ... and a part of a turn: after whole turns alone the beam would be drawn at the same place every time and look frozen
+        for _ in range(max(1, round(b.ring.cells / 12)) if fast else max(1, int(round(self.app.speed)))):
+            b.step_cell()
         self.draw()
         self.t_plot += dt
-        if self.t_plot > 0.35 and b.cell == 0 or self.t_plot > 1.2:
+        if self.t_plot > 0.35 and (fast or b.cell == 0) or self.t_plot > 1.2:
             self.t_plot = 0.0
             self.results()
         if not b.alive.any():

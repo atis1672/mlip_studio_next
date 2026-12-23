@@ -169,6 +169,10 @@ _wf = (PROJ / "packaging/github_workflow_release.yml").read_text(encoding="utf-8
 check("the built program has a --selftest and the installer job runs it", "--selftest" in _launcher and "--selftest" in _wf and "Smoke test" in _wf)
 check("Particle Lab: in the spec, the shortcuts, the bundle check and the workflow", "launch_particle_lab.py" in spec and '"particle_lab"' in spec and "Particle Lab.exe" in iss
       and "Particle Lab (console).exe\" --selftest" in _wf and "tests/test_particle_lab.py" in _wf)
+_os = next(x for x in _wf.splitlines() if x.strip().startswith("os: "))
+check("workflow: a push is tested on three systems; the installer does not wait for a Mac", "workflow_dispatch" in _os and "refs/tags/v" in _os
+      and _os.split("&&")[1].count("macos-latest") == 1 and "macos" not in _os.split("&&")[1].split("||")[0])
+check("iss: the last page of the installer opens the start screen", re.search(r'Parameters: "--start"; Description: "MLIP Start"; Flags: postinstall', iss) is not None)
 check("iss: shortcuts for Active Learning Studio", "MLIP Active Learning Studio.exe" in iss and "aldesktopicon" in iss)
 check("Optics Lab: in the spec, the shortcuts, the bundle check and the workflow", "launch_optics_lab.py" in spec and '"optics_lab"' in spec and '"lab_common"' in spec and "Optics Lab.exe" in iss
       and "Optics Lab (console).exe\" --selftest" in _wf and "Optics Lab (console).exe\") --guitest" in _wf and "tests/test_optics_lab.py" in _wf)

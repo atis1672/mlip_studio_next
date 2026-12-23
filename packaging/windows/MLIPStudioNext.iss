@@ -105,7 +105,7 @@ Name: "{autodesktop}\MLIP Active Learning Studio"; Filename: "{app}\{#MyAlExe}";
 
 [Run]
 Filename: "{#PS}"; Parameters: "{#PSArgs} ""{app}\installer\install.ps1"" -SkipGui -NoShortcuts"; WorkingDir: "{app}"; Description: "{cm:RunEngines}"; Flags: postinstall skipifsilent
-Filename: "{app}\{#MyAppExe}"; Description: "{#MyWbName}"; Flags: postinstall nowait skipifsilent unchecked
+Filename: "{app}\{#MyAppExe}"; Parameters: "--start"; Description: "MLIP Start"; Flags: postinstall nowait skipifsilent unchecked
 ; Update from inside the program (stage 9): the program runs this installer with /SILENT /MLIPRESTART=wb (or al) and
 ; closes itself; the program that asked is started again.
 Filename: "{app}\{#MyAppExe}"; Flags: nowait; Check: RestartAfterUpdate('wb')
