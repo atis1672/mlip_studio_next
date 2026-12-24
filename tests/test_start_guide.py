@@ -149,13 +149,16 @@ check("texts: all start and guide texts are in the catalogue", all(k in STRINGS 
 check("texts: every text exists in Turkish and English", all(STRINGS[k].get("tr") and STRINGS[k].get("en") for k in keys))
 check("texts: placeholders match in both languages",
       all(all((ph in STRINGS[k]["tr"]) == (ph in STRINGS[k]["en"]) for ph in ("{n}", "{r}", "{msg}", "{calc}")) for k in keys))
-need = [f"start_{c}" for c in ("wb", "al", "lab", "paper")] + [f"start_{c}_d" for c in ("wb", "al", "lab", "paper")]
+need = [f"start_{c}" for c in ("wb", "al", "paper")] + [f"start_{c}_d" for c in ("wb", "al", "paper")] + ["start_pc", "pc_title", "pc_text", "pc_open", "pc_download"]
 need += [f"start_paper_{s}" for s in start_menu.PAPER_STEPS]
 need += [f"guide_step_{s}" for s in guide.STEPS] + [f"guide_{s}" for s in guide.STEPS if s != "relax"] + ["guide_relax", "guide_running"]
 missing = [k for k in need if k not in STRINGS]
 check("texts: every key the screens ask for exists", not missing, ", ".join(missing))
 check("texts: menu entries translate", all(p in UI_PAIRS for p in GUIDE_UI_PAIRS))
 _wb = (ROOT / "ui" / "workbench" / "workbench_window.py").read_text(encoding="utf-8")
+check("Tools menu: one entry points to Physics Campus; the two laboratory entries are gone (stage 52)",
+      'label="Physics Laboratories: Physics Campus..."' in _wb and 'label="Particle Lab..."' not in _wb and 'label="Optics & Laser Lab..."' not in _wb
+      and ("Physics Laboratories: Physics Campus...", "Fizik laboratuvarları: Physics Campus...") in UI_PAIRS)
 check("texts: the Help menu entries the window adds have Turkish pairs",
       all(f'label="{en}"' in _wb for en, _tr in GUIDE_UI_PAIRS))
 
@@ -279,8 +282,9 @@ if root is not None:
     w3 = sw.StartWindow(root3)
     root3.update_idletasks()
     tx3 = texts(root3)
-    check("start cards: four cards, three with the windows they open", "Particle Lab ›" in tx3 and "Optics Lab ›" in tx3 and
-          sorted(w3.cards) == ["al", "lab", "paper", "wb"] and "MLIP Workbench" in tx3 and "MLIP Active Learning Studio" in tx3)
+    check("start cards: three cards, two with the windows they open; the laboratories are no card", sorted(w3.cards) == ["al", "paper", "wb"]
+          and "MLIP Workbench" in tx3 and "MLIP Active Learning Studio" in tx3 and "Particle Lab" not in tx3 and "Optics Lab" not in tx3)
+    check("start: a line points to Physics Campus, where the laboratories went", STRINGS["start_pc"]["en"] in tx3)
     check("start window with recent work fits a laptop screen (768 px with title bar and taskbar)", root3.winfo_reqheight() <= 690, root3.winfo_reqheight())
     check("start cards: each card has its icon", all(any(isinstance(c, tk.Canvas) for c in w3.cards[k].winfo_children()) for k in w3.cards))
     check("recent work: one row per window, with name and round", len(w3.recent_rows) == 2
@@ -289,13 +293,24 @@ if root is not None:
     calls = []
     w3._launch_al = lambda project=None, demo=False: calls.append((project, demo))
     w3.cards["paper"]._command  # every card keeps its action
-    labs = []
-    w3.open_lab = labs.append
+    import webbrowser
+    opened = []
+    _wb_open = webbrowser.open
+    webbrowser.open = lambda url, *a, **k: opened.append(url) or True
     root3.deiconify(); root3.update()
-    for k in ("particle", "optics"):
-        w3.cards["lab"]._doors[k].event_generate("<Button-1>")
+    w3.pc_link.event_generate("<Button-1>")
+    root3.update()
+    pcw = [x for x in root3.winfo_children() if isinstance(x, tk.Toplevel)]
+    check("start: the Physics Campus line opens a small window that says where the laboratories went",
+          len(pcw) == 1 and STRINGS["pc_text"]["en"] in texts(pcw[0]) and w3.result is None)
+    if pcw:
+        pcw[0].btn_page.invoke()
+        pcw[0].btn_release.invoke()
+        pcw[0].destroy()
+    webbrowser.open = _wb_open
     root3.update(); root3.withdraw()
-    check("start cards: each badge of the laboratories opens its own window", labs == ["particle", "optics"], labs)
+    check("start: its buttons open the program's page and its latest release in the browser, nothing else starts",
+          opened == ["https://github.com/atis1672/physics-campus", "https://github.com/atis1672/physics-campus/releases/latest"], opened)
     w3.recent_rows[1]._command()
     check("recent work: the Active Learning row opens that project", calls == [(str(tmp / "alproj"), False)])
     sw_set = w3.open_settings()

@@ -220,6 +220,8 @@ check("citation text uses the DOI when set, the repository otherwise", hasattr(v
 _readme = (PROJ / "README.md").read_text(encoding="utf-8")
 check("README has a 'How to cite' section with the current version", "How to cite" in _readme and f"version = {{{ver.__version__}}}" in _readme and f"(version {ver.__version__})" in _readme)
 check("release date matches CITATION.cff", f'date-released: "{ver.RELEASE_DATE}"' in cff)
+check("CITATION.cff starts without a byte order mark (some readers stop at it)", not (PROJ / "CITATION.cff").read_bytes().startswith(b"\xef\xbb\xbf"))
+check("CITATION.cff: the surname is written Onen", 'family-names: "Onen"' in cff)
 
 
 # --- guards against "works from source, breaks in the installed program" -------------------------------------------------------

@@ -33,10 +33,11 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 
 3. BAŞLANGIÇ EKRANI
 ---------------------------------------------------------------------------------
-* Dört kart: Bir yapıyı hesapla (MLIP Workbench) · Modeli DFT ile
-  iyileştir (MLIP Active Learning Studio) · Fizik laboratuvarları (Particle Lab ve
-  Optics Lab; her adın kendi düğmesi var) · Makaleye giden yol. Kartın her yeri
-  tıklanır; klavyede Tab ile kartlar arasında gezilir, Enter açar.
+* Üç kart: Bir yapıyı hesapla (MLIP Workbench) · Modeli DFT ile iyileştir
+  (MLIP Active Learning Studio) · Makaleye giden yol. Kartın her yeri tıklanır;
+  klavyede Tab ile kartlar arasında gezilir, Enter açar.
+* Fizik laboratuvarları (Parçacık ve Optik) artık ayrı bir programdır: Physics
+  Campus (bölüm 23). Kartların altındaki satır onun sayfasını gösterir.
 * "Son çalışmaya devam": son Workbench projesi ve son Aktif Öğrenme projesi (tur
   numarasıyla). Satırın üstünde durunca tam klasör yolu görünür.
 * Alttaki "Ayarlar": dil (Türkçe / English) ve tema (Açık / Koyu / Sistem). Seçim
@@ -255,10 +256,8 @@ Araçlar
   Uyumluluk tablosu...              : bölüm 9.
   Aktif Öğrenme Stüdyosu            : ortadaki Aktif Öğrenme sekmesi (bölüm 7).
   Aktif Öğrenme (ayrı pencerede)... : aynı program kendi penceresinde (bölüm 22).
-  Parçacık Laboratuvarı...          : çekirdek ve parçacık fiziği penceresi
-                                      (bölüm 23).
-  Optik ve Lazer Laboratuvarı...    : optik, elektro-optik ve lazer penceresi
-                                      (bölüm 24).
+  Fizik laboratuvarları: Physics Campus...
+                                    : laboratuvarların yeni yeri (bölüm 23).
   Yapıları Aktif Öğrenme'ye gönder...
                                     : yüklü yapıları yeni ya da var olan bir Aktif
                                       Öğrenme projesinin havuzuna ekler.
@@ -783,46 +782,19 @@ pencerede) ya da başlangıç ekranındaki "Modeli DFT ile iyileştir" kartı.
   birkaç dakikada gösterir. Ayrıntılar için o programdaki "Yardım" düğmesine basın.
 * İnce ayar MACE ve SevenNet-0 içindir ve yalnızca Active Learning programındadır.
 
-23. PARÇACIK LABORATUVARI
+23. FİZİK LABORATUVARLARI: PHYSICS CAMPUS
 ---------------------------------------------------------------------------------
-Ayrı bir penceredir; MLIP kullanmaz. Altı sayfası vardır:
-* Çekirdek: NUBASE2020'nin ölçülmüş nüklidleri (3B kararlılık vadisi, tıklayınca
-  kütle, yarı ömür, bozunma), bozunma zinciri, reaksiyon enerjisi ve füzyon,
-  fisyon ve reaktör kinetiği, Rutherford saçılması, kabuk modeli. "Son gelişmeler"
-  düğmesi tarihli ve kaynaklı kısa haberleri açar.
-* Maddeden geçiş: on parçacık, yedi malzeme, katmanlar ve manyetik alan.
-* Çarpışma ve bozunum: Z, Higgs, J/ψ, Υ, φ, K⁰, Λ; kütle tepesi olay olay belirir.
-* Hızlandırıcı: FODO halkası, betatron ve sinkrotron salınımı, hızlandırma. Elektron
-  seçilince ışıma demeti söndürür; "Kromatikliği düzelt" iki sekstupolü ayarlar.
-* Işık kaynakları: dipol ışıması, ondülatör, çok bükümlü akromat (MBA) halkası,
-  serbest elektron lazeri, lazer-plazma hızlandırıcı. Örnekler gerçek düzenekler:
-  MAX IV halkası, LCLS lazeri.
-* Kristale çarpma: metal kristalde bir atoma çarpma ve eşik enerjisi araması.
-Alttaki komut satırına yazın ya da 🎤 / Ctrl+Boşluk ile söyleyin: "uranyum 238
-zinciri başlat", "kurşuna 5 GeV elektron gönder", "hızlandırıcı başlat". Ses için
-Workbench'teki Araçlar > Sesli komut ayarı kullanılır. Resim, animasyon (GIF) ve
-veri (CSV) kaydedilir. Neyin gerçek, neyin yalınlaştırılmış olduğu o pencerenin
-Yardım düğmesinde ve PARTICLE_LAB.md dosyasında yazar.
+Parçacık Laboratuvarı ile Optik ve Lazer Laboratuvarı 2.4.0'dan başlayarak bu
+programda değildir; ayrı ve ücretsiz bir program olarak sürüyor: Physics Campus
+(github.com/atis1672/physics-campus, MIT lisansı). Bütün sayfalar oradadır; ek
+olarak rehberli deneyler, deney dosyası, katalog, rapor ve olay okuma vardır.
+Windows kurulum dosyası sürüm sayfasındadır; Python ya da yönetici izni
+gerekmez. Araçlar menüsündeki "Fizik laboratuvarları: Physics Campus..." ve
+başlangıç ekranındaki satır bu sayfayı açar. Workbench projeleri bundan
+etkilenmez; laboratuvarlarda kaydettiğiniz resim, animasyon ve CSV dosyaları
+olduğu gibi kalır.
 
-24. OPTİK VE LAZER LABORATUVARI
----------------------------------------------------------------------------------
-Ayrı bir penceredir; MLIP kullanmaz. Yedi sekmesi vardır:
-* Işın: mercek, ayna, plaka ve GRIN çubuğundan geçen Gauss demeti; rezonatör.
-* Polarizasyon: dalga plakası, Pockels, Kerr ve Faraday hücreleri, Mach–Zehnder
-  kipleyicisi, yüzeyde yansıma; dalga ya da Poincaré küresi olarak.
-* Kırınım ve girişim: delik, yarıklar, kırınım ağı; ekran uzaklaşırken desen değişir.
-  Michelson ve Fabry–Pérot.
-* İnce film: yansıma önleyici, ayna, süzgeç, altın film ya da kendi yığınınız.
-  "Kendi n, k dosyam" ölçümden ya da DFT'den gelen optik sabitleri yükler.
-* Lazer: açılış, sürekli çıkış, Q-anahtarlama, mod kilitleme.
-* İkinci harmonik: BBO, KTP, LiNbO₃, KDP, KD*P kristallerinde faz eşleme ve verim.
-* Fotonik: fiber, dalga kılavuzu, bağlaştırıcı, halka rezonatör, LED ve diyot
-  lazer, fotodiyot (göz diyagramı, bit hatası), fotonik kristal bantları.
-Komut örnekleri: "çift yarık başlat", "532 nm", "Pockels 3 kV", "KTP başlat".
-Lazer güvenlik sınıfı ya da güvenli uzaklık hesaplanmaz; gözlük seçmek için
-kullanmayın. Yöntemler, kaynaklar ve sınırlar OPTICS_LAB.md dosyasındadır.
-
-25. UYARI
+24. UYARI
 ---------------------------------------------------------------------------------
 MLIP'in veremedikleri: bir MLIP yalnız enerji, kuvvet ve gerilme verir; elektron
 yoktur. Bu yüzden bant yapısı, durum yoğunluğu (DOS), bant aralığı, yüklü
@@ -867,10 +839,11 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
 
 3. START SCREEN
 ---------------------------------------------------------------------------------
-* Four cards: Calculate a structure (MLIP Workbench) · Improve a
-  model with DFT (MLIP Active Learning Studio) · Physics laboratories (Particle Lab
-  and Optics Lab, a button for each) · Path to a paper. The whole card
-  can be clicked; Tab moves between the cards, Enter opens one.
+* Three cards: Calculate a structure (MLIP Workbench) · Improve a model with
+  DFT (MLIP Active Learning Studio) · Path to a paper. The whole card can be
+  clicked; Tab moves between the cards, Enter opens one.
+* The physics laboratories (Particle and Optics) are now a program of their own:
+  Physics Campus (section 23). The line under the cards shows its page.
 * "Continue recent work": the last Workbench project and the last Active Learning
   project (with its round). Hovering over a row shows the full folder.
 * "Settings" at the bottom: language (Türkçe / English) and theme (Light / Dark /
@@ -1105,10 +1078,8 @@ Tools
   Active Learning in Its Own Window...
                                     : the same program in its own window
                                       (section 22).
-  Particle Lab...                   : nuclear and particle physics window
-                                      (section 23).
-  Optics & Laser Lab...             : optics, electro-optics and laser window
-                                      (section 24).
+  Physics Laboratories: Physics Campus...
+                                    : where the laboratories went (section 23).
   Send Structures to Active Learning...
                                     : adds the loaded structures to the pool of a
                                       new or existing Active Learning project.
@@ -1641,47 +1612,19 @@ start screen.
   See the "Help" button in that program for details.
 * Fine-tuning is for MACE and SevenNet-0 and lives only in the Active Learning program.
 
-23. PARTICLE LAB
+23. PHYSICS LABORATORIES: PHYSICS CAMPUS
 ---------------------------------------------------------------------------------
-A separate window that does not use an MLIP. It has six pages:
-* Nucleus: the measured nuclides of NUBASE2020 (3D valley of stability; a click
-  gives mass, half-life, decay), decay chains, reaction energies and fusion,
-  fission and reactor kinetics, Rutherford scattering, the shell model. "Latest
-  developments" opens short dated news with their sources.
-* Through matter: ten particles, seven materials, layers and a magnetic field.
-* Collisions and decays: Z, Higgs, J/ψ, Υ, φ, K⁰, Λ; the mass peak grows event by
-  event.
-* Accelerator: a FODO ring with betatron and synchrotron motion and acceleration.
-  Radiation damps an electron beam; "Correct the chromaticity" sets both sextupoles.
-* Light sources: dipole radiation, undulator, a ring of multi-bend achromats (MBA),
-  free-electron laser, laser-plasma accelerator. The examples are real machines:
-  the MAX IV ring, the LCLS laser.
-* Crystal hit: a knock on one atom of a metal crystal and a threshold search.
-Type into the command line at the bottom or speak (🎤 / Ctrl+Space): "uranium 238
-chain start", "send 5 GeV electrons into lead", "accelerator start". Speech uses
-the setting in the Workbench under Tools > Voice Commands. Pictures, animations
-(GIF) and data (CSV) can be saved. What is real and what is simplified is written
-under Help in that window and in PARTICLE_LAB.md.
+From 2.4.0 the Particle Lab and the Optics & Laser Lab are no longer in this
+program; they go on as a separate, free program: Physics Campus
+(github.com/atis1672/physics-campus, MIT licence). Every page is there, with
+guided experiments, experiment files, a catalogue, reports and event reading
+besides. The Windows installer is on its release page; it needs neither Python
+nor administrator rights. "Physics Laboratories: Physics Campus..." in the Tools
+menu and the line on the start screen open this page. Workbench projects are not
+affected; pictures, animations and CSV files saved from the laboratories stay as
+they are.
 
-24. OPTICS & LASER LAB
----------------------------------------------------------------------------------
-A window of its own; it uses no MLIP. It has seven tabs:
-* Beam: a Gaussian beam through lenses, mirrors, plates and a GRIN rod; a resonator.
-* Polarisation: wave plate, Pockels, Kerr and Faraday cells, Mach–Zehnder modulator,
-  reflection at a surface; as a wave or on the Poincaré sphere.
-* Diffraction: hole, slits, grating; the pattern changes while the screen moves away.
-  Michelson and Fabry–Pérot.
-* Thin film: antireflection coating, mirror, filter, gold film or your own stack.
-  "My n, k file" loads optical constants from a measurement or from DFT.
-* Laser: switching on, steady output, Q-switching, mode locking.
-* Second harmonic: phase matching and efficiency in BBO, KTP, LiNbO₃, KDP and KD*P.
-* Photonics: fibre, waveguide, coupler, ring resonator, LED and laser diode,
-  photodiode (eye diagram, bit errors), bands of photonic crystals.
-Examples of commands: "double slit start", "532 nm", "Pockels 3 kV", "KTP start".
-No laser safety class or safe distance is calculated; do not choose goggles with it.
-Methods, sources and limits are in OPTICS_LAB.md.
-
-25. NOTE
+24. NOTE
 ---------------------------------------------------------------------------------
 What an MLIP cannot give: an MLIP gives energies, forces and stresses only; it has
 no electrons. So band structures, the density of states (DOS), band gaps, charged

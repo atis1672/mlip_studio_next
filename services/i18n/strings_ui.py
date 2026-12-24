@@ -105,7 +105,7 @@ UI_STRINGS: dict[str, dict[str, str]] = {
 UI_UI_PAIRS: list[tuple[str, str]] = [
     ("Window", "Pencere"),
     ("Active Learning Studio", "Aktif Öğrenme Stüdyosu"),
-    ("Active Learning in Its Own Window...", "Aktif Öğrenme (ayrı pencerede)..."), ("Particle Lab...", "Parçacık Laboratuvarı..."), ("Optics & Laser Lab...", "Optik ve Lazer Laboratuvarı..."),
+    ("Active Learning in Its Own Window...", "Aktif Öğrenme (ayrı pencerede)..."), ("Physics Laboratories: Physics Campus...", "Fizik laboratuvarları: Physics Campus..."),
     ("Active Learning Workspace", "Aktif Öğrenme çalışma alanı"),
     ("Active Learning Cascade", "Aktif Öğrenme pencereleri (basamaklı)"),
     ("Active Learning Views", "Aktif Öğrenme görünümleri"),

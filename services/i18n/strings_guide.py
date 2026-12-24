@@ -18,11 +18,16 @@ GUIDE_STRINGS: dict[str, dict[str, str]] = {
     "start_al": _s("Modeli DFT ile iyileştir", "Improve a model with DFT"),
     "start_al_d": _s("MLIP Active Learning Studio: yapı havuzu, model komitesi, seçim, CASTEP (ya da Materials Studio sonuçları), ince ayar.",
                      "MLIP Active Learning Studio: structure pool, model committee, selection, CASTEP (or Materials Studio results), fine-tuning."),
-    "start_lab": _s("Fizik laboratuvarları", "Physics laboratories"),
-    "start_lab_d": _s("Parçacık ve çekirdek fiziği; optik ve lazer. Canlı 3B deneyler, yazılı ve sesli komutla.",
-                      "Particle and nuclear physics; optics and lasers. Live 3D experiments, typed or spoken commands."),
-    "start_lab_p": _s("parçacık ve çekirdek fiziği", "particle and nuclear physics"),
-    "start_lab_o": _s("optik, elektro-optik ve lazer", "optics, electro-optics and lasers"),
+    "start_pc": _s("Fizik laboratuvarları artık ayrı bir program: Physics Campus ›", "The physics laboratories are now a program of their own: Physics Campus ›"),
+    "pc_title": _s("Fizik laboratuvarları: Physics Campus", "Physics laboratories: Physics Campus"),
+    "pc_text": _s("Parçacık Laboratuvarı ile Optik ve Lazer Laboratuvarı 2.4.0'dan başlayarak bu programda değil; ayrı ve ücretsiz bir "
+                  "program olarak sürüyor: Physics Campus (MIT lisansı). Bütün sayfalar orada; rehberli deneyler, deney dosyası, katalog, "
+                  "rapor ve olay okuma da var. Windows kurulum dosyası Python ya da yönetici izni istemez. Workbench projeleri bundan etkilenmez.",
+                  "From 2.4.0 the Particle Lab and the Optics & Laser Lab are not in this program; they go on as a separate, free program: "
+                  "Physics Campus (MIT licence). Every page is there, with guided experiments, experiment files, a catalogue, reports and "
+                  "event reading besides. Its Windows installer needs neither Python nor administrator rights. Workbench projects are not affected."),
+    "pc_open": _s("Sayfasını aç", "Open its page"),
+    "pc_download": _s("Son sürümü indir", "Download the latest release"),
     "start_paper": _s("Makaleye giden yol", "Path to a paper"),
     "start_paper_d": _s("Baştan sona hangi pencerede ne yapılacağını adım adım gösterir.",
                         "Shows step by step what to do in which window, from start to finish."),

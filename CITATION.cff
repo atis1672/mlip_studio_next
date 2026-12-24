@@ -1,9 +1,9 @@
-﻿cff-version: 1.2.0
+cff-version: 1.2.0
 message: "If you use MLIP Active Learning Studio in academic or computational materials research, please cite it using the metadata below."
 type: software
 title: "MLIP Active Learning Studio — Materials AI Workbench"
 version: "2.3.0"
-date-released: "2026-12-22"
+date-released: "2026-12-23"
 license: MIT
 repository-code: "https://github.com/atis1672/mlip_studio_next"
 url: "https://github.com/atis1672/mlip_studio_next"

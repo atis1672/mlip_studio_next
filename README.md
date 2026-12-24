@@ -2,7 +2,7 @@
 
 <p align="center"><img src="assets/logo_512.png" alt="MLIP Active Learning Studio logo" width="180"></p>
 
-*Türkçe:* Eski adı MLIP Studio Next. Dört pencere: **MLIP Workbench**, **MLIP Active Learning Studio**, **Parçacık Laboratuvarı** ve **Optik ve Lazer Laboratuvarı**. / *English:* Formerly MLIP Studio Next. Four windows: **MLIP Workbench**, **MLIP Active Learning Studio**, **Particle Lab** and **Optics & Laser Lab**.
+*Türkçe:* Eski adı MLIP Studio Next. İki pencere: **MLIP Workbench** ve **MLIP Active Learning Studio**. Parçacık ve Optik laboratuvarları artık ayrı bir program: [Physics Campus](https://github.com/atis1672/physics-campus). / *English:* Formerly MLIP Studio Next. Two windows: **MLIP Workbench** and **MLIP Active Learning Studio**. The Particle and Optics laboratories are now a program of their own: [Physics Campus](https://github.com/atis1672/physics-campus).
 
 `mlip_studio_next` is a desktop simulation and visualization workbench for computational materials science with Machine Learning Interatomic Potentials (MLIPs): MACE, SevenNet, ORB, MatterSim and CHGNet.
 
@@ -75,17 +75,11 @@ Linux/macOS: run `bash installer/install.sh` (creates the same Python 3.12 envir
 
 *English:* Tools > Structure and Trajectory Analysis: 18 analyses and ten ready sets by topic (liquid, MOF, perovskite, battery, alloy, surface, glass, molecule, defect, general) for your own MD runs or trajectories of other programs. Report, CSV and plots go to the project folder.
 
-## Particle Lab
+## Fizik laboratuvarları / Physics laboratories
 
-*Türkçe:* Üçüncü pencere: çekirdek ve parçacık fiziği, canlı 3B. Nüklid haritası ve bozunma zincirleri (NUBASE2020), füzyon ve fisyon, parçacıkların maddeden geçişi, çarpışmalar, FODO hızlandırıcısı, ışık kaynakları (ondülatör, MBA halkası, serbest elektron lazeri, plazma hızlandırıcı), metal kristalde atoma çarpma; Türkçe/İngilizce yazılı ve sesli komut. `Particle_Lab.bat` ya da *Araçlar > Parçacık Laboratuvarı*. Yöntemler, sınamalar ve sınırlar: [`PARTICLE_LAB.md`](PARTICLE_LAB.md).
+*Türkçe:* Parçacık Laboratuvarı ile Optik ve Lazer Laboratuvarı 2.4.0'dan başlayarak bu programda değil; ayrı ve ücretsiz bir program olarak sürüyor: **[Physics Campus](https://github.com/atis1672/physics-campus)** (MIT). Bütün sayfalar orada; rehberli deneyler, deney dosyası, katalog, rapor ve olay okuma da var. Windows kurulum dosyası [sürüm sayfasında](https://github.com/atis1672/physics-campus/releases/latest). Workbench projeleri bundan etkilenmez.
 
-*English:* A third window for nuclear and particle physics, live in 3D: nuclide chart and decay chains (NUBASE2020), fusion and fission, particles through matter, collisions, a FODO accelerator, light sources (undulator, MBA ring, free-electron laser, plasma accelerator), a hit on an atom of a metal crystal; typed and spoken commands. `Particle_Lab.bat` or *Tools > Particle Lab*. Methods, checks and limits: [`PARTICLE_LAB.md`](PARTICLE_LAB.md). Not for dose or shielding decisions.
-
-## Optics & Laser Lab
-
-*Türkçe:* Dördüncü pencere: Gauss demetleri ve rezonatörler, polarizasyon ve elektro-optik aygıtlar, kırınım ve girişim, ince filmler (kendi n, k verinizle), lazer dinamiği, ikinci harmonik, fotonik (fiber, halka rezonatör, fotodiyot, fotonik kristal); canlı 3B, Türkçe/İngilizce komut. `Optics_Lab.bat` ya da *Araçlar > Optik ve Lazer Laboratuvarı*. Yöntemler, sınamalar ve sınırlar: [`OPTICS_LAB.md`](OPTICS_LAB.md). Lazer güvenlik sınıfı hesaplanmaz.
-
-*English:* A fourth window: Gaussian beams and resonators, polarisation and electro-optic devices, diffraction and interference, thin films (with your own n, k data), laser dynamics, second harmonic generation, photonics (fibre, ring resonator, photodiode, photonic crystal); live in 3D, commands in Turkish and English. `Optics_Lab.bat` or *Tools > Optics & Laser Lab*. Methods, checks and limits: [`OPTICS_LAB.md`](OPTICS_LAB.md). No laser safety class is calculated.
+*English:* From 2.4.0 the Particle Lab and the Optics & Laser Lab are not in this program; they go on as a separate, free program: **[Physics Campus](https://github.com/atis1672/physics-campus)** (MIT). Every page is there, with guided experiments, experiment files, a catalogue, reports and event reading besides. The Windows installer is on its [release page](https://github.com/atis1672/physics-campus/releases/latest). Workbench projects are not affected.
 
 ## MLIP Active Learning Studio (v2.0)
 
