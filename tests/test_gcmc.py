@@ -165,6 +165,140 @@ check("water: second model watched, frames above the threshold written", u["mode
 check("water: D3-off and absolute-loading notes", any("D3" in x for x in r["warnings"]) and any("mutlak" in x for x in r["warnings"]))
 check("step is skipped for a molecule (needs a cell)", w.incompatible("gcmc", "molecule") is not None)
 
+# ---- energies without forces (stage 50): same numbers, forces only where they are needed ------------------------------
+import contextlib
+from ase.calculators.lj import LennardJones
+from ase.calculators.mixing import SumCalculator
+
+
+class FakeModel(Calculator):
+    """Stands in for a model whose calculator works out forces at every call: Lennard-Jones, with a count of the force passes."""
+    implemented_properties = ["energy", "free_energy", "forces"]
+
+    def __init__(self):
+        super().__init__()
+        self.lj, self.with_forces, self.n_energy, self.n_forces, self.shift, self.fail_after = LennardJones(sigma=3.4, epsilon=0.0104, rc=8.0), True, 0, 0, 0.0, None
+
+    def calculate(self, atoms=None, properties=("energy",), system_changes=all_changes):
+        super().calculate(atoms, properties, system_changes)
+        self.n_energy += 1
+        b = atoms.copy()
+        b.calc = self.lj
+        e, f = float(b.get_potential_energy()), b.get_forces()
+        if self.with_forces:
+            self.n_forces += 1
+        else:
+            e += self.shift
+            if self.fail_after is not None and self.n_energy > self.fail_after:
+                raise RuntimeError("no energy-only call")
+        self.results = {"energy": e, "free_energy": e, "forces": f if self.with_forces else np.zeros_like(f)}
+
+
+@contextlib.contextmanager
+def _forces_off_fake(c):
+    with w._set_for_now(c, "with_forces", False):
+        yield
+
+
+w.FORCES_OFF["FakeModel"] = _forces_off_fake
+host50 = lat.copy()
+trial50 = host50 + Atoms("Ar", positions=[[4.0, 4.0, 3.0]])
+
+
+def on_trial(c):
+    t = trial50.copy()
+    t.calc = c
+    return t
+
+
+fm = FakeModel()
+e50 = float(on_trial(fm).get_potential_energy())
+f50 = on_trial(fm).get_forces().copy()
+hh = host50.copy()
+hh.calc = fm
+eo = w.energy_only(fm, hh, float(hh.get_potential_energy()))
+nf = fm.n_forces
+t = on_trial(eo)
+check("energy only: same energy, no force pass", isinstance(eo, w.EnergyOnly) and t.get_potential_energy() == e50 and fm.n_forces == nf)
+check("energy only: the forces asked for afterwards are the model's, not the zeros in their place",
+      np.allclose(t.get_forces(), f50) and np.abs(f50).max() > 1e-4 and fm.n_forces == nf + 1)
+check("energy only: the model's own calculator is left as it was", fm.with_forces and np.allclose(on_trial(fm).get_forces(), f50))
+fs = FakeModel()
+sm = SumCalculator([fs, LennardJones(sigma=3.0, epsilon=0.002, rc=8.0)])
+es = float(on_trial(sm).get_potential_energy())
+hh.calc = sm
+eo2 = w.energy_only(sm, hh, float(hh.get_potential_energy()))
+nf = fs.n_forces
+check("energy only: a model plus D3 (sum of two calculators) gives the same energy", isinstance(eo2, w.EnergyOnly)
+      and on_trial(eo2).get_potential_energy() == es and fs.n_forces == nf)
+fb = FakeModel()
+fb.shift = 0.01
+hh.calc = fb
+check("energy only: a model whose energy would change keeps the full calculation", w.energy_only(fb, hh, float(hh.get_potential_energy())) is fb)
+fb = FakeModel()
+hh.calc = fb
+eb = w.energy_only(fb, hh, float(hh.get_potential_energy()))
+fb.fail_after = fb.n_energy
+check("energy only: an error on the way goes back to the full calculation, with the right energy",
+      on_trial(eb).get_potential_energy() == e50 and not eb.on and on_trial(eb).get_potential_energy() == e50)
+hh.calc = calc
+check("energy only: an unknown calculator is used as it is", w.energy_only(calc, hh, 0.0) is calc)
+
+p50 = {"temperature_k": 150.0, "pressures_kpa": "500; 3000", "n_equil": 60, "n_prod": 240, "thin": 20, "molecule": "ar", "min_distance_a": 2.7, "seed": 4,
+       "step": 1.0, "uncertainty_model": "custom", "uncertainty_custom": "LJ/lj", "uncertainty_every": 2}
+for label, extra in (("isotherm", {}), ("isotherm with a free host", {"framework": "free", "framework_move_prob": 0.3}),
+                     ("Henry constant", {"gcmc_mode": "widom", "n_insertions": 200})):
+    both = {}
+    for full in ("1", "0"):
+        os.environ["MLIP_GCMC_FULL"] = full
+        fk = FakeModel()
+        sp = {"model_family": "FAKE", "model_options": {"rc": 8.0}, "lang": "en"}
+        both[full] = (w.step_gcmc(w.Ctx(sp, fk), lat.copy(), dict(p50, **extra), "bulk", None, Path(tempfile.mkdtemp()))["results"], fk.n_forces, fk.n_energy)
+    os.environ.pop("MLIP_GCMC_FULL")
+    a_, b_ = dict(both["1"][0]), dict(both["0"][0])
+    flags = (a_.pop("energy_only"), b_.pop("energy_only"))
+    check(f"energy only, {label}: every result is the same as with forces at each step (same seed)", a_ == b_ and flags == (False, True))
+    check(f"energy only, {label}: forces for the check model only", both["0"][1] < 0.1 * both["1"][1] and both["1"][1] == both["1"][2],
+          (both["0"][1:], both["1"][1:]))
+    if "uncertainty" in b_:
+        check(f"energy only, {label}: the check model is compared with real forces (nearly the same potential: nearly no difference)",
+              len(b_["uncertainty"]["step"]) > 3 and max(b_["uncertainty"]["max_force_diff_ev_a"]) < 1e-3, b_["uncertainty"]["max_force_diff_ev_a"][:5])
+
+
+# ---- notes of the step: dispersion and reservoir (stage 50) -----------------------------------------------------------
+def notes(spec, **over):
+    w.LANG = spec.get("lang", "en")
+    q = dict({"temperature_k": 298.0, "pressures_kpa": "100", "n_equil": 2, "n_prod": 6, "molecule": "co2", "min_distance_a": 2.7, "uncertainty_model": "none",
+              "relax_template": False, "n_insertions": 20}, **over)
+    try:
+        return w.step_gcmc(w.Ctx(dict(spec), Zero()), lat.copy(), q, "bulk", None, Path(tempfile.mkdtemp()))["warnings"]
+    finally:
+        w.LANG = "tr"
+
+
+omni = {"model_family": "SevenNet", "model_variant": "7net-omni"}
+for mode in ("isotherm", "widom"):
+    d3 = {m: any("D3" in x for x in notes(dict(omni, model_options={"modal": m}), gcmc_mode=mode)) for m in ("odac23", "mpa")}
+    check(f"D3 note ({mode}): not for the odac23 data (PBE-D3), still there for mpa", d3 == {"odac23": False, "mpa": True}, d3)
+pr, ide, fug = (" ".join(notes(omni, pressure_kind=k)) for k in ("pr", "ideal", "fugacity"))
+check("reservoir note: Peng-Robinson is not called an ideal gas", "Peng-Robinson equation" in pr and "ideal gas" not in pr)
+check("reservoir note: ideal gas and an entered fugacity are named as such", "ideal gas (f = P)" in ide and "fugacity entered" in fug and "ideal gas" not in fug)
+tr = " ".join(notes(dict(omni, lang="tr"), pressure_kind="pr"))
+check("reservoir note: Turkish text", "Peng–Robinson denklemiyle" in tr and "ideal" not in tr)
+
+from core.models.model_registry import MH_HEADS, MODELS, dispersion_in_data
+bad = []
+for m in MODELS:
+    if m.custom:
+        continue
+    for o in ([{"modal": x} for x in m.modals] or ([{"head": x} for x in MH_HEADS] if m.head else [{}])):
+        in_worker = bool(w.data_dispersion({"model_family": m.family, "model_variant": m.variant, "model_options": o}))
+        if in_worker != dispersion_in_data(m, o):
+            bad.append((m.key, o))
+        if in_worker and m.family in w.D3_FAMILIES and not w.d3_blocker({"model_family": m.family, "model_variant": m.variant, "model_options": o}):
+            bad.append((m.key, o, "D3 would be added"))
+check("dispersion in the training data: worker and window use the same rule, and D3 is never added there", not bad, bad[:5])
+
 # ---- optional: Lennard-Jones gas against the second virial coefficient ------------------------------------------------
 if os.environ.get("MLIP_TEST_GCMC_LONG"):
     from scipy.integrate import quad

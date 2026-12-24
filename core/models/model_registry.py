@@ -295,6 +295,19 @@ def find_model(family: str, variant: str) -> ModelEntry | None:
     return None
 
 
+def dispersion_in_data(entry: ModelEntry | None, opts: dict | None = None) -> bool:
+    """True when the training data of the model (or of the chosen modal or head) already hold dispersion: D3 is then not missing
+    and must not be added. The same rule as data_dispersion() of the worker, which cannot import this module."""
+    if entry is None:
+        return False
+    opts = opts or {}
+    if entry.d3 == "builtin" or entry.family in ("MACE_OFF23", "MACE_POLAR", "MACE_OMOL") or (entry.family == "ORB" and "omol" in entry.variant):
+        return True
+    if entry.head and str(opts.get("head") or "") == "omol":
+        return True
+    return bool(entry.modals) and str(opts.get("modal") or "") in ("odac23", "omol25_low", "omol25_high", "spice")
+
+
 def env_for(entry: ModelEntry, custom_type: str = "mace") -> str:
     if entry.custom:
         return CUSTOM_TYPES.get(custom_type, CUSTOM_TYPES["mace"])[1]

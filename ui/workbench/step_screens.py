@@ -540,7 +540,10 @@ class StepScreen(tk.Toplevel):
                 out.append(t("ss_note_mc_chains"))
         if self.cid == "gcmc":
             out.append(t("ss_note_gcmc_cost"))
-            if getattr(self.panel, "d3", "none") in ("none", "", None):
+            from core.models.model_registry import dispersion_in_data
+
+            if (getattr(self.panel, "d3", "none") in ("none", "", None)
+                    and not dispersion_in_data(getattr(self.panel, "model", None), getattr(self.panel, "model_opts", None))):
                 out.append(t("ss_note_gcmc_dispersion"))
             if self.kind == "slab" and _f(v.get("region_z_min"), 0) <= 0 and _f(v.get("region_z_max"), 1) >= 1:
                 out.append(t("ss_note_gcmc_slab"))

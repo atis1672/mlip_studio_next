@@ -205,7 +205,8 @@ eksik verir. Grimme D3 bunu atom çiftleri üzerinden ekler; C6 katsayıları
 atomların koordinasyonuna bağlıdır. Sönümleme f_damp kısa mesafede çift saymayı
 önler: Becke–Johnson (bj) ya da sıfır (zero) sönümleme, PBE parametreleriyle.
 Katmanlı yapılarda, MOF'larda, moleküler kristallerde ve adsorpsiyonda önemlidir.
-Eğitim verisi dispersiyonu zaten içeren modellere eklenmez (çift sayılırdı).
+Eğitim verisi dispersiyonu zaten içeren modellere eklenmez (çift sayılırdı);
+7net-omni'nin odac23 veri kaynağı (MOF ve CO₂/H₂O, PBE-D3) bunlardandır.
 
 15. MONTE CARLO, PARALEL TAVLAMA VE ISI SIĞASI
 ---------------------------------------------------------------------------------
@@ -251,6 +252,9 @@ basınçlarda kaçışkanlığı kendiniz girin). Çatı sabit tutulur, molekül
 cisim olarak eklenir, silinir, kaydırılır ve döndürülür. Her basınçtaki ⟨N⟩
 izoterm noktasıdır (mmol/g). Sonuç modelin molekül–çatı etkileşimi kadar iyidir.
 "Gerçek gaz" seçilirse kaçışkanlık basınçtan Peng–Robinson denklemiyle bulunur.
+Bu hamleler yalnız enerji ister: kuvvetler hesaplanmaz, enerjiler aynıdır, hesap
+modele göre 2–5 kat kısalır (SevenNet, MACE, MatterSim, CHGNet, korunumlu ORB).
+Molekülün gevşetilmesi ve ikinci modelle izleme kuvvetleri kullanmayı sürdürür.
 
     Henry sabiti (Widom)          : K_H = β V ⟨exp(−β ΔU)⟩ / m_çatı
     Sıfır yüklemede izosterik ısı : q_st = k_B T − ⟨ΔU e^(−βΔU)⟩ / ⟨e^(−βΔU)⟩
@@ -546,7 +550,8 @@ Grimme's D3 adds it over atom pairs; the C6 coefficients depend on the atoms'
 coordination. The damping f_damp avoids double counting at short range:
 Becke–Johnson (bj) or zero damping, with PBE parameters. It matters for layered
 structures, MOFs, molecular crystals and adsorption. It is not added to models
-whose training data already contain dispersion (that would count it twice).
+whose training data already contain dispersion (that would count it twice), such
+as 7net-omni with the odac23 modal (MOFs with CO₂/H₂O, PBE-D3).
 
 15. MONTE CARLO, PARALLEL TEMPERING AND HEAT CAPACITY
 ---------------------------------------------------------------------------------
@@ -593,7 +598,10 @@ saturation enter fugacities yourself). The framework is kept fixed; molecules ar
 inserted, deleted, moved and rotated as rigid bodies. ⟨N⟩ at each pressure is a
 point of the isotherm (mmol/g). The result is as good as the model's
 molecule–framework interaction. With "real gas" the fugacity is computed from the
-pressure with the Peng–Robinson equation of state.
+pressure with the Peng–Robinson equation of state. These moves need energies only:
+forces are not calculated, the energies are the same, and the run is 2–5 times
+shorter depending on the model (SevenNet, MACE, MatterSim, CHGNet, conservative
+ORB). Relaxing the molecule and the second-model check still use forces.
 
     Henry constant (Widom)         : K_H = β V ⟨exp(−β ΔU)⟩ / m_framework
     Isosteric heat at zero loading : q_st = k_B T − ⟨ΔU e^(−βΔU)⟩ / ⟨e^(−βΔU)⟩

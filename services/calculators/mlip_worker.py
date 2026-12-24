@@ -10,6 +10,7 @@ Two job formats:
 * v1.2 single-workflow jobs (``"workflow"`` = Optimization / EOS / MD / RDF / MSD),
   kept for queued jobs saved by older versions.
 """
+import contextlib
 import json
 import math
 import os
@@ -218,6 +219,26 @@ def d3_blocker(spec):
         if modal not in D3_PBE_MODALS:
             return L(f"'{modal or 'auto'}' bir PBE kanalı değil", f"modal '{modal or 'auto'}' is not a PBE fidelity")
     return None
+
+
+def data_dispersion(spec):
+    """The level of theory when the training data of this model (or of the chosen modal or head) already hold dispersion, else "".
+    D3 is then not missing, and adding it would count it twice. The window uses the same rule (core/models/model_registry.py,
+    dispersion_in_data; tests/test_gcmc.py compares the two)."""
+    fam = str(spec.get("model_family") or "")
+    var = str(spec.get("model_variant") or "").lower()
+    if fam == "MACE_OFF23":
+        return "ωB97M-D3(BJ)"
+    if fam in ("MACE_POLAR", "MACE_OMOL"):
+        return "ωB97M-V"
+    if fam in ("ORB", "ORB_v2"):
+        return "PBE-D3" if "-d3-" in var else "ωB97M-V" if "omol" in var else ""
+    if fam == "MACE_MP" and str(_opts(spec).get("head", "") or "").strip().lower() == "omol":
+        return "ωB97M-V"
+    if fam == "SevenNet":
+        modal = str(sevenn_model_arg(spec.get("model_variant"), _opts(spec))[1] or "").strip().lower()
+        return {"odac23": "PBE-D3", "omol25_low": "ωB97M-V", "omol25_high": "ωB97M-V", "spice": "ωB97M-D3(BJ)"}.get(modal, "")
+    return ""
 
 
 def add_d3(calc, spec, make=None):
@@ -4091,6 +4112,186 @@ def step_mc(ctx, atoms, p, kind, vac, d):
 # volume and N counts the guests whose centre of mass is inside it. The step is kept apart from "mc" so that chain
 # stays identical to Active Learning's.
 
+# Insertion, deletion and rigid moves need energies only, but the model calculators also work out forces and stress at every
+# call, which costs more than the energy itself. EnergyOnly asks the same calculator for the energy alone. The energy is the
+# same number: the force pass comes after it and does not change it. Everything that needs forces (relaxing the molecule, the
+# check model) still gets them, from the unchanged calculator.
+
+@contextlib.contextmanager
+def _set_for_now(obj, name, value):
+    """Set an attribute on this one object and undo it afterwards, also after an error."""
+    d = vars(obj)
+    had, old = name in d, d.get(name)
+    setattr(obj, name, value)
+    try:
+        yield
+    finally:
+        if had:
+            setattr(obj, name, old)
+        else:
+            delattr(obj, name)
+
+
+@contextlib.contextmanager
+def _forces_off_sevenn(calc):
+    import torch
+    import sevenn._keys as KEY
+
+    class NoForce(torch.nn.Module):
+        def get_grad_key(self):
+            return KEY.EDGE_VEC
+
+        def forward(self, data):
+            e = data[KEY.PRED_TOTAL_ENERGY]
+            data[KEY.PRED_FORCE] = torch.zeros(int(data[KEY.NUM_ATOMS].sum()), 3, dtype=e.dtype, device=e.device)
+            data[KEY.PRED_STRESS] = torch.zeros(6, dtype=e.dtype, device=e.device)
+            return data
+    mods = calc.model._modules
+    old = mods["force_output"]            # KeyError: a model built differently, the caller goes back to the full calculation
+    mods["force_output"] = NoForce()
+    try:
+        with torch.no_grad():
+            yield
+    finally:
+        mods["force_output"] = old
+
+
+@contextlib.contextmanager
+def _forces_off_mace(calc):
+    import torch
+
+    with contextlib.ExitStack() as st:
+        for m in calc.models:
+            full = m.forward
+
+            def energy_forward(data, *a, _full=full, **k):
+                k.update(compute_force=False, compute_stress=False, training=False)
+                return _full(data, *a, **k)
+            st.enter_context(_set_for_now(m, "forward", energy_forward))
+        st.enter_context(torch.no_grad())
+        yield
+
+
+@contextlib.contextmanager
+def _forces_off_orb(calc):
+    import torch
+
+    mod = sys.modules[type(calc.model).__module__]
+    if not hasattr(mod, "compute_gradient_forces_and_stress"):
+        raise NotImplementedError("this version of orb-models is built differently")
+
+    def none(energy=None, positions=None, compute_stress=True, **_k):
+        return torch.zeros_like(positions), torch.zeros(1, 6) if compute_stress else None, torch.zeros(1, 3, 3)
+    with _set_for_now(mod, "compute_gradient_forces_and_stress", none), torch.no_grad():
+        yield
+
+
+@contextlib.contextmanager
+def _forces_off_mattersim(calc):
+    import torch
+
+    full = calc.potential.forward
+
+    def energy_forward(inp, *a, **k):
+        k.update(include_forces=False, include_stresses=False)
+        out = full(inp, **k)
+        out["forces"], out["stresses"] = torch.zeros_like(inp["atom_pos"]), torch.zeros(1, 3, 3)
+        return out
+    with _set_for_now(calc.potential, "forward", energy_forward), torch.no_grad():
+        yield
+
+
+@contextlib.contextmanager
+def _forces_off_chgnet(calc):
+    import torch
+
+    full = calc.calculate
+    with _set_for_now(calc, "calculate", lambda *a, **k: full(*a, **dict(k, task="e"))), torch.no_grad():
+        yield
+
+
+FORCES_OFF = {"SevenNetCalculator": _forces_off_sevenn, "MACECalculator": _forces_off_mace, "ORBCalculator": _forces_off_orb,
+              "MatterSimCalculator": _forces_off_mattersim, "CHGNetCalculator": _forces_off_chgnet}
+
+
+def _forces_off_for(calc):
+    """The way to leave out the forces for this calculator (its class or a class it is made from), or None. A direct ORB model
+    gives the forces in the same pass as the energy: there is nothing to leave out."""
+    if getattr(calc, "conservative", None) is False:
+        return None
+    return next((FORCES_OFF[c.__name__] for c in type(calc).__mro__ if c.__name__ in FORCES_OFF), None)
+
+
+class EnergyOnly:
+    """The model's energy without its forces; get_forces still gives them, from the full calculation. Made by energy_only()."""
+
+    def __init__(self, calc):
+        self.calc, self.on, self.reason = calc, True, None
+        self.parts = [(float(q), c) for q, c in zip(calc.mixer.weights, calc.mixer.calcs)] if hasattr(calc, "mixer") else [(None, calc)]
+        self.ways = [_forces_off_for(c) for _q, c in self.parts]
+
+    def set_atoms(self, atoms):                                     # ASE calls this at ``atoms.calc = ...`` when it exists
+        f = getattr(self.calc, "set_atoms", None)
+        if f is not None:
+            f(atoms)
+
+    def _energy(self, atoms):
+        es = []
+        for (_q, c), way in zip(self.parts, self.ways):
+            if way is None:                                         # D3: torch-dftd works out only what is asked for
+                es.append(c.get_property("energy", atoms))
+                continue
+            try:
+                with way(c):
+                    es.append(c.get_property("energy", atoms))
+            finally:                                                # the zeros in place of the forces must never be read later
+                c.results = {k: v for k, v in c.results.items() if k in ("energy", "free_energy")}
+        return es[0] if self.parts[0][0] is None else sum(q * e for (q, _c), e in zip(self.parts, es))
+
+    def forget(self):
+        """Drop what the calculators remember of the last geometry."""
+        for c in [self.calc] + [c for _q, c in self.parts]:
+            c.atoms, c.results = None, {}
+
+    def get_potential_energy(self, atoms=None, force_consistent=False):
+        if self.on:
+            try:
+                return self._energy(atoms)
+            except Exception as exc:
+                self.on, self.reason = False, f"{type(exc).__name__}: {exc}"
+                self.forget()
+                log(f"[WARN] energy-only calculation failed ({self.reason}); going on with the full calculation")
+        return self.calc.get_potential_energy(atoms)
+
+    def get_forces(self, atoms=None):
+        return self.calc.get_forces(atoms)
+
+
+def energy_only(calc, atoms, e_full):
+    """``calc`` giving energies without forces, or ``calc`` itself when that is not possible for this model. ``atoms`` and its
+    energy ``e_full`` from the full calculation: the short way must give the same energy there before it is used."""
+    if os.environ.get("MLIP_GCMC_FULL") == "1":                     # to compare the two ways
+        log("[GCMC] full calculation at every step (MLIP_GCMC_FULL=1)")
+        return calc
+    eo = EnergyOnly(calc)
+    if not any(eo.ways):
+        return calc
+    try:
+        eo.forget()
+        t = atoms.copy()
+        eo.set_atoms(t)
+        e = float(eo._energy(t))
+        why = None if abs(e - e_full) <= 1e-5 + 1e-6 * abs(e_full) else f"energy differs by {e - e_full:+.2e} eV"
+    except Exception as exc:
+        why = f"{type(exc).__name__}: {exc}"
+    eo.forget()
+    if why:
+        log(f"[GCMC] energy-only calculation is not used for this model ({why}); forces are calculated at every step")
+        return calc
+    log("[GCMC] energies are calculated without forces (same energies, less time)")
+    return eo
+
+
 EV_A3_PER_PA = 6.241509074e-12  # 1 Pa = 1 J/m^3 in eV/A^3
 GCMC_MOLECULES = {"water": "H2O", "co2": "CO2", "ch4": "CH4", "n2": "N2", "h2": "H2", "ar": "Ar"}
 
@@ -4455,7 +4656,7 @@ def _step_widom(host, calc, rel, symbols, label, e_mol, e_host, T, p, d, d_min, 
            "henry_mol_kg_pa": float(f"{kh:.6g}"), "henry_err_mol_kg_pa": float(f"{kh_err:.3g}"),
            "q_st0_kj_mol": None if qst is None else round(qst, 3), "q_st0_err_kj_mol": None if qerr is None else round(qerr, 3),
            "mean_boltzmann": float(f"{mean:.6g}"), "effective_insertions": round(n_eff, 1), "host_atoms": len(host), "host_mass_g_mol": round(m_host, 4),
-           "min_distance_a": d_min, "region_z": list(zr), "natoms": len(host), "kind": kind}
+           "min_distance_a": d_min, "region_z": list(zr), "natoms": len(host), "kind": kind, "energy_only": bool(getattr(calc, "on", False))}
     return dict(results=res, files=[], out_atoms=None, warnings=warnings)
 
 
@@ -4531,6 +4732,7 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
         prep(hh)
     hh.calc = calc
     e_host = float(hh.get_potential_energy())
+    calc = energy_only(calc, hh, e_host)          # from here on: energies; the check model below asks for forces and gets them
     if kind == "slab" and z0 <= 0.0 and z1 >= 1.0:
         warnings.append(L("Yüzey yapısında yerleştirme bölgesi tüm hücre: boşluk bölgesi gaz fazı gibi dolar, sayılan molekül hem yüzeyde "
                           "hem gazda olanlardır. Yalnızca yüzeye yakın bölge için z_min/z_max girin.",
@@ -4557,7 +4759,7 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
     area_ab = float(np.linalg.norm(np.cross(a.cell.array[0], a.cell.array[1])))  # A^2, for loadings on a surface
     if str(p.get("gcmc_mode", "isotherm")) == "widom":
         return _step_widom(host_atoms, calc, rel, symbols, label, e_mol, e_host, T, p, d, d_min, (z0, z1), rng, prep, m_host, warnings,
-                           ctx.spec.get("d3_dispersion", "none"), len(guests0), kind)
+                           ctx.spec.get("d3_dispersion", "none") if not data_dispersion(ctx.spec) else "data", len(guests0), kind)
     points, series_step, series_n, files = [], [], [], []
     moves_total = {k: [0, 0] for k in ("insert", "delete", "move", "framework")}
     n_calls = 1 + 1 + int(mol_relaxed.info.get("energy_calls", 1))  # host + start + single molecule
@@ -4716,15 +4918,18 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
                               "bölgede güvenilmez olabilir. Bu kareler gcmc_flagged_frames.extxyz dosyasında; Aktif Öğrenme'ye aday olarak gönderilebilir.",
                               f"On {unc['n_flagged']} frames the force difference between the two models exceeded {thr} eV/Å: the model may be "
                               "unreliable there. These frames are in gcmc_flagged_frames.extxyz and can be sent to Active Learning as candidates."))
-    if ctx.spec.get("d3_dispersion", "none") == "none":
+    if ctx.spec.get("d3_dispersion", "none") == "none" and not data_dispersion(ctx.spec):
         warnings.append(L("Dispersiyon (D3) kapalı: PBE verisiyle eğitilmiş modeller fiziksel tutunmayı (van der Waals) eksik verir, "
                           "yükleme düşük çıkabilir. Model D3 destekliyorsa açıp kıyaslayın.",
                           "Dispersion (D3) is off: models trained on PBE data miss physisorption (van der Waals), so the loading can come out "
                           "low. If the model supports D3, turn it on and compare."))
-    warnings.append(L("Sonuç mutlak yüklemedir (gözenekteki tüm moleküller), deneysel aşırı (excess) yükleme değildir. Rezervuar ideal gazdır "
-                      "(fugasite girilmediyse f = P); doymaya yakın basınçlarda fugasite girin.",
-                      "The result is the absolute loading (all molecules in the pores), not the experimental excess loading. The reservoir is "
-                      "an ideal gas (f = P unless a fugacity is entered); near saturation, enter fugacities."))
+    reservoir = {"pr": L("Fugasite, girilen basınçtan Peng–Robinson denklemiyle (gerçek gaz) hesaplandı.",
+                         "The fugacity was calculated from the pressure with the Peng-Robinson equation (real gas)."),
+                 "fugacity": L("Rezervuar için girilen fugasite kullanıldı.", "The reservoir uses the fugacity entered."),
+                 }.get(p_kind, L("Rezervuar ideal gazdır (f = P); doymaya yakın basınçlarda Peng–Robinson'u seçin ya da fugasite girin.",
+                                 "The reservoir is an ideal gas (f = P); near saturation, choose Peng-Robinson or enter fugacities."))
+    warnings.append(L("Sonuç mutlak yüklemedir (gözenekteki tüm moleküller), deneysel aşırı (excess) yükleme değildir. ",
+                      "The result is the absolute loading (all molecules in the pores), not the experimental excess loading. ") + reservoir)
     files = ([str(frames_path)] if frames_path.exists() else []) + ([str(flagged_path)] if flagged_path.exists() else []) + files
     last = a.copy()
     last.calc = None
@@ -4740,7 +4945,8 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
            "moves": {k: {"proposed": v[0], "accepted": v[1]} for k, v in moves_total.items() if v[0]},
            "series": {"step": decimate(series_step), "n": decimate(series_n),
                       "point_starts": [1 + i * n_prod for i in range(len(vals))]},
-           "natoms": len(atoms), "molecule_mass_g_mol": round(float(w_.sum()), 4), "area_ab_a2": round(area_ab, 4), "kind": kind}
+           "natoms": len(atoms), "molecule_mass_g_mol": round(float(w_.sum()), 4), "area_ab_a2": round(area_ab, 4), "kind": kind,
+           "energy_only": bool(getattr(calc, "on", False))}
     if unc_label:
         res["uncertainty"] = unc
     return dict(results=res, files=files, out_atoms=None, warnings=warnings)
