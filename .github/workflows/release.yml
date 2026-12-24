@@ -61,9 +61,6 @@ jobs:
           python tests/test_d3_cutoff.py
           python tests/test_multi_model_queue.py
           python tests/test_queue_runner.py
-          python tests/test_particle_lab.py
-          python tests/test_optics_lab.py
-          python tests/test_lab_independence.py
           python tests/test_analysis.py
       - name: Worker end-to-end and window tests (Linux)
         if: runner.os == 'Linux'
@@ -102,9 +99,6 @@ jobs:
           xvfb-run -a python tests/test_result_types.py
           xvfb-run -a python tests/test_mc_methods.py
           xvfb-run -a python tests/test_live_view.py
-          xvfb-run -a python tests/test_particle_lab.py
-          xvfb-run -a python tests/test_optics_lab.py
-          xvfb-run -a python tests/test_lab_independence.py
           xvfb-run -a python tests/test_analysis.py
           xvfb-run -a python tests/test_online.py
           xvfb-run -a python tests/test_clipboard.py
@@ -141,10 +135,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "a library inside the package does not run, exit code $LASTEXITCODE" }
           & "dist\MLIPStudioNext\MLIP Active Learning Studio (console).exe" --selftest
           if ($LASTEXITCODE -ne 0) { throw "selftest failed with exit code $LASTEXITCODE" }
-          & "dist\MLIPStudioNext\Particle Lab (console).exe" --selftest
-          if ($LASTEXITCODE -ne 0) { throw "selftest of the Particle Lab failed with exit code $LASTEXITCODE" }
-          & "dist\MLIPStudioNext\Optics Lab (console).exe" --selftest
-          if ($LASTEXITCODE -ne 0) { throw "selftest of the Optics Lab failed with exit code $LASTEXITCODE" }
       - name: Checksum
         shell: pwsh
         run: |
@@ -169,10 +159,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "selftest of the installed program failed with exit code $LASTEXITCODE" }
           & $exe --guitest
           if ($LASTEXITCODE -ne 0) { throw "window test of the installed program failed with exit code $LASTEXITCODE" }
-          & (Join-Path $target "Particle Lab (console).exe") --guitest
-          if ($LASTEXITCODE -ne 0) { throw "window test of the installed Particle Lab failed with exit code $LASTEXITCODE" }
-          & (Join-Path $target "Optics Lab (console).exe") --guitest
-          if ($LASTEXITCODE -ne 0) { throw "window test of the installed Optics Lab failed with exit code $LASTEXITCODE" }
+          # the physics laboratories are Physics Campus now (stage 53): their programs must not be installed
+          foreach ($gone in @("Particle Lab.exe", "Optics Lab.exe")) { if (Test-Path (Join-Path $target $gone)) { throw "$gone is still installed" } }
       - name: Upload installer
         uses: actions/upload-artifact@v7
         with:

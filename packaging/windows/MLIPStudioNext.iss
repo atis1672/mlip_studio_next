@@ -55,10 +55,6 @@ turkish.AlConsole=MLIP Active Learning Studio (konsol)
 english.AlConsole=MLIP Active Learning Studio (console)
 turkish.AlDesktopIcon=Masaüstüne Active Learning Studio kısayolu ekle
 english.AlDesktopIcon=Create a desktop shortcut for Active Learning Studio
-turkish.LabConsole=Particle Lab (konsol)
-turkish.OpticsConsole=Optics Lab (konsol)
-english.LabConsole=Particle Lab (console)
-english.OpticsConsole=Optics Lab (console)
 turkish.DesktopIcon=Masaüstüne kısayol ekle
 english.DesktopIcon=Create a desktop shortcut
 turkish.StartDesktopIcon=Masaüstüne başlangıç ekranı kısayolu ekle (MLIP Start)
@@ -77,6 +73,19 @@ Type: files; Name: "{app}\MLIP Studio Next.exe"
 Type: files; Name: "{app}\MLIP Studio Next (console).exe"
 Type: files; Name: "{autodesktop}\MLIP Studio Next.lnk"
 Type: filesandordirs; Name: "{autoprograms}\MLIP Studio Next"
+; The physics laboratories moved to Physics Campus (stage 53): their programs, notes and shortcuts of 2.3.0 go when updating.
+Type: files; Name: "{app}\Particle Lab.exe"
+Type: files; Name: "{app}\Particle Lab (console).exe"
+Type: files; Name: "{app}\Optics Lab.exe"
+Type: files; Name: "{app}\Optics Lab (console).exe"
+Type: files; Name: "{app}\_internal\PARTICLE_LAB.md"
+Type: files; Name: "{app}\_internal\OPTICS_LAB.md"
+Type: files; Name: "{group}\Particle Lab.lnk"
+Type: files; Name: "{group}\Optics Lab.lnk"
+Type: files; Name: "{group}\Particle Lab (konsol).lnk"
+Type: files; Name: "{group}\Particle Lab (console).lnk"
+Type: files; Name: "{group}\Optics Lab (konsol).lnk"
+Type: files; Name: "{group}\Optics Lab (console).lnk"
 
 [Files]
 Source: "..\..\dist\MLIPStudioNext\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -92,10 +101,6 @@ Name: "{group}\{#MyWbName}"; Filename: "{app}\{#MyAppExe}"
 Name: "{group}\{cm:Console}"; Filename: "{app}\MLIP Workbench (console).exe"
 Name: "{group}\MLIP Active Learning Studio"; Filename: "{app}\{#MyAlExe}"
 Name: "{group}\{cm:AlConsole}"; Filename: "{app}\MLIP Active Learning Studio (console).exe"
-Name: "{group}\Particle Lab"; Filename: "{app}\Particle Lab.exe"
-Name: "{group}\Optics Lab"; Filename: "{app}\Optics Lab.exe"
-Name: "{group}\{cm:LabConsole}"; Filename: "{app}\Particle Lab (console).exe"
-Name: "{group}\{cm:OpticsConsole}"; Filename: "{app}\Optics Lab (console).exe"
 Name: "{group}\{cm:Engines}"; Filename: "{#PS}"; Parameters: "{#PSArgs} ""{app}\installer\install.ps1"" -SkipGui -NoShortcuts"; WorkingDir: "{app}"
 Name: "{group}\{cm:RemoveEngines}"; Filename: "{#PS}"; Parameters: "{#PSArgs} ""{app}\installer\uninstall.ps1"" -EnginesOnly"; WorkingDir: "{app}"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"

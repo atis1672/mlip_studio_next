@@ -246,7 +246,7 @@ done
 
 # --------------------------------------------------------------------------- launchers / menu entry
 section "Launchers"
-chmod +x "$PROJECT/MLIP_Start.sh" "$PROJECT/MLIP_Start.command" "$PROJECT/MLIP_Studio_Next.sh" "$PROJECT/MLIP_Studio_Next.command" "$PROJECT/MLIP_Active_Learning.sh" "$PROJECT/Particle_Lab.sh" "$PROJECT/Optics_Lab.sh" "$HERE/uninstall.sh" 2>/dev/null
+chmod +x "$PROJECT/MLIP_Start.sh" "$PROJECT/MLIP_Start.command" "$PROJECT/MLIP_Studio_Next.sh" "$PROJECT/MLIP_Studio_Next.command" "$PROJECT/MLIP_Active_Learning.sh" "$HERE/uninstall.sh" 2>/dev/null
 if [ "$OS" = Linux ] && [ -x "$ENV_ROOT/gui/bin/python" ]; then
   apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"; mkdir -p "$apps"
   cat > "$apps/mlip-studio-next.desktop" <<DESK

@@ -167,8 +167,32 @@ check("spec bundles ASE's file-format modules (ase.io.extxyz / cif are loaded by
 _launcher = (PROJ / "launch_active_learning.py").read_text(encoding="utf-8")
 _wf = (PROJ / "packaging/github_workflow_release.yml").read_text(encoding="utf-8")
 check("the built program has a --selftest and the installer job runs it", "--selftest" in _launcher and "--selftest" in _wf and "Smoke test" in _wf)
-check("Particle Lab: in the spec, the shortcuts, the bundle check and the workflow", "launch_particle_lab.py" in spec and '"particle_lab"' in spec and "Particle Lab.exe" in iss
-      and "Particle Lab (console).exe\" --selftest" in _wf and "tests/test_particle_lab.py" in _wf)
+# Stage 53: the physics laboratories are Physics Campus now; nothing of them is built, shipped, installed or tested here,
+# and an update removes what 2.3.0 put on the disk and in the Start menu.
+_gone_paths = ["lab_common", "particle_lab", "optics_lab", "launch_particle_lab.py", "launch_optics_lab.py", "Particle_Lab.bat",
+               "Particle_Lab.sh", "Optics_Lab.bat", "Optics_Lab.sh", "PARTICLE_LAB.md", "OPTICS_LAB.md"]
+# git leaves a deleted folder on the disk when Python's __pycache__ is still in it: only other files count
+_still = [p for p in _gone_paths if (PROJ / p).is_file() or any(f.is_file() and f.suffix != ".pyc" for f in (PROJ / p).rglob("*"))]
+check("the laboratories' code, launchers and notes are gone", not _still)
+_lab_words = ("launch_particle_lab", "launch_optics_lab", "particle_lab", "optics_lab", "lab_common", "Particle_Lab.sh", "Optics_Lab.sh")
+_install_ps = (PROJ / "installer/install.ps1").read_text(encoding="utf-8-sig")
+_install_sh = (PROJ / "installer/install.sh").read_text(encoding="utf-8")
+_bundle = (PROJ / "packaging/check_bundle.py").read_text(encoding="utf-8")
+check("spec, bundle check, installers and workflow no longer name the laboratories",
+      not [w for w in _lab_words for t in (spec, _bundle, _install_ps, _install_sh, _wf) if w in t]
+      and "Particle Lab.exe" not in spec and '"Particle Lab"' not in iss and "Optics Lab.exe\"" not in iss.split("[Icons]")[1])
+_idel = iss.split("[InstallDelete]")[1].split("\n[")[0]
+check("iss: an update deletes the laboratories' programs, notes and Start-menu shortcuts of 2.3.0",
+      all(f'{{app}}\\{n}' in _idel for n in ("Particle Lab.exe", "Particle Lab (console).exe", "Optics Lab.exe", "Optics Lab (console).exe"))
+      and all(f'{{group}}\\{n}.lnk' in _idel for n in ("Particle Lab", "Optics Lab", "Particle Lab (konsol)", "Optics Lab (console)"))
+      and "PARTICLE_LAB.md" in _idel and "OPTICS_LAB.md" in _idel)
+check("install.ps1 removes the old laboratory shortcuts instead of making them",
+      "'Particle Lab.lnk', 'Optics Lab.lnk'" in _install_ps and "Remove-Item" in _install_ps and 'New-AppShortcut (Join-Path $startDir "Particle Lab' not in _install_ps)
+check("the bundle check fails when a laboratory program comes back", "GONE" in _bundle and "Particle Lab.exe" in _bundle.split("GONE")[1])
+_imports = [str(p.relative_to(PROJ)) for p in PROJ.rglob("*.py") if ".git" not in p.parts and p.parts[len(PROJ.parts)] != "tests"
+            and re.search(r"^\s*(?:from|import)\s+(?:lab_common|particle_lab|optics_lab)\b", p.read_text(encoding="utf-8", errors="replace"), re.M)]
+check("no module of the program imports a laboratory package" + (": " + ", ".join(_imports) if _imports else ""), not _imports)
+check("the installed-program test fails when a laboratory program is still installed", "is still installed" in _wf and "Optics Lab.exe" in _wf)
 _os = next(x for x in _wf.splitlines() if x.strip().startswith("os: "))
 check("workflow: a push is tested on Linux and Windows, no Mac (a busy Mac runner turned every run red)",
       "ubuntu-latest" in _os and "windows-latest" in _os and "macos" not in _os and "runs-on: macos" not in _wf)
@@ -192,11 +216,9 @@ check("both macOS workflow copies are identical",
       (PROJ / ".github/workflows/macos.yml").read_text(encoding="utf-8") == _mac if (PROJ / ".github/workflows/macos.yml").exists() else True)
 check("iss: the last page of the installer opens the start screen", re.search(r'Parameters: "--start"; Description: "MLIP Start"; Flags: postinstall', iss) is not None)
 check("iss: shortcuts for Active Learning Studio", "MLIP Active Learning Studio.exe" in iss and "aldesktopicon" in iss)
-check("Optics Lab: in the spec, the shortcuts, the bundle check and the workflow", "launch_optics_lab.py" in spec and '"optics_lab"' in spec and '"lab_common"' in spec and "Optics Lab.exe" in iss
-      and "Optics Lab (console).exe\" --selftest" in _wf and "Optics Lab (console).exe\") --guitest" in _wf and "tests/test_optics_lab.py" in _wf)
 # A "/" or "\\" in a shortcut name makes Inno create a sub-folder and the install fails (path not found).
-_names = re.findall(r"^(?:turkish|english)\.(Engines|RemoveEngines|Console|AlConsole|LabConsole|OpticsConsole)=(.*)$", iss, re.M)
-check("iss: shortcut names have no slash", len(_names) == 12 and not any(("/" in v or "\\" in v) for _, v in _names))
+_names = re.findall(r"^(?:turkish|english)\.(Engines|RemoveEngines|Console|AlConsole)=(.*)$", iss, re.M)
+check("iss: shortcut names have no slash", len(_names) == 8 and not any(("/" in v or "\\" in v) for _, v in _names))
 wf = (PROJ / "packaging/github_workflow_release.yml").read_text(encoding="utf-8")
 check("workflow runs the Active Learning tests", "test_active_learning.py" in wf and "test_active_learning_gui.py" in wf and "test_worker_e2e.py" in wf)
 check("both workflow copies are identical", (PROJ / ".github/workflows/release.yml").read_text(encoding="utf-8") == wf if (PROJ / ".github/workflows/release.yml").exists() else True)

@@ -15,14 +15,14 @@ sys.path.insert(0, ROOT)
 from core.version import __version__  # noqa: E402
 
 hidden = ["tkinter", "matplotlib.backends.backend_tkagg", "PIL._tkinter_finder", "certifi", "tkinterdnd2"]
-for pkg in ("core", "services", "ui", "gui", "active_learning", "lab_common", "particle_lab", "optics_lab"):
+for pkg in ("core", "services", "ui", "gui", "active_learning"):
     hidden += collect_submodules(pkg)
 # ASE loads its file-format readers by name while the program runs (ase.io.extxyz, ase.io.cif, ...), so PyInstaller cannot see them:
 # without this the installed program cannot read or write .extxyz/.cif files. ASE's own tests and its GUI are not needed.
 hidden += collect_submodules("ase", filter=lambda n: not (n == "ase.test" or n.startswith("ase.test.") or n == "ase.gui" or n.startswith("ase.gui.")))
 
 datas = []
-for name in ("LICENSE", "THIRD_PARTY_LICENSES.md", "README.md", "INSTALL.md", "CHANGELOG.md", "CITATION.cff", "ACTIVE_LEARNING.md", "PARTICLE_LAB.md", "OPTICS_LAB.md"):
+for name in ("LICENSE", "THIRD_PARTY_LICENSES.md", "README.md", "INSTALL.md", "CHANGELOG.md", "CITATION.cff", "ACTIVE_LEARNING.md"):
     p = os.path.join(ROOT, name)
     if os.path.exists(p):
         datas.append((p, "."))
@@ -85,42 +85,17 @@ b = Analysis(
     excludes=EXCLUDES,
     noarchive=False,
 )
-c = Analysis(
-    [os.path.join(ROOT, "launch_particle_lab.py")],
-    pathex=[ROOT],
-    datas=datas,
-    hiddenimports=hidden,
-    excludes=EXCLUDES,
-    noarchive=False,
-)
-d = Analysis(
-    [os.path.join(ROOT, "launch_optics_lab.py")],
-    pathex=[ROOT],
-    datas=datas,
-    hiddenimports=hidden,
-    excludes=EXCLUDES,
-    noarchive=False,
-)
 # The programs share one folder and one copy of Python, Tk, numpy, scipy and ase.
-MERGE((a, "launch_workbench", "MLIP Workbench"), (b, "launch_active_learning", "MLIP Active Learning Studio"),
-      (c, "launch_particle_lab", "Particle Lab"), (d, "launch_optics_lab", "Optics Lab"))
+MERGE((a, "launch_workbench", "MLIP Workbench"), (b, "launch_active_learning", "MLIP Active Learning Studio"))
 pyz_a = PYZ(a.pure)
 pyz_b = PYZ(b.pure)
-pyz_c = PYZ(c.pure)
-pyz_d = PYZ(d.pure)
 
 exe = EXE(pyz_a, a.scripts, [], exclude_binaries=True, name="MLIP Workbench", console=False, icon=icon)
 exe_console = EXE(pyz_a, a.scripts, [], exclude_binaries=True, name="MLIP Workbench (console)", console=True, icon=icon)
 exe_al = EXE(pyz_b, b.scripts, [], exclude_binaries=True, name="MLIP Active Learning Studio", console=False, icon=icon)
 exe_al_console = EXE(pyz_b, b.scripts, [], exclude_binaries=True, name="MLIP Active Learning Studio (console)", console=True, icon=icon)
 
-exe_lab = EXE(pyz_c, c.scripts, [], exclude_binaries=True, name="Particle Lab", console=False, icon=icon)
-exe_lab_console = EXE(pyz_c, c.scripts, [], exclude_binaries=True, name="Particle Lab (console)", console=True, icon=icon)
-exe_opt = EXE(pyz_d, d.scripts, [], exclude_binaries=True, name="Optics Lab", console=False, icon=icon)
-exe_opt_console = EXE(pyz_d, d.scripts, [], exclude_binaries=True, name="Optics Lab (console)", console=True, icon=icon)
-
-coll = COLLECT(exe, exe_console, exe_al, exe_al_console, exe_lab, exe_lab_console, exe_opt, exe_opt_console, a.binaries, a.datas, b.binaries, b.datas,
-               c.binaries, c.datas, d.binaries, d.datas,
+coll = COLLECT(exe, exe_console, exe_al, exe_al_console, a.binaries, a.datas, b.binaries, b.datas,
                strip=False, upx=False, name="MLIPStudioNext")
 
 if sys.platform == "darwin":
