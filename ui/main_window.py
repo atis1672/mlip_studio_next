@@ -15,6 +15,8 @@ import urllib.request
 
 try:
     from ase.io import read as ase_read
+    from core.structure import ms_files
+    ms_files.install()                      # .xsd files of Materials Studio with their symmetry
 except Exception:  # pragma: no cover
     ase_read = None
 

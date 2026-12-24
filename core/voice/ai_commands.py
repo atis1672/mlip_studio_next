@@ -49,6 +49,7 @@ COMMAND_HELP = {
     "pores": "open pore analysis (MOF)",
     "screening": "open batch screening",
     "builder": "open the slab and defect builder",
+    "crystal": "open the crystal builder (a new crystal from space group, cell and atoms)",
 }
 
 

@@ -8,7 +8,7 @@
 import os
 import sys
 
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 sys.path.insert(0, ROOT)
@@ -42,6 +42,14 @@ try:
 except Exception:
     pass
 
+# space groups (Crystal Builder, symmetry in the structure analysis): spglib keeps its C library inside its own folder
+binaries = []
+try:
+    binaries += collect_dynamic_libs("spglib")
+    hidden += collect_submodules("spglib")
+except Exception:
+    pass
+
 icon = os.path.join(SPECPATH, "icon.ico") if sys.platform.startswith("win") else None
 if icon and not os.path.exists(icon):
     icon = None
@@ -53,6 +61,7 @@ EXCLUDES = ["torch", "tensorflow", "pytest", "IPython", "notebook", "jupyter",
 a = Analysis(
     [os.path.join(ROOT, "launch_workbench.py")],
     pathex=[ROOT],
+    binaries=binaries,
     datas=datas,
     hiddenimports=hidden,
     excludes=EXCLUDES,

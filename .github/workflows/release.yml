@@ -33,7 +33,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb
       - name: Install dependencies
-        run: python -m pip install ase numpy scipy matplotlib
+        run: python -m pip install ase numpy scipy matplotlib spglib
       - name: Unit tests
         shell: bash
         run: |
@@ -89,6 +89,7 @@ jobs:
           xvfb-run -a python tests/test_pores.py
           xvfb-run -a python tests/test_hull.py
           xvfb-run -a python tests/test_builders.py
+          xvfb-run -a python tests/test_crystal.py
           xvfb-run -a python tests/test_screening.py
           xvfb-run -a python tests/test_job_folder.py
           xvfb-run -a python tests/test_workspace_layout.py

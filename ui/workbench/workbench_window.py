@@ -70,6 +70,8 @@ except Exception:
 
 try:
     from ase.io import read as ase_read
+    from core.structure import ms_files
+    ms_files.install()                      # .xsd files of Materials Studio with their symmetry
 except Exception:
     ase_read = None
 
@@ -427,6 +429,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Powder XRD...", command=self.open_xrd)
         m_tools.add_command(label="Pore Analysis (MOF)...", command=self.open_pores)
         m_tools.add_command(label="Competing Phases (Materials Project)...", command=self.open_mp_refs)
+        m_tools.add_command(label="Crystal Builder...", command=self.open_crystal)
         m_tools.add_command(label="Slab and Defect Builder...", command=self.open_builder)
         m_tools.add_command(label="Batch Screening...", command=self.open_screening)
         m_tools.add_command(label="Kinetic Monte Carlo (NEB barriers)...", command=self.open_kmc)
@@ -2306,7 +2309,7 @@ class MaterialsWorkbenchApp:
 
     def browse_structure(self) -> str:
         path_str = filedialog.askopenfilename(
-            filetypes=[("Atomic Structures", "*.cif *.xyz *.extxyz *.poscar *.vasp *.pdb"), ("All", "*.*")]
+            filetypes=[("Atomic Structures", "*.cif *.xyz *.extxyz *.poscar *.vasp *.pdb *.xsd *.car"), ("All", "*.*")]
         )
         if path_str:
             self.load_structure(path_str)
@@ -2462,6 +2465,17 @@ class MaterialsWorkbenchApp:
             structure = str(self.structures[self.active_structure_id].get("path") or "")
         win = BuilderWindow(self.root, self.project.project_dir, structure, app=self)
         self._popup_windows["builder"] = win
+        return win
+
+    def open_crystal(self):
+        """A new crystal from its space group, cell and the atoms of the asymmetric unit."""
+        from ui.workbench.crystal_window import CrystalWindow
+        old = self._popup_windows.get("crystal")
+        if old is not None and old.winfo_exists():
+            old.lift()
+            return old
+        win = CrystalWindow(self.root, self.project.project_dir, app=self)
+        self._popup_windows["crystal"] = win
         return win
 
     def open_online(self):

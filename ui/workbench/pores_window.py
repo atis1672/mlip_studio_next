@@ -11,7 +11,7 @@ from core.reports import pores
 from services.i18n import i18n
 from services.i18n.i18n import t
 
-STRUCT_TYPES = [("Structure", "*.cif *.vasp *.xyz *.extxyz *.traj CONTCAR* POSCAR*"), ("All files", "*.*")]
+STRUCT_TYPES = [("Structure", "*.cif *.vasp *.xyz *.extxyz *.traj *.xsd *.car CONTCAR* POSCAR*"), ("All files", "*.*")]
 
 
 def _lang() -> str:

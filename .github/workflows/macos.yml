@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: python -m pip install ase numpy scipy matplotlib
+        run: python -m pip install ase numpy scipy matplotlib spglib
       - name: Unit tests
         shell: bash
         run: |

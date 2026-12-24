@@ -330,6 +330,7 @@ class VoiceController:
             "jobs": a.toggle_jobs_panel, "xrd": a.open_xrd, "pores": a.open_pores, "analysis": a.open_analysis,
             "screening": a.open_screening,
             "builder": a.open_builder,
+            "crystal": a.open_crystal,
         }
 
     def _close_active(self):

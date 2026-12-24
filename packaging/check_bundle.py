@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 REQUIRED_MODULES = [
-    "ase.io.extxyz", "ase.io.cif", "ase.io.vasp", "ase.io.espresso", "ase.io.xyz",
+    "core.structure.crystal", "spglib.spg", "ase.io.xsd", "ase.io.extxyz", "ase.io.cif", "ase.io.vasp", "ase.io.espresso", "ase.io.xyz",
     "active_learning.gui", "active_learning.backends", "active_learning.engine",
     "active_learning.selfcheck", "active_learning.guicheck", "active_learning.castep_io", "active_learning.report",
     "particle_lab.gui", "particle_lab.nubase", "particle_lab.selfcheck",

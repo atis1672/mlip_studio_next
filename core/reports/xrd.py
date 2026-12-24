@@ -55,6 +55,12 @@ def compute_pattern(structure, wavelength="CuKa", two_theta=(5.0, 90.0), python:
     if not py:
         raise RuntimeError("pymatgen was not found: install a model environment (Install.bat) to calculate patterns")
     tmp = Path(tempfile.mkdtemp(prefix="mlip_xrd_"))
+    if str(structure).lower().endswith(".xsd"):       # the model environment's ASE would leave its symmetry out
+        from ase.io import read, write
+        from core.structure import ms_files
+        ms_files.install()
+        write(tmp / "structure.extxyz", read(str(structure)))
+        structure = tmp / "structure.extxyz"
     (tmp / "spec.json").write_text(json.dumps({"structure": str(structure), "wavelength": wavelength,
                                                "two_theta": list(two_theta)}), encoding="utf-8")
     tool = tmp / "xrd_tool.py"

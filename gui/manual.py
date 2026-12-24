@@ -145,6 +145,20 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   zarf üzerindeki karışım; iki elementte zarf grafiği. Araçlar > Rakip fazlar
   (Materials Project) kendi API anahtarınızla bu klasörü doldurabilir; MP
   enerjileri kullanılmaz (ampirik düzeltme içerirler, MLIP enerjileri içermez).
+* Kristal kurucu (Araçlar): Materials Studio'daki Build Crystal gibi, dosya açmadan
+  kristal kurar. Uzay grubunu yazın (141, I4_1/amd, Pbnm, P2_1/n; ayar seçimi
+  "I4_1/amd:1" gibi de yazılabilir), hücreyi ve asimetrik birimdeki atomları girin
+  (0,25 · 0.25 · 1/4). Yalnız kristal sisteminin serbest bıraktığı hücre değerleri
+  yazılır. Yapı yazdıkça 3B görünümde kurulur; atom sayısı, formül, yoğunluk ve
+  spglib'in kurulan atomlarda bulduğu uzay grubu gösterilir. Ayar önemlidir: anatazda
+  Ti (0, 0, 0) başlangıç 1'e göredir, başlangıç 2 ile 12 yerine 24 atom çıkar;
+  program bunu ve çok yakın atomları söyler. Özel konumun hemen yanına yazılan atom
+  (1/3 yerine 0.333) tam yerine alınır. Geleneksel ya da ilkel hücre, süper hücre;
+  "Panodan yapıştır" bir tablodaki ya da CIF'teki atom satırlarını alır. Kısmi doluluk
+  yoktur: hesaplar bütün atom ister. Kaydet ve yükle yeni bir CIF yazar, var olan
+  dosyanın üzerine yazmaz. Yedi örnek yayınlanmış değerlerle gelir.
+* Materials Studio dosyaları: .xsd ve .car doğrudan açılır; uzay grubuyla kaydedilmiş
+  .xsd dosyasında simetri işlemleri uygulanır ve bütün hücre gelir.
 * Yüzey ve kusur kurucu (Araçlar): yüklü kristalden (hkl) yüzeyi; bütün
   sonlanmalar listelenir, katman ya da en az kalınlık, vakum, düzlemde tekrar,
   alttan sabit katman. Kurucu stokiyometriyi, üst/alt benzerliğini ve polarlığı
@@ -206,6 +220,7 @@ Araçlar
   Gözenek analizi (MOF)...          : bölüm 4.
   Rakip fazlar (Materials Project)...
                                     : bölüm 4 (oluşum enerjisi).
+  Kristal kurucu...                 : bölüm 4.
   Yüzey ve kusur kurucu...          : bölüm 4.
   Toplu tarama...                   : bölüm 4.
   Kinetik Monte Carlo (NEB bariyerleri)...
@@ -954,6 +969,21 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   hull; for two elements a hull plot. Tools > Competing Phases (Materials
   Project) can fill that folder with your own API key; MP energies are not used
   (they include empirical corrections, MLIP energies do not).
+* Crystal Builder (Tools): builds a crystal without a file, like Build Crystal in
+  Materials Studio. Type the space group (141, I4_1/amd, Pbnm, P2_1/n; a setting can
+  be added as in "I4_1/amd:1"), the cell and the atoms of the asymmetric unit (0.25,
+  0,25 or 1/4). Only the cell values that the crystal system leaves free can be typed.
+  The structure is built in the 3D view while you type, with the number of atoms,
+  formula, density and the space group that spglib finds in the built atoms. The
+  setting matters: for anatase, Ti at (0, 0, 0) belongs to origin choice 1, and origin
+  choice 2 gives 24 atoms instead of 12; the program says so, and warns about atoms too
+  close to each other. An atom typed right beside a special position (0.333 for 1/3)
+  is moved onto it. Conventional or primitive cell, supercell; "Paste from clipboard"
+  takes atom lines from a table or a CIF file. No partial occupancy: the calculations
+  need whole atoms. Save and load writes a new CIF file and never overwrites one.
+  Seven examples come with published values.
+* Materials Studio files: .xsd and .car open directly; for an .xsd saved with a space
+  group the symmetry operations are applied, so the whole cell is loaded.
 * Slab and Defect Builder (Tools): an (hkl) surface of the loaded crystal with
   every termination listed, layers or a minimum thickness, vacuum, in-plane
   repeat, fixed bottom layers. The builder says whether the slab is
@@ -1016,6 +1046,7 @@ Tools
   Pore Analysis (MOF)...            : section 4.
   Competing Phases (Materials Project)...
                                     : section 4 (formation energy).
+  Crystal Builder...                : section 4.
   Slab and Defect Builder...        : section 4.
   Batch Screening...                : section 4.
   Kinetic Monte Carlo (NEB barriers)...
