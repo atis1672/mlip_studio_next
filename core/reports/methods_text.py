@@ -62,6 +62,15 @@ def _num(v: Any) -> str:
     return f"{x:g}"
 
 
+def _g(v: Any) -> str:
+    """A number for a sentence: whole numbers in full (1500000, not 1.5e+06); a value the job did not record is named as such."""
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return "[not recorded]" if v in (None, "") else str(v)
+    return str(int(x)) if x == int(x) and abs(x) < 1e15 else f"{x:g}"
+
+
 def _params(step: dict) -> dict:
     """The step's settings with the program's defaults filled in (what the worker actually used)."""
     given = {k: v for k, v in (step.get("params") or {}).items() if not str(k).startswith("_")}
@@ -132,6 +141,26 @@ def _mc_sentence(r: dict, p: dict) -> str:
     out = (f"Configurations{fixed} were sampled in the {ens} {_g(r.get('temperature_k'))} K by {alg}: {n} chain(s) of {_g(r.get('n_equil'))} equilibration and "
            f"{_g(r.get('n_prod'))} production steps; errors are from block averages")
     return out + (f", and the split R-hat of the energy was {r['rhat']:.3f}." if r.get("rhat") is not None else ".")
+
+
+def _gcmc_sentence(r: dict, p: dict) -> str:
+    """GCMC isotherm from what the worker reports it did; the pair check of stage 51 when it was done."""
+    pts = r.get("points") or []
+    if not pts:
+        return "Grand-canonical Monte Carlo sampling was performed for the guest molecules."
+    kind = r.get("pressure_kind") or "ideal"
+    what = "fugacities" if kind == "fugacity" else "pressures"
+    host = "the host atoms were also allowed to move" if str(p.get("framework")) == "free" else "the host was kept rigid"
+    out = (f"Adsorption of {r.get('molecule', 'the guest')} was sampled by grand-canonical Monte Carlo with rigid molecules at {_g(r.get('temperature_k'))} K and "
+           f"{what} of {', '.join(_g(q.get('value_kpa')) for q in pts)} kPa ({_g(r.get('n_equil'))} equilibration and {_g(r.get('n_prod'))} production steps "
+           f"per point); {host}")
+    out += {"pr": ", and fugacities were obtained from the Peng-Robinson equation of state.",
+            "fugacity": "."}.get(kind, ", and the gas was treated as ideal.")
+    c = r.get("pair_check") or {}
+    if c.get("reference_kj_mol") is not None:
+        out += (f" The lowest interaction energy of two {r.get('molecule', 'guest')} molecules is {c['e_min_kj_mol']:.2f} kJ/mol with this model and "
+                f"{c['reference_kj_mol']:.2f} kJ/mol from ab initio calculations ({c.get('reference')}).")
+    return out
 
 
 def step_sentence(step: dict, res: dict | None = None) -> str:
@@ -212,6 +241,8 @@ def step_sentence(step: dict, res: dict | None = None) -> str:
     if sid == "gcmc" and (step.get("results") or {}).get("mode") == "widom":
         return (f"Henry constants were computed by Widom test-particle insertion ({_g((step['results']).get('n_insertions'))} insertions, "
                 f"rigid host and guest) at {_g(p.get('temperature_k'))} K.")
+    if sid == "gcmc":
+        return _gcmc_sentence(step.get("results") or {}, p)
     names = {"ads": "Adsorption energies were computed on the relaxed surface sites.",
              "surf": "Surface energies were computed from relaxed slabs and the bulk reference.",
              "vac": "Vacancy formation energies were computed in a supercell with relaxed atomic positions.",
@@ -221,7 +252,6 @@ def step_sentence(step: dict, res: dict | None = None) -> str:
              "hull": "Formation energies and energies above the convex hull were computed with every reference phase "
                      "relaxed with the same model; gas elements were referenced to half the energy of the isolated "
                      "molecule, and no empirical energy corrections were applied.",
-             "gcmc": "Grand-canonical Monte Carlo sampling was performed for the guest molecules.",
              "ce": "A cluster expansion was fitted with icet and sampled with Monte Carlo."}
     return names.get(sid, f"A '{sid}' calculation was carried out.")
 

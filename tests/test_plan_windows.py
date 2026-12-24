@@ -142,6 +142,10 @@ for lang in ("tr", "en"):
     check(f"GCMC screen ({lang}): the estimate follows the pressure list", rows.get(i18n.t("ss_calls_estimate")) == "2802", rows)
     notes = [c.cget("text") for c in scr.notes_box.winfo_children()]
     check(f"GCMC screen ({lang}): cost and dispersion notes", i18n.t("ss_note_gcmc_cost") in notes and i18n.t("ss_note_gcmc_dispersion") in notes, notes)
+    check(f"GCMC screen ({lang}): the pair check has a box, on by default", scr.boxes["pair_check"].winfo_manager() != ""
+          and str(scr.vars["pair_check"].get()) in ("True", "1"))
+    scr.vars["gcmc_mode"].set(i18n.t("c_gcmc_mode_widom")); root.update(); scr.refresh()
+    check(f"GCMC screen ({lang}): no pair check for the Henry constant", scr.boxes["pair_check"].winfo_manager() == "", scr.boxes["pair_check"].winfo_manager())
     check(f"GCMC screen ({lang}): molecule file row hidden until 'from a file' is chosen", not scr.boxes["molecule_file"].winfo_ismapped())
     scr.destroy()
 i18n.set_language("tr", persist=False)
@@ -160,6 +164,7 @@ win.tree.selection_set("s0_0"); win._show(); root.update()
 names = [n for n, _f in win.page.figures]
 check("results: GCMC page has the isotherm, the count trace, the density map and the check plot",
       {"gcmc_isotherm", "gcmc_count", "gcmc_density_xy", "gcmc_uncertainty"} <= set(names), names)
+check("results: GCMC page has the pair check with its curve and its table", "gcmc_pair" in names and "gcmc_pair" in [x[0] for x in win.page.tables], names)
 folder = win.add_to_paper(al.root)
 check("results: GCMC isotherm goes into the paper package (PNG, SVG, CSV)",
       folder is not None and (folder / "figure_gcmc_isotherm.png").exists() and (folder / "figure_gcmc_isotherm.svg").exists()

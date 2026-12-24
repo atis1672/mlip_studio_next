@@ -897,6 +897,38 @@ def render_ce(p: StepPage, r: dict, step: dict) -> None:
         p.tables.append(("ce_mc", cols, data))
 
 
+def _gcmc_pair_tab(p: StepPage, r: dict) -> None:
+    """Attraction of two guest molecules, checked before the isotherm (stage 51)."""
+    c = r["pair_check"]
+    ref, st = c.get("reference_kj_mol"), str(c.get("status"))
+    f = p.tab(t("r_gcmc_pair"))
+    rows = [(t("r_gcmc_pair_e"), f"{c['e_min_kj_mol']:.2f} kJ/mol"),
+            (t("r_gcmc_pair_ref"), t("r_gcmc_pair_noref") if ref is None else f"{ref:.2f} kJ/mol · {c.get('reference')}")]
+    if ref is not None:
+        rows.append((t("r_gcmc_pair_diff"), f"{c['difference_kj_mol']:+.2f} / ±{c['limit_kj_mol']:.2f} kJ/mol"))
+    rows.append((t("r_gcmc_pair_d"), f"{c['distance_a']:.2f} Å"))
+    p.kv(p.box(f, f"{t('r_gcmc_pair')} · {r.get('molecule', '')}", expand=False), rows)
+    p.note(f, t("r_gcmc_pair_" + st) if st in ("ok", "too_strong", "too_weak", "no_reference") else st, warn=st in ("too_strong", "too_weak"))
+    cv = c.get("curve") or {}
+    if not cv.get("distance_a"):
+        return
+    fig = p.figure(f, "gcmc_pair", 7.6, 3.0)
+    if fig is not None:
+        ax = fig.add_subplot(111)
+        ax.plot(cv["distance_a"], cv["e_kj_mol"], marker="o", ms=3, lw=1.2, color=BLUE, label=t("r_gcmc_pair_model"))
+        lo = min(cv["e_kj_mol"])
+        if ref is not None:
+            ax.axhline(ref, color=ORANGE, ls="--", lw=1.2, label=t("r_gcmc_pair_ref"))
+            lo = min(lo, ref)
+        ax.axhline(0.0, color=C["muted"], lw=0.8)
+        ax.set_ylim(1.15 * lo, max(0.3 * abs(lo), 0.1))
+        ax.set_xlabel(t("r_gcmc_pair_d") + " (Å)")
+        ax.set_ylabel("E (kJ/mol)")
+        ax.legend(fontsize=8, frameon=False)
+        p.show(fig, f)
+    p.tables.append(("gcmc_pair", ["distance_A", "energy_kJ_per_mol"], [list(z) for z in zip(cv["distance_a"], cv["e_kj_mol"])]))
+
+
 def render_gcmc(p: StepPage, r: dict, step: dict) -> None:
     if r.get("mode") == "widom":
         q, dq = r.get("q_st0_kj_mol"), r.get("q_st0_err_kj_mol")
@@ -956,6 +988,8 @@ def render_gcmc(p: StepPage, r: dict, step: dict) -> None:
             ax.set_ylabel(t("r_gcmc_nmol"))
             p.show(fig, f2)
         p.tables.append(("gcmc_count", ["production_step", "n_molecules"], [list(z) for z in zip(s["step"], s["n"])]))
+    if r.get("pair_check"):
+        _gcmc_pair_tab(p, r)
     dens = [q for q in pts if q.get("density_xy")]
     if dens:
         f3 = p.tab(t("r_gcmc_density"))

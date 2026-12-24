@@ -61,7 +61,7 @@ SECTIONS["mc"] = [("ss_sec_mc_method", ("method", "temperature_k", "n_chains", "
                   ("ss_sec_mc_tempering", ("tempering", "t_max_k", "n_replicas", "swap_every")),
                   ("ss_sec_mc_observers", ("rdf", "rdf_rmax")),
                   ("ss_sec_mc_check", _MC_CHECK)]
-SECTIONS["gcmc"] = [("ss_sec_gcmc_guest", ("gcmc_mode", "n_insertions", "molecule", "molecule_file", "relax_template", "existing")),
+SECTIONS["gcmc"] = [("ss_sec_gcmc_guest", ("gcmc_mode", "n_insertions", "molecule", "molecule_file", "relax_template", "pair_check", "existing")),
                     ("ss_sec_gcmc_reservoir", ("temperature_k", "pressure_kind", "pressures_kpa")),
                     ("ss_sec_mc_sampling", ("n_equil", "n_prod", "thin", "seed", "max_molecules")),
                     ("ss_sec_mc_moves", ("exchange_prob", "step", "rotation_deg", "framework", "framework_move_prob")),

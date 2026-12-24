@@ -249,6 +249,38 @@ for cid in ("mc", "gcmc"):
 check("cost: hybrid MC = chains x steps x MD length; a sweep = one move per free atom",
       mc_cost("mc", dict(d, n_equil=10, n_prod=40, hmc_steps=10, n_chains=2))[0] == 1000 and mc_cost("mc", dict(d, method="metropolis", n_equil=10, n_prod=40), 100)[0] == 5000)
 
+# ---- sentences for the methods text (stage 51: _g was missing, so every Monte Carlo job failed there) -------------------
+from core.reports import methods_text as mt
+
+
+def sentence(sid, params, r_):
+    return mt.step_sentence({"id": sid, "params": params, "results": r_, "kind": "bulk"})
+
+
+cu8 = bulk("Cu", cubic=True).repeat((2, 1, 1))
+base = {"uncertainty_model": "none", "n_equil": 10, "n_prod": 40, "temperature_k": 400}
+for what, extra, words in (
+        ("hybrid MC", {"method": "hmc"}, ("canonical ensemble at 400 K", "hybrid (Hamiltonian)", "10 equilibration and 40 production")),
+        ("Metropolis", {"method": "metropolis"}, ("Metropolis Monte Carlo", "400 K")),
+        ("constant pressure", {"method": "hmc", "ensemble": "npt", "mc_pressure_gpa": 1.5}, ("isothermal-isobaric ensemble at 1.5 GPa and 400 K",)),
+        ("annealing", {"method": "anneal", "search_steps": 6, "anneal_t_max_k": 900}, ("simulated annealing", "from 900 to 400 K", "6 hybrid Monte Carlo steps")),
+        ("basin hopping", {"method": "basin", "search_steps": 2}, ("basin hopping", "2 steps, 400 K"))):
+    q = dict(base, **extra)
+    s_ = sentence("mc", q, w.step_mc(ctx(EMT()), cu8.copy(), q, "bulk", None, tmp())["results"])
+    check(f"methods text, {what}: a sentence with the numbers of the run", all(x in s_ for x in words) and "not recorded" not in s_ and "None" not in s_, s_)
+host = Atoms("Ar", positions=[[0, 0, 0]], cell=[12.0] * 3, pbc=True)
+arlj = {"model_family": "LJ", "model_options": {"sigma": 3.35, "epsilon": 0.0123, "rc": 12.0}}
+for what, extra, words in (
+        ("isotherm", {"pressures_kpa": "10; 0,5", "pressure_kind": "pr"}, ("Adsorption of Ar", "298.15 K and pressures of 10, 0.5 kPa", "Peng-Robinson", "kept rigid",
+                                                                         "-1.19 kJ/mol from ab initio", "Patkowski")),
+        ("isotherm at a fugacity, free host", {"pressures_kpa": "10", "pressure_kind": "fugacity", "framework": "free", "pair_check": False},
+         ("fugacities of 10 kPa", "also allowed to move.")),
+        ("Henry constant", {"gcmc_mode": "widom", "n_insertions": 30}, ("30 insertions", "at 298.15 K"))):
+    q = dict({"molecule": "ar", "min_distance_a": 2.7, "n_equil": 5, "n_prod": 10, "uncertainty_model": "none"}, **extra)
+    s_ = sentence("gcmc", q, w.step_gcmc(ctx(w.build_calculator(arlj)), host.copy(), q, "bulk", None, tmp())["results"])
+    check(f"methods text, GCMC {what}: a sentence with the numbers of the run", all(x in s_ for x in words) and "not recorded" not in s_ and "None" not in s_, s_)
+check("methods text: a large step count is written in full", "1500000 equilibration" in sentence("mc", {}, {"method": "hmc", "temperature_k": 300, "n_equil": 1500000, "n_prod": 2000000}))
+
 bad = [n for n, k in results if not k]
 print(f"{len(results) - len(bad)}/{len(results)} passed")
 sys.exit(1 if bad else 0)

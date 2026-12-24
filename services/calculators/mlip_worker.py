@@ -4388,6 +4388,174 @@ def peng_robinson_fugacity(gas, temperature_k, pressure_pa):
     return P * float(np.exp(ln_phi[k])), bool(len(z) > 1 and k == 0 and z[-1] - z[0] > 1e-6)
 
 
+# Lowest interaction energy of two guest molecules (electronic, kJ/mol): ab initio values at or near the complete basis set limit.
+# They are compared with the lowest pair energy of the chosen model before an isotherm (stage 51).
+PAIR_REFERENCES = {
+    "water": (-21.0, "Klopper et al., Phys. Chem. Chem. Phys. 2, 2227 (2000)"),              # De = 21.0 +- 0.2 kJ/mol
+    "co2": (-6.02, "Hellmann, Chem. Phys. Lett. 613, 133 (2014)"),                           # 723.5 K, slipped parallel
+    "ch4": (-2.28, "Hellmann et al., J. Chem. Phys. 128, 214303 (2008)"),                    # 273.9 K, the surface without the zero-point correction
+    "n2": (-1.31, "Hellmann, Mol. Phys. 111, 387 (2013)"),                                   # 157.14 K
+    "h2": (-0.475, "Patkowski et al., J. Chem. Phys. 129, 094304 (2008)"),                   # 57.12 K, T-shaped
+    "ar": (-1.19, "Patkowski and Szalewicz, J. Chem. Phys. 133, 094304 (2010)"),             # 99.351 cm-1 at 3.762 A
+}
+
+
+def guest_pair_minimum(energy, energy_forces, rel, d_min=1.5, n_orient=40, n_refine=4):
+    """Lowest interaction energy of two rigid molecules (``rel``: positions about the centre of mass) and the curve along the line
+    between them. ``energy(pos)`` and ``energy_forces(pos)`` take the positions of both molecules and give eV (above two separate
+    molecules) and eV/A. Orientations are tried at several closest contacts, the best ones are refined with all six rigid degrees
+    of freedom. Contacts below ``d_min`` do not count: GCMC never makes them either. Own random numbers: the chain is not affected."""
+    from scipy.optimize import minimize
+    from scipy.spatial.transform import Rotation
+
+    rel = np.asarray(rel, float)
+    n, rng, calls = len(rel), np.random.default_rng(0), [0]
+    best = {"e": np.inf, "pos": None, "contact": None}
+
+    def contact(b):
+        return float(np.linalg.norm(rel[:, None] - b[None], axis=2).min())
+
+    def keep(e, b):
+        if np.isfinite(e) and e < best["e"] and contact(b) >= d_min:
+            best.update(e=float(e), pos=b.copy(), contact=contact(b))
+
+    def at_contact(rb, u, c):
+        """Second molecule moved along u to the largest distance at which the closest contact is c."""
+        far = 0.0
+        for a in rel:
+            dv = rb - a
+            q = dv @ u
+            disc = q * q - (dv * dv).sum(1) + c * c
+            if (disc >= 0).any():
+                far = max(far, float((-q + np.sqrt(np.where(disc >= 0, disc, np.nan)))[disc >= 0].max()))
+        return rb + far * u
+
+    starts = []
+    contacts = [c for c in (np.arange(3.0, 5.01, 0.1) if n == 1 else (1.9, 2.3, 2.7, 3.1, 3.5, 4.0)) if c >= d_min]
+    for _ in range(1 if n == 1 else n_orient):
+        rb = rel @ (_random_rotation(rng).T if n > 1 else np.eye(3))
+        u = rng.normal(size=3)
+        u /= np.linalg.norm(u)
+        es = []
+        for c in contacts:
+            b = at_contact(rb, u, c)
+            calls[0] += 1
+            e = float(energy(np.vstack([rel, b])))
+            keep(e, b)
+            es.append((e if np.isfinite(e) else np.inf, len(starts), b))
+        starts.append(min(es, key=lambda x: x[0]))
+    starts.sort(key=lambda x: x[0])
+    h = 1e-5
+    for _e, _i, b0 in starts[:n_refine]:
+        com = b0.mean(0)
+        r0 = b0 - com
+
+        def place(x):
+            return com + x[:3] + Rotation.from_rotvec(x[3:]).apply(r0)
+
+        def fun(x):
+            b = place(x)
+            c = contact(b)
+            if c < d_min:                                           # a wall: the search turns back, the model is not asked
+                gw = np.zeros(6)
+                for k in range(6 if n > 1 else 3):
+                    dx = np.zeros(6)
+                    dx[k] = h
+                    gw[k] = -1e3 * (contact(place(x + dx)) - contact(place(x - dx))) / (2 * h)
+                return 1e3 * (1.0 + d_min - c), gw
+            calls[0] += 1
+            e, f = energy_forces(np.vstack([rel, b]))
+            keep(e, b)
+            fb = np.asarray(f)[n:]
+            g = np.zeros(6)
+            g[:3] = -fb.sum(0)
+            for k in range(3, 6) if n > 1 else ():
+                dx = np.zeros(6)
+                dx[k] = h
+                g[k] = -(fb * (place(x + dx) - place(x - dx))).sum() / (2 * h)
+            return e * 96.485332, g * 96.485332
+        minimize(fun, np.zeros(6), jac=True, method="L-BFGS-B", bounds=[(-4.0, 4.0)] * 3 + [(None, None)] * 3, options={"maxiter": 40, "maxfun": 60, "gtol": 0.05, "ftol": 1e-6})
+    if best["pos"] is None:
+        raise ValueError("no finite pair energy")
+    p0 = best["pos"].copy()
+    sep = p0.mean(0) - rel.mean(0)
+    r = float(np.linalg.norm(sep))
+    ds, es = [], []
+    for s in (-0.4, -0.2, 0.0, 0.2, 0.4, 0.7, 1.0, 1.5, 2.0, 3.0, 4.0) if r > 1e-6 else ():
+        b = p0 + s * sep / r
+        if contact(b) >= d_min:
+            calls[0] += 1
+            e = float(energy(np.vstack([rel, b])))
+            keep(e, b)                                              # direct forces need not lead to the lowest energy (ORB-v2)
+            if np.isfinite(e):
+                ds.append(round(r + s, 4))
+                es.append(round(e * 96.485332, 4))
+    r = float(np.linalg.norm(best["pos"].mean(0) - rel.mean(0)))
+    return {"e_kj_mol": best["e"] * 96.485332, "distance_a": r, "contact_a": best["contact"], "positions": np.vstack([rel, best["pos"]]),
+            "curve_a": ds, "curve_kj_mol": es, "calls": calls[0]}
+
+
+def guest_pair_check(ctx, calc, rel, symbols, e_mol, mol, name, label, temperature_k, d_min):
+    """Does the model attract two guests to each other as strongly as it should? (result for the record, warning text or None).
+    The limit is RT, not a fitted number: beyond it the Boltzmann weight of a pair in contact is wrong by more than a factor e."""
+    t0 = time.time()
+    box = max(30.0, 3.0 * float(np.ptp(rel, axis=0).max()) + 20.0) if len(rel) > 1 else 30.0
+
+    def dimer(pos, c):
+        a = Atoms(list(symbols) * 2, positions=pos + box / 2, cell=[box] * 3, pbc=mol.pbc)      # as for the single molecule
+        if ctx.caps.get("charge_spin"):
+            a.info["charge"], a.info["spin"] = 0, 1
+        a.calc = c
+        return a
+
+    def energy(pos):
+        return float(dimer(pos, calc).get_potential_energy()) - 2.0 * e_mol
+
+    def energy_forces(pos):
+        a = dimer(pos, ctx.calc)
+        f = a.get_forces()
+        return float(a.get_potential_energy()) - 2.0 * e_mol, f
+
+    m = guest_pair_minimum(energy, energy_forces, rel, d_min)
+    e, rt = m["e_kj_mol"], 8.314462618e-3 * float(temperature_k)
+    ref, src = PAIR_REFERENCES.get(name, (None, None))
+    diff = None if ref is None else e - ref
+    status = "no_reference" if ref is None else "too_strong" if diff < -rt else "too_weak" if diff > rt else "ok"
+    out = {"e_min_kj_mol": round(e, 3), "distance_a": round(m["distance_a"], 3), "contact_a": round(m["contact_a"], 3), "reference_kj_mol": ref,
+           "reference": src, "difference_kj_mol": None if diff is None else round(diff, 3), "limit_kj_mol": round(rt, 3), "status": status,
+           "curve": {"distance_a": m["curve_a"], "e_kj_mol": m["curve_kj_mol"]}, "energy_calls": m["calls"], "seconds": round(time.time() - t0, 1)}
+    log(f"[GCMC] guest-guest check ({m['calls']} small calculations, {out['seconds']} s): lowest pair energy {e:.2f} kJ/mol, "
+        + (f"no reference for {label}" if ref is None else f"reference {ref:g} kJ/mol ({src}), limit RT = {rt:.2f} kJ/mol: {status}"))
+
+    def tr(x, k=1):
+        return f"{x:.{k}f}".replace(".", ",")
+    note = None
+    no_d3 = (ctx.spec.get("d3_dispersion", "none") or "none") == "none" and not data_dispersion(ctx.spec) and not d3_blocker(ctx.spec)
+    if status in ("too_strong", "too_weak"):
+        fac = float(np.exp(min(abs(diff) / rt, 50.0)))
+        fs = f"{fac:.0f}" if fac < 1e4 else f"{fac:.0e}"
+        fs1, fs2 = (fs, fs) if fac >= 10 else (tr(fac), f"{fac:.1f}")
+        if status == "too_strong":
+            note = L(f"Ön sınama: model iki {label} molekülünü birbirine fazla çekiyor. En düşük çift enerjisi {tr(e)} kJ/mol, referans {tr(ref)} kJ/mol "
+                     f"({src}). Fark RT'yi ({tr(rt)} kJ/mol) aşıyor: {temperature_k:g} K'de değen iki molekülün ağırlığı yaklaşık {fs1} kat büyük çıkar, "
+                     "yükleme fazla ve gözenek erken dolabilir. İzotermi kullanmadan önce başka bir modelle kıyaslayın. Sıfır yüklemedeki Henry sabiti "
+                     "(Widom) bu hatadan etkilenmez.",
+                     f"Pre-check: the model attracts two {label} molecules too strongly. The lowest pair energy is {e:.1f} kJ/mol, the reference {ref:.1f} kJ/mol "
+                     f"({src}). The difference exceeds RT ({rt:.1f} kJ/mol): at {temperature_k:g} K two molecules in contact get a weight about {fs2} times too "
+                     "large, so the loading can come out high and the pores fill too early. Compare with another model before using the isotherm. The Henry "
+                     "constant at zero loading (Widom) is not affected by this error.")
+        else:
+            note = L(f"Ön sınama: model iki {label} molekülünü birbirine az çekiyor. En düşük çift enerjisi {tr(e)} kJ/mol, referans {tr(ref)} kJ/mol "
+                     f"({src}). Fark RT'yi ({tr(rt)} kJ/mol) aşıyor: {temperature_k:g} K'de değen iki molekülün ağırlığı yaklaşık {fs1} kat küçük çıkar, "
+                     "yüksek basınçta yükleme düşük olabilir. " + ("Dispersiyonu (D3) açıp kıyaslayın." if no_d3 else "Başka bir modelle kıyaslayın."),
+                     f"Pre-check: the model attracts two {label} molecules too weakly. The lowest pair energy is {e:.1f} kJ/mol, the reference {ref:.1f} kJ/mol "
+                     f"({src}). The difference exceeds RT ({rt:.1f} kJ/mol): at {temperature_k:g} K two molecules in contact get a weight about {fs2} times too "
+                     "small, so the loading at higher pressure can come out low. "
+                     + ("Turn dispersion (D3) on and compare." if no_d3 else "Compare with another model."))
+        log("[WARN] " + note)
+    return out, note
+
+
 def jackknife_qst(u, n, kT, tau, n_blocks=20):
     """Isosteric heat kT - cov(U, N) / var(N) in kJ/mol and its jackknife error over blocks."""
     u, n = np.asarray(u, float), np.asarray(n, float)
@@ -4760,6 +4928,16 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
     if str(p.get("gcmc_mode", "isotherm")) == "widom":
         return _step_widom(host_atoms, calc, rel, symbols, label, e_mol, e_host, T, p, d, d_min, (z0, z1), rng, prep, m_host, warnings,
                            ctx.spec.get("d3_dispersion", "none") if not data_dispersion(ctx.spec) else "data", len(guests0), kind)
+    pair = None
+    if str(p.get("pair_check", True)) != "False":
+        try:
+            pair, note = guest_pair_check(ctx, calc, rel, symbols, e_mol, mol_relaxed, str(p.get("molecule", "water")), label, T, d_min)
+            if note:
+                warnings.append(note)
+        except Exception as exc:                                    # a check, never a reason to stop the isotherm
+            log(f"[WARN] guest-guest check failed: {type(exc).__name__}: {exc}")
+            warnings.append(L(f"Konuk–konuk ön sınaması yapılamadı: {exc}", f"The guest-guest pre-check could not be done: {exc}"))
+        getattr(calc, "forget", lambda: None)()
     points, series_step, series_n, files = [], [], [], []
     moves_total = {k: [0, 0] for k in ("insert", "delete", "move", "framework")}
     n_calls = 1 + 1 + int(mol_relaxed.info.get("energy_calls", 1))  # host + start + single molecule
@@ -4949,6 +5127,8 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
            "energy_only": bool(getattr(calc, "on", False))}
     if unc_label:
         res["uncertainty"] = unc
+    if pair:
+        res["pair_check"] = pair
     return dict(results=res, files=files, out_atoms=None, warnings=warnings)
 
 
@@ -5621,7 +5801,7 @@ def write_step_data(sid, res, d):
                 files.append(_csv(Path(d) / f"{sid}_series.csv", list(ser.items())))
                 keys = list(ser)
                 if len(keys) >= 2:
-                    files.append(_png(Path(d) / f"{sid}_series.png", [(keys[0], k, [(ser[keys[0]], ser[k], "")]) for k in keys[1:3]], sid.upper()))
+                    files.append(_png(Path(d) / f"{sid}_series.png", [(keys[0], k, [(ser[keys[0]], ser[k], "")]) for k in keys[1:3] if len(ser[k]) == len(ser[keys[0]])], sid.upper()))
     except Exception as exc:
         log(f"[WARN] {L('Veri/grafik dosyası yazılamadı', 'Data/plot file not written')}: {exc}")
     return [f for f in files if f]

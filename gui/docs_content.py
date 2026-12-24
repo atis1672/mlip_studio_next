@@ -256,6 +256,19 @@ Bu hamleler yalnız enerji ister: kuvvetler hesaplanmaz, enerjiler aynıdır, he
 modele göre 2–5 kat kısalır (SevenNet, MACE, MatterSim, CHGNet, korunumlu ORB).
 Molekülün gevşetilmesi ve ikinci modelle izleme kuvvetleri kullanmayı sürdürür.
 
+    Ön sınama (izotermden önce) : E_çift = min [ E(2 molekül) − 2 E_mol ]
+
+Gözenek dolarken moleküller birbirine de tutunur. Model bu çekimi abartıyorsa
+yükleme fazla çıkar ve bu, saatler sonra anlaşılır. Program bu yüzden önce iki
+katı molekülün en düşük etkileşim enerjisini aynı modelle bulur (birkaç yüz küçük
+hesap) ve yayımlanmış ab initio değerle karşılaştırır (kJ/mol):
+    H₂O −21,0 (Klopper 2000)   CO₂ −6,02 (Hellmann 2014)   CH₄ −2,28 (Hellmann 2008)
+    N₂ −1,31 (Hellmann 2013)   H₂ −0,475 (Patkowski 2008)  Ar −1,19 (Patkowski 2010)
+Sınır RT'dir (298 K'de 2,5 kJ/mol): fark RT'yi aşarsa değen iki molekülün Boltzmann
+ağırlığı e katından fazla yanlıştır ve program uyarır, hesabı durdurmaz. Dosyadan
+alınan molekülde referans yoktur, yalnız enerji yazılır. Denetim molekül–gözenek
+çekimini ve üç molekülün ortak etkisini sınamaz. Adım ayarlarından kapatılabilir.
+
     Henry sabiti (Widom)          : K_H = β V ⟨exp(−β ΔU)⟩ / m_çatı
     Sıfır yüklemede izosterik ısı : q_st = k_B T − ⟨ΔU e^(−βΔU)⟩ / ⟨e^(−βΔU)⟩
 
@@ -602,6 +615,22 @@ pressure with the Peng–Robinson equation of state. These moves need energies o
 forces are not calculated, the energies are the same, and the run is 2–5 times
 shorter depending on the model (SevenNet, MACE, MatterSim, CHGNet, conservative
 ORB). Relaxing the molecule and the second-model check still use forces.
+
+    Pre-check (before the isotherm) : E_pair = min [ E(2 molecules) − 2 E_mol ]
+
+While the pores fill, the molecules also hold on to each other. If the model
+exaggerates this attraction, the loading comes out too high, and that is seen only
+hours later. So the program first finds the lowest interaction energy of two rigid
+molecules with the same model (a few hundred small calculations) and compares it
+with a published ab initio value (kJ/mol):
+    H₂O −21.0 (Klopper 2000)   CO₂ −6.02 (Hellmann 2014)   CH₄ −2.28 (Hellmann 2008)
+    N₂ −1.31 (Hellmann 2013)   H₂ −0.475 (Patkowski 2008)  Ar −1.19 (Patkowski 2010)
+The limit is RT (2.5 kJ/mol at 298 K): beyond it the Boltzmann weight of two
+molecules in contact is wrong by more than a factor e, and the program warns; it
+does not stop the calculation. For a molecule from a file there is no reference and
+only the energy is given. The check does not cover the attraction between molecule
+and pore, nor the joint effect of three molecules. It can be switched off in the
+settings of the step.
 
     Henry constant (Widom)         : K_H = β V ⟨exp(−β ΔU)⟩ / m_framework
     Isosteric heat at zero loading : q_st = k_B T − ⟨ΔU e^(−βΔU)⟩ / ⟨e^(−βΔU)⟩

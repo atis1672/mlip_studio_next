@@ -269,6 +269,26 @@ PLAN_STRINGS: dict[str, dict[str, str]] = {
     "c_molecule_ar": _s("argon (Ar)", "argon (Ar)"),
     "c_molecule_file": _s("dosyadan (tek molekül)", "from a file (one molecule)"),
     "p_molecule_file": _s("Molekül dosyası", "Molecule file"),
+    "p_pair_check": _s("Önce iki molekülün çekimini sına", "First check the attraction of two molecules"),
+    "r_gcmc_pair": _s("Molekül çifti sınaması", "Molecule pair check"),
+    "r_gcmc_pair_e": _s("En düşük çift enerjisi (model)", "Lowest pair energy (model)"),
+    "r_gcmc_pair_model": _s("Model", "Model"),
+    "r_gcmc_pair_ref": _s("Referans", "Reference"),
+    "r_gcmc_pair_noref": _s("bu molekül için yok", "none for this molecule"),
+    "r_gcmc_pair_diff": _s("Fark / sınır (RT)", "Difference / limit (RT)"),
+    "r_gcmc_pair_d": _s("Merkezler arası uzaklık", "Distance between the centres"),
+    "r_gcmc_pair_ok": _s("Fark RT'den küçük: model iki molekülün çekimini izoterm için yeterince iyi veriyor. Molekül ile gözenek arasındaki "
+                         "çekim burada sınanmaz.",
+                         "The difference is below RT: the model gives the attraction of two molecules well enough for an isotherm. The attraction "
+                         "between molecule and pore is not checked here."),
+    "r_gcmc_pair_too_strong": _s("Model iki molekülü birbirine fazla çekiyor: yükleme fazla çıkabilir, gözenek erken dolabilir. Başka bir modelle kıyaslayın.",
+                                 "The model attracts the two molecules too strongly: the loading can come out high and the pores fill too early. Compare with "
+                                 "another model."),
+    "r_gcmc_pair_too_weak": _s("Model iki molekülü birbirine az çekiyor: yüksek basınçta yükleme düşük çıkabilir. Başka bir modelle kıyaslayın.",
+                               "The model attracts the two molecules too weakly: the loading at higher pressure can come out low. Compare with "
+                               "another model."),
+    "r_gcmc_pair_no_reference": _s("Dosyadan alınan molekül için referans değer yok: enerjiyi yayımlanmış bir değerle kendiniz kıyaslayın.",
+                                   "There is no reference value for a molecule from a file: compare the energy with a published value yourself."),
     "p_relax_template": _s("Tek molekülü aynı modelle gevşet (referans enerjisi)", "Relax the single molecule with the same model (reference energy)"),
     "p_pressure_kind": _s("Girilen değerler", "Values entered"),
     "c_pressure_kind_ideal": _s("basınç (ideal gaz, f = P)", "pressure (ideal gas, f = P)"),

@@ -257,6 +257,8 @@ for label, extra in (("isotherm", {}), ("isotherm with a free host", {"framework
     os.environ.pop("MLIP_GCMC_FULL")
     a_, b_ = dict(both["1"][0]), dict(both["0"][0])
     flags = (a_.pop("energy_only"), b_.pop("energy_only"))
+    for q_ in (a_, b_):
+        q_.get("pair_check", {}).pop("seconds", None)
     check(f"energy only, {label}: every result is the same as with forces at each step (same seed)", a_ == b_ and flags == (False, True))
     check(f"energy only, {label}: forces for the check model only", both["0"][1] < 0.1 * both["1"][1] and both["1"][1] == both["1"][2],
           (both["0"][1:], both["1"][1:]))
@@ -298,6 +300,107 @@ for m in MODELS:
         if in_worker and m.family in w.D3_FAMILIES and not w.d3_blocker({"model_family": m.family, "model_variant": m.variant, "model_options": o}):
             bad.append((m.key, o, "D3 would be added"))
 check("dispersion in the training data: worker and window use the same rule, and D3 is never added there", not bad, bad[:5])
+
+# ---- attraction of two guests, checked before the isotherm (stage 51) --------------------------------------------------
+KJ = 96.485332
+
+
+def lj_pair(n_mol):
+    """Energy and forces between two rigid molecules of n_mol Lennard-Jones sites (no energy inside a molecule)."""
+    def ef(pos):
+        A, B = pos[:n_mol], pos[n_mol:]
+        dv = B[None] - A[:, None]
+        r2 = (dv ** 2).sum(-1)
+        s6 = (9.0 / r2) ** 3
+        g = (-24 * 0.01 * (2 * s6 ** 2 - s6) / r2)[..., None] * dv    # dE/dr_B
+        return float((4 * 0.01 * (s6 ** 2 - s6)).sum()), np.vstack([g.sum(1), -g.sum(0)])
+    return (lambda pos: ef(pos)[0]), ef
+
+
+m1 = w.guest_pair_minimum(*lj_pair(1), np.zeros((1, 3)))
+check("pair minimum: two Lennard-Jones atoms give -epsilon at 2^(1/6) sigma", abs(m1["e_kj_mol"] + 0.01 * KJ) < 1e-4 and abs(m1["distance_a"] - 2 ** (1 / 6) * 3) < 0.01, m1)
+m2 = w.guest_pair_minimum(*lj_pair(2), np.array([[0, 0, -0.6], [0, 0, 0.6]]))
+check("pair minimum: two rigid diatomics cross each other with all four contacts at the optimum (-4 epsilon, exact)",
+      abs(m2["e_kj_mol"] + 0.04 * KJ) < 1e-3 and abs(m2["distance_a"] - np.sqrt(2 ** (1 / 3) * 9 - 0.72)) < 0.02, m2)
+check("pair minimum: the curve along the line between the molecules has its lowest point there", min(m2["curve_kj_mol"]) == round(m2["e_kj_mol"], 4), m2["curve_kj_mol"])
+
+
+def hole(pos):                                                      # a false deep well at a contact GCMC never makes
+    e, f = lj_pair(1)[1](pos)
+    r_ = np.linalg.norm(pos[1] - pos[0])
+    return (e, f) if r_ > 2.9 else (-5.0, f * 0.0)
+
+
+m3 = w.guest_pair_minimum(lambda q_: hole(q_)[0], hole, np.zeros((1, 3)), d_min=2.95)
+check("pair minimum: contacts closer than the shortest distance of the step do not count", abs(m3["e_kj_mol"] + 0.01 * KJ) < 1e-3, m3)
+
+
+def skew(pos):                                                      # forces that are not the derivative of the energy (direct-force models)
+    e, f = lj_pair(1)[1](pos)
+    return e, f + np.array([[-0.02], [0.02]]) * (pos[1] - pos[0])
+
+
+m4 = w.guest_pair_minimum(lambda q_: skew(q_)[0], skew, np.zeros((1, 3)))
+check("pair minimum: with forces that do not fit the energy, the lowest energy seen is reported", m4["e_kj_mol"] <= min(m4["curve_kj_mol"]) + 1e-4
+      and m4["e_kj_mol"] < -0.8 * 0.01 * KJ, m4)
+m5 = w.guest_pair_minimum(lambda q_: 1.0 / np.linalg.norm(q_[1] - q_[0]), lambda q_: (1.0 / np.linalg.norm(q_[1] - q_[0]), np.array([[-1], [1]]) * (q_[1] - q_[0])
+                          / np.linalg.norm(q_[1] - q_[0]) ** 3), np.zeros((1, 3)))
+check("pair minimum: molecules that only repel each other stay inside the box", 5.0 < m5["distance_a"] < 17.0, m5["distance_a"])
+
+
+def pair_run(eps, calc_=None, lang="en", **over):
+    sp = {"model_family": "LJ", "model_options": {"sigma": 3.35, "epsilon": eps, "rc": 12.0}, "lang": lang}
+    q = dict({"temperature_k": 298.0, "pressures_kpa": "3000", "n_equil": 20, "n_prod": 60, "molecule": "ar", "min_distance_a": 2.7,
+              "uncertainty_model": "none", "seed": 8}, **over)
+    w.LANG = lang
+    try:
+        return w.step_gcmc(w.Ctx(sp, calc_ or w.build_calculator(sp)), lat.copy(), q, "bulk", None, Path(tempfile.mkdtemp()))
+    finally:
+        w.LANG = "en"
+
+
+def pre(r_):
+    return [x for x in r_["warnings"] if x.startswith(("Pre-check", "Ön sınama"))]
+
+
+e_ar = -w.PAIR_REFERENCES["ar"][0] / KJ
+good, strong, off = pair_run(e_ar), pair_run(4 * e_ar), pair_run(4 * e_ar, pair_check=False)
+gp, sp_ = good["results"]["pair_check"], strong["results"]["pair_check"]
+check("pair check: a potential with the right well depth passes without a warning", gp["status"] == "ok" and abs(gp["difference_kj_mol"]) < 0.02 and not pre(good), gp)
+check("pair check: four times too deep a well is reported, and the isotherm still runs", sp_["status"] == "too_strong" and len(pre(strong)) == 1
+      and "too strongly" in pre(strong)[0] and "Patkowski" in pre(strong)[0] and len(strong["results"]["points"]) == 1, (sp_, pre(strong)))
+check("pair check: the limit is RT at the temperature of the step", abs(sp_["limit_kj_mol"] - 8.314462618e-3 * 298.0) < 1e-3)
+check("pair check: switched off, nothing is calculated or said", "pair_check" not in off["results"] and not pre(off))
+s_on, s_off = dict(strong["results"]), dict(off["results"])
+s_on.pop("pair_check")
+check("pair check: the isotherm is the same with and without it (same seed)", s_on == s_off)
+zero80 = pair_run(e_ar, Zero(), temperature_k=80.0)
+check("pair check: a model without attraction is called too weak at low temperature, and not at 298 K, where RT is larger",
+      zero80["results"]["pair_check"]["status"] == "too_weak" and "too weakly" in pre(zero80)[0] and pair_run(e_ar, Zero())["results"]["pair_check"]["status"] == "ok")
+check("pair check: Turkish text with decimal commas", "fazla çekiyor" in pre(pair_run(4 * e_ar, lang="tr"))[0] and "-1,2 kJ/mol" in pre(pair_run(4 * e_ar, lang="tr"))[0])
+mf = Path(tempfile.mkdtemp()) / "krypton.xyz"
+mf.write_text("1\n\nKr 0 0 0\n", encoding="utf-8")
+own = pair_run(e_ar, molecule="file", molecule_file=str(mf))["results"]["pair_check"]
+check("pair check: a molecule from a file gets its energy and 'no reference', no verdict", own["status"] == "no_reference" and own["reference_kj_mol"] is None
+      and own["e_min_kj_mol"] < -1, own)
+sd = Path(tempfile.mkdtemp())
+w.write_step_data("gcmc", pair_run(e_ar, pressures_kpa="10; 3000")["results"], sd)
+check("outputs: the count trace of several pressures is drawn (the list of point starts is not a curve)", (sd / "gcmc_series.png").exists() and (sd / "gcmc_series.csv").exists())
+check("pair check: not part of the Henry constant", "pair_check" not in pair_run(e_ar, gcmc_mode="widom", n_insertions=20)["results"])
+
+
+class NoPair(Zero):
+    def calculate(self, atoms=None, properties=("energy",), system_changes=all_changes):
+        if len(atoms) == 2:
+            raise RuntimeError("two atoms are too few")
+        super().calculate(atoms, properties, system_changes)
+
+
+npr = pair_run(e_ar, NoPair())
+check("pair check: when it fails the isotherm goes on, with a note", "pair_check" not in npr["results"] and len(npr["results"]["points"]) == 1
+      and any("could not be done" in x for x in npr["warnings"]))
+check("pair check: every molecule of the list has a reference with its source, and the step's setting is on by default",
+      set(w.PAIR_REFERENCES) == set(w.GCMC_MOLECULES) and all(e_ < 0 and "(" in s_ for e_, s_ in w.PAIR_REFERENCES.values()) and defaults_for("gcmc")["pair_check"] is True)
 
 # ---- optional: Lennard-Jones gas against the second virial coefficient ------------------------------------------------
 if os.environ.get("MLIP_TEST_GCMC_LONG"):

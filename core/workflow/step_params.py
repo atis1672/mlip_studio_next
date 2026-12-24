@@ -280,6 +280,7 @@ PARAMS: dict[str, tuple[ParamDef, ...]] = {
         ParamDef("molecule", "choice", "water", ("water", "co2", "ch4", "n2", "h2", "ar", "file")),
         ParamDef("molecule_file", "file", "", show_if=_eq("molecule", "file")),
         ParamDef("relax_template", "bool", True),
+        ParamDef("pair_check", "bool", True, show_if=_eq("gcmc_mode", "isotherm")),
         ParamDef("pressure_kind", "choice", "ideal", ("ideal", "pr", "fugacity"), show_if=_eq("gcmc_mode", "isotherm")),
         ParamDef("pressures_kpa", "numlist", "0,1; 1; 3", min=1e-9, max=1e7, unit="kPa", show_if=_eq("gcmc_mode", "isotherm")),
         ParamDef("n_equil", "int", 500, min=0, max=10_000_000, show_if=_eq("gcmc_mode", "isotherm")),
