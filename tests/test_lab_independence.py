@@ -91,7 +91,9 @@ def child(lab: str) -> int:
     # right-click menu on the results box, in the window's language, and again after a language switch
     check(f"{lab}: right click is bound for text boxes and entries", bool(root.bind_class("Text", "<Button-3>")) and bool(root.bind_class("TEntry", "<Button-3>")))
     box = app.info_box
-    words = {}
+    words, shown = {}, []
+    real_popup = tk.Menu.tk_popup             # on Windows tk_popup waits until the menu is closed by hand: record it instead
+    tk.Menu.tk_popup = lambda self, *a, **k: shown.append(self)
     for lang in ("en", "tr"):
         if app.lang != lang:
             app.set_language(lang)
@@ -112,6 +114,8 @@ def child(lab: str) -> int:
                     labels.append(menu.entrycget(i, "label"))
             menu.unpost()
         words[lang] = labels
+    tk.Menu.tk_popup = real_popup
+    check(f"{lab}: the menu is shown once per right click", len(shown) == 2, len(shown))
     check(f"{lab}: right click opens the copy menu in English", "Copy" in words["en"] and "Select all" in words["en"], words["en"])
     check(f"{lab}: and in Turkish after the language switch", "Kopyala" in words["tr"] and "Tümünü seç" in words["tr"], words["tr"])
     check(f"{lab}: the choice is kept in the settings file", read_settings().get("language") == "tr")
