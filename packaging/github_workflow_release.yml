@@ -33,7 +33,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb
       - name: Install dependencies
-        run: python -m pip install ase numpy scipy matplotlib spglib
+        run: python -m pip install ase numpy scipy matplotlib spglib rdkit
       - name: Unit tests
         shell: bash
         run: |
@@ -90,6 +90,7 @@ jobs:
           xvfb-run -a python tests/test_hull.py
           xvfb-run -a python tests/test_builders.py
           xvfb-run -a python tests/test_crystal.py
+          xvfb-run -a python tests/test_molecule.py
           xvfb-run -a python tests/test_screening.py
           xvfb-run -a python tests/test_job_folder.py
           xvfb-run -a python tests/test_workspace_layout.py
@@ -136,6 +137,8 @@ jobs:
         run: |
           # Runs the packaged console program without a window through a whole demo round: pool, committee, selection, CASTEP inputs,
           # simulated CASTEP import, fine-tune, close round, report, CIF. A missing module or a worker that cannot start fails here.
+          & "dist\MLIPStudioNext\MLIP Workbench (console).exe" --bundletest
+          if ($LASTEXITCODE -ne 0) { throw "a library inside the package does not run, exit code $LASTEXITCODE" }
           & "dist\MLIPStudioNext\MLIP Active Learning Studio (console).exe" --selftest
           if ($LASTEXITCODE -ne 0) { throw "selftest failed with exit code $LASTEXITCODE" }
           & "dist\MLIPStudioNext\Particle Lab (console).exe" --selftest

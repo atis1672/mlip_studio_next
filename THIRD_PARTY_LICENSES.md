@@ -31,6 +31,7 @@ MLIP Active Learning Studio itself is MIT-licensed. It does **not** bundle any o
 | PyTorch | BSD-3-Clause |
 | ASE | LGPL-2.1-or-later |
 | spglib | BSD-3-Clause |
+| RDKit (molecule sketcher; the interface environment only) | BSD-3-Clause |
 | NumPy, SciPy | BSD-3-Clause |
 | Matplotlib | Matplotlib licence (PSF-based) |
 | e3nn | MIT |

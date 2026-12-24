@@ -36,6 +36,8 @@ tkinterdnd2==0.7.0
     # via -r /tmp/in_gui.txt
 tzdata==2026.6
     # via python-dateutil
+# Molecule sketcher (stage 49; Tools > Molecule Sketcher). RDKit BSD-3-Clause; it needs only numpy and pillow, pinned above.
+rdkit==2026.9.3
 # Voice commands (stage 40; Tools > Voice Commands, off by default). Recognition runs on this computer; the
 # speech models are not part of the install: the one chosen is downloaded once from the program.
 # vosk Apache-2.0; sounddevice MIT (ships PortAudio, MIT); faster-whisper, ctranslate2, onnxruntime MIT;

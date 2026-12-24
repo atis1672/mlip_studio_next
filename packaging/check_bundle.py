@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 REQUIRED_MODULES = [
-    "core.structure.crystal", "spglib.spg", "ase.io.xsd", "ase.io.extxyz", "ase.io.cif", "ase.io.vasp", "ase.io.espresso", "ase.io.xyz",
+    "core.structure.crystal", "spglib.spg", "core.structure.molecule", "rdkit.Chem", "rdkit.Geometry", "core.bundle_test", "ase.io.xsd", "ase.io.extxyz", "ase.io.cif", "ase.io.vasp", "ase.io.espresso", "ase.io.xyz",
     "active_learning.gui", "active_learning.backends", "active_learning.engine",
     "active_learning.selfcheck", "active_learning.guicheck", "active_learning.castep_io", "active_learning.report",
     "particle_lab.gui", "particle_lab.nubase", "particle_lab.selfcheck",
@@ -19,6 +19,8 @@ REQUIRED_MODULES = [
 ]
 # al_worker.py is a data file, not a module: it is checked under REQUIRED_FILES
 REQUIRED_FILES = ["active_learning/al_worker.py", "services/calculators/mlip_worker.py", "ACTIVE_LEARNING.md", "PARTICLE_LAB.md", "OPTICS_LAB.md", "LICENSE"]
+# RDKit's compiled parts (molecule sketcher): in a list of their own, because their names end differently on every system
+REQUIRED_COMPILED = ["rdkit/Chem/rdchem*", "rdkit/Chem/rdDepictor*", "rdkit/Chem/rdDistGeom*", "rdkit/Chem/rdForceFieldHelpers*"]
 REQUIRED_EXES = ["MLIP Workbench.exe", "MLIP Workbench (console).exe",
                  "MLIP Active Learning Studio.exe", "MLIP Active Learning Studio (console).exe",
                  "Particle Lab.exe", "Particle Lab (console).exe", "Optics Lab.exe", "Optics Lab (console).exe"]
@@ -37,6 +39,9 @@ def check(dist, build) -> list[str]:
     if sys.platform.startswith("win") or any(dist.glob("*.exe")):
         problems += [f"missing program: {e}" for e in REQUIRED_EXES if not (dist / e).exists()]
     problems += [f"missing file in the package: {f}" for f in REQUIRED_FILES if not _find(dist, f)]
+    problems += [f"compiled module not bundled: {g}" for g in REQUIRED_COMPILED if not any(any(base.glob(g)) for base in (dist, dist / "_internal"))]
+    if sys.platform.startswith("win") and not any((dist / "_internal").glob("rdkit.libs/RDKitForceFieldHelpers*.dll")):
+        problems.append("RDKit's DLLs are missing (rdkit.libs)")
     tocs = sorted(build.glob("PYZ-*.toc")) if build.is_dir() else []
     if not tocs:
         problems.append(f"no PYZ-*.toc found in {build}, cannot list the bundled modules")

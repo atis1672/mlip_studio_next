@@ -430,6 +430,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Pore Analysis (MOF)...", command=self.open_pores)
         m_tools.add_command(label="Competing Phases (Materials Project)...", command=self.open_mp_refs)
         m_tools.add_command(label="Crystal Builder...", command=self.open_crystal)
+        m_tools.add_command(label="Molecule Sketcher...", command=self.open_molecule)
         m_tools.add_command(label="Slab and Defect Builder...", command=self.open_builder)
         m_tools.add_command(label="Batch Screening...", command=self.open_screening)
         m_tools.add_command(label="Kinetic Monte Carlo (NEB barriers)...", command=self.open_kmc)
@@ -2476,6 +2477,17 @@ class MaterialsWorkbenchApp:
             return old
         win = CrystalWindow(self.root, self.project.project_dir, app=self)
         self._popup_windows["crystal"] = win
+        return win
+
+    def open_molecule(self):
+        """Draw a molecule or type its SMILES; into an empty box, onto a loaded surface or into a crystal's void (stage 49)."""
+        from ui.workbench.molecule_window import MoleculeWindow
+        old = self._popup_windows.get("molecule")
+        if old is not None and old.winfo_exists():
+            old.lift()
+            return old
+        win = MoleculeWindow(self.root, self.project.project_dir, app=self)
+        self._popup_windows["molecule"] = win
         return win
 
     def open_online(self):

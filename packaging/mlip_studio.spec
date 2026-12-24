@@ -50,6 +50,16 @@ try:
 except Exception:
     pass
 
+# molecule sketcher: RDKit's own DLLs lie beside the package (rdkit.libs) and are loaded at run time; its tests and examples stay out
+try:
+    from PyInstaller.utils.hooks import collect_delvewheel_libs_directory
+
+    datas, binaries = collect_delvewheel_libs_directory("rdkit", datas=datas, binaries=binaries)
+    hidden += ["rdkit", "rdkit.Chem", "rdkit.Chem.rdDepictor", "rdkit.Chem.rdDistGeom", "rdkit.Chem.rdForceFieldHelpers", "rdkit.Chem.rdMolDescriptors",
+               "rdkit.Geometry", "rdkit.DataStructs", "rdkit.ForceField"]
+except Exception:
+    pass
+
 icon = os.path.join(SPECPATH, "icon.ico") if sys.platform.startswith("win") else None
 if icon and not os.path.exists(icon):
     icon = None

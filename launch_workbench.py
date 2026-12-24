@@ -47,6 +47,10 @@ def _load_sample(app) -> None:
 
 
 def main() -> None:
+    if "--bundletest" in sys.argv[1:]:                         # used by the release workflow on the built program
+        from core.bundle_test import run
+
+        sys.exit(run())
     from core.start_menu import parse_start_args
 
     args = parse_start_args(sys.argv[1:])

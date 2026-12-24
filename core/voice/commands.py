@@ -57,6 +57,7 @@ COMMANDS: tuple[Command, ...] = (
     Command("screening", ("toplu tarama",), ("batch screening", "screening")),
     Command("builder", ("yüzey kurucu", "kusur kurucu"), ("slab builder", "defect builder")),
     Command("crystal", ("kristal kurucu", "kristal kur"), ("crystal builder", "build crystal")),
+    Command("molecule", ("molekül çizici", "molekül çiz"), ("molecule sketcher", "draw molecule")),
 )
 BY_ID = {c.id: c for c in COMMANDS}
 

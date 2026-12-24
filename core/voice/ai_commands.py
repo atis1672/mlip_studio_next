@@ -50,6 +50,7 @@ COMMAND_HELP = {
     "screening": "open batch screening",
     "builder": "open the slab and defect builder",
     "crystal": "open the crystal builder (a new crystal from space group, cell and atoms)",
+    "molecule": "open the molecule sketcher (draw a molecule or type its SMILES, put it in a box, on a surface or in a void)",
 }
 
 

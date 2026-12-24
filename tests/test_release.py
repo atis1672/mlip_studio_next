@@ -256,6 +256,9 @@ _dist, _build = _tmp / "dist", _tmp / "build"
 for _rel in _cb.REQUIRED_FILES:
     (_dist / "_internal" / _rel).parent.mkdir(parents=True, exist_ok=True)
     (_dist / "_internal" / _rel).write_text("x", encoding="utf-8")
+for _rel in [g.replace("*", ".x") for g in _cb.REQUIRED_COMPILED] + ["rdkit.libs/RDKitForceFieldHelpers-0.dll"]:
+    (_dist / "_internal" / _rel).parent.mkdir(parents=True, exist_ok=True)
+    (_dist / "_internal" / _rel).write_text("x", encoding="utf-8")
 for _exe in _cb.REQUIRED_EXES:
     (_dist / _exe).write_text("x", encoding="utf-8")
 _build.mkdir(parents=True)
@@ -266,6 +269,9 @@ check("check_bundle: a missing ASE format module (the v1.5.0/v1.5.1 bug) is repo
 (_build / "PYZ-00.toc").write_text("[" + ",".join(f"('{m}', 'x.py', 'PYMODULE')" for m in _cb.REQUIRED_MODULES) + "]", encoding="utf-8")
 (_dist / "_internal" / "active_learning" / "al_worker.py").unlink()
 check("check_bundle: a missing worker script is reported", any("al_worker.py" in m for m in _cb.check(_dist, _build)))
+(_dist / "_internal" / "rdkit/Chem/rdDistGeom.x").unlink()
+check("check_bundle: a missing compiled part of RDKit is reported", any("rdDistGeom" in m for m in _cb.check(_dist, _build)))
+check("workflow: the built Workbench runs its compiled libraries (spglib, RDKit)", "--bundletest" in wf and "--bundletest" in (PROJ / "launch_workbench.py").read_text(encoding="utf-8"))
 check("check_bundle: a missing package folder is reported", _cb.check(_tmp / "nothing", _build) != [])
 
 # 3. the launcher and the workflow wire the checks together

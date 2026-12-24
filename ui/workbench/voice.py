@@ -331,6 +331,7 @@ class VoiceController:
             "screening": a.open_screening,
             "builder": a.open_builder,
             "crystal": a.open_crystal,
+            "molecule": a.open_molecule,
         }
 
     def _close_active(self):

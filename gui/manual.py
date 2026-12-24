@@ -157,6 +157,26 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   "Panodan yapıştır" bir tablodaki ya da CIF'teki atom satırlarını alır. Kısmi doluluk
   yoktur: hesaplar bütün atom ister. Kaydet ve yükle yeni bir CIF yazar, var olan
   dosyanın üzerine yazmaz. Yedi örnek yayınlanmış değerlerle gelir.
+* Molekül çizici (Araçlar): Materials Studio'daki Sketch gibi, dosya açmadan molekül
+  çizer. Boş yere tıklayınca atom konur; atoma tıklayınca zincir uzar ya da atom
+  seçili elemente döner; atomdan sürükleyince bağ çizilir; bağa tıklayınca tek, çift,
+  üçlü olur. COOH, NH2 gibi gruplar ve halkalar seçilip bir atoma, boş yere ya da
+  (halkalar) ortak kenar olsun diye bir bağa tıklanır. Sağ tık: yük, hidrojen sayısı
+  (radikal için), kama bağ, silme. Klavye: C, N, O... element, 1-4 bağ, Del siler,
+  Ctrl+Z geri alır. Listeden hazır molekül (H2BDC, NH2-H2BDC, H3BTC, su, CO2...)
+  seçilebilir ya da SMILES yazılabilir. Hidrojenleri program ekler; 3B geometri MMFF94
+  kuvvet alanıyla temizlenir, esnek molekülde birkaç biçim denenip en düşük enerjilisi
+  alınır. Bu geometri hesap için başlangıçtır, gevşetme yerine geçmez. MMFF94'ün
+  tanımadığı bağlarda (B, bazı metaller) UFF kullanılır ve bağ boylarının
+  sapabileceği yazılır; CO2, N2, CO, H2 gibi küçük moleküller G2 kümesinden gelir.
+  Molekülün yeri: boş kutunun ortası (boşluk ayarlanır); yüklü bir yüzeyin üstü
+  (yükseklik, döndürme; 3B görünümde bir, iki ya da üç yüzey atomu seçip "Seçili
+  atomun üstüne"; çizimde bir atoma sağ tıklayıp "Yüzeye bu atom baksın"); yüklü bir
+  kristalin en geniş boşluğu. En yakın uzaklık gösterilir; değme, sıkışma, komşu
+  hücredeki kopyaya yakınlık ve üstte kalan az vakum için uyarı çıkar. Kaydet ve yükle
+  yeni bir CIF yazar; pencere kapatılsa da çizim program kapanana kadar durur. Yük ve
+  spin CIF'e yazılmaz. RDKit ister: pencere eksik olduğunu söylüyorsa Install.bat'ı
+  yeniden çalıştırın.
 * Materials Studio dosyaları: .xsd ve .car doğrudan açılır; uzay grubuyla kaydedilmiş
   .xsd dosyasında simetri işlemleri uygulanır ve bütün hücre gelir.
 * Yüzey ve kusur kurucu (Araçlar): yüklü kristalden (hkl) yüzeyi; bütün
@@ -221,6 +241,7 @@ Araçlar
   Rakip fazlar (Materials Project)...
                                     : bölüm 4 (oluşum enerjisi).
   Kristal kurucu...                 : bölüm 4.
+  Molekül çizici...                 : bölüm 4.
   Yüzey ve kusur kurucu...          : bölüm 4.
   Toplu tarama...                   : bölüm 4.
   Kinetik Monte Carlo (NEB bariyerleri)...
@@ -982,6 +1003,27 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   takes atom lines from a table or a CIF file. No partial occupancy: the calculations
   need whole atoms. Save and load writes a new CIF file and never overwrites one.
   Seven examples come with published values.
+* Molecule Sketcher (Tools): draws a molecule without a file, like Sketch in Materials
+  Studio. A click on an empty place puts an atom; a click on an atom lets the chain
+  grow or changes it to the chosen element; dragging from an atom draws a bond; a click
+  on a bond makes it single, double, triple. Groups such as COOH and NH2 and rings are
+  chosen and then clicked onto an atom, an empty place or (rings) onto a bond that
+  becomes the shared edge. Right click: charge, number of hydrogens (for a radical),
+  wedge bonds, delete. Keys: C, N, O... element, 1-4 bond, Del deletes, Ctrl+Z undoes.
+  Choose a ready molecule from the list (H2BDC, NH2-H2BDC, H3BTC, water, CO2...) or type
+  a SMILES. The program adds the hydrogens; the 3D geometry is cleaned with the MMFF94
+  force field, and for a flexible molecule several shapes are tried and the one of
+  lowest energy is kept. This geometry is a starting point, it does not replace a
+  relaxation. For bonds MMFF94 does not know (B, some metals) UFF is used and the window
+  says that bond lengths can be off; small molecules such as CO2, N2, CO and H2 come from
+  the G2 set. Where the molecule goes: the middle of an empty box (vacuum as you like);
+  on a loaded surface (height, rotation; select one, two or three surface atoms in the 3D
+  view and press "Above selected atoms"; right-click an atom of the drawing for "This
+  atom faces the surface"); the widest void of a loaded crystal. The shortest distance is
+  shown, with warnings for contact, little room, a copy in the next cell that is close and
+  little vacuum above. Save and load writes a new CIF; the drawing stays until the program
+  is closed, also when the window is closed. Charge and spin are not written to a CIF. It
+  needs RDKit: if the window says it is missing, run Install.bat again.
 * Materials Studio files: .xsd and .car open directly; for an .xsd saved with a space
   group the symmetry operations are applied, so the whole cell is loaded.
 * Slab and Defect Builder (Tools): an (hkl) surface of the loaded crystal with
@@ -1047,6 +1089,7 @@ Tools
   Competing Phases (Materials Project)...
                                     : section 4 (formation energy).
   Crystal Builder...                : section 4.
+  Molecule Sketcher...              : section 4.
   Slab and Defect Builder...        : section 4.
   Batch Screening...                : section 4.
   Kinetic Monte Carlo (NEB barriers)...
