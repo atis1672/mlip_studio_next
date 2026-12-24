@@ -75,7 +75,7 @@ def card(parent: tk.Misc, title: str | None = None, pad: int = 10, bg: str | Non
     Returns (outer, body): place ``outer``, put the content in ``body``."""
     bgc = bg or C["card"]
     outer = tk.Frame(parent, bg=C.get("shadow", C["line"]))
-    face = tk.Frame(outer, bg=bgc, highlightbackground=C["line"], highlightthickness=1)
+    face = tk.Frame(outer, bg=bgc, highlightbackground=C["line"], highlightcolor=C["line"], highlightthickness=1)
     face.pack(fill="both", expand=True, padx=(0, 2), pady=(0, 2))
     if title:
         tk.Label(face, text=title, font=(FONT, 9, "bold"), fg=C["muted"], bg=bgc, anchor="w").pack(fill="x", padx=pad, pady=(pad - 2, 4))
@@ -158,7 +158,7 @@ def hint(parent: tk.Misc, text: str, color: str | None = None, bg: str | None = 
 
 
 def stat_card(parent: tk.Misc, title: str, value: str, sub: str = "", color: str | None = None) -> tk.Frame:
-    f = tk.Frame(parent, bg=C["card"], highlightbackground=C["line"], highlightthickness=1)
+    f = tk.Frame(parent, bg=C["card"], highlightbackground=C["line"], highlightcolor=C["line"], highlightthickness=1)
     tk.Label(f, text=title, font=(FONT, 8), fg=C["muted"], bg=C["card"], anchor="w").pack(fill="x", padx=10, pady=(8, 0))
     size = 14 if len(value) <= 11 else (12 if len(value) <= 16 else 10)
     tk.Label(f, text=value, font=(FONT, size, "bold"), fg=color or C["text"], bg=C["card"], anchor="w").pack(fill="x", padx=10)
@@ -167,7 +167,7 @@ def stat_card(parent: tk.Misc, title: str, value: str, sub: str = "", color: str
 
 
 def window_header(parent: tk.Misc, title: str, sub: str = "") -> tk.Frame:
-    f = tk.Frame(parent, bg=C["card"], highlightbackground=C["line"], highlightthickness=1)
+    f = tk.Frame(parent, bg=C["card"], highlightbackground=C["line"], highlightcolor=C["line"], highlightthickness=1)
     tk.Label(f, text=title, font=(FONT, 12, "bold"), bg=C["card"], fg=C["text"]).pack(side="left", padx=14, pady=8)
     if sub:
         tk.Label(f, text=sub, font=(FONT, 9), bg=C["card"], fg=C["muted"]).pack(side="left", padx=4)
@@ -175,23 +175,72 @@ def window_header(parent: tk.Misc, title: str, sub: str = "") -> tk.Frame:
 
 
 class Scroll(tk.Frame):
-    """A vertically scrolling frame (mouse wheel when the pointer is over it)."""
+    """A vertically scrolling frame (mouse wheel when the pointer is over it). ``fill``: the content is at least as high as the
+    view, so parts that expand use the room there is; it scrolls (and the bar shows) only when its parts need more than that."""
 
-    def __init__(self, master: tk.Misc, bg: str | None = None, **kw) -> None:
+    def __init__(self, master: tk.Misc, bg: str | None = None, fill: bool = False, **kw) -> None:
         super().__init__(master, bg=bg or C["bg"], **kw)
+        self.fill = fill
         self.canvas = tk.Canvas(self, highlightthickness=0, bd=0, bg=bg or C["bg"])
         self.vsb = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
         self.inner = tk.Frame(self.canvas, bg=bg or C["bg"])
         self.inner.bind("<Configure>", lambda _e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self._win = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
-        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(self._win, width=e.width))
+        self.canvas.bind("<Configure>", lambda e: (self.canvas.itemconfigure(self._win, width=e.width), self.refit()))
         self.canvas.configure(yscrollcommand=self.vsb.set)
         self.canvas.grid(row=0, column=0, sticky="nsew")
-        self.vsb.grid(row=0, column=1, sticky="ns")
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
-        self.bind("<Enter>", lambda _e: self._wheel(True))
-        self.bind("<Leave>", lambda _e: self._wheel(False))
+        self._job = None
+        if fill:
+            self.canvas.configure(width=1, height=1)          # the view never asks for room, it takes what it is given
+            top = self.winfo_toplevel()
+            for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+                top.bind(seq, self._fill_wheel, add="+")
+        else:
+            self.vsb.grid(row=0, column=1, sticky="ns")
+            self.bind("<Enter>", lambda _e: self._wheel(True))
+            self.bind("<Leave>", lambda _e: self._wheel(False))
+
+    def refit(self) -> None:
+        """Fit the content again after its parts changed size (``fill`` only)."""
+        if self.fill and self._job is None:
+            self._job = self.after_idle(self._refit)
+
+    def _refit(self) -> None:
+        self._job = None
+        try:
+            view, need = self.canvas.winfo_height(), self.inner.winfo_reqheight()
+            if view <= 1:
+                return
+            self.canvas.itemconfigure(self._win, height=max(view, need))
+            if need > view + 1:
+                self.vsb.grid(row=0, column=1, sticky="ns")
+            else:
+                self.vsb.grid_remove()
+                self.canvas.yview_moveto(0)
+        except tk.TclError:                                    # closed meanwhile
+            pass
+
+    def _fill_wheel(self, e) -> None:
+        """The wheel over the page. A list or an inner scrolling part under the pointer keeps the wheel to itself."""
+        try:
+            if not self.winfo_exists() or not self.vsb.winfo_ismapped():
+                return
+            up = e.num == 4 or (e.num not in (4, 5) and e.delta > 0)
+            w = e.widget if isinstance(e.widget, tk.Misc) else self.nametowidget(str(e.widget))
+            while w is not None and w is not self:
+                if isinstance(w, Scroll):
+                    return
+                if isinstance(w, (ttk.Treeview, tk.Text)):
+                    lo, hi = w.yview()
+                    if (lo > 0) if up else (hi < 1):
+                        return
+                w = w.master
+            if w is self:
+                self.canvas.yview_scroll(-3 if up else 3, "units")
+        except (tk.TclError, KeyError):
+            pass
 
     def _wheel(self, on: bool) -> None:
         try:
@@ -207,6 +256,62 @@ class Scroll(tk.Frame):
             pass
 
 
+class Flow(tk.Frame):
+    """Buttons in a row that go on in the next line when the window is too narrow, so none is cut. Add them with ``add``."""
+
+    def __init__(self, master: tk.Misc, gap: int = 8, pad: int = 8, **kw) -> None:
+        super().__init__(master, **kw)
+        self.gap, self.pad, self.items, self._last = gap, pad, [], None
+        self.bind("<Configure>", lambda _e: self.lay())
+
+    def add(self, w: tk.Widget) -> tk.Widget:
+        self.items.append(w)
+        self._last = None
+        self.lay()
+        return w
+
+    def lay(self) -> None:
+        width = self.winfo_width()
+        width = width if width > 1 else 10 ** 6
+        rows, x = [[]], self.pad
+        for w in self.items:
+            need = w.winfo_reqwidth()
+            if rows[-1] and x + need + self.pad > width:
+                rows.append([])
+                x = self.pad
+            rows[-1].append(w)
+            x += need + self.gap
+        key = [len(r) for r in rows]
+        if key == self._last:
+            return
+        self._last = key
+        for w in self.winfo_children():
+            if isinstance(w, tk.Frame) and getattr(w, "_flow_row", False):
+                w.destroy()
+        for k, r in enumerate(rows):
+            line = tk.Frame(self, bg=self.cget("bg"))
+            line._flow_row = True
+            line.pack(fill="x", padx=self.pad, pady=(self.pad if k == 0 else 0, self.pad if k == len(rows) - 1 else 4))
+            line.lower()
+            for c, w in enumerate(r):
+                w.pack(in_=line, side="left", padx=(0 if c == 0 else self.gap, 0))
+
+
+def keep_layout(fig) -> None:
+    """Labels and axes are arranged at every drawing, not once: a chart that the window makes smaller or larger keeps its axis
+    titles inside the picture and off the neighbouring chart."""
+    import warnings
+
+    warnings.filterwarnings("ignore", message=".*[Tt]ight.layout not applied")      # while a window is still opening the picture is tiny
+    try:
+        fig.set_layout_engine("tight")
+    except Exception:                                          # matplotlib before 3.6
+        try:
+            fig.tight_layout()
+        except Exception:
+            pass
+
+
 def make_figure(w: float = 6.0, h: float = 3.6):
     from matplotlib.figure import Figure
 
@@ -216,10 +321,7 @@ def make_figure(w: float = 6.0, h: float = 3.6):
 def place_figure(fig, parent: tk.Misc) -> tk.Widget:
     from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
-    try:
-        fig.tight_layout()
-    except Exception:
-        pass
+    keep_layout(fig)
     cv = FigureCanvasTkAgg(fig, master=parent)
     cv.draw()
     w = cv.get_tk_widget()

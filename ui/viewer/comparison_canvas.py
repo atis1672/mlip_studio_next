@@ -194,5 +194,5 @@ class ComparisonChartWorkspace(ttk.Frame):
             _curve(ax2, rx, ry, "-s", ms=3, lw=2.0, color="#f97316")
             _style_ax(ax2, xr, yr, r_title)
 
-        self.fig.tight_layout(pad=1.6)
+        self.fig.set_layout_engine("tight", pad=1.6)             # again at every drawing: the pane changes its size
         self.mpl_canvas.draw_idle()

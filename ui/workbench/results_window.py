@@ -14,12 +14,12 @@ import subprocess
 import sys
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, font as tkfont, messagebox, ttk
 from typing import Any, Callable
 
 from services.i18n import i18n
 from services.i18n.i18n import t
-from ui.workbench.ui_kit import C, FONT, MONO, Scroll, apply_style, autowrap, badge, button, card, hint, label, stat_card, window_header
+from ui.workbench.ui_kit import C, FONT, MONO, Flow, Scroll, apply_style, autowrap, badge, button, card, hint, keep_layout, label, stat_card, window_header
 
 try:
     from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
@@ -32,6 +32,8 @@ except Exception:  # pragma: no cover
 EV_K_TO_J_MOL_K = 96485.332  # eV/K per cell -> J/(mol·K) per mole of cells
 BLUE, ORANGE, RED, GREEN, GREY = "#2459D6", "#B45309", "#C0392B", "#1E8E5A", "#5A6575"
 OK_FG = C["good_fg"]
+CHART_MIN, ROWS_MIN = 170, 4                                     # smallest chart (px at 100 %) and table (rows) of a page that grows
+WARN_LINES = 2                                                   # warnings shown in one line each while the list is folded
 
 
 def open_folder(path: str) -> None:
@@ -74,8 +76,31 @@ def _int_ticks(ax) -> None:
     ax.xaxis.set_major_locator(MaxNLocator(integer=True))
 
 
+def _px(w: tk.Misc) -> float:
+    """1.25 on a screen at 125 %."""
+    try:
+        return max(1.0, float(w.tk.call("tk", "scaling")) / 1.3333)
+    except tk.TclError:
+        return 1.0
+
+
+def _own_height(w: tk.Misc) -> bool:
+    """Inside a scrolling tab or a box that does not grow: a table or chart there keeps its own height."""
+    while w is not None and not isinstance(w, StepPage):
+        if getattr(w, "_fixed", False) or isinstance(w, Scroll):
+            return True
+        w = w.master
+    return False
+
+
 def _lab(x: str) -> str:
     return "Γ" if x == "G" else x
+
+
+def _headline(step: dict) -> str:
+    """The step's one line; jobs before stage 54 also wrote the volume of the empty box of a molecule there."""
+    line = str(step.get("headline") or "")
+    return line.split(", V = ")[0] if step.get("kind") == "molecule" and step.get("id") == "opt" else line
 
 
 class StepPage(tk.Frame):
@@ -100,25 +125,26 @@ class StepPage(tk.Frame):
         row = tk.Frame(parent or self, bg=C["bg"])
         row.pack(fill="x", pady=(0, 8))
         boxes = [stat_card(row, k, v, sub, col) for (k, v, sub, col) in items]
-        row._cards_cols = 0
+        row._cards_cols, row._cards_even = 0, True
 
         def _lay(_e=None):
             # as many cards side by side as fit whole; the rest wrap onto the next line (a value is never cut)
             if not boxes or not row.winfo_exists():
                 return
-            need = max(b.winfo_reqwidth() for b in boxes) + 4
-            width = row.winfo_width() if row.winfo_width() > 1 else need * len(boxes)
-            cols = max(1, min(len(boxes), width // max(1, need)))
-            if cols == row._cards_cols:
+            req = [b.winfo_reqwidth() + 4 for b in boxes]
+            width = row.winfo_width() if row.winfo_width() > 1 else max(req) * len(boxes)
+            cols = next(n for n in range(len(boxes), 0, -1) if n == 1 or sum(max(req[c::n]) for c in range(n)) <= width)
+            even = max(req) * cols <= width                      # equal widths where they fit, otherwise each column as wide as it needs
+            if (cols, even) == (row._cards_cols, row._cards_even):
                 return
-            row._cards_cols = cols
+            row._cards_cols, row._cards_even = cols, even
             for c in range(len(boxes)):
                 row.columnconfigure(c, weight=0, uniform="")
             for i, b in enumerate(boxes):
                 r, c = divmod(i, cols)
                 b.grid(row=r, column=c, sticky="nsew", padx=(0 if c == 0 else 4, 0), pady=(0 if r == 0 else 4, 0))
             for c in range(cols):
-                row.columnconfigure(c, weight=1, uniform="s")
+                row.columnconfigure(c, weight=1, uniform="s" if even else "")
 
         _lay()
         row.bind("<Configure>", _lay, add="+")
@@ -149,6 +175,7 @@ class StepPage(tk.Frame):
     def box(self, parent: tk.Misc, title: str, expand: bool = True) -> tk.Frame:
         o, b = card(parent, title)
         o.pack(fill="both" if expand else "x", expand=expand, pady=(0, 8))
+        b._fixed = not expand
         return b
 
     def figure(self, parent: tk.Misc, name: str, w: float = 6.4, h: float = 3.6):
@@ -162,38 +189,74 @@ class StepPage(tk.Frame):
     def show(self, fig, parent: tk.Misc) -> None:
         if fig is None:
             return
-        try:
-            fig.tight_layout()
-        except Exception:
-            pass
+        for ax in fig.axes:                                      # a long title beside a low chart: two lines
+            words = ax.get_ylabel().split()
+            if sum(map(len, words)) > 16:
+                k = min(range(1, len(words)), key=lambda i: abs(len(" ".join(words[:i])) - len(" ".join(words[i:]))), default=0)
+                ax.set_ylabel(" ".join(words[:k]) + "\n" + " ".join(words[k:]) if k else ax.get_ylabel())
+        keep_layout(fig)
         cv = FigureCanvasTkAgg(fig, master=parent)
+        w = cv.get_tk_widget()
+        if not _own_height(parent):                              # grows with the window, but stays readable (the page scrolls then)
+            def _least(_e=None):
+                w.configure(width=200, height=int(CHART_MIN * _px(self)))
+                if _e is not None:
+                    self.window.refit()
+            _least()
+            w.bind("<Map>", _least, add="+")                     # matplotlib writes its own size there once, on a scaled screen
+        w.pack(fill="both", expand=True)
         cv.draw()
-        cv.get_tk_widget().pack(fill="both", expand=True)
         self.window.canvas = cv
 
     def table(self, parent: tk.Misc, name: str, cols: list[str], rows: list[list[Any]], widths: list[int] | None = None,
-              height: int = 10, tags: list[str] | None = None, export: bool = True) -> ttk.Treeview:
+              height: int = 10, tags: list[str] | None = None, export: bool = True, short: list[str] | None = None) -> ttk.Treeview:
+        """``short``: shorter headings for the screen; the saved CSV keeps ``cols``."""
         if export:
             self.tables.append((name, cols, rows))
+        cols = short or cols
         fr = tk.Frame(parent, bg=C["card"])
         fr.pack(fill="both", expand=True)
         ids = [f"c{i}" for i in range(len(cols))]
-        tv = ttk.Treeview(fr, columns=ids, show="headings", height=min(height, max(1, len(rows))), style="Kit.Treeview")
+        shown = min(height, max(1, len(rows)))
+        tv = ttk.Treeview(fr, columns=ids, show="headings", height=shown if _own_height(parent) else min(shown, ROWS_MIN), style="Kit.Treeview")
+        head = tkfont.Font(root=self, family=FONT, size=9, weight="bold")
+        asked = []
         for i, c in enumerate(cols):
+            asked.append(max(widths[i] if widths and i < len(widths) else 100, head.measure(c) + 14))
             tv.heading(ids[i], text=c)
-            tv.column(ids[i], width=(widths[i] if widths and i < len(widths) else 100), anchor="w" if i == 0 else "e",
-                      stretch=True)
+            tv.column(ids[i], width=asked[i], anchor="w" if i == 0 else "e", stretch=True)
+
+        body = tkfont.Font(root=self, font=ttk.Style(self).lookup("Kit.Treeview", "font") or "TkDefaultFont")
+        least = [max([head.measure(c) + 14] + [min(300, body.measure(str(_fmt(r[i]) if isinstance(r[i], float) else r[i])) + 14) for r in rows[:50] if i < len(r)])
+                 for i, c in enumerate(cols)]
+
+        def _cols(e):                                            # every heading whole: what is left is shared, and with nothing left the table
+            spare = e.width - 4 - sum(least)                     # scrolls sideways
+            for i in range(len(cols)):
+                tv.column(ids[i], width=least[i] + int(max(0, spare) * asked[i] / sum(asked)), stretch=spare >= 0)
+            if spare < 0 and not xs.winfo_manager():
+                xs.pack(side="bottom", fill="x", before=tv)
+            elif spare >= 0 and xs.winfo_manager():
+                xs.pack_forget()
+        tv.bind("<Configure>", _cols, add="+")
         tv.tag_configure("warn", foreground=C["warn_fg"])
         tv.tag_configure("bad", foreground=RED)
         tv.tag_configure("best", background="#E3EBFB")
         for k, r in enumerate(rows):
             tv.insert("", "end", values=[_fmt(x) if isinstance(x, (float, bool)) or x is None else x for x in r],
                       tags=((tags[k],) if tags and tags[k] else ()))
+        sb = ttk.Scrollbar(fr, orient="vertical", command=tv.yview)
+        xs = ttk.Scrollbar(fr, orient="horizontal", command=tv.xview)
+
+        def _bar(lo, hi):                                        # the bar shows whenever a row is out of view, also in a small window
+            sb.set(lo, hi)
+            out = float(lo) > 0 or float(hi) < 1
+            if out and not sb.winfo_manager():
+                sb.pack(side="right", fill="y", before=tv)
+            elif not out and sb.winfo_manager():
+                sb.pack_forget()
+        tv.configure(yscrollcommand=_bar, xscrollcommand=xs.set)
         tv.pack(side="left", fill="both", expand=True)
-        if len(rows) > height:
-            sb = ttk.Scrollbar(fr, orient="vertical", command=tv.yview)
-            sb.pack(side="right", fill="y")
-            tv.configure(yscrollcommand=sb.set)
         return tv
 
     def kv(self, parent: tk.Misc, rows: list[tuple[str, str]]) -> None:
@@ -201,10 +264,69 @@ class StepPage(tk.Frame):
             r = tk.Frame(parent, bg=C["card"])
             r.pack(fill="x", pady=1)
             tk.Label(r, text=k, font=(FONT, 9), fg=C["muted"], bg=C["card"], anchor="w").pack(side="left")
-            tk.Label(r, text=v, font=(FONT, 9, "bold"), bg=C["card"], anchor="e", wraplength=420, justify="right").pack(side="right")
+            tk.Label(r, text=v, font=(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="e", wraplength=420, justify="right").pack(side="right")
 
     def note(self, parent: tk.Misc, text: str, warn: bool = False) -> None:
         hint(parent, text, C["warn_fg"] if warn else C["muted"], C["warn_bg"] if warn else C["bg"], wrap=760).pack(fill="x", pady=(6, 0))
+
+
+    def warnings(self, items: list[str]) -> None:
+        """One or two warnings in full. More: their count and the first ones on one line each, so the results below keep their
+        room; the button shows all of them in full (and stays so for the next page)."""
+        items = [str(w) for w in items]
+        if len(items) <= 2:
+            for w in items:
+                self.note(self, "⚠ " + w, warn=True)
+            return
+        box = tk.Frame(self, bg=C["warn_bg"])
+        box.pack(fill="x", pady=(6, 0))
+        head = tk.Frame(box, bg=C["warn_bg"])
+        head.pack(fill="x")
+        tk.Label(head, text="⚠ " + t("r_warnings_n", n=len(items)), font=(FONT, 9, "bold"), fg=C["warn_fg"], bg=C["warn_bg"], padx=8, pady=3).pack(side="left")
+        more = tk.Button(head, font=(FONT, 9, "underline"), fg=C["warn_fg"], bg=C["warn_bg"], activebackground=C["warn_bg"], activeforeground=C["warn_fg"], relief="flat",
+                         bd=0, highlightthickness=0, cursor="hand2", padx=6, pady=1)
+        more.pack(side="left", padx=(6, 0))
+        body = tk.Frame(box, bg=C["warn_bg"])
+        body.pack(fill="x", pady=(0, 4))
+        font = tkfont.Font(root=self, family=FONT, size=9)
+        lines: list[tk.Label] = []
+
+        def fit(_e=None):
+            if self.window.warnings_open:
+                return
+            room = body.winfo_width() - 34
+            for lab, w in zip(lines, items):
+                text = "• " + w
+                if room > 80 and font.measure(text) > room:
+                    lo, hi = 0, len(text)
+                    while lo < hi:                               # the longest beginning that fits with "…"
+                        mid = (lo + hi + 1) // 2
+                        lo, hi = (mid, hi) if font.measure(text[:mid].rstrip() + "…") <= room else (lo, mid - 1)
+                    text = text[:lo].rstrip() + "…"
+                if lab.cget("text") != text:
+                    lab.configure(text=text)
+
+        def fill():
+            for lab in lines:
+                lab.destroy()
+            lines.clear()
+            opened = self.window.warnings_open
+            more.configure(text=t("r_warnings_less") if opened else t("r_warnings_all"))
+            for w in items if opened else items[:WARN_LINES]:
+                lab = tk.Label(body, text="• " + w, font=font, fg=C["warn_fg"], bg=C["warn_bg"], anchor="w", justify="left", padx=16)
+                lab.pack(fill="x", pady=(0, 2 if opened else 0))
+                if opened:
+                    autowrap(lab, margin=36)
+                lines.append(lab)
+            fit()
+
+        def toggle():
+            self.window.warnings_open = not self.window.warnings_open
+            fill()
+            self.after_idle(self.window.refit)
+        more.configure(command=toggle)
+        body.bind("<Configure>", fit, add="+")
+        fill()
 
 
 # --------------------------------------------------------------------------- renderers
@@ -215,7 +337,8 @@ def render_opt(p: StepPage, r: dict, step: dict) -> None:
              (t("r_c_delta_e"), f"{r.get('delta_e_ev', 0):+.4f} eV", t("r_c_from_start"), None),
              (t("r_c_fmax"), f"{r.get('fmax_ev_a', 0):.4f} eV/Å", ctext, ccol),
              (t("r_c_steps"), str(r.get("steps", "—")), t("r_c_fixed", n=r.get("n_fixed", 0)), None)]
-    if r.get("volume_a3") is not None:
+    boxed = step.get("kind") == "molecule"                       # the cell is only an empty box: its volume says nothing about the molecule
+    if r.get("volume_a3") is not None and not boxed:
         items.append((t("r_c_volume"), f"{r['volume_a3']:.3f} Å³", f"{r.get('delta_vol_pct', 0):+.2f} %", None))
     p.cards(items)
     a, b = p.split(p.area, (3, 2))
@@ -232,14 +355,14 @@ def render_opt(p: StepPage, r: dict, step: dict) -> None:
         ax2.set_xlabel(t("r_ax_step"))
         ax2.set_ylabel("fmax (eV/Å)")
         p.show(fig, bx)
-    bb = p.box(b, t("r_b_cell") if r.get("cell_lengths_a") else t("r_b_steps"))
+    bb = p.box(b, (t("r_b_box") if boxed else t("r_b_cell")) if r.get("cell_lengths_a") else t("r_b_steps"))
     if r.get("cell_lengths_a"):
         L, A = r["cell_lengths_a"], r.get("cell_angles_deg", [0, 0, 0])
         p.table(bb, "cell", [t("r_col_param"), t("r_col_value")],
                 [["a (Å)", f"{L[0]:.5f}"], ["b (Å)", f"{L[1]:.5f}"], ["c (Å)", f"{L[2]:.5f}"], ["α (°)", f"{A[0]:.3f}"],
-                 ["β (°)", f"{A[1]:.3f}"], ["γ (°)", f"{A[2]:.3f}"], ["V (Å³)", f"{r['volume_a3']:.4f}"],
-                 [t("r_space_group_tol" if r.get("space_group_symprec_a") else "r_space_group"), str(r.get("space_group", "—"))]]
-                + ([[t("r_space_group_tight"), str(r["space_group_tight"])]] if r.get("space_group_tight") else []), [140, 120])
+                 ["β (°)", f"{A[1]:.3f}"], ["γ (°)", f"{A[2]:.3f}"], ["V (Å³)", f"{r['volume_a3']:.4f}"]]
+                + ([] if boxed else [[t("r_space_group_tol" if r.get("space_group_symprec_a") else "r_space_group"), str(r.get("space_group", "—"))]])
+                + ([[t("r_space_group_tight"), str(r["space_group_tight"])]] if r.get("space_group_tight") and not boxed else []), [140, 120])
     if steps:
         p.tables.append(("steps", [t("r_ax_step"), "E (eV)", "fmax (eV/Å)"], [[x["step"], x["energy_ev"], x["fmax_ev_a"]] for x in steps]))
         if not r.get("cell_lengths_a"):
@@ -248,13 +371,14 @@ def render_opt(p: StepPage, r: dict, step: dict) -> None:
 
 
 def render_sp(p: StepPage, r: dict, step: dict) -> None:
+    boxed = step.get("kind") == "molecule"                       # stress and pressure of an empty box around a molecule mean nothing
     items = [(t("r_c_energy"), f"{r.get('energy_ev', 0):.5f} eV", t("r_c_per_atom", v=f"{r.get('energy_per_atom_ev', 0):.5f}"), BLUE),
              (t("r_c_fmax"), f"{r.get('fmax_ev_a', 0):.4f} eV/Å", t("r_c_atom", n=r.get("fmax_atom", "—")), None)]
-    if r.get("pressure_gpa") is not None:
+    if r.get("pressure_gpa") is not None and not boxed:
         items.append((t("r_c_pressure"), f"{r['pressure_gpa']:.3f} GPa", "−tr(σ)/3", None))
     p.cards(items)
-    a, b = p.split(p.area, (1, 1))
-    if r.get("stress_gpa"):
+    a, b = (p.area, p.area) if boxed else p.split(p.area, (1, 1))
+    if r.get("stress_gpa") and not boxed:
         s = r["stress_gpa"]
         bb = p.box(a, t("r_b_stress"))
         p.table(bb, "stress", [t("r_col_comp"), "σ (GPa)"], [[n, f"{v:.4f}"] for n, v in zip(("xx", "yy", "zz", "yz", "xz", "xy"), s)], [120, 120])
@@ -426,7 +550,8 @@ def render_freq(p: StepPage, r: dict, step: dict, ts_expected: bool = False) -> 
         ax.bar(range(1, len(f) + 1), f, color=[RED if v < 0 else BLUE for v in f])
         ax.axhline(0, color="black", lw=0.5)
         ax.set_xlabel(t("r_ax_mode"))
-        ax.set_ylabel("ν (cm⁻¹)  " + t("r_ax_imag_neg"))
+        ax.set_ylabel("ν (cm⁻¹)")
+        ax.set_title(t("r_ax_imag_neg"), fontsize=8, loc="left")
         p.show(fig, bb)
     bb = p.box(b, t("r_b_mode_table"))
     p.table(bb, "modes", [t("r_ax_mode"), "ν (cm⁻¹)", "meV"], [[i + 1, f"{v:.1f}" + ("i" if v < 0 else ""), f"{abs(v) / 8.0655:.2f}"] for i, v in enumerate(f)],
@@ -628,9 +753,10 @@ def render_md(p: StepPage, r: dict, step: dict) -> None:
              (t("r_c_avg", q="E_pot"), f"{r.get('avg_epot_ev_atom', 0):.4f}", f"eV/{t('r_atom_short')} · {r.get('thermostat', '')}", None)]
     if sid == "nve" and r.get("energy_drift_ev_atom_ps") is not None:
         items.append((t("r_c_drift"), f"{r['energy_drift_ev_atom_ps']:.2e}", "eV/atom/ps", None))
-    if r.get("avg_volume_a3") is not None:
+    boxed = step.get("kind") == "molecule"
+    if r.get("avg_volume_a3") is not None and not boxed:
         items.append((t("r_c_avg", q="V"), f"{r['avg_volume_a3']:.2f} Å³", f"ρ = {_fmt(r.get('avg_density_g_cm3'))} g/cm³", None))
-    if r.get("avg_pressure_bar") is not None:
+    if r.get("avg_pressure_bar") is not None and not boxed:
         items.append((t("r_c_avg", q="P"), f"{r['avg_pressure_bar']:.0f} bar", "", None))
     msd = r.get("msd") or {}
     if msd.get("D_cm2_s") is not None:
@@ -638,6 +764,8 @@ def render_md(p: StepPage, r: dict, step: dict) -> None:
     items.append((t("r_c_md_steps"), str(r.get("steps", "—")), t("r_c_atoms_n", n=r.get("natoms", "—")), None))
     p.cards(items[:6])
     s = r.get("series") or {}
+    if boxed:
+        s = {k: v for k, v in s.items() if k not in ("volume_a3", "pressure_bar")}
     if s:
         f1 = p.tab(t("r_t_t_e"))
         fig = p.figure(f1, "md_t_e", 9.6, 3.8)
@@ -654,8 +782,10 @@ def render_md(p: StepPage, r: dict, step: dict) -> None:
             ax.set_xlabel("t (fs)")
             ax.set_ylabel("eV/atom")
             p.show(fig, f1)
-        f2 = p.tab(t("r_t_v_p"))
-        fig = p.figure(f2, "md_v_p", 9.6, 3.8)
+        fig = None
+        if not boxed:
+            f2 = p.tab(t("r_t_v_p"))
+            fig = p.figure(f2, "md_v_p", 9.6, 3.8)
         if fig is not None:
             ax = fig.add_subplot(121)
             ax.plot(s["time_fs"], s.get("volume_a3", []), lw=1, color=ORANGE)
@@ -802,7 +932,7 @@ def render_mc(p: StepPage, r: dict, step: dict) -> None:
             ax2.errorbar(tt, [x["cv_kb_atom"] or 0 for x in rep], yerr=[x["cv_error_kb_atom"] or 0 for x in rep],
                          marker="s", ms=4, lw=1, color=ORANGE, capsize=3)
             ax2.set_xlabel(t("r_mc_pt_t"))
-            ax2.set_ylabel(t("r_mc_cv") + " (kB/atom)")
+            ax2.set_ylabel(t("r_mc_cv_axis"))
             fig.tight_layout()
             p.show(fig, f3)
         p.tables.append(("mc_tempering", ["T_K", "E_eV_per_atom", "E_err", "Cv_kB_per_atom", "Cv_err", "acceptance", "step_A"],
@@ -974,7 +1104,8 @@ def render_gcmc(p: StepPage, r: dict, step: dict) -> None:
         p.show(fig, f1)
     bb = p.box(p.tab(t("r_gcmc_points")), t("r_gcmc_points"))
     p.table(bb, "gcmc_isotherm", [xl, t("r_gcmc_n"), t("r_gcmc_err"), yl, t("r_gcmc_u"), t("r_gcmc_qst") + " (kJ/mol)",
-                                  t("r_gcmc_acc_ins")], rows, [110, 110, 80, 110, 130, 150, 120], 8)
+                                  t("r_gcmc_acc_ins")], rows, [110, 110, 80, 110, 130, 150, 120], 8,
+            short=[xl, t("r_gcmc_n_s"), t("r_gcmc_err"), t("r_gcmc_nm2").split(" (")[0] if surf else yl, t("r_gcmc_u_s"), "q_st (kJ/mol)", t("r_gcmc_acc_s")])
     s = r.get("series") or {}
     if s.get("step"):
         f2 = p.tab(t("r_gcmc_trace"))
@@ -1000,7 +1131,7 @@ def render_gcmc(p: StepPage, r: dict, step: dict) -> None:
 
             ax = fig.add_subplot(111)
             im = ax.imshow(_np.asarray(q["density_xy"]).T, origin="lower", cmap="viridis", aspect="auto")
-            fig.colorbar(im, ax=ax).set_label(t("r_gcmc_dens_ax", p=q["value_kpa"]))
+            fig.colorbar(im, ax=ax).set_label(t("r_gcmc_dens_ax", p=q["value_kpa"]).replace(" (", "\n(", 1), fontsize=8)
             ax.set_xlabel("a")
             ax.set_ylabel("b")
             p.show(fig, f3)
@@ -1144,6 +1275,7 @@ class WorkflowResultsWindow(tk.Toplevel):
         self._fill_restore = None
         self.canvas = None
         self.page: StepPage | None = None
+        self.warnings_open = False
         apply_style(self)
         self.configure(bg=C["bg"])
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
@@ -1195,9 +1327,15 @@ class WorkflowResultsWindow(tk.Toplevel):
         self.tree.heading("#0", text=t("r_col_step"))
         self.tree.heading("status", text=t("r_col_status"))
         self.tree.heading("time", text=t("r_col_time"))
-        self.tree.column("#0", width=230)
-        self.tree.column("status", width=74, stretch=False)
-        self.tree.column("time", width=58, stretch=False, anchor="e")
+        bold = tkfont.Font(root=self, family=FONT, size=9, weight="bold")
+        names = [f"{s.get('name')} ({s.get('formula')})" for s in d.get("structures", [])]
+        steps = [f"{k + 1}. {t('calc_' + x['id'])}" + (f" · {t('ui_auto_short')}" if x.get("auto") else "") for s in d.get("structures", [])
+                 for k, x in enumerate(s.get("steps", []))]
+        need = max([bold.measure(x) + 34 for x in names] + [bold.measure(x) + 54 for x in steps] + [170])
+        self.tree.column("#0", width=min(need, int(300 * _px(self))))
+        for key, texts, w0 in (("status", [t("r_col_status")] + [t("r_status_" + k) for k in ("ok", "failed", "skipped")], 60),
+                               ("time", [t("r_col_time"), "99999 s"], 50)):
+            self.tree.column(key, width=max(w0, max(bold.measure(x) for x in texts) + 14), stretch=False, anchor="e" if key == "time" else "w")
         self.tree.tag_configure("failed", foreground=RED)
         self.tree.tag_configure("skipped", foreground=GREY)
         self.tree.tag_configure("struct", font=(FONT, 9, "bold"))
@@ -1222,28 +1360,30 @@ class WorkflowResultsWindow(tk.Toplevel):
         self.right.columnconfigure(0, weight=1)
         self.page_head = tk.Frame(self.right, bg=C["bg"])
         self.page_head.grid(row=0, column=0, sticky="ew")
-        self.page_holder = tk.Frame(self.right, bg=C["bg"])
-        self.page_holder.grid(row=1, column=0, sticky="nsew")
-        foot = tk.Frame(self.right, bg=C["card"], highlightbackground=C["line"], highlightthickness=1)
+        self.page_scroll = Scroll(self.right, fill=True)           # scrolls only when the page needs more than the window has
+        self.bind("<Configure>", lambda _e: self.refit(), add="+")   # any part that changed size (a note that wraps, a chart) counts
+        self.page_holder = self.page_scroll.inner
+        self.page_scroll.grid(row=1, column=0, sticky="nsew")
+        foot = Flow(self.right, bg=C["card"], highlightbackground=C["line"], highlightthickness=1)
         foot.grid(row=2, column=0, sticky="ew", pady=(8, 0))
         self.btn_load = button(foot, t("r_load_structure"), self._load, small=True)
-        self.btn_load.pack(side="left", padx=(10, 0), pady=8)
+        foot.add(self.btn_load)
         self.btn_csv = button(foot, t("r_export_csv"), self._export_csv, small=True)
-        self.btn_csv.pack(side="left", padx=(8, 0), pady=8)
+        foot.add(self.btn_csv)
         self.btn_fig = button(foot, t("r_export_fig"), self._export_fig, small=True)
-        self.btn_fig.pack(side="left", padx=(8, 0), pady=8)
+        foot.add(self.btn_fig)
         self.btn_folder = button(foot, t("r_open_step_folder"), self._open_step_folder, small=True)
-        self.btn_folder.pack(side="left", padx=(8, 0), pady=8)
+        foot.add(self.btn_folder)
         if self.on_analyse:
             self.btn_analyse = button(foot, t("r_analyse"), self._analyse, small=True)
-            self.btn_analyse.pack(side="left", padx=(8, 0), pady=8)
+            foot.add(self.btn_analyse)
         if self.on_send_md:
             self.btn_md = button(foot, t("r_send_md"), self._send_md, small=True)
-            self.btn_md.pack(side="left", padx=(8, 0), pady=8)
+            foot.add(self.btn_md)
         self.btn_paper = None
         if self.on_paper_project:
             self.btn_paper = button(foot, t("r_add_paper"), self._add_to_paper, small=True)
-            self.btn_paper.pack(side="left", padx=(8, 0), pady=8)
+            foot.add(self.btn_paper)
         target = select if select and self.tree.exists(select) else (first or ("s0" if self.tree.exists("s0") else None))
         if target:
             self.tree.selection_set(target)
@@ -1395,6 +1535,7 @@ class WorkflowResultsWindow(tk.Toplevel):
         s, r = self._current()
         for ch in self.page_head.winfo_children():
             ch.destroy()
+        self.page_head.unbind("<Configure>")
         for ch in self.page_holder.winfo_children():
             ch.destroy()
         self.canvas = None
@@ -1411,6 +1552,22 @@ class WorkflowResultsWindow(tk.Toplevel):
         self.btn_fig.configure(state="normal" if page.figures else "disabled")
         if self.btn_paper is not None:
             self.btn_paper.configure(state="normal" if (page.figures or page.tables) else "disabled")
+        if page.nb is not None and len(page.nb.tabs()) > 6:      # many tabs: narrower ones, so the last names are not cut
+            ttk.Style(self).configure("Many.TNotebook.Tab", padding=(5, 6))
+            page.nb.configure(style="Many.TNotebook")
+        if page.nb is not None:
+            page.nb.bind("<<NotebookTabChanged>>", lambda _e: self.after_idle(self.refit), add="+")
+        self.refit()
+
+    def refit(self) -> None:
+        if not self.page_scroll.winfo_exists():
+            return
+        nb = getattr(self.page, "nb", None)
+        if nb is not None and nb.winfo_exists() and nb.select():  # the page is as high as the open tab needs, not as the highest one
+            need = nb.nametowidget(nb.select()).winfo_reqheight()
+            if need > 1 and need != int(str(nb.cget("height")) or 0):
+                nb.configure(height=need)
+        self.page_scroll.refit()
 
     def _overview(self, page: StepPage, s: dict) -> None:
         label(self.page_head, f"{s.get('name')} · {s.get('formula')}", 13, True, bg=C["bg"]).pack(side="left")
@@ -1421,7 +1578,7 @@ class WorkflowResultsWindow(tk.Toplevel):
                     (t("r_status_skipped"), str(n["skipped"]), "", None),
                     (t("r_c_total_time"), f"{sum(x.get('time_s', 0) for x in steps):.0f} s", "", None)])
         bb = page.box(page, t("r_b_summary"))
-        rows = [[f"{i + 1}. {t('calc_' + x['id'])}", t("r_status_" + x["status"]), x.get("headline") or x.get("error") or ""] for i, x in enumerate(steps)]
+        rows = [[f"{i + 1}. {t('calc_' + x['id'])}", t("r_status_" + x["status"]), _headline(x) or x.get("error") or ""] for i, x in enumerate(steps)]
         page.table(bb, "summary", [t("r_col_step"), t("r_col_status"), t("r_col_headline")], rows, [220, 80, 560], 16,
                    tags=["bad" if x["status"] == "failed" else ("warn" if x["status"] == "skipped" else "") for x in steps])
         if s.get("final_structure"):
@@ -1429,18 +1586,38 @@ class WorkflowResultsWindow(tk.Toplevel):
 
     def _step(self, page: StepPage, s: dict, r: dict) -> None:
         status = r["status"]
-        label(self.page_head, t("calc_" + r["id"]), 13, True, bg=C["bg"]).pack(side="left")
+        name = label(self.page_head, t("calc_" + r["id"]), 13, True, bg=C["bg"])
+        name.pack(side="left")
         st_map = {"ok": "ok", "failed": "warn", "skipped": "no"}
         badge(self.page_head, st_map.get(status, "no"), t("r_status_" + status)).pack(side="left", padx=8)
         label(self.page_head, f"{r.get('time_s', 0):.1f} s · {t('kind_' + r['kind']) if r.get('kind') else ''}", 9, color=C["muted"],
               bg=C["bg"]).pack(side="left")
         if r.get("headline"):
-            label(self.page_head, "   " + r["headline"], 9, bg=C["bg"]).pack(side="left")
+            line = label(self.page_head, _headline(r), 9, bg=C["bg"])
+            if self.page_head.winfo_width() > 1 and sum(w.winfo_reqwidth() for w in self.page_head.winfo_children()[:-1]) + 24 > self.page_head.winfo_width():
+                name.configure(font=(FONT, 10, "bold"))          # a long name in a narrow window leaves room for the time beside it
+            used = sum(w.winfo_reqwidth() for w in self.page_head.winfo_children()[:-1]) + 28
+
+            def put(_e=None, head=self.page_head):               # beside the name when it fits, otherwise on a line of its own
+                if not line.winfo_exists():
+                    return
+                room = head.winfo_width()
+                line.configure(wraplength=max(200, room - 4))
+                beside = used + line.winfo_reqwidth() <= room or room <= 1
+                if line._beside != beside:
+                    line._beside = beside
+                    line.pack_forget()
+                    if beside:
+                        line.pack(side="left", padx=(12, 0))
+                    else:
+                        line.pack(side="bottom", anchor="w", before=self.page_head.winfo_children()[0])
+            line._beside = None
+            self._head_bind = self.page_head.bind("<Configure>", put)
+            put()
         if status != "ok":
             page.note(page, r.get("error") or t("r_status_" + status), warn=status == "failed")
             return
-        for w in r.get("warnings", []):
-            page.note(page, "⚠ " + w, warn=True)
+        page.warnings(r.get("warnings") or [])
         tk.Frame(page, height=6, bg=C["bg"]).pack()
         res = r.get("results") or {}
         ex = res.get("extras") or {}

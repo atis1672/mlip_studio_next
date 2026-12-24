@@ -88,6 +88,7 @@ jobs:
           xvfb-run -a python tests/test_builders.py
           xvfb-run -a python tests/test_crystal.py
           xvfb-run -a python tests/test_molecule.py
+          xvfb-run -a python tests/test_results_layout.py
           xvfb-run -a python tests/test_screening.py
           xvfb-run -a python tests/test_job_folder.py
           xvfb-run -a python tests/test_workspace_layout.py

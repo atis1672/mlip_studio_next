@@ -487,6 +487,8 @@ GCMC (deneysel)  : molekül (su, CO₂, CH₄, N₂, H₂, Ar | basınç başın
   türü kendi düzenine sahiptir: üstte ana sayılar, altta grafik ve tablolar
   (ör. NEB enerji profili ve görüntü tablosu; fonon bant + DOS ve ısıl özellikler;
   Cij tablosu ve VRH modülleri; site tablosu; MD sıcaklık / enerji / hacim, MSD, RDF).
+  Üç ve daha çok uyarı iki satıra katlanır; "Hepsini göster" açar. Sığmayan sayfa
+  fare tekerleğiyle kayar.
 * "Modele özgü çıktılar" sekmesi: manyetik momentler, dipol / yükler, belirsizlik.
 * Düğmeler: yapıyı 3B görünüme yükle, tabloyu CSV kaydet, grafiği PNG / SVG / PDF
   kaydet, adım klasörünü aç. Araçlar > İş akışı sonuçları ile yeniden açılır.
@@ -1314,6 +1316,8 @@ GCMC             : molecule (water, CO₂, CH₄, N₂, H₂,| mean molecule cou
 * "Model-specific outputs" tab: magnetic moments, dipole / charges, uncertainty.
 * Buttons: load the structure into the 3D view, save tables as CSV, save the plot
   as PNG / SVG / PDF, open the step folder. Reopen from Tools > Workflow Results.
+  Three or more warnings fold to two lines; "Show all" opens them. A page that does
+  not fit scrolls with the mouse wheel.
 * "Add to paper package": writes the result's plots (PNG 300 dpi, SVG), tables (CSV)
   and settings into the paper package of an Active Learning project you choose.
 * "Send MD frames to Active Learning": adds MD or Monte Carlo frames to the Active

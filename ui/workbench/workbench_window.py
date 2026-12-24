@@ -553,7 +553,7 @@ class MaterialsWorkbenchApp:
         self.proj_entry = ttk.Label(bar, textvariable=self.proj_name_var, relief="solid", borderwidth=1, padding=(6, 2))
         bar.add(self.proj_entry)
         self.proj_tip = Tooltip(self.proj_entry, lambda: str(self.project.project_dir))
-        bar.add(ttk.Button(bar, text="+ New", width=6, command=self.create_new_project))
+        bar.add(ttk.Button(bar, text="+ New", width=-6, command=self.create_new_project))
         bar.add(ttk.Button(bar, text="Open Project", command=self.open_project))
         bar.add(ttk.Button(bar, text="📂 Load Structure", command=self.browse_structure), gap=14)
         # Setup on the left, then Run and Stop side by side.
@@ -623,7 +623,7 @@ class MaterialsWorkbenchApp:
         clear_btn = ttk.Button(
             search_bar,
             text="Clear",
-            width=6,
+            width=-6,                                   # at least 6 letters: "Temizle" is longer and was cut
             command=lambda: self._tree_search_var.set(""),
         )
         clear_btn.grid(row=0, column=1, sticky="e")
@@ -1987,8 +1987,9 @@ class MaterialsWorkbenchApp:
             from ui import window_layout
             x, y, w, h = self.child_windows.area()
             wx, wy, ww, wh = self.child_windows._window_area()
-            if h < 520:
-                h = min(520, wy + wh - y)
+            least = int(580 * max(1.0, float(self.root.tk.call("tk", "scaling")) / 1.3333))     # more on a screen at 125 %
+            if h < least:
+                h = min(least, wy + wh - y)
             n = len(self.child_windows.windows()) - 1
             from ui.workbench.child_windows import place
             place(win, window_layout.cascade(n + 1, (x, y, w, h), size=(w - 28 * min(n, 3), h - 28 * min(n, 3)))[-1])

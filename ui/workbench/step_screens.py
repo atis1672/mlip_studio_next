@@ -18,7 +18,7 @@ import numpy as np
 from core.workflow.step_params import coerce, defaults_for, params_for, parse_hkl, parse_supercell, validate_params
 from services.i18n.i18n import t
 from ui.workbench.step_dialogs import FILE_TYPES, choice_label
-from ui.workbench.ui_kit import C, FONT, Scroll, apply_style, button, card, hint, label, section, window_header
+from ui.workbench.ui_kit import C, FONT, Scroll, apply_style, button, card, hint, keep_layout, label, section, window_header
 
 _OPT = ("optimizer", "fmax", "steps")
 _FIX = ("fix", "fix_value")
@@ -711,7 +711,7 @@ class NEBScreen(StepScreen):
                 ax.scatter([p1[0]], [p1[1]], s=150, facecolors="none", edgecolors="#C0392B", linewidths=2, zorder=6)
                 ax.annotate("", xy=p1, xytext=p0, arrowprops=dict(arrowstyle="->", color=C["blue"], lw=2), zorder=7)
         ax.set_title(t("ss_neb_preview_title"), fontsize=9)
-        fig.tight_layout()
+        keep_layout(fig)
         cv.draw()
 
 
@@ -902,7 +902,7 @@ class AdsScreen(StepScreen):
             if on:
                 ax.annotate(str(k + 1), xy, textcoords="offset points", xytext=(4, 4), fontsize=7, color=colors[s["type"]], zorder=9)
         ax.set_title(t("ss_ads_preview_title"), fontsize=9)
-        fig.tight_layout()
+        keep_layout(fig)
         cv.draw()
 
 

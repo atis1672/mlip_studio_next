@@ -138,7 +138,7 @@ class UnifiedRightPanel(ttk.Frame):
             width=12,
         ).pack(side="left", padx=(0, 4))
         self.ke_entry_var = tk.StringVar()
-        ttk.Button(row_add, text="Add", width=5, command=self._submit_knowledge).pack(side="right")
+        ttk.Button(row_add, text="Add", width=-5, command=self._submit_knowledge).pack(side="right")
         ent = ttk.Entry(row_add, textvariable=self.ke_entry_var, width=6)
         ent.pack(side="left", fill="x", expand=True, padx=(0, 4))
         ent.bind("<Return>", lambda _e: self._submit_knowledge())
@@ -181,7 +181,7 @@ class UnifiedRightPanel(ttk.Frame):
         qbar.grid(row=1, column=0, sticky="ew", pady=(0, 4))
         qbar.add(ttk.Button(qbar, text="Interpret Result", command=self._handle_interpret))
         qbar.add(ttk.Button(qbar, text="Suggest Model", command=lambda: self.send_quick_prompt("suggest")))
-        qbar.add(ttk.Button(qbar, text="Clear", width=6, command=self.clear_chat))
+        qbar.add(ttk.Button(qbar, text="Clear", width=-6, command=self.clear_chat))
 
         from ui import theme
         p = theme.palette()
@@ -201,7 +201,7 @@ class UnifiedRightPanel(ttk.Frame):
         self.ai_input = tk.Text(inp_f, height=3, wrap="word", font=("Segoe UI", 9), relief="solid", borderwidth=1)
         self.ai_input.grid(row=0, column=0, sticky="ew", padx=(0, 4))
         self.ai_input.bind("<Return>", self._on_enter)
-        self.btn_ai_send = ttk.Button(inp_f, text="Send", width=7, command=self.send_message)
+        self.btn_ai_send = ttk.Button(inp_f, text="Send", width=-7, command=self.send_message)
         self.btn_ai_send.grid(row=0, column=1, sticky="ns")
         self.refresh_ai_status()
 

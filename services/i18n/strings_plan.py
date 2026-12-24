@@ -184,6 +184,7 @@ PLAN_STRINGS: dict[str, dict[str, str]] = {
                   "{n} energy evaluations in total (+ {m} force evaluations for monitoring). Every step is a full-cell MLIP energy: "
                   "at 500 atoms on a CPU, thousands of steps can take minutes to hours; a GPU is used if available. Try small numbers first."),
     "r_mc_cv": _s("Isı sığası (yapısal)", "Heat capacity (configurational)"),
+    "r_mc_cv_axis": _s("Cv, yapısal (kB/atom)", "Cv, config. (kB/atom)"),
     "r_mc_cv_unit": _s("kB/atom ± hata; kinetik kısım (+1,5) yok", "kB/atom ± error; kinetic part (+1.5) not included"),
     "r_mc_pt": _s("Paralel tavlama", "Parallel tempering"),
     "r_mc_pt_t": _s("Sıcaklık (K)", "Temperature (K)"),
@@ -341,6 +342,9 @@ PLAN_STRINGS: dict[str, dict[str, str]] = {
     "r_gcmc_points": _s("Noktalar", "Points"),
     "r_gcmc_load": _s("Yükleme (son nokta)", "Loading (last point)"),
     "r_gcmc_n": _s("Ortalama molekül sayısı", "Mean molecule count"),
+    "r_gcmc_n_s": _s("Ortalama N", "Mean N"),
+    "r_gcmc_u_s": _s("Etkileşim (eV)", "Interaction (eV)"),
+    "r_gcmc_acc_s": _s("Kabul", "Acceptance"),
     "r_gcmc_acc_ins": _s("Ekleme kabulü", "Insertion acceptance"),
     "r_gcmc_qst": _s("İzosterik ısı (dalgalanmadan)", "Isosteric heat (from fluctuations)"),
     "r_gcmc_emol": _s("Tek molekül enerjisi", "Single-molecule energy"),

@@ -5389,8 +5389,8 @@ def _yn(v):
     return L("evet", "yes") if v else L("hayır", "no")
 
 
-def headline(sid, r):
-    """One line per step for the summary, in the job language."""
+def headline(sid, r, kind=""):
+    """One line per step for the summary, in the job language. ``kind`` "molecule": the box volume is left out."""
     try:
         if sid == "sp":
             if "energy_ev" in r:
@@ -5398,7 +5398,7 @@ def headline(sid, r):
             return f"μ = {r.get('dipole_debye', '-')} D"
         if sid in ("opt", "cell"):
             s = f"E = {r['final_energy_ev']:.5f} eV, fmax = {r['fmax_ev_a']:.4f} eV/Å, {r['steps']} " + L("adım", "steps")
-            if "volume_a3" in r:
+            if "volume_a3" in r and kind != "molecule":
                 s += f", V = {r['volume_a3']:.3f} Å³ ({r['delta_vol_pct']:+.2f}%)"
             return s
         if sid == "eos":
@@ -5631,7 +5631,7 @@ def run_workflow(spec, out_path):
                     extra = collect_extras(ctx, r.get("out_atoms") if r.get("out_atoms") is not None else inp)
                     if extra:
                         rec["results"]["extras"] = extra
-                    rec["headline"] = headline(sid, rec["results"])
+                    rec["headline"] = headline(sid, rec["results"], rec["kind"])
                     rec["files"] = list(rec["files"]) + write_step_data(sid, rec["results"], d)
                     for w in rec["warnings"]:
                         log(f"[WARN] {w}")
