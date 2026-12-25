@@ -4,7 +4,7 @@ Amaç: "kaynaktan çalışıyor ama kurulu programda bozuk" türü hataları kul
 
 | Katman / Layer | Ne sınar / What it checks | Nerede çalışır / Where |
 |---|---|---|
-| Birim testleri / Unit tests | `tests/test_workflow.py`, `test_release.py`, `test_active_learning.py` (tam demo turu dahil / incl. a whole demo round), `test_stats.py`, `test_physics.py`, `test_selection_dopt.py`, `test_mc.py`, `test_worker_e2e.py` | Her push: Ubuntu, Windows, macOS |
+| Birim testleri / Unit tests | `tests/test_workflow.py`, `test_release.py`, `test_active_learning.py` (tam demo turu dahil / incl. a whole demo round), `test_stats.py`, `test_physics.py`, `test_selection_dopt.py`, `test_mc.py`, `test_worker_e2e.py` | Her push: Ubuntu, Windows; macOS elle (Actions > macos > Run workflow) / every push: Ubuntu, Windows; macOS by hand |
 | Pencere testi / Window test | `tests/test_active_learning_gui.py` → `active_learning/guicheck.py`: düğmelerle tam tur + dar pencerede satır sarma / a whole round through the buttons + wrapping in a narrow window | Her push: Ubuntu (xvfb) |
 | Koruyucu kurallar / Guards | `sys.executable` yalnızca gözden geçirilmiş dosyalarda; iş akışı ve betik bağlantıları / only in reviewed files; workflow wiring (`tests/test_release.py`) | Her push |
 | Paket içeriği / Bundle contents | `packaging/check_bundle.py`: ASE biçim modülleri, worker betikleri, AL modülleri paketin içinde mi / ASE format modules, worker scripts, AL modules inside the package | Tag veya elle çalıştırma: Windows |

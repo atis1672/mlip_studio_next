@@ -59,6 +59,7 @@ Linux/macOS: run `bash installer/install.sh` (creates the same Python 3.12 envir
 - **Çoklu hesap ve iş akışı:** birden çok hesap seçilir; program sırayı ve gereken ön adımları kurar, adımları birbirine bağlar. Her hesap seçili model ve yapı için Var / Dikkat / Yok olarak işaretlenir; başlatmadan önce bir kontrol listesi çıkar.
 - **Hesaplar:** tek nokta, optimizasyon, hücre gevşetme, EOS, elastik sabitler (3B / 2B), NVE / NVT / NPT MD, MSD, RDF, titreşim / ZPE, fonon, IR, NEB / CI-NEB, dimer TS arama, adsorpsiyon, yüzey ve boşluk enerjisi, manyetik moment, dipol, belirsizlik.
 - **Pencereler:** ayrı hesap kurulumu penceresi (model · hesaplar · iş akışı), model kataloğu, uyumluluk tablosu; her hesabın kendi giriş ekranı (NEB yapı karşılaştırması, adsorpsiyonda site seçme, fonon süper hücresi, MD süresi) ve kendi sonuç sayfası (grafik + tablo, CSV / PNG / SVG kaydı).
+- **Yapı kurma:** Kristal kurucu (uzay grubu, hücre, asimetrik birim), Molekül çizici (çizim ya da SMILES; boş kutuya, yüzeye ya da kristal boşluğuna yerleştirme), yüzey ve kusur kurucu, internette yapı bulma; Materials Studio .xsd ve .car dosyaları.
 - **Dil:** Türkçe / İngilizce, üst menüden.
 
 ## Key Features
@@ -66,6 +67,7 @@ Linux/macOS: run `bash installer/install.sh` (creates the same Python 3.12 envir
 - **Multi-calculation workflows:** select several calculations; the program orders them, adds required steps (e.g. cell relaxation before EOS, elastic constants or phonons) and chains structures from step to step. Each calculation is marked Yes / Caution / No for the selected model and structure type (bulk, slab / 2D layer, molecule, detected automatically). A pre-run check blocks missing inputs and asks you to confirm cautions. Batch runs over all project structures.
 - **Calculations:** single point, geometry optimisation, cell relaxation (in-plane for slabs), EOS, elastic constants (3D Cij with VRH moduli; 2D in N/m), NVE / NVT / NPT MD, MSD, RDF, vibrations / ZPE / thermal corrections, phonon bands + DOS + thermal properties, IR (MACE-POLAR), NEB / CI-NEB with TS frequency check, dimer TS search, adsorption energies with site search and gas references, surface energy, vacancy formation energy, CHGNet magnetic moments, MACE-POLAR dipoles / Fukui, MACE committee and Orb-v3 uncertainty, an experimental Monte Carlo step (whole-water moves, atom swaps, optional parallel tempering, heat capacity and g(r) with block error bars, a second model watching the forces) and a cluster expansion fitted to the model's energies with fast canonical / semi-grand-canonical Monte Carlo (alloy, dopant and vacancy ordering; needs the optional icet environment), an experimental grand-canonical Monte Carlo step (GCMC: inserts and removes rigid molecules such as water at a given pressure or fugacity; isotherm, density map). Not in the Workbench: thermal conductivity (BTE); fine-tuning is done in MLIP Active Learning Studio.
 - **Windows:** a separate compute setup window (model · calculations · workflow), a model catalogue and a compatibility table; every calculation has its own input screen (NEB structure check, adsorption site picking, phonon supercell, MD duration) and its own results page (key numbers, plots, tables; CSV / PNG / SVG export). `summary.md` and `results.json` are written to the job folder.
+- **Building structures:** Crystal Builder (space group, cell, asymmetric unit), Molecule Sketcher (drawing or SMILES; into an empty box, onto a surface or into the void of a crystal), slab and defect builder, online structure search; Materials Studio .xsd and .car files.
 - **Language:** Turkish / English from the "Dil / Language" menu.
 - **AI assistant (optional, off by default):** in AI Settings choose Off, Claude (Anthropic API with your own key) or a local or institutional OpenAI-compatible server (Ollama, LM Studio). Before every question a window shows exactly what will be sent; nothing goes without a click on Send. The key stays in your settings folder and is never written to logs; local paths are shortened. **Interpret Result** checks finished calculations offline (failed jobs, loose fmax, volume change, volume spread across models, EOS, NVE drift) without any AI.
 
@@ -132,13 +134,13 @@ See `THIRD_PARTY_LICENSES.md` for sources and the software licences of the depen
 
 *English:* If you used the program in your work, cite the version you used. In the program, *Help > About > Copy citation* gives the same text. Please also cite the papers of the MLIP models (MACE, ORB, SevenNet, CHGNet, MatterSim) and of the DFT code you used; `references.txt` in the Active Learning paper package lists them.
 
-> Önen, S., Genç, E. (2026). MLIP Active Learning Studio — Materials AI Workbench (version 2.3.0) [Computer software]. https://github.com/atis1672/mlip_studio_next
+> Önen, S., Genç, E. (2026). MLIP Active Learning Studio — Materials AI Workbench (version 2.4.0) [Computer software]. https://github.com/atis1672/mlip_studio_next
 
 ```bibtex
 @software{onen_genc_mlip_studio_2026,
   author  = {{\"O}nen, Serdar and Gen{\c{c}}, Emre},
   title   = {{MLIP Active Learning Studio --- Materials AI Workbench}},
-  version = {2.3.0},
+  version = {2.4.0},
   year    = {2026},
   url     = {https://github.com/atis1672/mlip_studio_next},
   license = {MIT}

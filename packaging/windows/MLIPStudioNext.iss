@@ -7,7 +7,7 @@
 #define MyAppName "MLIP Active Learning Studio"
 #define MyWbName "MLIP Workbench"
 #ifndef MyAppVersion
-  #define MyAppVersion "2.3.0"
+  #define MyAppVersion "2.4.0"
 #endif
 #define MyAppExe "MLIP Workbench.exe"
 #define MyAlExe "MLIP Active Learning Studio.exe"
