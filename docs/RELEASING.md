@@ -29,6 +29,7 @@ yalnız kullanıcı "Güncelle" dediğinde olur; "Bu sürümü atla" o sürümü
 3. `python tests/test_release.py`, sonra commit, `git tag v2.2.0`, `git push` ve `git push origin v2.2.0`.
 4. GitHub Actions kurulum paketini derler, kurar, sınar ve sürümü yayımlar (kurulum dosyası, `.sha256` dosyası,
    notlardaki SHA-256 satırı). Bu adımlardan biri düşerse sürüm yayımlanmaz ve kopyalara hiçbir şey gitmez.
+5. Zenodo yeni sürüme kendi DOI'sini verir: README'deki "yalnız v..." satırını onunla güncelleyin. Bütün sürümlerin DOI'si değişmez.
 
 ### Hata raporları
 
@@ -66,7 +67,8 @@ happen only when the user presses "Update"; "Skip this version" stops asking abo
 **Making a release** (to reach installed copies): write `RELEASE_NOTES.md` with the new version on its first line;
 run `python packaging/bump_version.py 2.2.0`; run `python tests/test_release.py`; commit, `git tag v2.2.0`, push the
 branch and the tag. GitHub Actions builds, installs and tests the installer and publishes the release with its
-`.sha256` file; if any step fails nothing is published.
+`.sha256` file; if any step fails nothing is published. Zenodo gives the new version a DOI of its own: update the
+"v... only" line in the README; the DOI of all versions stays the same.
 
 **Problem reports:** after an unexpected error the program stays open and offers "Prepare a report…" (also Help >
 Report a Problem). The home folder, user and computer names and e-mail addresses are removed before the text is

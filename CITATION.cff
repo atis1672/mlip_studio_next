@@ -4,6 +4,7 @@ type: software
 title: "MLIP Active Learning Studio — Materials AI Workbench"
 version: "2.4.0"
 date-released: "2026-12-25"
+doi: "10.5281/zenodo.25628025"
 license: MIT
 repository-code: "https://github.com/atis1672/mlip_studio_next"
 url: "https://github.com/atis1672/mlip_studio_next"

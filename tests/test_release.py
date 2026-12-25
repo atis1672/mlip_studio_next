@@ -242,6 +242,9 @@ check("CITATION.cff has the repository address", "repository-code:" in cff and v
 check("citation text uses the DOI when set, the repository otherwise", hasattr(ver, "DOI") and (ver.DOI in ver.CITATION_TEXT if ver.DOI else ver.REPO_URL in ver.CITATION_TEXT))
 _readme = (PROJ / "README.md").read_text(encoding="utf-8")
 check("README has a 'How to cite' section with the current version", "How to cite" in _readme and f"version = {{{ver.__version__}}}" in _readme and f"(version {ver.__version__})" in _readme)
+check("the DOI of all versions is the same in the program, CITATION.cff and README", bool(ver.DOI) and f'doi: "{ver.DOI}"' in cff and f"doi     = {{{ver.DOI}}}" in _readme
+      and f"> {ver.CITATION_TEXT}" in _readme)
+check("citation names as in CITATION.cff, in the program and README", ver.CITATION_TEXT.startswith("Onen, S., Genc, E. (") and "author  = {Onen, Serdar and Genc, Emre}" in _readme)
 check("release date matches CITATION.cff", f'date-released: "{ver.RELEASE_DATE}"' in cff)
 check("CITATION.cff starts without a byte order mark (some readers stop at it)", not (PROJ / "CITATION.cff").read_bytes().startswith(b"\xef\xbb\xbf"))
 check("CITATION.cff: the surname is written Onen", 'family-names: "Onen"' in cff)

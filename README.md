@@ -134,17 +134,20 @@ See `THIRD_PARTY_LICENSES.md` for sources and the software licences of the depen
 
 *English:* If you used the program in your work, cite the version you used. In the program, *Help > About > Copy citation* gives the same text. Please also cite the papers of the MLIP models (MACE, ORB, SevenNet, CHGNet, MatterSim) and of the DFT code you used; `references.txt` in the Active Learning paper package lists them.
 
-> Önen, S., Genç, E. (2026). MLIP Active Learning Studio — Materials AI Workbench (version 2.4.0) [Computer software]. https://github.com/atis1672/mlip_studio_next
+> Onen, S., Genc, E. (2026). MLIP Active Learning Studio — Materials AI Workbench (version 2.4.0) [Computer software]. https://doi.org/10.5281/zenodo.25628025
 
 ```bibtex
 @software{onen_genc_mlip_studio_2026,
-  author  = {{\"O}nen, Serdar and Gen{\c{c}}, Emre},
+  author  = {Onen, Serdar and Genc, Emre},
   title   = {{MLIP Active Learning Studio --- Materials AI Workbench}},
   version = {2.4.0},
   year    = {2026},
+  doi     = {10.5281/zenodo.25628025},
   url     = {https://github.com/atis1672/mlip_studio_next},
   license = {MIT}
 }
 ```
 
-A DOI (Zenodo) will be added here once the release archive is created.
+*Türkçe:* DOI (Zenodo), bütün sürümler, hep en yenisine gider: [10.5281/zenodo.25628025](https://doi.org/10.5281/zenodo.25628025); yalnız v2.4.0: [10.5281/zenodo.25628026](https://doi.org/10.5281/zenodo.25628026). Belirli bir sürüme atıf yaparken o sürümün DOI'sini yazabilirsiniz. 2.3.0 ve öncesinin DOI'si yoktur.
+
+*English:* DOI (Zenodo), all versions, always leads to the newest: [10.5281/zenodo.25628025](https://doi.org/10.5281/zenodo.25628025); v2.4.0 only: [10.5281/zenodo.25628026](https://doi.org/10.5281/zenodo.25628026). To cite one particular version you can give its own DOI. 2.3.0 and earlier have no DOI.
