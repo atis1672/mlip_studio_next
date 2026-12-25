@@ -5,6 +5,7 @@ Pure Python; runs without a display (a stub replaces tkinter when it is missing)
 import sys as _sys
 if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
     _sys.stdout.reconfigure(errors="replace")
+import importlib.util
 import json
 import os
 import re
@@ -275,6 +276,7 @@ check("backends: a packaged program runs the Demo worker in-process", 'getattr(s
 # 2. packaging/check_bundle.py finds what a built package must contain
 sys.path.insert(0, str(PROJ / "packaging"))
 import check_bundle as _cb
+import bundle_licenses as _cl
 _tmp = Path(tempfile.mkdtemp())
 _dist, _build = _tmp / "dist", _tmp / "build"
 for _rel in _cb.REQUIRED_FILES:
@@ -283,6 +285,9 @@ for _rel in _cb.REQUIRED_FILES:
 for _rel in [g.replace("*", ".x") for g in _cb.REQUIRED_COMPILED] + ["rdkit.libs/RDKitForceFieldHelpers-0.dll"]:
     (_dist / "_internal" / _rel).parent.mkdir(parents=True, exist_ok=True)
     (_dist / "_internal" / _rel).write_text("x", encoding="utf-8")
+for _lic in _cl.REQUIRED:
+    (_dist / "_internal" / "licenses" / f"{_lic}-1.0").mkdir(parents=True)
+    (_dist / "_internal" / "licenses" / f"{_lic}-1.0" / "LICENSE").write_text("x", encoding="utf-8")
 for _exe in _cb.REQUIRED_EXES:
     (_dist / _exe).write_text("x", encoding="utf-8")
 _build.mkdir(parents=True)
@@ -296,6 +301,10 @@ check("check_bundle: a missing worker script is reported", any("al_worker.py" in
 (_dist / "_internal" / "rdkit/Chem/rdDistGeom.x").unlink()
 check("check_bundle: a missing compiled part of RDKit is reported", any("rdDistGeom" in m for m in _cb.check(_dist, _build)))
 check("workflow: the built Workbench runs its compiled libraries (spglib, RDKit)", "--bundletest" in wf and "--bundletest" in (PROJ / "launch_workbench.py").read_text(encoding="utf-8"))
+(_dist / "_internal" / "licenses" / "rdkit-1.0" / "LICENSE").unlink()
+check("check_bundle: a missing licence text is reported", [m for m in _cb.check(_dist, _build) if "licence" in m] == ["licence text not in the package: rdkit"])
+check("the licence of an installed package is found", importlib.util.find_spec("numpy") is None or any(d.startswith("licenses/numpy-") for _s, d in _cl.licence_datas(["numpy"])))
+check("spec: licence texts go into the package", "datas += licence_datas()" in (PROJ / "packaging/mlip_studio.spec").read_text(encoding="utf-8"))
 check("check_bundle: a missing package folder is reported", _cb.check(_tmp / "nothing", _build) != [])
 
 # 3. the launcher and the workflow wire the checks together

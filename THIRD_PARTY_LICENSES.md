@@ -1,6 +1,6 @@
 # Third-party licences
 
-MLIP Active Learning Studio itself is MIT-licensed. The source code does **not** contain any of the packages or model weights below; `Install.bat` / `install.sh` downloads them from their official sources, and model weights are downloaded by each library on first use. The Windows setup program contains the packages of the interface (Python, Tcl/Tk, NumPy, SciPy, Matplotlib with its dependencies, Pillow, ASE, spglib, RDKit, tkinterdnd2, certifi) but no model engine and no model weights. Their own licences apply. Checked December 2026.
+MLIP Active Learning Studio itself is MIT-licensed. The source code does **not** contain any of the packages or model weights below; `Install.bat` / `install.sh` downloads them from their official sources, and model weights are downloaded by each library on first use. The Windows setup program contains the packages of the interface (Python, Tcl/Tk, NumPy, SciPy, Matplotlib with its dependencies, Pillow, ASE, spglib, RDKit, tkinterdnd2, certifi) but no model engine and no model weights; their licence texts are in the folder `_internal\licenses` of the installed program. Their own licences apply. Checked December 2026.
 
 ## Model checkpoints
 

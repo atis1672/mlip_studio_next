@@ -10,6 +10,9 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bundle_licenses import missing as _missing_licences  # noqa: E402
+
 REQUIRED_MODULES = [
     "core.structure.crystal", "spglib.spg", "core.structure.molecule", "rdkit.Chem", "rdkit.Geometry", "core.bundle_test", "ase.io.xsd", "ase.io.extxyz", "ase.io.cif", "ase.io.vasp", "ase.io.espresso", "ase.io.xyz",
     "active_learning.gui", "active_learning.backends", "active_learning.engine",
@@ -43,6 +46,7 @@ def check(dist, build) -> list[str]:
     problems += [f"compiled module not bundled: {g}" for g in REQUIRED_COMPILED if not any(any(base.glob(g)) for base in (dist, dist / "_internal"))]
     if sys.platform.startswith("win") and not any((dist / "_internal").glob("rdkit.libs/RDKitForceFieldHelpers*.dll")):
         problems.append("RDKit's DLLs are missing (rdkit.libs)")
+    problems += [f"licence text not in the package: {n}" for n in _missing_licences(dist)]
     tocs = sorted(build.glob("PYZ-*.toc")) if build.is_dir() else []
     if not tocs:
         problems.append(f"no PYZ-*.toc found in {build}, cannot list the bundled modules")

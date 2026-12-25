@@ -60,6 +60,12 @@ try:
 except Exception:
     pass
 
+# the licence text of every package that is passed on with the program (PyInstaller leaves them out): folder "licenses"
+sys.path.insert(0, SPECPATH)
+from bundle_licenses import licence_datas  # noqa: E402
+sys.path.remove(SPECPATH)
+datas += licence_datas()
+
 icon = os.path.join(SPECPATH, "icon.ico") if sys.platform.startswith("win") else None
 if icon and not os.path.exists(icon):
     icon = None
