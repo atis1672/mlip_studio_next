@@ -2,6 +2,7 @@
 
 ## Yayınlanmamış / Unreleased
 
+- **Kapanan pencerelerin zamanlayıcıları, düzeltme (aşama 58):** bir pencere ya da sayfa kapandığında ona bağlı bekleyen zamanlayıcılar Tk'de kalıyor, seyrek olarak sonradan açılan bir sayfanın işlevini çağırabiliyordu (konsolda "missing 1 required positional argument" hatası). Artık öğe yok edildiği anda iptal edilir. Hesap kodu değişmedi. Sınama: `tests/test_timers.py`. / *Timers of closed windows, fix (stage 58): when a window or a page was closed, its pending timers stayed in Tk and could now and then call a function of a page opened later ("missing 1 required positional argument" on the console). They are now cancelled the moment the widget is destroyed. No calculation code changed. Test: `tests/test_timers.py`.*
 - **DOI ve atıf metni (aşama 57):** 2.4.0 Zenodo'da arşivlendi. Bütün sürümlerin DOI'si 10.5281/zenodo.25628025, yalnız 2.4.0'ınki 10.5281/zenodo.25628026. DOI artık README'de, CITATION.cff'de ve programın atıf metninde (Yardım > Hakkında, `methods.txt`, makale paketi). Atıf metninde adlar CITATION.cff'deki gibi yazılır: Onen, S., Genc, E. / *DOI and citation text (stage 57): 2.4.0 is archived at Zenodo. The DOI of all versions is 10.5281/zenodo.25628025, of 2.4.0 alone 10.5281/zenodo.25628026. It is now in the README, in CITATION.cff and in the program's citation text (Help > About, `methods.txt`, paper package). The names in the citation are written as in CITATION.cff: Onen, S., Genc, E.*
 
 ## 2.4.0 (2026-12-25)

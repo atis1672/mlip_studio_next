@@ -103,6 +103,7 @@ jobs:
           xvfb-run -a python tests/test_analysis.py
           xvfb-run -a python tests/test_online.py
           xvfb-run -a python tests/test_clipboard.py
+          xvfb-run -a python tests/test_timers.py
           python tests/test_physics_checks.py
           python tests/test_known_values.py
 
