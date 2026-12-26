@@ -66,6 +66,7 @@ jobs:
           python tests/test_fixed_atoms.py
           python tests/test_gcmc_mixture.py
           python tests/test_window_layout.py
+          python tests/test_fill.py
       - name: Worker end-to-end and window tests (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -112,6 +113,7 @@ jobs:
           xvfb-run -a python tests/test_fixed_atoms.py
           xvfb-run -a python tests/test_gcmc_mixture.py
           xvfb-run -a python tests/test_window_layout.py
+          xvfb-run -a python tests/test_fill.py
           python tests/test_physics_checks.py
           python tests/test_known_values.py
 

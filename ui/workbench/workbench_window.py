@@ -433,6 +433,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Crystal Builder...", command=self.open_crystal)
         m_tools.add_command(label="Molecule Sketcher...", command=self.open_molecule)
         m_tools.add_command(label="Slab and Defect Builder...", command=self.open_builder)
+        m_tools.add_command(label="Fill the Pores with Molecules...", command=self.open_fill)
         m_tools.add_command(label="Batch Screening...", command=self.open_screening)
         m_tools.add_command(label="Kinetic Monte Carlo (NEB barriers)...", command=self.open_kmc)
         m_tools.add_separator()
@@ -2551,6 +2552,19 @@ class MaterialsWorkbenchApp:
             structure = str(self.structures[self.active_structure_id].get("path") or "")
         win = BuilderWindow(self.root, self.project.project_dir, structure, app=self)
         self._popup_windows["builder"] = win
+        return win
+
+    def open_fill(self, structure: str = ""):
+        """Molecules in the free space of the loaded structure: a start for a relaxation or an MD (stage 63)."""
+        from ui.workbench.fill_window import FillWindow
+        old = self._popup_windows.get("fill")
+        if old is not None and old.winfo_exists():
+            old.lift()
+            return old
+        if not structure and self.active_structure_id in self.structures:
+            structure = str(self.structures[self.active_structure_id].get("path") or "")
+        win = FillWindow(self.root, self.project.project_dir, structure, app=self)
+        self._popup_windows["fill"] = win
         return win
 
     def open_crystal(self):

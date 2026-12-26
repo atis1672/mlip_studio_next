@@ -192,6 +192,12 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   yüklü hücreye göredir. Nokta kusuru: boşluk, yer değiştirme, arayer (en büyük
   boşluğa) ya da antisite, en az 10 Å'lık süper hücrede; kusurlu yapı ve ev
   sahibi Structures klasörüne kaydedilir.
+* Gözenekleri molekülle doldur (Araçlar): yüklü yapının boşluklarına su, CO₂, CH₄, N₂,
+  H₂, Ar ya da dosyadan bir molekül yerleştirir: sığanın yüzdesi kadar ya da
+  verdiğiniz sayıda. En çok kaç molekülün sığdığını kendisi bulur; mmol/g ve
+  gözenekteki yoğunluğu yazar. Dışarıya kapalı boşlukları boş bırakır. Yalnız
+  geometridir: gevşetme ya da MD için başlangıç yapısı verir. Belli bir basınçtaki
+  yükleme için GCMC izotermi yapın ve onu boş yapıyla başlatın.
 * Kusur oluşum enerjisi (hesap adımı): kusurlu yapıyı yükleyip seçin; ev sahibini
   kendisi bulur. E_f = E(kusur) − E(ev sahibi) − Σ nᵢμᵢ; μ, ev sahibinin kararlı
   kaldığı bölgenin uçlarında (her element için zengin/fakir) verilir; rakip
@@ -249,6 +255,7 @@ Araçlar
   Kristal kurucu...                 : bölüm 4.
   Molekül çizici...                 : bölüm 4.
   Yüzey ve kusur kurucu...          : bölüm 4.
+  Gözenekleri molekülle doldur...   : bölüm 4.
   Toplu tarama...                   : bölüm 4.
   Kinetik Monte Carlo (NEB bariyerleri)...
                                     : bölüm 14.
@@ -1052,6 +1059,12 @@ The "Job Log" tab shows the log and the progress of the running job.
   to the loaded cell. Point defects: vacancy, substitution, interstitial (in the
   largest void) or antisite, in a supercell of at least 10 Å; the defect and its
   host are saved in the Structures folder.
+* Fill the Pores with Molecules (Tools): puts water, CO₂, CH₄, N₂, H₂, Ar or a
+  molecule from a file into the free space of the loaded structure: a percentage of
+  what fits, or a number. It finds out itself how many fit and gives mmol/g and the
+  density in the pores. Pockets closed to the outside stay empty. Geometry only: a
+  start structure for a relaxation or an MD. For the loading at a pressure run a GCMC
+  isotherm, and start that from the empty structure.
 * Defect formation energy (calculation step): load and select the defect
   structure; the step finds its host by itself. E_f = E(defect) − E(host) −
   Σ nᵢμᵢ, given at the ends of the region where the host stays stable (rich and
@@ -1109,6 +1122,7 @@ Tools
   Crystal Builder...                : section 4.
   Molecule Sketcher...              : section 4.
   Slab and Defect Builder...        : section 4.
+  Fill the Pores with Molecules...  : section 4.
   Batch Screening...                : section 4.
   Kinetic Monte Carlo (NEB barriers)...
                                     : section 14.

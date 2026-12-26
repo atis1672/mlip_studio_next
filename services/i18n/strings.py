@@ -1095,6 +1095,27 @@ DEFECT_STRINGS = {
                         "Neutral defect: an MLIP has no electrons, so charged defects and the Fermi-level dependence need "
                         "DFT. An element's 'rich' end is its largest Δμ, its 'poor' end the smallest, with the host still "
                         "stable. In a small supercell the defect's images interact: more than 10 Å is advised."),
+    "fl_title": _s("Gözenekleri molekülle doldur", "Fill the pores with molecules"),
+    "fl_amount": _s("Miktar", "Amount"),
+    "fl_percent": _s("sığanın yüzdesi (%)", "per cent of what fits (%)"),
+    "fl_count": _s("molekül sayısı", "number of molecules"),
+    "fl_run": _s("Doldur", "Fill"),
+    "fl_working": _s("Yerleştiriliyor…", "Placing molecules…"),
+    "fl_bad_amount": _s("Yüzde 0 ile 100 arasında, molekül sayısı en az 1 olmalı.", "The percentage must be between 0 and 100, the number of molecules at least 1."),
+    "fl_no_cell": _s("Yüklü yapının periyodik hücresi yok: doldurulacak gözenek de yok.", "The loaded structure has no periodic cell, so there are no pores to fill."),
+    "fl_failed": _s("Doldurulamadı: {e}", "Could not fill: {e}"),
+    "fl_none": _s("{m} bu yapıya sığmıyor: gözenekler çok dar ya da dışarıya kapalı.", "{m} does not fit into this structure: the pores are too narrow or closed to the outside."),
+    "fl_result": _s("{n} {m} yerleştirildi: {q} mmol/g.", "{n} {m} placed: {q} mmol/g."),
+    "fl_density": _s("Gözenekteki yoğunluk {d} g/cm³.", "Density in the pores {d} g/cm³."),
+    "fl_capacity": _s("Bu hücreye en çok {c} molekül sığdı; doluluk %{p}.", "At most {c} molecules fit into this cell; filled to {p} %."),
+    "fl_less": _s("İstenen {n} molekül sığmadı; en çok {c} tanesi yerleşti.", "The {n} molecules asked for do not fit; at most {c} were placed."),
+    "fl_pockets": _s("Dışarıya kapalı boşluklar var; molekül oraya giremeyeceği için boş bırakıldı.", "There are pockets closed to the outside; they were left empty, because no molecule can get there."),
+    "fl_saved": _s("{f} kaydedildi ve yüklendi.", "{f} saved and loaded."),
+    "fl_note": _s("Yalnız geometri: atomlar van der Waals yarıçapları toplamının 0,85 katından yakına gelmez, enerji hesaplanmaz. Önce konağı sabitleyip geometriyi "
+                  "gevşetin, sonra MD yapın. Bir basınçta gerçekte kaç molekül tutunduğunu bu araç değil GCMC izotermi söyler; izotermi boş yapıyla başlatın.",
+                  "Geometry only: atoms come no closer than 0.85 of the sum of their van der Waals radii, and no energy is calculated. Relax the geometry first with "
+                  "the host fixed, then run an MD. How many molecules are really held at a pressure is what a GCMC isotherm tells, not this tool; start an isotherm "
+                  "from the empty structure."),
     "bd_title": _s("Yüzey ve kusur kurucu", "Slab and defect builder"),
     "bd_tab_slab": _s("Yüzey (slab)", "Slab"),
     "bd_tab_defect": _s("Nokta kusuru", "Point defect"),
