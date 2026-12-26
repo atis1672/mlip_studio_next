@@ -151,3 +151,11 @@ See `THIRD_PARTY_LICENSES.md` for sources and the software licences of the depen
 *Türkçe:* DOI (Zenodo), bütün sürümler, hep en yenisine gider: [10.5281/zenodo.25628025](https://doi.org/10.5281/zenodo.25628025); yalnız v2.4.0: [10.5281/zenodo.25628026](https://doi.org/10.5281/zenodo.25628026). Belirli bir sürüme atıf yaparken o sürümün DOI'sini yazabilirsiniz. 2.3.0 ve öncesinin DOI'si yoktur.
 
 *English:* DOI (Zenodo), all versions, always leads to the newest: [10.5281/zenodo.25628025](https://doi.org/10.5281/zenodo.25628025); v2.4.0 only: [10.5281/zenodo.25628026](https://doi.org/10.5281/zenodo.25628026). To cite one particular version you can give its own DOI. 2.3.0 and earlier have no DOI.
+
+## Yazar mührü / Seal of the authors
+
+`bccf7d09cd0cebdfd0035e91b701fa9aba30803d8672672aa6f4c4a2dc5e4fd4`
+
+*Türkçe:* Bu, yalnız yazarların bildiği bir cümlenin SHA-256 özetidir (UTF-8). Programda hiçbir işlevi yoktur, bilgi toplamaz ve bir yere bağlanmaz. Yazarlık tartışılırsa cümle açıklanır ve herkes aynı özeti verdiğini sınayabilir: `python -c "import hashlib; print(hashlib.sha256(input().encode('utf-8')).hexdigest())"`.
+
+*English:* The SHA-256 (UTF-8) of a sentence kept private by the authors. It has no function in the program, collects nothing and connects to nothing. If the authorship is ever disputed the sentence is disclosed, and anyone can check with the command above that it gives this value.

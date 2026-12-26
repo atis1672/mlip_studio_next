@@ -13,6 +13,10 @@ APP_SUBTITLE = "Materials AI Workbench"
 AUTHORS = "Serdar Önen, Emre Genç"
 LICENSE_NAME = "MIT License"
 
+# Seal of the authors: the SHA-256 (of the UTF-8 text) of a sentence that is kept private. It does nothing in the program. Whoever
+# can say the sentence was there when the seal was made; README, "Seal of the authors", says how to check it.
+AUTHORSHIP_SEAL = "bccf7d09cd0cebdfd0035e91b701fa9aba30803d8672672aa6f4c4a2dc5e4fd4"
+
 REPO_OWNER = "atis1672"
 REPO_NAME = "mlip_studio_next"
 REPO_URL = f"https://github.com/{REPO_OWNER}/{REPO_NAME}"

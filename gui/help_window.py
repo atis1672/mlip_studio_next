@@ -280,8 +280,8 @@ class HelpWindow:
         self.lbl_ver.configure(text=L(f"Sürüm {ver.__version__}  ({ver.RELEASE_DATE}, {built})", f"Version {ver.__version__}  ({ver.RELEASE_DATE}, {built})"))
         self.lbl_meta.configure(
             text=L(
-                f"Yazarlar: {ver.AUTHORS}\nLisans: {ver.LICENSE_NAME} (model ağırlıklarının lisansları ayrıdır; Lisanslar sekmesine bakın)\nProje: {ver.REPO_URL}",
-                f"Authors: {ver.AUTHORS}\nLicence: {ver.LICENSE_NAME} (model weights have their own licences; see the Licences tab)\nProject: {ver.REPO_URL}",
+                f"Yazarlar: {ver.AUTHORS}\nLisans: {ver.LICENSE_NAME} (model ağırlıklarının lisansları ayrıdır; Lisanslar sekmesine bakın)\nProje: {ver.REPO_URL}\nYazar mührü (SHA-256): {ver.AUTHORSHIP_SEAL}",
+                f"Authors: {ver.AUTHORS}\nLicence: {ver.LICENSE_NAME} (model weights have their own licences; see the Licences tab)\nProject: {ver.REPO_URL}\nSeal of the authors (SHA-256): {ver.AUTHORSHIP_SEAL}",
             )
         )
         self.btn_check.configure(text=L("Güncellemeleri denetle", "Check for updates"))

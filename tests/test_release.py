@@ -49,6 +49,8 @@ check("version is x.y.z", re.fullmatch(r"\d+\.\d+\.\d+", ver.__version__) is not
 cff = (PROJ / "CITATION.cff").read_text(encoding="utf-8-sig")
 check("CITATION.cff has the same version", f'version: "{ver.__version__}"' in cff)
 changelog = (PROJ / "CHANGELOG.md").read_text(encoding="utf-8-sig")
+check("the authors' seal is a SHA-256, the same in the program and the README", re.fullmatch(r"[0-9a-f]{64}", ver.AUTHORSHIP_SEAL) is not None
+      and f"`{ver.AUTHORSHIP_SEAL}`" in (PROJ / "README.md").read_text(encoding="utf-8-sig"))
 check("CHANGELOG mentions the version", f"## {ver.__version__}" in changelog)
 check("repo URL consistent", ver.REPO_URL in ver.RELEASES_URL and ver.REPO_NAME in ver.LATEST_RELEASE_API)
 
