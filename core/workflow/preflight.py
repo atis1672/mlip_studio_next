@@ -44,6 +44,28 @@ def _read_atoms(path: str):
         return None
 
 
+# keys used below as pf_sel_<kind>: "pf_sel_syntax", "pf_sel_element", "pf_sel_molecule", "pf_sel_framework"
+def selection_problem(structure, params: dict, analyses) -> tuple[str, str] | None:
+    """(kind, what) of a molecule or pair in the MSD / RDF settings that the structure (a path or Atoms) does not have. The rule is the worker's own."""
+    from services.calculators import mlip_worker as w  # noqa: PLC0415
+
+    mols = str(params.get("msd_molecules", "auto") or "auto") if "msd" in analyses else "auto"
+    pairs = str(params.get("rdf_pair_list", "auto") or "auto") if "rdf" in analyses and str(params.get("rdf_pairs", True)) == "True" else "auto"
+    if mols.strip().lower() == "auto" and pairs.strip().lower() == "auto":
+        return None
+    at = _read_atoms(structure) if isinstance(structure, str) else structure
+    if at is None:
+        return None
+    try:
+        if mols.strip().lower() != "auto":
+            w.pick_species(w.find_species(at, w.species_asked(mols))[0], mols)
+        if pairs.strip().lower() != "auto":
+            w.rdf_groups(at, pairs)
+    except w.SelectionError as exc:
+        return exc.kind, exc.what
+    return None
+
+
 def run_preflight(plan: Plan, step_params: dict, model: ModelEntry, model_options: dict,
                   structures: list[StructureInfo]) -> list[Issue]:
     issues: list[Issue] = []
@@ -89,6 +111,15 @@ def run_preflight(plan: Plan, step_params: dict, model: ModelEntry, model_option
         kind = first.kind if first else "bulk"
         for name, err in validate_params(step.id, params, kind, step.analyses):
             issues.append(Issue(BLOCK, "pf_param", {"param": name, "err": err}, step.id))
+        if "msd" in step.analyses:
+            if step.id == "npt":
+                issues.append(Issue(CONFIRM, "pf_msd_npt", step=step.id))
+            elif step.id == "nvt" and str(params.get("thermostat")) in ("langevin", "andersen"):
+                issues.append(Issue(CONFIRM, "pf_msd_thermostat", step=step.id))
+        if step.analyses and first is not None and first.path:
+            bad = selection_problem(first.path, params, step.analyses)
+            if bad:
+                issues.append(Issue(BLOCK if len(structures) == 1 else CONFIRM, f"pf_sel_{bad[0]}", {"what": bad[1]}, step.id))
         if step.id == "neb" and first is not None:
             fs = str(params.get("final_file", "")).strip()
             if fs and Path(fs).expanduser().exists():

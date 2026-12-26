@@ -61,11 +61,14 @@ def _need_time(tr, r):
                             "The time between frames is not known and was taken as 1 fs: D and the frequencies depend on it. Enter the right time in the box above."))
 
 
-@analysis("diffusion", "Difüzyon (MSD)", "Diffusion (MSD)", "Hangi atomlar ne hızla yer değiştiriyor; yöne göre D, hata payıyla.", "Which atoms move and how fast; D by direction, with an error bar.",
+@analysis("diffusion", "Difüzyon (MSD)", "Diffusion (MSD)", "Hangi atomlar ve moleküller ne hızla yer değiştiriyor; yöne göre D, hata payıyla.", "Which atoms and molecules move and how fast; D by direction, with an error bar.",
           (Param("elements", "Elementler", "Elements", "auto"), Param("fit_from", "Uydurma başı (% gecikme)", "Fit from (% of lag)", 10), Param("fit_to", "Uydurma sonu (%)", "Fit to (%)", 50),
            Param("skip", "Baştan atılan (%)", "Left out at the start (%)", 20)), needs_frames=20)
 def diffusion(tr, p, tick) -> Result:
-    el = elements(p.get("elements"), tr.symbols) or tr.elements
+    el = elements(p.get("elements"), tr.symbols)
+    species, frame = tr.species()
+    groups = [] if el else [(k, g) for k, g in sorted(species.items()) if len(g[0]) > 1 and (len(g) > 1 or len(frame))]      # molecules by their centre of mass
+    groups += [(e, None) for e in el or tr.elements]
     a, b = number(p, "fit_from", 0, 95) / 100, number(p, "fit_to", 5, 100) / 100
     if b <= a:
         raise AnalysisError(L("Uydurma sonu başından büyük olmalı.", "The end of the fit must lie after its start."))
@@ -81,10 +84,11 @@ def diffusion(tr, p, tick) -> Result:
 
     def slope(m):
         return np.polyfit(t[i0:i1], m[i0:i1], 1)[0]
-    for q, e in enumerate(el):
-        tick(q / len(el))
-        idx = tr.index(e)
-        each = msd_fft(x[:, idx])[:lagmax]                             # lags x atoms x 3
+    mass = tr.frames[0].get_masses()
+    for q, (e, mols) in enumerate(groups):
+        tick(q / len(groups))
+        y_ = x[:, tr.index(e)] if mols is None else np.stack([(x[:, g] * mass[g][None, :, None]).sum(1) / mass[g].sum() for g in mols], 1)
+        each = msd_fft(y_)[:lagmax]                                    # lags x atoms (or molecules) x 3
         m = each.mean(1)
         tot = m.sum(1)
         d = slope(tot) / 6 * 1e-4                                      # Å²/ps -> cm²/s
@@ -95,12 +99,12 @@ def diffusion(tr, p, tick) -> Result:
         k4 = n // 4
         part = []
         for s in range(4):
-            y = msd_fft(x[s * k4:(s + 1) * k4, idx]).mean(1).sum(1)
+            y = msd_fft(y_[s * k4:(s + 1) * k4]).mean(1).sum(1)
             u0, u1 = max(1, int(a * k4 / 2)), max(int(b * k4 / 2), int(a * k4 / 2) + 3)
             if u1 <= len(y):
                 part.append(np.polyfit(t[1] * np.arange(u0, u1), y[u0:u1], 1)[0] / 6 * 1e-4)
         errs = [float(np.std(part, ddof=1))] if len(part) == 4 else []
-        if len(idx) >= 8:
+        if y_.shape[1] >= 8:
             g = [slope(q_.mean(1).sum(1)) / 6 * 1e-4 for q_ in np.array_split(each, 8, axis=1)]
             errs.append(float(np.std(g, ddof=1) / np.sqrt(8)))
         err = max(errs) if errs else float("nan")
@@ -120,8 +124,10 @@ def diffusion(tr, p, tick) -> Result:
         ser.append((e, t, tot))
         r.lines.append(f"{e}: " + (L(f"D = {d:.2g} ± {err:.1g} cm²/s ({state})", f"D = {d:.2g} ± {err:.1g} cm²/s ({state})") if hop >= 1.0 else state))
     r.plots.append(Plot("MSD", "ps", "Å²", ser, marks=[(float(t[i0]), ""), (float(t[min(i1, lagmax - 1)]), "")]))
-    r.tables.append(Table(L("Difüzyon", "Diffusion"), [L("element", "element"), "D (cm²/s)", "±", "Dx / Dy / Dz", "α", L("yer değiştirme Å", "displacement Å"), L("durum", "state")], rows))
-    if tr.periodic:
+    r.tables.append(Table(L("Difüzyon", "Diffusion"), [L("element / molekül", "element / molecule"), "D (cm²/s)", "±", "Dx / Dy / Dz", "α", L("yer değiştirme Å", "displacement Å"), L("durum", "state")], rows))
+    if species and len(frame):
+        r.lines.append(L("Yer değiştirmeler çerçeveye göredir (çerçevenin kayması çıkarıldı).", "Displacements are relative to the framework (its drift was removed)."))
+    elif tr.periodic:
         r.warnings.append(L("Küçük hücrede D gerçek değerden düşük çıkar (sıvıda Yeh–Hummer düzeltmesi); büyük hücreyle denetleyin.", "In a small cell D comes out too low (Yeh-Hummer correction in a liquid); check with a larger cell."))
     return r
 

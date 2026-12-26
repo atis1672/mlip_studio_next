@@ -40,7 +40,7 @@ d = dict(defaults_for("ce"))
 check("settings: defaults validate (Cu: Cu, Au; canonical Au 0.25)", not validate_params("ce", d, "bulk") and d["mc_mode"] == "canonical", d)
 check("settings: cutoff list '6; 4,5' -> two cutoffs", w.parse_numlist(d["cutoffs"]) == [6.0, 4.5])
 check("catalogue: 'ce' in Dynamics, in the run order, periodic only",
-      CALC_BY_ID["ce"].category == "dynamics" and "ce" in RUN_ORDER and "ce" in PERIODIC_ONLY)
+      CALC_BY_ID["ce"].category == "sampling" and "ce" in RUN_ORDER and "ce" in PERIODIC_ONLY)
 from services.i18n.i18n import t
 check("texts: calculation name and capability text in both languages",
       t("calc_ce", "tr") != "calc_ce" and t("cap_ce_ok", "en") != "cap_ce_ok" and t("p_train_relax", "tr") != t("p_relax", "tr"))

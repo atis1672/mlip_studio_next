@@ -46,7 +46,7 @@ class Trajectory:
         self.dt_fs = float(dt_fs) if dt_fs else 1.0
         self.time_known = bool(dt_fs) if time_known is None else time_known
         self.symbols = np.array(frames[0].get_chemical_symbols())
-        self._unwrapped = None
+        self._unwrapped = self._species = None
 
     def __len__(self):
         return len(self.frames)
@@ -73,8 +73,9 @@ class Trajectory:
         return k, [self.frames[i] for i in k]
 
     def unwrapped(self) -> np.ndarray:
-        """Positions (frames x atoms x 3) without jumps at the cell faces and without drift of the centre of mass. A step longer than half
-        the cell between two frames cannot be told from a jump."""
+        """Positions (frames x atoms x 3) without jumps at the cell faces and without drift: that of the framework's centre of mass when the
+        structure has a framework with molecules in it, otherwise that of the whole system. A step longer than half the cell between two frames
+        cannot be told from a jump."""
         if self._unwrapped is None:
             f0 = self.frames[0]
             out = np.empty((len(self), self.natoms, 3))
@@ -90,9 +91,18 @@ class Trajectory:
                 else:
                     out[i] = a.positions
             m = f0.get_masses()[None, :, None]
-            com = (out * m).sum(1, keepdims=True) / m.sum()
+            species, frame = self.species()
+            still = frame if species and len(frame) else np.arange(self.natoms)
+            com = (out[:, still] * m[:, still]).sum(1, keepdims=True) / m[:, still].sum()
             self._unwrapped = out - (com - com[:1])
         return self._unwrapped
+
+    def species(self):
+        """({formula: [atoms of each molecule]}, atoms of the framework) in the first frame; the rule of the MD step."""
+        if self._species is None:
+            from services.calculators.mlip_worker import find_species
+            self._species = find_species(self.frames[0])
+        return self._species
 
     def cut(self, first: int = 0, last: int | None = None, every: int = 1) -> "Trajectory":
         return Trajectory(self.frames[first:last:max(1, every)], self.dt_fs * max(1, every), self.name, self.time_known)

@@ -759,7 +759,12 @@ def render_md(p: StepPage, r: dict, step: dict) -> None:
     if r.get("avg_pressure_bar") is not None and not boxed:
         items.append((t("r_c_avg", q="P"), f"{r['avg_pressure_bar']:.0f} bar", "", None))
     msd = r.get("msd") or {}
-    if msd.get("D_cm2_s") is not None:
+    mols = msd.get("per_molecule") or {}
+    if mols:
+        # as many molecules as there is room for: the row holds six cards, the last one is the number of steps
+        items += [(f"D · {k}", f"{v['D_cm2_s']:.2e}", "cm²/s · " + t("r_msd_mols", n=v.get("n_molecules", "?")), None) for k, v in list(mols.items())[:max(1, 5 - len(items))]]
+        items = items[:5]
+    elif msd.get("D_cm2_s") is not None:
         items.append(("D (MSD)", f"{msd['D_cm2_s']:.2e}", "cm²/s", None))
     items.append((t("r_c_md_steps"), str(r.get("steps", "—")), t("r_c_atoms_n", n=r.get("natoms", "—")), None))
     p.cards(items[:6])
@@ -804,15 +809,20 @@ def render_md(p: StepPage, r: dict, step: dict) -> None:
         if fig is not None:
             ax = fig.add_subplot(111)
             ax.plot(msd["lag_fs"], msd["msd_a2"], color="black", label=t("r_lbl_all"))
-            for el, rec in (msd.get("per_element") or {}).items():
-                d = rec.get("D_cm2_s")
-                ax.plot(msd["lag_fs"], rec["msd_a2"], lw=1, label=f"{el}" + (f" (D = {d:.2e})" if d is not None else ""))
+            for part, lw in (("per_molecule", 2), ("per_element", 1)):
+                for el, rec in (msd.get(part) or {}).items():
+                    d = rec.get("D_cm2_s")
+                    ax.plot(msd["lag_fs"], rec["msd_a2"], lw=lw, label=f"{el}" + (f" (D = {d:.2e})" if d is not None else ""))
             ax.set_xlabel("lag (fs)")
             ax.set_ylabel("MSD (Å²)")
             ax.legend(fontsize=8)
             p.show(fig, f3)
-        cols = ["lag_fs", "msd_all_A2"] + [f"msd_{el}_A2" for el in (msd.get("per_element") or {})]
-        data = [msd["lag_fs"], msd["msd_a2"]] + [rec["msd_a2"] for rec in (msd.get("per_element") or {}).values()]
+        if msd.get("reference"):
+            autowrap(label(f3, t("r_msd_ref_" + msd["reference"], n=msd.get("framework_atoms", 0), d=f"{msd.get('drift_removed_a', 0):.2g}"), 8, color=C["muted"], bg=C["bg"])).pack(
+                side="bottom", fill="x", padx=8, pady=(0, 4))
+        curves = [(k, rec["msd_a2"]) for part in ("per_molecule", "per_element") for k, rec in (msd.get(part) or {}).items()]
+        cols = ["lag_fs", "msd_all_A2"] + [f"msd_{k}_A2" for k, _y in curves]
+        data = [msd["lag_fs"], msd["msd_a2"]] + [y for _k, y in curves]
         p.tables.append(("msd", cols, [list(z) for z in zip(*data)]))
     rdf = r.get("rdf") or {}
     _render_rdf(p, rdf)

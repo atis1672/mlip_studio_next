@@ -85,7 +85,8 @@ def build_plan(selected, model: ModelEntry, kind: str = "bulk", chain: bool = Tr
     if any(c in has for c in VIB_STEPS) and not structure_before_vib:
         add_auto("opt", "why_opt_vib")
     if any(c in has for c in ANALYSES) and not any(c in has for c in MD_STEPS):
-        add_auto("nvt", "why_md_analysis")
+        no_time = "msd" in has and any(c in has for c in ("mc", "gcmc", "ce"))
+        add_auto("nvt", "why_md_no_time" if no_time else "why_md_analysis")
     in_steps = lambda c: c in has or c in auto  # noqa: E731
     if any(c in has for c in EXTRAS) and not any(in_steps(c) for c in RUN_ORDER):
         add_auto("sp", "why_sp_extras")

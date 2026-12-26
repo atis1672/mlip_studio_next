@@ -422,6 +422,9 @@ Sürükle-bırak
   çıktısını kullanır. Adsorpsiyon ve geçiş durumu yapıları yalnızca frekans, IR
   ve TS aramaya aktarılır. İsterseniz zincirlemeyi kapatın.
 * MSD ve RDF ayrı bir MD istemez; son MD adımının yörüngesinden hesaplanır.
+  Listede "Yörünge analizi" grubundadırlar ve MD'nin Ayarlar penceresinden de
+  açılıp kapanırlar. Monte Carlo, GCMC ve küme açılımında zaman olmadığı için
+  oradan MSD alınamaz; seçilirse program ayrıca bir MD ekler.
 * Manyetik moment, dipol ve belirsizlik her adımda ek çıktı olarak kaydedilir.
 * Yapılar: seçili yapı ya da projedeki tüm yapılar (toplu). Bir yapıya uymayan
   adım o yapıda atlanır ve raporda yazılır.
@@ -437,8 +440,8 @@ Elastik          : gerinim, nokta, iyon gevşetme     | Cij, K/G (Voigt-Reuss-Hi
                                                      | yüzeyde C11, C22, C12, C66 (N/m), 2B Young modülü
 MD NVE/NVT/NPT   : T, adım, zaman adımı, süper hücre,| T, Epot, hacim, yoğunluk, basınç, enerji kayması,
                    termostat / barostat              | yörünge (extxyz), son kare
-MSD              : uyum aralığı                      | MSD(t), D (cm²/s), element başına
-RDF              : rmax, aralık, element çiftleri    | g(r), kısmi g(r)
+MSD              : uyum aralığı, izlenecek moleküller| MSD(t), D (cm²/s), element ve molekül başına
+RDF              : rmax, aralık, çiftler             | g(r), kısmi g(r)
 Frekans / ZPE    : atomlar, yer değiştirme, T        | frekanslar, sanal modlar, ZPE, U/S/F (harmonik)
 Fonon            : süper hücre, yer değiştirme, q-ağı| bant yapısı, DOS, en düşük frekans, F/S/Cv(T)
 IR               : atomlar, yer değiştirme, genişlik | IR şiddetleri ve spektrum (MACE-POLAR)
@@ -477,6 +480,17 @@ GCMC (deneysel)  : molekül (su, CO₂, CH₄, N₂, H₂, Ar | basınç başın
   denenecek siteler tek tek seçilir. Referans formülü yazılır.
 * Fonon: otomatik süper hücre, atom ve yer değiştirme sayısı, örgüden bant yolu.
 * MD: topluluk (NVE / NVT / NPT), toplam süre (ps), kare sayısı, MSD / RDF ayarları.
+* Difüzyon (MSD): program molekülleri ve çerçeveyi bağlardan tanır (ör. MOF'ta CO2).
+  Her molekül türü için kütle merkezinin MSD'si ve D verilir; molekülün kendi
+  çevresinde dönmesi D'ye girmez. Yer değiştirme, çerçeve varsa çerçevenin kütle
+  merkezine, yoksa bütün sistemin kütle merkezine göredir; sabit atom varsa hiçbir
+  şey çıkarılmaz. Hangisinin çıkarıldığı ve ne kadar kaydığı sonuçta yazar.
+  Termostat: MSD seçiliyken NVT Bussi (CSVR) ile gelir, çünkü Langevin ve Andersen
+  D'yi küçültür; elle seçtiğiniz termostat değişmez, yalnız uyarılır. NPT'den alınan
+  MSD'ye hücre dalgalanması karışır: ortalama hacimde NVT ya da NVE koşun. D, RDF'ten
+  çok daha uzun koşu ister; ayar ekranı bu koşuyla görülebilecek en küçük D'yi yazar.
+* RDF çiftleri: "Mg-O; O-O" ya da bir molekülün atomu: "Mg-O(H2O)" yalnız suyun
+  oksijeni, "O(çerçeve)-O(CO2)" çerçevenin ve CO2'nin oksijeni.
 * Elastik: hesap sayısı ve gerinim düzeyleri; yüzeyde 2B notu.
 
 14. SONUÇLAR
@@ -1245,7 +1259,10 @@ Drag and drop
 * Chaining: each step uses the output of the previous main-line step (cell,
   optimisation, MD). Adsorption and transition-state structures feed only
   frequencies, IR and the TS search. Chaining can be switched off.
-* MSD and RDF use the last MD trajectory; no extra MD run.
+* MSD and RDF use the last MD trajectory; no extra MD run. In the list they are in
+  the group "Trajectory analysis", and the MD step's Settings switches them too.
+  Monte Carlo, GCMC and the cluster expansion have no time, so there is no MSD from
+  them; if you tick it, the program adds an MD.
 * Magnetic moments, dipoles and uncertainty are saved with every step.
 * Structures: selected structure or all project structures (batch). Steps that do
   not fit a structure are skipped for it and listed in the report.
@@ -1261,8 +1278,8 @@ Elastic          : strain, points, ion relaxation    | Cij, K/G (Voigt-Reuss-Hil
                                                      | slabs: C11, C22, C12, C66 (N/m), 2D Young's modulus
 MD NVE/NVT/NPT   : T, steps, time step, supercell,   | T, Epot, volume, density, pressure, energy drift,
                    thermostat / barostat             | trajectory (extxyz), last frame
-MSD              : fit window                        | MSD(t), D (cm²/s), per element
-RDF              : rmax, bins, element pairs         | g(r), partial g(r)
+MSD              : fit window, molecules to follow   | MSD(t), D (cm²/s), per element and molecule
+RDF              : rmax, bins, pairs                 | g(r), partial g(r)
 Frequencies / ZPE: atoms, displacement, T            | frequencies, imaginary modes, ZPE, U/S/F (harmonic)
 Phonons          : supercell, displacement, q-mesh   | band structure, DOS, lowest frequency, F/S/Cv(T)
 IR               : atoms, displacement, width        | IR intensities and spectrum (MACE-POLAR)
@@ -1302,6 +1319,18 @@ GCMC             : molecule (water, CO₂, CH₄, N₂, H₂,| mean molecule cou
 * Phonons: automatic supercell, number of atoms and displacements, band path from
   the lattice.
 * MD: ensemble (NVE / NVT / NPT), total time (ps), frames, MSD / RDF settings.
+* Diffusion (MSD): the program recognises molecules and the framework from the bonds
+  (CO2 in a MOF, for example). For each kind of molecule it gives the MSD of the
+  centre of mass and D; the molecule turning about itself does not enter D.
+  Displacements are relative to the centre of mass of the framework if there is one,
+  otherwise to that of the whole system; with fixed atoms nothing is subtracted. The
+  results say which was used and how far it drifted. Thermostat: with an MSD the NVT
+  comes with Bussi (CSVR), because Langevin and Andersen make D too small; one you
+  chose yourself is kept, with a warning. The breathing cell of an NPT run mixes into
+  the MSD: run NVT or NVE at the mean volume. D needs a much longer run than an RDF;
+  the settings screen shows the smallest D that the run can see.
+* RDF pairs: "Mg-O; O-O", or the atom of a molecule: "Mg-O(H2O)" for the oxygen of
+  water only, "O(framework)-O(CO2)" for the oxygens of the framework and of CO2.
 * Elastic: number of calculations and strain levels; 2D note for slabs.
 
 14. RESULTS

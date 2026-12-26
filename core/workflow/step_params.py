@@ -160,6 +160,7 @@ _MD_COMMON = (
 )
 _ANALYSIS = {
     "msd": (
+        ParamDef("msd_molecules", "text", "auto", optional=True),
         ParamDef("msd_fit_start_pct", "float", 20.0, min=0.0, max=90.0, unit="%"),
         ParamDef("msd_fit_end_pct", "float", 80.0, min=10.0, max=100.0, unit="%"),
     ),
@@ -167,6 +168,7 @@ _ANALYSIS = {
         ParamDef("rdf_rmax", "float", 6.0, min=1.0, max=30.0, unit="Å"),
         ParamDef("rdf_nbins", "int", 200, min=20, max=5000),
         ParamDef("rdf_pairs", "bool", True),
+        ParamDef("rdf_pair_list", "text", "auto", optional=True, show_if=_eq("rdf_pairs", "True")),
     ),
 }
 
@@ -410,7 +412,10 @@ def params_for(calc_id: str, analyses: list[str] | tuple = ()) -> tuple[ParamDef
 
 
 def defaults_for(calc_id: str, analyses: list[str] | tuple = ()) -> dict[str, Any]:
-    return {p.name: p.default for p in params_for(calc_id, analyses)}
+    out = {p.name: p.default for p in params_for(calc_id, analyses)}
+    if calc_id == "nvt" and "msd" in analyses:
+        out["thermostat"] = "bussi"  # Langevin's friction makes the diffusion coefficient too small
+    return out
 
 
 def coerce(p: ParamDef, value: Any) -> Any:

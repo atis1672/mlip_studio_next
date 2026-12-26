@@ -211,6 +211,10 @@ def step_sentence(step: dict, res: dict | None = None) -> str:
         if "msd" in an:
             s += (f"; the diffusion coefficient was obtained from a linear fit of the mean-square displacement between "
                   f"{_num(p.get('msd_fit_start_pct'))} % and {_num(p.get('msd_fit_end_pct'))} % of the lag time")
+            msd = (r or {}).get("msd") or {}
+            if msd.get("per_molecule"):
+                s += f", using the centres of mass of the {', '.join(msd['per_molecule'])} molecules"
+            s += {"framework": ", after removing the drift of the framework's centre of mass", "all": ", after removing the drift of the system's centre of mass"}.get(str(msd.get("reference")), "")
         if "rdf" in an:
             s += f"; radial distribution functions were averaged up to {_num(p.get('rdf_rmax'))} Å"
         return s + "."

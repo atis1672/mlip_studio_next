@@ -710,6 +710,8 @@ level, image-charge corrections) cannot be computed with an MLIP.
     Diffusion   : slope of the MSD in the lag window / 6. If α (the log-log slope) is not close
                   to 1 the motion is not diffusion yet. Error: the larger of the spread between
                   four parts of the run and the spread between groups of atoms.
+                  Molecules move by their centre of mass, relative to the framework's centre
+                  of mass; without a framework, to that of the whole system.
     Vibrations  : mass-weighted power spectrum of the velocities. Classical MD: no quantum effects.
     Crystal type: common neighbour analysis adapted to the local distance (Stukowski 2012); q4 and
                   q6 are Steinhardt's order parameters.

@@ -14,6 +14,7 @@ import contextlib
 import json
 import math
 import os
+import re
 import sys
 import shutil
 import tempfile
@@ -2040,73 +2041,395 @@ def _md_dynamics(atoms, ensemble, p, kind, vac):
     return nhc.IsotropicMTKNPT(atoms, dt, temperature_K=T, pressure_au=P, tdamp=tdamp, pdamp=pdamp), "MTK NPT (isotropic)"
 
 
-def _msd(frames, times_fs, symbols, p, kind, vac):
-    """MSD with multiple time origins; D from a linear fit (cm^2/s)."""
-    pos = np.asarray(frames)  # (nf, N, 3)
+# Which atoms belong together: guest molecules and the frame that holds them. Bonds: distance below 1.2 x the sum of the covalent radii
+# (the same rule as the analysis window).
+METALS = set("Li Be Na Mg Al K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi "
+             "Po Fr Ra Ac Th Pa U Np Pu Am Cm".split())
+# Small molecules that stay molecules when they sit on a metal atom of the frame (Mg-O of an adsorbed CO2 is about 2.3 Å, inside the bond rule).
+GUESTS = ("H2O", "CO2", "CH4", "N2", "H2", "O2", "CO", "NO", "NO2", "N2O", "NH3", "H2S", "SO2", "HCl", "C2H2", "C2H4", "C2H6", "C3H6", "C3H8", "CH3OH", "C2H5OH", "C6H6",
+          "He", "Ne", "Ar", "Kr", "Xe")
+FRAME_WORDS = ("framework", "frame", "çerçeve", "cerceve")
+WATER_WORDS = ("water", "su", "w")
+
+
+class SelectionError(ValueError):
+    """An element, a molecule or a pair in the settings that cannot be used. ``kind``: syntax | element | molecule | framework."""
+
+    def __init__(self, kind, what):
+        self.kind, self.what = kind, str(what)
+        super().__init__({"syntax": L(f"Anlaşılmadı: {what}. Çift böyle yazılır: Mg-O ya da Mg-O(H2O).", f"Not understood: {what}. Write a pair as Mg-O or Mg-O(H2O)."),
+                          "element": L(f"Yapıda bu element yok: {what}", f"Not in the structure: {what}"),
+                          "molecule": L(f"Yapıda bu molekül yok: {what}", f"No such molecule in the structure: {what}"),
+                          "framework": L("Yapıda bağlarla süren bir çerçeve yok.", "The structure has no framework of connected bonds.")}[kind])
+
+
+def formula_counts(text):
+    """'CH3OH' -> {'C': 1, 'H': 4, 'O': 1}; None when the text is not a formula."""
+    parts = re.findall(r"([A-Z][a-z]?)(\d*)", str(text))
+    if not parts or "".join(a + b for a, b in parts) != str(text):
+        return None
+    out = {}
+    for a, b in parts:
+        out[a] = out.get(a, 0) + (int(b) if b else 1)
+    return out
+
+
+def _formula(symbols):
+    from ase.formula import Formula
+
+    c = {q: list(symbols).count(q) for q in set(symbols)}
+    known = next((g for g in GUESTS if formula_counts(g) == c), None)
+    return known or Formula.from_dict(c).format("metal" if set(c) & METALS else "hill")
+
+
+def _bond_table(atoms, factor=1.2):
+    """(i, j, cell shift) of the bonded pairs, both directions."""
+    from ase.data import covalent_radii
+    from ase.neighborlist import neighbor_list
+
+    sym = np.array(atoms.get_chemical_symbols())
+    r = covalent_radii[atoms.numbers]
+    i, j, d, S = neighbor_list("ijdS", atoms, 2 * factor * float(r.max()))
+    lim = factor * (r[i] + r[j])
+    metal = np.isin(sym, list(METALS))
+    lim = np.where((sym[i] == "H") & (sym[j] == "H"), np.minimum(lim, 0.9), lim)
+    ok = d <= lim
+    if not metal.all():
+        ok &= ~(metal[i] & metal[j])                                 # metal atoms of a compound are not bonded to each other
+    return i[ok], j[ok], S[ok], metal
+
+
+def _components(n, i, j, S, use):
+    """Connected groups among the atoms ``use``: [(indices, endless)]; endless: the group goes on through the periodic boundary."""
+    nb = [[] for _ in range(n)]
+    for a, b, s_ in zip(i.tolist(), j.tolist(), S.tolist()):
+        if use[a] and use[b]:
+            nb[a].append((b, tuple(s_)))
+    at, out = {}, []
+    for start in np.nonzero(use)[0].tolist():
+        if start in at:
+            continue
+        at[start] = (0, 0, 0)
+        group, endless, k = [start], False, 0
+        while k < len(group):
+            a = group[k]
+            k += 1
+            x, y, z = at[a]
+            for b, (u, v, q) in nb[a]:
+                image = (x + u, y + v, z + q)
+                if b not in at:
+                    at[b] = image
+                    group.append(b)
+                elif at[b] != image:
+                    endless = True
+        out.append((sorted(group), endless))
+    return out
+
+
+def find_species(atoms, extra=()):
+    """({formula: [atom indices of each molecule]}, atom indices of the framework). The framework is what is bonded without an end through the
+    periodic boundary (crystal, layer, MOF, zeolite); everything else is a molecule or a free ion. A small known guest (GUESTS, and the formulas
+    in ``extra``) also counts as a molecule when it touches a metal atom of the framework."""
+    n = len(atoms)
+    i, j, S, metal = _bond_table(atoms)
+    sym = np.array(atoms.get_chemical_symbols())
+    extra = [formula_counts(e) for e in extra]
+    names = [formula_counts(g) for g in GUESTS]
+    guests, asked = [], []
+    if metal.any() and not metal.all():                              # molecules seen without the metal atoms
+        for g, endless in _components(n, i, j, S, ~metal):
+            c = {q: int((sym[g] == q).sum()) for q in set(sym[g].tolist())}
+            if not endless and c in extra:
+                asked.append(g)
+            elif not endless and c in names:
+                guests.append(g)
+    species, frame = {}, []
+
+    def add(g):
+        species.setdefault(_formula(sym[g].tolist()), []).append(np.array(g))
+    for g in asked:
+        add(g)
+    left = np.ones(n, bool)
+    for g in asked:
+        left[g] = False
+    whole = _components(n, i, j, S, left)
+    owner = {a: k for k, (g, _e) in enumerate(whole) for a in g}
+    inside = {}
+    for g in guests:
+        inside.setdefault(owner[g[0]], []).append(g)
+    for k, (g, endless) in enumerate(whole):
+        mine = inside.get(k, [])
+        rest = left & False
+        rest[g] = True
+        for q in mine:
+            rest[q] = False
+        parts = _components(n, i, j, S, rest) if mine and rest.any() else []
+        if endless and mine and not any(e for _q, e in parts):       # without them nothing holds together: they are part of the crystal (a peroxide)
+            mine, parts = [], [(g, True)]
+        elif not mine:
+            parts = [(g, endless)]
+        for q in mine:
+            add(q)
+        for q, e in parts:
+            if e:
+                frame += q
+            else:
+                add(q)
+    return species, np.array(sorted(frame), int)
+
+
+def pick_species(species, text):
+    """The molecules to follow: 'auto' (or empty) all of them, otherwise the formulas given ('CO2; H2O')."""
+    s = str(text or "").strip()
+    if s.lower() in ("", "auto", "otomatik", "hepsi", "all"):
+        return dict(species)
+    out = {}
+    for w in [q.strip() for q in re.split(r"[;,\s]+", s) if q.strip()]:
+        want = formula_counts("H2O" if w.lower() in WATER_WORDS else w)
+        name = next((k for k in species if want is not None and formula_counts(k) == want), None)
+        if name is None:
+            raise SelectionError("molecule", w)
+        out[name] = species[name]
+    return out
+
+
+def species_asked(*texts):
+    """Formulas written in the settings, so that find_species knows them ('CO2; H2O', 'Mg-O(H2O)')."""
+    out = []
+    for text in texts:
+        for w in re.findall(r"[A-Za-z0-9]+", str(text or "")):
+            if formula_counts(w) and (any(q.isdigit() for q in w) or len(formula_counts(w)) > 1):
+                out.append(w)
+    return out
+
+
+def rdf_groups(atoms, text):
+    """'Mg-O(H2O); O-O' -> [(name, atoms of the first group, atoms of the second)]. An element alone means all its atoms, an element with a formula
+    in brackets only those of that molecule, with 'framework' only those of the framework."""
+    sym = np.array(atoms.get_chemical_symbols())
+    found = None
+
+    def group(tok, whole):
+        nonlocal found
+        m = re.fullmatch(r"([A-Za-z]{1,2})(?:\(([^()]+)\))?", tok)
+        if not m:
+            raise SelectionError("syntax", whole)
+        el, of = m.group(1).capitalize(), (m.group(2) or "").strip()
+        if el not in sym:
+            raise SelectionError("element", el)
+        idx = np.nonzero(sym == el)[0]
+        if not of:
+            return el, idx
+        if found is None:
+            found = find_species(atoms, species_asked(re.sub(r"[A-Za-z]+\(|\)", " ", str(text))))
+        if of.lower() in FRAME_WORDS:
+            name, members = "framework", found[1]
+            if not len(members):
+                raise SelectionError("framework", of)
+        else:
+            sel = pick_species(found[0], of)
+            name, members = next(iter(sel)), np.concatenate(next(iter(sel.values())))
+        idx = np.intersect1d(idx, members)
+        if not len(idx):
+            raise SelectionError("element", f"{el}({name})")
+        return f"{el}({name})", idx
+    out = []
+    for w in re.split(r"[;,]", str(text or "")):
+        w = re.sub(r"[\u2010-\u2015\u2212]", "-", re.sub(r"\s+", "", w))
+        if not w:
+            continue
+        ab = w.split("-")
+        if len(ab) != 2:
+            raise SelectionError("syntax", w)
+        (na, ia), (nb, ib) = group(ab[0], w), group(ab[1], w)
+        if f"{na}-{nb}" not in [q[0] for q in out]:
+            out.append((f"{na}-{nb}", ia, ib))
+    return out
+
+
+def pair_rdf(atoms, rmax, nbins, ia, ib):
+    """g(r) between two groups of atoms, normalised as ASE does it for two elements (number of ordered pairs / N_a N_b)."""
+    from ase.neighborlist import neighbor_list
+
+    i, j, d = neighbor_list("ijd", atoms, rmax)
+    a, b = np.zeros(len(atoms), bool), np.zeros(len(atoms), bool)
+    a[ia], b[ib] = True, True
+    h, edge = np.histogram(d[a[i] & b[j]], bins=nbins, range=(0.0, rmax))
+    return h * atoms.get_volume() / (len(ia) * len(ib) * 4.0 / 3.0 * np.pi * np.diff(edge ** 3)), 0.5 * (edge[1:] + edge[:-1])
+
+
+def msd_curve(x, n_lags):
+    """Mean square displacement over all time origins and all points, by direction: frames x points x 3 -> lags x 3 (Kneller 1995, by FFT)."""
+    n, out = len(x), np.zeros((n_lags, 3))
+    x = x - x[:1]
+    count = np.arange(n, n - n_lags, -1)[:, None]
+    for k in range(0, x.shape[1], 200):
+        q = x[:, k:k + 200]
+        f = np.fft.rfft(q, 2 * n, axis=0)
+        ac = np.fft.irfft((f * f.conj()).real.sum(1), 2 * n, axis=0)[:n_lags]
+        c = np.concatenate([np.zeros((1, 3)), np.cumsum((q ** 2).sum(1), axis=0)])
+        lag = np.arange(n_lags)
+        out += (c[n - lag] + c[n] - c[lag] - 2.0 * ac) / count
+    return np.maximum(out / x.shape[1], 0.0)
+
+
+MSD_POINTS = 1500                                                        # points of a curve kept in results.json
+
+
+def _msd(frames, times_fs, symbols, p, kind, vac, atoms=None):
+    """MSD with multiple time origins; D from a linear fit (cm^2/s): of all atoms, of each element and, when ``atoms`` (the structure the MD
+    started from) is given, of the centre of mass of each kind of molecule.
+
+    Displacements are measured from what should stand still. Atoms held fixed do not move, so nothing is subtracted. A framework that is free to
+    move drifts and recoils as a whole; a guest diffuses relative to it, so the motion of the framework's centre of mass is subtracted. Without a
+    framework the centre of mass of the whole system is."""
+    pos = np.asarray(frames, float)  # (nf, N, 3)
     nf = len(pos)
     if nf < 4:
         return {}
     dt = times_fs[1] - times_fs[0] if len(times_fs) > 1 else 1.0
     max_lag = max(2, nf // 2)
     lags = np.arange(max_lag)
+    keep = slice(None, None, -(-max_lag // MSD_POINTS))
     syms = np.array(symbols)
-    out = {"lag_fs": (lags * dt).round(3).tolist(), "per_element": {}}
-    groups = {"all": np.arange(pos.shape[1])}
+    out = {"lag_fs": (lags * dt).round(3)[keep].tolist(), "per_element": {}}
+    groups = {("all", "all"): pos}
+    if atoms is not None:
+        text = p.get("msd_molecules", "auto")
+        species, frame = find_species(atoms, species_asked(text))
+        m = atoms.get_masses()
+        n_mol = sum(len(v) for v in species.values())
+        if fixed_indices(atoms):
+            ref, idx = "fixed", None
+        elif 0 < len(frame) < len(atoms):
+            ref, idx = "framework", frame
+        elif n_mol == 1 and not len(frame):
+            ref, idx = "none", None                                        # one molecule alone: its own motion must stay
+        else:
+            ref, idx = "all", np.arange(len(atoms))
+        out["reference"] = ref
+        if idx is not None:
+            com = (pos[:, idx] * m[idx][None, :, None]).sum(1) / m[idx].sum()
+            shift = com - com[0]
+            out["drift_removed_a"] = round(float(np.linalg.norm(shift, axis=1).max()), 4)
+            pos = pos - shift[:, None, :]
+            groups[("all", "all")] = pos
+        if len(frame):
+            out["framework_atoms"] = int(len(frame))
+        try:
+            chosen = pick_species(species, text)
+        except SelectionError as exc:
+            chosen, out["molecule_error"] = {}, str(exc)
+        out["per_molecule"] = {}
+        for name, mols in sorted(chosen.items()):
+            if len(species) == 1 and not len(frame) and len(mols[0]) == 1:
+                continue                                                      # a gas of single atoms: the same as the element
+            groups[("mol", name)] = np.stack([(pos[:, g] * m[g][None, :, None]).sum(1) / m[g].sum() for g in mols], 1)
+            out["per_molecule"][name] = {"n_molecules": len(mols), "natoms": int(len(mols[0]))}
     for el in sorted(set(symbols)):
-        groups[el] = np.where(syms == el)[0]
+        groups[("el", el)] = pos[:, np.where(syms == el)[0]]
     a = float(p.get("msd_fit_start_pct", 20.0)) / 100.0
     b = float(p.get("msd_fit_end_pct", 80.0)) / 100.0
     i0, i1 = int(a * (max_lag - 1)), max(int(a * (max_lag - 1)) + 2, int(b * (max_lag - 1)))
-    for name, idx in groups.items():
-        msd = np.zeros(max_lag)
-        msd_xy = np.zeros(max_lag)
-        for lag in range(1, max_lag):
-            disp = pos[lag:, idx, :] - pos[:-lag, idx, :]
-            sq = (disp ** 2)
-            msd[lag] = sq.sum(axis=2).mean()
-            inplane = [i for i in range(3) if not (kind == "slab" and i == (vac if vac is not None else 2))]
-            msd_xy[lag] = sq[:, :, inplane].sum(axis=2).mean()
+    inplane = [i for i in range(3) if not (kind == "slab" and i == (vac if vac is not None else 2))]
+    for (what, name), x in groups.items():
+        by_axis = msd_curve(x, max_lag)
+        msd = by_axis.sum(1)
         t = lags[i0:i1] * dt
         slope = np.polyfit(t, msd[i0:i1], 1)[0] if len(t) >= 2 else 0.0
         D = slope / 6.0 * 0.1  # A^2/fs -> cm^2/s
-        rec = {"msd_a2": msd.round(5).tolist(), "D_cm2_s": float(f"{D:.4e}")}
+        rec = {"msd_a2": msd[keep].round(5).tolist(), "D_cm2_s": float(f"{D:.4e}")}
         if kind == "slab":
-            s2 = np.polyfit(t, msd_xy[i0:i1], 1)[0] if len(t) >= 2 else 0.0
+            s2 = np.polyfit(t, by_axis[i0:i1, inplane].sum(1), 1)[0] if len(t) >= 2 else 0.0
             rec["D_inplane_cm2_s"] = float(f"{s2 / 4.0 * 0.1:.4e}")
-        if name == "all":
+        if what == "all":
             out.update(rec)
+        elif what == "mol":
+            out["per_molecule"][name].update(rec)
         else:
             out["per_element"][name] = rec
     return out
 
 
-def msd_check(msd, p, thermostat=""):
-    """Reasons not to trust D: the atoms only vibrate, the MSD is not linear in the fit window, or the thermostat slows them."""
+def msd_main(msd):
+    """[(name, D)] to show first: the molecules when there are any, otherwise all atoms (name '')."""
+    mol = [(k, v["D_cm2_s"]) for k, v in (msd.get("per_molecule") or {}).items() if v.get("D_cm2_s") is not None]
+    return mol or ([("", msd["D_cm2_s"])] if msd.get("D_cm2_s") is not None else [])
+
+
+def msd_check(msd, p, thermostat="", volumes=None):
+    """Reasons not to trust D: the atoms only vibrate, the MSD is not linear in the fit window, the thermostat slows them, or the cell changed."""
     out = []
-    m, t_ = np.asarray(msd.get("msd_a2") or [], float), np.asarray(msd.get("lag_fs") or [], float)
-    if len(m) < 6:
+    t_ = np.asarray(msd.get("lag_fs") or [], float)
+    if len(msd.get("msd_a2") or []) < 6:
         return out
-    best = max([m[-1]] + [v["msd_a2"][-1] for v in (msd.get("per_element") or {}).values()])
-    i0 = max(1, int(float(p.get("msd_fit_start_pct", 20.0)) / 100.0 * (len(m) - 1)))
-    i1 = max(i0 + 3, int(float(p.get("msd_fit_end_pct", 80.0)) / 100.0 * (len(m) - 1)))
-    msd["exponent"] = None
-    if np.all(m[i0:i1] > 0):
-        msd["exponent"] = round(float(np.polyfit(np.log(t_[i0:i1]), np.log(m[i0:i1]), 1)[0]), 3)
-    if best < 1.0:
-        out.append(L(f"MSD en çok {best:.2f} Å²: atomlar yalnız titreşiyor, difüzyon görülmedi. D değeri anlamlı değildir.",
-                     f"The MSD reaches only {best:.2f} Å²: the atoms only vibrate and no diffusion was seen. D has no meaning."))
-    elif msd["exponent"] is not None and not 0.8 <= msd["exponent"] <= 1.2:
-        out.append(L(f"MSD zamanla doğrusal artmıyor (üs {msd['exponent']:.2f}, difüzyonda 1): D için daha uzun MD gerekir.",
-                     f"The MSD is not linear in time (exponent {msd['exponent']:.2f}, 1 for diffusion): D needs a longer MD."))
+
+    def exponent(y):
+        i0 = max(1, int(float(p.get("msd_fit_start_pct", 20.0)) / 100.0 * (len(y) - 1)))
+        i1 = max(i0 + 3, int(float(p.get("msd_fit_end_pct", 80.0)) / 100.0 * (len(y) - 1)))
+        return round(float(np.polyfit(np.log(t_[i0:i1]), np.log(y[i0:i1]), 1)[0]), 3) if np.all(y[i0:i1] > 0) else None
+    m = np.asarray(msd["msd_a2"], float)
+    msd["exponent"] = exponent(m)
+    mol = msd.get("per_molecule") or {}
+    if mol:                                                               # what the run is about: each kind of molecule by itself
+        for name, v in mol.items():
+            y = np.asarray(v["msd_a2"], float)
+            v["exponent"] = exponent(y)
+            if y[-1] < 1.0:
+                out.append(L(f"{name}: MSD en çok {y[-1]:.2f} Å², molekül yerinden ayrılmadı. D değeri anlamlı değildir; daha uzun MD gerekir.",
+                             f"{name}: the MSD reaches only {y[-1]:.2f} Å², the molecule did not leave its place. D has no meaning; a longer MD is needed."))
+            elif v["exponent"] is not None and not 0.8 <= v["exponent"] <= 1.2:
+                out.append(L(f"{name}: MSD zamanla doğrusal artmıyor (üs {v['exponent']:.2f}, difüzyonda 1): D için daha uzun MD gerekir.",
+                             f"{name}: the MSD is not linear in time (exponent {v['exponent']:.2f}, 1 for diffusion): D needs a longer MD."))
+    else:
+        best = max([m[-1]] + [v["msd_a2"][-1] for v in (msd.get("per_element") or {}).values()])
+        if best < 1.0:
+            out.append(L(f"MSD en çok {best:.2f} Å²: atomlar yalnız titreşiyor, difüzyon görülmedi. D değeri anlamlı değildir.",
+                         f"The MSD reaches only {best:.2f} Å²: the atoms only vibrate and no diffusion was seen. D has no meaning."))
+        elif msd["exponent"] is not None and not 0.8 <= msd["exponent"] <= 1.2:
+            out.append(L(f"MSD zamanla doğrusal artmıyor (üs {msd['exponent']:.2f}, difüzyonda 1): D için daha uzun MD gerekir.",
+                         f"The MSD is not linear in time (exponent {msd['exponent']:.2f}, 1 for diffusion): D needs a longer MD."))
+    if msd.get("molecule_error"):
+        out.append(msd["molecule_error"])
     if thermostat in ("Langevin", "Andersen"):
         out.append(L(f"{thermostat} termostatı atomların hareketini sürtünme ya da çarpışmayla değiştirir: D olduğundan küçük çıkar. Difüzyon için Bussi, "
                      "Nosé–Hoover ya da NVE kullanın.",
                      f"The {thermostat} thermostat changes the motion by friction or collisions: D comes out too small. For diffusion use Bussi, "
                      "Nosé-Hoover or NVE."))
+    if volumes is not None and len(volumes) > 1:
+        v = np.asarray(volumes, float)
+        out.append(L(f"MSD bir NPT koşusundan alındı: hücre büyüyüp küçüldükçe (hacim ± %{100 * v.std() / v.mean():.2f}) atomlar da ölçeklenir ve bu, yer değiştirmeye karışır. "
+                     "D için NPT'nin ortalama hacminde NVT ya da NVE koşun.",
+                     f"The MSD comes from an NPT run: the atoms are scaled as the cell breathes (volume ± {100 * v.std() / v.mean():.2f} %), and that mixes into the displacement. "
+                     "For D run NVT or NVE at the mean volume of the NPT run."))
     return out
 
 
-def _rdf(frame_atoms, p):
+def molecules_intact(atoms, frames, msd):
+    """Names of the followed molecules with a bond that opened (longer than 1.6 x the sum of the radii) in one of a few frames."""
+    from ase.data import covalent_radii
+
+    if not msd.get("per_molecule"):
+        return []
+    species, _frame = find_species(atoms, list(msd["per_molecule"]))
+    i, j, S, _metal = _bond_table(atoms)
+    r = covalent_radii[atoms.numbers]
+    bad = []
+    for name in msd["per_molecule"]:
+        mols = species.get(name, [])
+        lab = np.full(len(atoms), -1)
+        for k, g in enumerate(mols):
+            lab[g] = k
+        own = (lab[i] >= 0) & (lab[i] == lab[j]) & (i < j)
+        a, b, sh = i[own], j[own], S[own] @ atoms.cell.array
+        for f in frames[:: max(1, len(frames) // 10)] + frames[-1:]:
+            if len(a) and (np.linalg.norm(f[b] + sh - f[a], axis=1) > 1.6 * (r[a] + r[b])).any():
+                bad.append(name)
+                break
+    return bad
+
+
+def _rdf(frame_atoms, p, start=None):
     from ase.geometry.rdf import get_rdf
 
     at0 = frame_atoms[0]
@@ -2124,10 +2447,23 @@ def _rdf(frame_atoms, p):
         g_tot = g if g_tot is None else g_tot + g
     out = {"r_a": np.round(r, 4).tolist(), "g_total": np.round(g_tot / len(sel), 5).tolist(), "rmax_a": round(rmax, 3)}
     if str(p.get("rdf_pairs", True)).lower() in ("true", "1"):
-        nums = sorted(set(at0.get_atomic_numbers()))
-        pairs = [(i, j) for k, i in enumerate(nums) for j in nums[k:]][:10]
-        from ase.data import chemical_symbols
         out["partials"] = {}
+        chosen = str(p.get("rdf_pair_list", "") or "").strip()
+        if chosen.lower() not in ("", "auto", "otomatik", "hepsi", "all"):
+            try:
+                groups = rdf_groups(start if start is not None else at0, chosen)
+            except SelectionError as exc:
+                out["error"] = str(exc)
+                return out
+            for name, ia, ib in groups:
+                out["partials"][name] = np.round(sum(pair_rdf(a, rmax, nb, ia, ib)[0] for a in sel) / len(sel), 5).tolist()
+            return out
+        nums = sorted(set(at0.get_atomic_numbers()))
+        every = [(i, j) for k, i in enumerate(nums) for j in nums[k:]]
+        pairs = every[:10]
+        from ase.data import chemical_symbols
+        if len(every) > len(pairs):
+            out["left_out"] = [f"{chemical_symbols[i]}-{chemical_symbols[j]}" for i, j in every[10:]]
         for i, j in pairs:
             gp = None
             for a in sel:
@@ -2144,6 +2480,7 @@ def step_md(ctx, atoms, p, kind, vac, d, ensemble="nvt", analyses=()):
     if sc not in ("auto", (1, 1, 1)) and is_periodic(atoms):
         atoms = atoms.repeat(sc)
     ctx.prep(atoms)
+    start = atoms.copy()                                                        # molecules and framework are recognised here, before the atoms move
     T = float(p.get("temperature_k", 300.0))
     keep = str(p.get("velocities", "continue")) == "continue" and ctx.has_md_velocities and np.abs(atoms.get_momenta()).sum() > 0
     if not keep:
@@ -2161,7 +2498,7 @@ def step_md(ctx, atoms, p, kind, vac, d, ensemble="nvt", analyses=()):
         if ensemble == "npt":
             fb["barostat"] = "berendsen_aniso"
         else:
-            fb["thermostat"] = "langevin"
+            fb["thermostat"] = "bussi" if "msd" in analyses else "langevin"           # friction would slow the diffusion
         dyn, name = _md_dynamics(atoms, ensemble, fb, kind, vac)
         md_warnings.append(L(f"Sabit atomlar olduğu için {name} kullanıldı.", f"{name} used because the structure has fixed atoms."))
     steps = int(float(p.get("steps", 2000)))
@@ -2238,12 +2575,19 @@ def step_md(ctx, atoms, p, kind, vac, d, ensemble="nvt", analyses=()):
     series = {k: decimate(v) for k, v in rec.items() if v}
     res["series"] = series
     if "msd" in analyses:
-        res["msd"] = _msd(frames[k0:], rec["time_fs"][k0:], atoms.get_chemical_symbols(), p, kind, vac)
-        md_warnings += msd_check(res["msd"], p, name)
-        if res["msd"].get("D_cm2_s") is not None:
-            log(f"[MSD] D = {res['msd']['D_cm2_s']:.3e} cm^2/s")
+        res["msd"] = _msd(frames[k0:], rec["time_fs"][k0:], atoms.get_chemical_symbols(), p, kind, vac, start)
+        md_warnings += msd_check(res["msd"], p, name, rec["volume_a3"][k0:] if ensemble == "npt" else None)
+        broken = molecules_intact(start, frames[k0:], res["msd"])
+        if broken:
+            md_warnings.append(L(f"Koşu sırasında bazı moleküllerin bağı açıldı ({', '.join(broken)}): kütle merkezi MSD'si ve D bu moleküller için anlamlı değildir.",
+                                 f"Bonds of some molecules opened during the run ({', '.join(broken)}): the centre-of-mass MSD and D have no meaning for them."))
+        for who, D_ in msd_main(res["msd"]):
+            log(f"[MSD] D{f' ({who})' if who else ''} = {D_:.3e} cm^2/s")
     if "rdf" in analyses:
-        res["rdf"] = _rdf(frame_atoms[k0:] or frame_atoms, p)
+        res["rdf"] = _rdf(frame_atoms[k0:] or frame_atoms, p, start)
+        if res["rdf"].get("left_out"):
+            md_warnings.append(L(f"RDF'te 10 çift hesaplandı, {len(res['rdf']['left_out'])} çift hesaplanmadı ({', '.join(res['rdf']['left_out'])}). İstediğiniz çiftleri MD ayarlarında yazın.",
+                                 f"10 pairs were computed for the RDF, {len(res['rdf']['left_out'])} were not ({', '.join(res['rdf']['left_out'])}). Enter the pairs you want in the MD settings."))
     files = [str(traj)] + save_structure(atoms, d, f"{ensemble}_last_frame")
     return dict(results=res, files=files, out_atoms=atoms, warnings=md_warnings)
 
@@ -5461,8 +5805,8 @@ def headline(sid, r, kind=""):
             s = f"<T> = {r['avg_temperature_k']:.1f} K"
             if "avg_density_g_cm3" in r and sid == "npt":
                 s += f", ρ = {r['avg_density_g_cm3']:.4f} g/cm³"
-            if r.get("msd", {}).get("D_cm2_s") is not None:
-                s += f", D = {r['msd']['D_cm2_s']:.2e} cm²/s"
+            for who, D_ in msd_main(r.get("msd") or {})[:3]:
+                s += f", D{f'({who})' if who else ''} = {D_:.2e} cm²/s"
             return s
     except Exception:
         pass
@@ -5786,10 +6130,10 @@ def write_step_data(sid, res, d):
             msd = res.get("msd") or {}
             if msd.get("lag_fs") and msd.get("msd_a2"):
                 cols = [("lag_fs", msd["lag_fs"]), ("msd_all_a2", msd["msd_a2"])] + \
-                       [(f"msd_{el}_a2", v.get("msd_a2", [])) for el, v in (msd.get("per_element") or {}).items()]
+                       [(f"msd_{el}_a2", v.get("msd_a2", [])) for part in ("per_molecule", "per_element") for el, v in (msd.get(part) or {}).items()]
                 files.append(_csv(Path(d) / "msd.csv", cols))
                 files.append(_png(Path(d) / "msd.png", [("t (fs)", "MSD (Å²)", [(msd["lag_fs"], c[1], c[0]) for c in cols[1:]])],
-                                  f"D = {msd.get('D_cm2_s')} cm²/s"))
+                                  ", ".join(f"D{f'({who})' if who else ''} = {D_} cm²/s" for who, D_ in msd_main(msd)[:3])))
             rdf = res.get("rdf") or {}
             if rdf.get("r_a") and rdf.get("g_total"):
                 cols = [("r_a", rdf["r_a"]), ("g_total", rdf["g_total"])] + [(f"g_{k}", v) for k, v in (rdf.get("partials") or {}).items()]

@@ -688,6 +688,7 @@ class MaterialsWorkbenchApp:
         self.center_tabs.add(self.compute_panel, text="Compute / Setup")
         self.compute_panel.on_open_results = self.open_last_workflow_results
         self.compute_panel.on_live_view = self.open_live_view
+        self.compute_panel.on_open_analysis = self.open_analysis
 
         # Tab 5: Active Learning Workspace (the Active Learning window inside the Workbench, built when first shown)
         from ui.workbench.al_workspace import ALWorkspace
@@ -1918,11 +1919,14 @@ class MaterialsWorkbenchApp:
                                        conditions={**cond, "times": ser.get("time_fs", []), "temps": ser.get("temperature_k", []),
                                                    "epots": ser.get("epot_ev_atom", [])})
                         msd = res.get("msd") or {}
+                        lags = msd.get("lag_fs", [])
+                        if msd.get("per_molecule"):                             # a guest in a frame: its own curve, not the mean over all atoms
+                            msd = max(msd["per_molecule"].values(), key=lambda v: float(v.get("D_cm2_s") or 0.0))
                         if msd.get("D_cm2_s") is not None:
                             self.results[f"{rid}_MSD"] = MSDResult(f"{rid}_MSD", model_name=model, backend=sid, device=dev,
                                                                    final_msd_a2=float((msd.get("msd_a2") or [0.0])[-1]),
                                                                    diffusion_coeff_cm2_s=float(msd["D_cm2_s"]),
-                                                                   conditions={**cond, "times": msd.get("lag_fs", []), "msds": msd.get("msd_a2", [])})
+                                                                   conditions={**cond, "times": lags, "msds": msd.get("msd_a2", [])})
                         rdf = res.get("rdf") or {}
                         if rdf.get("g_total"):
                             g, rr = rdf["g_total"], rdf["r_a"]

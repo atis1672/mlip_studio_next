@@ -80,6 +80,7 @@ class ComputeSetupPanel(ttk.Frame):
         self._log_text = ""
         self.setup_window = None
         self.on_open_results: Callable[[], Any] | None = None
+        self.on_open_analysis: Callable[[], Any] | None = None   # the Workbench's "Structure and trajectory analysis" window
         self.running = False
         self.catalog_window = None
         self.matrix_window = None
@@ -477,9 +478,24 @@ class ComputeSetupPanel(ttk.Frame):
         step = self.plan.steps[pos] if pos is not None else None
         dlg = StepScreen.create(parent or self, self, cid, step)
         (parent or self).wait_window(dlg)
-        if dlg.result is not None:
-            self.set_step_params(cid, dlg.result)
+        self.apply_editor_result(cid, dlg)
         return dlg.result
+
+    def apply_editor_result(self, cid: str, dlg) -> None:
+        """Keep what a settings window gave: the values, and for an MD step the analyses ticked there."""
+        if dlg.result is None:
+            return
+        boxes = getattr(dlg, "an_vars", None)
+        if boxes:
+            for a in boxes:
+                on = a in dlg.analyses
+                if on and a not in self.selected:
+                    self.selected.append(a)
+                elif not on and a in self.selected:
+                    self.selected.remove(a)
+            if not dlg.analyses and cid not in self.selected:                # it was there only for the analyses: the MD itself stays
+                self.selected.append(cid)
+        self.set_step_params(cid, dlg.result)
 
     # -------------------------------------------------------------- tab view
     def _on_destroy(self, e: tk.Event) -> None:

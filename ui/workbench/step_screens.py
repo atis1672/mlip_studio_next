@@ -73,7 +73,7 @@ SECTIONS["ce"] = [("ss_sec_ce_lattice", ("substitutions", "cutoffs")),
 for _md in ("nve", "nvt", "npt"):
     SECTIONS[_md] = [("ss_sec_system", ("supercell", "velocities")), ("ss_sec_temp_press", _MD_TP),
                      ("ss_sec_duration", ("steps", "timestep_fs")), ("ss_sec_recording", ("traj_interval", "equil_fraction")),
-                     ("ss_sec_analyses", ("msd_fit_start_pct", "msd_fit_end_pct", "rdf_rmax", "rdf_nbins", "rdf_pairs"))]
+                     ("ss_sec_analyses", ("msd_molecules", "msd_fit_start_pct", "msd_fit_end_pct", "rdf_rmax", "rdf_nbins", "rdf_pairs", "rdf_pair_list"))]
 
 HIDDEN = {"selected_sites"}
 WIDE_KINDS = ("file",)
@@ -215,7 +215,7 @@ class StepScreen(tk.Toplevel):
         self.kind = panel.kind
         self.atoms = panel.atoms
         self.vac_axis = panel.detected_kind[1] if panel.detected_kind[1] is not None else 2
-        self.params = [p for p in params_for(cid, self.analyses)]
+        self.params = [p for p in params_for(cid, self.offered_analyses())]
         self.pdefs = {p.name: p for p in self.params}
         self.values = defaults_for(cid, self.analyses)
         self.values.update(panel.step_params.get(cid, {}))
@@ -243,6 +243,10 @@ class StepScreen(tk.Toplevel):
             self.grab_set()
         except tk.TclError:
             pass
+
+    def offered_analyses(self) -> list[str]:
+        """Analyses whose settings this window holds (the MD screen offers those that are off, too)."""
+        return self.analyses
 
     # ------------------------------------------------------------------ shell
     def _build_shell(self) -> None:
@@ -290,7 +294,7 @@ class StepScreen(tk.Toplevel):
         text = t("p_md_steps") if (name == "steps" and self.cid in ("nve", "nvt", "npt")) else t(f"p_{name}")
         if p.kind == "bool":
             var = tk.BooleanVar(value=bool(coerce(p, val)))
-            tk.Checkbutton(box, text=text, variable=var, bg=C["card"], activebackground=C["card"], font=(FONT, 9),
+            tk.Checkbutton(box, text=text, variable=var, bg=C["card"], fg=C["text"], activebackground=C["card"], activeforeground=C["text"], selectcolor=C["field"], font=(FONT, 9),
                            anchor="w").pack(anchor="w", pady=(14, 0))
         else:
             tk.Label(box, text=text + unit, font=(FONT, 8), fg=C["muted"], bg=C["card"], anchor="w").pack(anchor="w")
@@ -334,7 +338,7 @@ class StepScreen(tk.Toplevel):
         n = 0
         for key, names in SECTIONS.get(self.cid, []):
             names = [x for x in names if x in self.pdefs]
-            if not names:
+            if not names and key != "ss_sec_analyses":
                 continue
             n += 1
             b, g = self.sec(n, key)
@@ -398,6 +402,10 @@ class StepScreen(tk.Toplevel):
             self._pending = True
             self.after_idle(self.refresh)
 
+    def switched_off(self) -> set[str]:
+        """Hook: settings hidden for another reason than their own rule."""
+        return set()
+
     def _arrange(self, shown: set[str]) -> None:
         """The settings of the chosen method side by side without holes; a section with nothing to set is not shown."""
         if shown == self._shown:
@@ -408,7 +416,7 @@ class StepScreen(tk.Toplevel):
         n = 0
         for key, names in self.sec_names.items():
             names = [x for x in names if x in shown and x in self.boxes]
-            if not names:
+            if not names and key != "ss_sec_analyses":
                 continue
             n += 1
             r = c = 0
@@ -430,8 +438,8 @@ class StepScreen(tk.Toplevel):
             return
         v = self.raw()
         sv = {k: str(x) for k, x in v.items()}
-        shown = {name for name in self.boxes if self.pdefs[name].visible(sv, self.kind)}
-        if self.cid in ("mc", "gcmc"):
+        shown = {name for name in self.boxes if self.pdefs[name].visible(sv, self.kind)} - self.switched_off()
+        if self.cid in ("mc", "gcmc", "nve", "nvt", "npt"):
             self._arrange(shown)
         for name, box in self.boxes.items():
             if name in shown:
@@ -973,6 +981,74 @@ class MDScreen(StepScreen):
         label(seg, "  " + t(f"ss_md_{self.cid}_desc"), 9, color=C["muted"], bg=C["bg"]).pack(side="left")
         super().build_sections()
 
+    # MSD and RDF: analyses of this MD's trajectory, switched on and off here. They belong to the last MD step of the workflow.
+    def _is_last_md(self) -> bool:
+        md = [s.id for s in self.panel.plan.steps if s.id in ("npt", "nvt", "nve")]
+        return not md or md[-1] == self.cid
+
+    def offered_analyses(self) -> list[str]:
+        allowed = [a for a in ("msd", "rdf") if self.panel.capability_of(a).status != "no"]
+        return allowed if self._is_last_md() else []
+
+    def after_section(self, key: str, body: tk.Frame, grid: tk.Frame) -> None:
+        if key != "ss_sec_analyses":
+            return
+        self.an_vars: dict[str, tk.BooleanVar] = {}
+        self._species = None
+        self._thermostat_mine = "thermostat" in self.panel.step_params.get(self.cid, {})
+        bar = tk.Frame(body, bg=C["card"])
+        bar.pack(fill="x", before=grid)
+        for a in self.offered_analyses():
+            var = tk.BooleanVar(value=a in self.analyses)
+            tk.Checkbutton(bar, text=t(f"calc_{a}"), variable=var, bg=C["card"], fg=C["text"], activebackground=C["card"], activeforeground=C["text"], selectcolor=C["field"],
+                           font=(FONT, 9), command=self.on_analyses).pack(side="left", padx=(0, 14))
+            self.an_vars[a] = var
+        self.btn_analysis = button(bar, t("ss_an_saved"), self._open_analysis, small=True)
+        self.btn_analysis.pack(side="right")
+
+    def _open_analysis(self) -> None:
+        go = getattr(self.panel, "on_open_analysis", None)
+        if go is not None:
+            try:
+                self.grab_release()                                          # this window stays open with its settings; the analysis window needs the input
+            except tk.TclError:
+                pass
+            go()
+
+    def on_analyses(self) -> None:
+        before = defaults_for(self.cid, self.analyses).get("thermostat")
+        self.analyses = [a for a, var in self.an_vars.items() if var.get()]
+        after = defaults_for(self.cid, self.analyses).get("thermostat")
+        if after != before and not self._thermostat_mine and self.raw().get("thermostat") == before:
+            self.set_value("thermostat", after)                              # not chosen by hand: the program's choice follows the MSD
+        self.schedule_refresh()
+
+    def switched_off(self) -> set[str]:
+        return {n for n in self.boxes for a in ("msd", "rdf") if n.startswith(a + "_") and a not in self.analyses}
+
+    def _ok(self) -> None:
+        super()._ok()
+        if self.result is not None and "thermostat" in self.result and not self._thermostat_mine:
+            if self.result["thermostat"] == defaults_for(self.cid, self.analyses).get("thermostat"):
+                del self.result["thermostat"]                                # still the program's choice, so it may change with the analyses
+
+    def _species_hint(self) -> str:
+        """What the MSD will follow in this structure (same rule as the calculation)."""
+        from services.calculators import mlip_worker as w
+
+        if self.atoms is None:
+            return ""
+        text = str(self.raw().get("msd_molecules", "auto"))
+        if self._species is None or self._species[0] != text:
+            try:
+                self._species = (text, w.find_species(self.atoms, w.species_asked(text)))
+            except Exception:
+                self._species = (text, ({}, []))
+        found, frame = self._species[1]
+        if not found:
+            return t("ss_an_crystal")
+        return t("ss_an_found", mols=", ".join(f"{len(g)} {k}" for k, g in sorted(found.items())), frame=t("ss_an_frame", n=len(frame)) if len(frame) else t("ss_an_no_frame"))
+
     def _natoms(self, v: dict) -> int:
         if self.atoms is None:
             return 0
@@ -994,8 +1070,18 @@ class MDScreen(StepScreen):
         ps, frames, avg = self._times(v)
         out["ss_sec_duration"] = (t("ss_md_ps", ps=f"{ps:g}"), "info")
         out["ss_sec_recording"] = (t("ss_md_frames", n=frames, avg=f"{avg:g}"), "info")
-        if self.analyses:
-            out["ss_sec_analyses"] = (t("ss_md_analyses", names=", ".join(t(f"calc_{a}") for a in self.analyses)), "info")
+        if not self._is_last_md():
+            out["ss_sec_analyses"] = (t("ss_an_last_only"), "info")
+        elif self.analyses:
+            from core.workflow.preflight import selection_problem
+
+            bad = selection_problem(self.atoms, v, self.analyses) if self.atoms is not None else None
+            lines = [t(f"pf_sel_{bad[0]}", what=bad[1])] if bad else []
+            if "msd" in self.analyses:
+                lines.append(self._species_hint())
+            if "rdf" in self.analyses and not bad and v.get("rdf_pairs"):
+                lines.append(t("ss_an_pairs"))
+            out["ss_sec_analyses"] = ("\n".join(x for x in lines if x), "warn" if bad else "info")
         return out
 
     def summary(self, v: dict) -> list[tuple[str, str]]:
@@ -1019,6 +1105,19 @@ class MDScreen(StepScreen):
         out = super().notes(v)
         if self.cid == "npt" and self.kind == "slab":
             out.append(t("ss_note_npt_slab"))
+        if "msd" in self.analyses:
+            # seen: about 3 Å (9 Å²) of travel within the lag times of the fit, i.e. half of the frames kept x the end of the fit window
+            _ps, _frames, avg = self._times(v)
+            lag = avg * 0.5 * min(1.0, max(0.05, _f(v.get("msd_fit_end_pct"), 80.0) / 100))
+            dt = max(1e-3, _f(v.get("timestep_fs"), 1.0))
+            need = 9.0 / (6.0 * 0.1) * 1000.0 / dt * (avg / lag if lag else 1) / max(0.05, 1 - min(0.95, _f(v.get("equil_fraction"), 0.5)))      # D = 0.1 Å²/ps
+            if lag and 9.0 / (6.0 * lag) * 1e-4 > 1e-5:
+                nice = int(math.ceil(need / 10000.0) * 10000)
+                out.append(t("ss_an_length", ps=f"{avg:.3g}", d=f"{9.0 / (6.0 * lag) * 1e-4:.0e}".replace("e-0", "e-"), n=f"{nice:,}".replace(",", " ")))
+            if self.cid == "npt":
+                out.append(t("pf_msd_npt"))
+            if self.cid == "nvt" and str(v.get("thermostat")) in ("langevin", "andersen"):
+                out.append(t("pf_msd_thermostat"))
         if _f(v.get("timestep_fs"), 1.0) > 2.0 and self.atoms is not None and "H" in self.atoms.get_chemical_symbols():
             out.append(t("ss_note_md_dt_h"))
         return out

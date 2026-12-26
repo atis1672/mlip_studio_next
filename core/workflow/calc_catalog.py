@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-CATEGORIES = ("basic", "mechanics", "dynamics", "vibrations", "reaction", "surface", "model", "development")
+CATEGORIES = ("basic", "mechanics", "dynamics", "trajectory", "sampling", "vibrations", "reaction", "surface", "model", "development")
 
 
 @dataclass(frozen=True)
@@ -26,11 +26,11 @@ CALCS: tuple[CalcDef, ...] = (
     CalcDef("nve", "dynamics", produces_structure=True),
     CalcDef("nvt", "dynamics", produces_structure=True),
     CalcDef("npt", "dynamics", produces_structure=True),
-    CalcDef("mc", "dynamics"),
-    CalcDef("gcmc", "dynamics"),
-    CalcDef("ce", "dynamics"),
-    CalcDef("msd", "dynamics", role="analysis"),
-    CalcDef("rdf", "dynamics", role="analysis"),
+    CalcDef("mc", "sampling"),
+    CalcDef("gcmc", "sampling"),
+    CalcDef("ce", "sampling"),
+    CalcDef("msd", "trajectory", role="analysis"),
+    CalcDef("rdf", "trajectory", role="analysis"),
     CalcDef("freq", "vibrations"),
     CalcDef("phon", "vibrations"),
     CalcDef("bte", "vibrations", implemented=False),

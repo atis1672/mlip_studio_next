@@ -49,3 +49,4 @@ jobs:
           python tests/test_multi_model_queue.py
           python tests/test_queue_runner.py
           python tests/test_analysis.py
+          python tests/test_diffusion.py
