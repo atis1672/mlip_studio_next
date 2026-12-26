@@ -66,6 +66,19 @@ def selection_problem(structure, params: dict, analyses) -> tuple[str, str] | No
     return None
 
 
+def _fixed_that_move(start, final, params: dict) -> list[int]:
+    """Atoms the NEB would hold fixed although they sit in different places at the two ends (same rule as the worker)."""
+    from services.calculators import mlip_worker as w
+
+    try:
+        at = start.copy()
+        kind, axis = w.detect_kind(at)
+        fixed = w.apply_fix(at, params.get("fix", "auto"), params.get("fix_value", "2"), kind, axis if axis is not None else 2)
+        return w.fixed_that_move(at, final, fixed)
+    except Exception:
+        return []
+
+
 def run_preflight(plan: Plan, step_params: dict, model: ModelEntry, model_options: dict,
                   structures: list[StructureInfo]) -> list[Issue]:
     issues: list[Issue] = []
@@ -122,14 +135,27 @@ def run_preflight(plan: Plan, step_params: dict, model: ModelEntry, model_option
                 issues.append(Issue(BLOCK if len(structures) == 1 else CONFIRM, f"pf_sel_{bad[0]}", {"what": bad[1]}, step.id))
         if step.id == "neb" and first is not None:
             fs = str(params.get("final_file", "")).strip()
+            is_file = str(params.get("initial_file", "") or "").strip()
+            start = _read_atoms(is_file) if is_file and Path(is_file).expanduser().exists() else None
+            if is_file and start is None and Path(is_file).expanduser().exists():
+                issues.append(Issue(BLOCK, "pf_neb_is_unreadable", step=step.id))
+            elif is_file and len(structures) > 1:
+                issues.append(Issue(CONFIRM, "pf_neb_is_batch", {"n": len(structures)}, step.id))
+            n0 = len(start) if start is not None else first.natoms
+            sym0 = tuple(start.get_chemical_symbols()) if start is not None else tuple(first.symbols or ())
             if fs and Path(fs).expanduser().exists():
                 at = _read_atoms(fs)
                 if at is None:
                     issues.append(Issue(BLOCK, "pf_neb_unreadable", step=step.id))
-                elif first.natoms and len(at) != first.natoms:
-                    issues.append(Issue(BLOCK, "pf_neb_natoms", {"a": first.natoms, "b": len(at)}, step.id))
-                elif first.symbols and tuple(at.get_chemical_symbols()) != tuple(first.symbols):
+                elif n0 and len(at) != n0:
+                    issues.append(Issue(BLOCK, "pf_neb_natoms", {"a": n0, "b": len(at)}, step.id))
+                elif sym0 and tuple(at.get_chemical_symbols()) != sym0:
                     issues.append(Issue(BLOCK, "pf_neb_order", step=step.id))
+                else:
+                    begin = start if start is not None else (_read_atoms(first.path) if first.path else None)
+                    moved = _fixed_that_move(begin, at, params) if begin is not None else []
+                    if moved:
+                        issues.append(Issue(CONFIRM, "pf_neb_fixed_moves", {"what": ", ".join(str(i + 1) for i in moved[:8])}, step.id))
         if step.id == "ts" and "neb" not in plan.step_ids and not str(params.get("guess_file", "")).strip():
             issues.append(Issue(INFO, "pf_ts_uses_loaded", step=step.id))
         if step.id in ("ads", "surf", "vac") and first is not None and first.kind == "slab" and first.vacuum_axis not in (2, None):

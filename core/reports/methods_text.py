@@ -163,6 +163,16 @@ def _gcmc_sentence(r: dict, p: dict) -> str:
     return out
 
 
+def _held(p: dict, r: dict) -> str:
+    """How many atoms were held fixed (from the result; older results: only that some were, when a rule was chosen)."""
+    n = r.get("n_fixed")
+    if n:
+        return f", with {n} atoms held in place."
+    if n is None and str(p.get("fix", "auto")) not in ("none", "auto"):
+        return ", with the chosen atoms held in place."
+    return "."
+
+
 def step_sentence(step: dict, res: dict | None = None) -> str:
     sid = str(step.get("id"))
     p = _params(step)
@@ -173,7 +183,7 @@ def step_sentence(step: dict, res: dict | None = None) -> str:
     if sid == "opt":
         s = (f"Atomic positions were relaxed with the {opt} optimiser until the largest residual force was below "
              f"{_num(p.get('fmax'))} eV/Å (at most {_num(p.get('steps'))} steps)")
-        return s + (", with the fixed atoms of the slab held in place." if str(p.get("fix", "auto")) not in ("none", "auto") else ".")
+        return s + _held(p, r)
     if sid == "cell":
         press = float(p.get("pressure_gpa", 0.0) or 0.0)
         return (f"Atomic positions and lattice vectors were relaxed together with ASE's unit-cell filter "
@@ -237,7 +247,7 @@ def step_sentence(step: dict, res: dict | None = None) -> str:
         return (f"Minimum-energy paths were obtained with the {NEB_METHODS.get(str(p.get('method')), 'nudged elastic band method')} "
                 f"using {_num(p.get('n_images'))} intermediate images ({p.get('interpolation', 'idpp')} interpolation, spring "
                 f"constant {_num(p.get('k'))} eV/Å²) and the {OPT_NAMES.get(str(p.get('optimizer')), p.get('optimizer'))} "
-                f"optimiser to a residual force below {_num(p.get('fmax'))} eV/Å.")
+                f"optimiser to a residual force below {_num(p.get('fmax'))} eV/Å" + _held(p, r))
     if sid == "ts":
         return "Transition states were refined with the dimer method."
     if sid == "mc":

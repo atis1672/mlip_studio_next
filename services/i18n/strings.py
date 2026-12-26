@@ -105,6 +105,7 @@ STRINGS: dict[str, dict[str, str]] = {
     # ---- step inputs/outputs --------------------------------------------------------------
     "input_loaded": _s("yüklenen yapı", "loaded structure"),
     "input_neb": _s("başlangıç: yüklenen yapı · bitiş: seçtiğin dosya", "initial: loaded structure · final: the file you choose"),
+    "input_neb_files": _s("başlangıç ve bitiş: seçtiğin dosyalar", "initial and final: the files you choose"),
     "input_neb_chain": _s("başlangıç: {n}. adımın yapısı · bitiş: seçtiğin dosya", "initial: structure from step {n} · final: the file you choose"),
     "input_ts_from_neb": _s("{n}. adımın (NEB) geçiş durumu tahmini", "TS estimate from step {n} (NEB)"),
     "input_ts_guess": _s("geçiş durumu tahmini (yüklenen yapı ya da seçtiğin dosya)", "TS guess (loaded structure or the file you choose)"),
@@ -133,6 +134,13 @@ STRINGS: dict[str, dict[str, str]] = {
     "pf_charge_spin": _s("Toplam yük tam sayı, spin çokluğu 1 ya da daha büyük bir tam sayı olmalı.", "Total charge must be an integer and spin multiplicity an integer of at least 1."),
     "pf_batch_mixed": _s("Toplu çalıştırmada farklı türde yapılar var; bir yapıya uymayan adımlar o yapıda atlanır ve raporda belirtilir.", "The batch mixes structure types; steps that do not fit a structure are skipped for it and listed in the report."),
     "pf_param": _s("Ayar '{param}': {err}", "Setting '{param}': {err}"),
+    "pf_neb_is_unreadable": _s("NEB: başlangıç yapısı dosyası okunamadı.", "NEB: the initial structure file could not be read."),
+    "pf_neb_is_batch": _s("NEB: başlangıç yapısı dosyadan geliyor; seçili {n} yapının hepsi için aynı yol hesaplanır.",
+                          "NEB: the initial structure comes from a file; the same path is calculated for all {n} chosen structures."),
+    "pf_neb_fixed_moves": _s("NEB: sabit atomların yeri başlangıçta ve bitişte farklı (atom {what}). Bu atomlar yolda hareket etmeli: "
+                             "sabitliği kaldırın ya da iki ucu aynı sabit katmanla kurun.",
+                             "NEB: fixed atoms sit in different places in the initial and final structures (atom {what}). They have to move "
+                             "along the path: free them, or build both ends on the same fixed layers."),
     "pf_neb_unreadable": _s("Bitiş yapısı dosyası okunamadı.", "The final-structure file could not be read."),
     "pf_neb_natoms": _s("Başlangıç ({a}) ve bitiş ({b}) yapılarında atom sayısı farklı.", "Initial ({a}) and final ({b}) structures have different atom counts."),
     "pf_neb_order": _s("Başlangıç ve bitiş yapılarında atomların sırası ya da türü farklı.", "Atom order or types differ between the initial and final structures."),
@@ -327,7 +335,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "p_dos_mesh": _s("DOS q-ağı", "DOS q-mesh"),
     "p_t_max": _s("En yüksek sıcaklık", "Maximum temperature"),
     "p_t_step": _s("Sıcaklık adımı", "Temperature step"),
-    "p_final_file": _s("Bitiş yapısı (FS)", "Final structure (FS)"),
+    "p_initial_file": _s("Başlangıç yapısı (Initial state)", "Initial structure (initial state)"),
+    "p_final_file": _s("Bitiş yapısı (Final state)", "Final structure (final state)"),
     "p_ts_guess_file": _s("Ara yapı / TS tahmini (isteğe bağlı)", "Intermediate / TS guess (optional)"),
     "p_n_images": _s("Ara görüntü sayısı", "Intermediate images"),
     "p_interpolation": _s("İnterpolasyon", "Interpolation"),

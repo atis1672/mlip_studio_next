@@ -590,7 +590,7 @@ def render_neb(p: StepPage, r: dict, step: dict) -> None:
              (t("r_c_de"), f"{r['reaction_energy_ev']:+.3f} eV", "FS − IS", None),
              (t("r_c_ts_image"), f"{r.get('ts_image', '—')} / {len(r.get('energies_ev', [])) - 1}", t("r_c_highest"), None),
              (t("r_c_ts_check"), tsv[0], t("r_c_ts_expect"), tsv[1]),
-             (t("r_c_convergence"), ctext, str(r.get("method", "")), ccol)])
+             (t("r_c_convergence"), ctext, " · ".join(x for x in (str(r.get("method", "")), t("r_c_fixed", n=r["n_fixed"]) if r.get("n_fixed") else "") if x), ccol)])
     a, b = p.split(p.area, (3, 2))
     bb = p.box(a, t("r_b_profile"))
     fig = p.figure(bb, "neb_profile", 6.2, 3.6)

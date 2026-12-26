@@ -445,7 +445,7 @@ RDF              : rmax, aralık, çiftler             | g(r), kısmi g(r)
 Frekans / ZPE    : atomlar, yer değiştirme, T        | frekanslar, sanal modlar, ZPE, U/S/F (harmonik)
 Fonon            : süper hücre, yer değiştirme, q-ağı| bant yapısı, DOS, en düşük frekans, F/S/Cv(T)
 IR               : atomlar, yer değiştirme, genişlik | IR şiddetleri ve spektrum (MACE-POLAR)
-NEB / CI-NEB     : bitiş yapısı (FS), ara yapı, görüntü| enerji profili, ileri/geri bariyer, ΔE, TS yapısı,
+NEB / CI-NEB     : iki uç yapı, ara yapı, görüntü    | enerji profili, ileri/geri bariyer, ΔE, TS yapısı,
                    sayısı, interpolasyon, k, optimizer| TS'de sanal frekans kontrolü
 TS arama (dimer) : TS tahmini, fmax                  | TS yapısı, eğrilik, sanal frekans kontrolü
 Adsorpsiyon      : adsorbat, yükseklik, site türleri,| site başına E_ads, en kararlı site, referans
@@ -474,8 +474,17 @@ GCMC (deneysel)  : molekül (su, CO₂, CH₄, N₂, H₂, Ar | basınç başın
 ---------------------------------------------------------------------------------
 * Her hesabın kendi ekranı vardır: solda numaralı bölümler, sağda özet (hesap
   sayısı, atom sayısı, süre) ve uyarılar; bazılarında önizleme.
-* NEB: bitiş yapısı başlangıçla karşılaştırılır (atom sayısı, sıra, hücre, en çok
+* NEB: üstte başlangıç (Initial state), altında bitiş yapısı (Final state).
+  Başlangıç dolu gelir: yüklenen yapı ya da önceki adımın sonucu; "Gözat..." ile
+  başka dosya seçilir. İki uç karşılaştırılır (atom sayısı, sıra, hücre, en çok
   yer değiştiren atomlar); üstten görünümde hareket oku.
+* Sabit atomlar (optimizasyon, NEB, TS, adsorpsiyon, Monte Carlo): "3B'de göster /
+  seç..." sabit atomları çarpı işaretiyle gösterir; atoma tıklayınca atom, bütün
+  katmanı ya da aynı elementin hepsi sabitlenir veya serbest kalır. Hangisi ne
+  zaman: kristalde ve tek molekülde genellikle hiçbiri; yüzeyde alttaki katmanlar
+  (kristalin içini temsil eder), üst katmanlar ve molekül serbest; NEB'de iki uçta
+  aynı atomlar, yolda yer değiştirenler ve komşuları serbest. Sabit bir atomun yeri
+  iki uçta farklıysa program çalıştırmadan önce sorar.
 * Adsorpsiyon: "Siteleri bul" yüzeydeki üst / köprü / oyuk sitelerini listeler;
   denenecek siteler tek tek seçilir. Referans formülü yazılır.
 * Fonon: otomatik süper hücre, atom ve yer değiştirme sayısı, örgüden bant yolu.
@@ -1283,7 +1292,7 @@ RDF              : rmax, bins, pairs                 | g(r), partial g(r)
 Frequencies / ZPE: atoms, displacement, T            | frequencies, imaginary modes, ZPE, U/S/F (harmonic)
 Phonons          : supercell, displacement, q-mesh   | band structure, DOS, lowest frequency, F/S/Cv(T)
 IR               : atoms, displacement, width        | IR intensities and spectrum (MACE-POLAR)
-NEB / CI-NEB     : final structure, TS guess, images,| energy profile, forward/backward barrier, ΔE,
+NEB / CI-NEB     : both ends, TS guess, images,      | energy profile, forward/backward barrier, ΔE,
                    interpolation, k, optimizer       | TS structure, imaginary-mode check at the TS
 TS search (dimer): TS guess, fmax                    | TS structure, curvature, imaginary-mode check
 Adsorption       : adsorbate, height, site types,    | E_ads per site, most stable site, reference
@@ -1312,8 +1321,18 @@ GCMC             : molecule (water, CO₂, CH₄, N₂, H₂,| mean molecule cou
 ---------------------------------------------------------------------------------
 * Every calculation has its own screen: numbered sections on the left, a summary
   (number of calculations, atoms, duration) and notes on the right; some show a preview.
-* NEB: the final structure is compared with the initial one (atom count, order,
+* NEB: the initial structure (initial state) on top, the final one below. The
+  initial row is filled in: the loaded structure or the result of the step before;
+  "Browse..." takes another file. The two ends are compared (atom count, order,
   cell, largest displacements), with a top-view arrow.
+* Fixed atoms (relaxation, NEB, TS, adsorption, Monte Carlo): "Show / choose in
+  3D..." marks the fixed atoms with a cross; a click on an atom fixes or frees it,
+  its whole layer or all atoms of the element. What to fix when: usually nothing in
+  a crystal or a single molecule; in a slab the bottom layers (they stand for the
+  inside of the crystal), with the top layers and the molecule free; for NEB the
+  same atoms at both ends, while those that move and their neighbours stay free. If
+  a fixed atom sits in different places at the two ends, the program asks before
+  the run.
 * Adsorption: "Find sites" lists the top / bridge / hollow sites; choose which to
   try one by one. The reference formula is shown.
 * Phonons: automatic supercell, number of atoms and displacements, band path from

@@ -242,6 +242,8 @@ class Structure3DViewer(ttk.Frame):
         self._cam_d: float = 35.0
         self._ctx_proj_var: tk.StringVar | None = None
         self.selected_indices: list[int] = []
+        self.marked: set[int] = set()                   # atoms of the structure drawn with a cross (held fixed)
+        self.on_pick: Callable[[int], None] | None = None   # takes the clicks on atoms instead of the selection
         self._atom_hits: list[tuple[float, float, float, int]] = []
         self._cube_faces: list[tuple[list[tuple[float, float]], str]] = []
         self._drag_last: tuple[int, int] | None = None
@@ -502,9 +504,17 @@ class Structure3DViewer(ttk.Frame):
             return "cube"
         for sx, sy, rad, idx in reversed(self._atom_hits):
             if (x - sx) ** 2 + (y - sy) ** 2 <= rad * rad:
-                self.toggle_select(idx)
+                if self.on_pick is not None:
+                    self.on_pick(self.disp_origin[idx] if idx < len(self.disp_origin) else idx)
+                else:
+                    self.toggle_select(idx)
                 return f"atom:{idx}"
         return ""
+
+    def set_marked(self, indices) -> None:
+        """Atoms (numbers in the structure, from 0) shown as held fixed, with their copies on the cell's faces."""
+        self.marked = {int(i) for i in indices}
+        self.redraw()
 
     def toggle_select(self, idx: int) -> None:
         if idx in self.selected_indices:
@@ -1257,7 +1267,7 @@ class Structure3DViewer(ttk.Frame):
             p, dark = {}, False
         return {"bg": p.get("surface", "#FFFFFF"), "ink": p.get("ink", "#1B2430"), "muted": p.get("muted", "#5A6575"),
                 "cell": "#8A96A8" if not dark else "#6B7A90", "dist": "#D97706", "angle": "#0284C7",
-                "sel": "#F59E0B", "badge_bg": p.get("surface", "#FFFFFF"), "dark": dark,
+                "sel": "#F59E0B", "mark": "#A78BFA" if dark else "#6D28D9", "badge_bg": p.get("surface", "#FFFFFF"), "dark": dark,
                 "cube": "#E8EEF7" if not dark else "#26324A", "cube_line": "#8A96A8"}
 
     def _build_scene(self, w: int, h: int, scale: float = 1.0, for_export: bool = False):
@@ -1372,6 +1382,12 @@ class Structure3DViewer(ttk.Frame):
                     lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]
                     fs = float(np.clip(rad[i] * (0.62 if len(txt) <= 2 else 0.46), 6 * S, 18 * S))
                     items.append(("text", float(sx[i]), float(sy[i]), txt, "#111111" if lum > 150 else "#FFFFFF", fs, "center"))
+                if self.marked and not ghost[i] and i < len(self.disp_origin) and self.disp_origin[i] in self.marked:
+                    x_, y_, r_ = float(sx[i]), float(sy[i]), float(rad[i])
+                    items.append(("ring", x_, y_, r_ + 1.5 * S, col["mark"], 2.4 * S))
+                    for dx in (-1, 1):                       # a white line under the coloured one: seen on every ball
+                        for colour, width in (("#FFFFFF", 4.4 * S), (col["mark"], 2.2 * S)):
+                            items.append(("line", x_ - 0.55 * r_ * dx, y_ - 0.55 * r_, x_ + 0.55 * r_ * dx, y_ + 0.55 * r_, colour, width, None, None))
                 if self.flags.get("Selection", True) and i in sel:
                     items.append(("ring", float(sx[i]), float(sy[i]), float(rad[i]) + 4 * S, col["sel"], 2.2 * S))
                     items.append(("text", float(sx[i]), float(sy[i] - rad[i] - 10 * S),

@@ -99,10 +99,17 @@ class ComputeSetupPanel(ttk.Frame):
     def kind(self) -> str:
         return self.detected_kind[0] if self.kind_choice == "auto" else self.kind_choice
 
+    def _make_plan(self) -> Plan:
+        plan = build_plan(self.selected, self.model, self.kind, self.chain, self.model_opts.get("custom_type", "mace"))
+        for s in plan.steps:                     # a start chosen by hand replaces the loaded / previous structure
+            if s.id == "neb" and str(self.step_params.get("neb", {}).get("initial_file", "") or "").strip():
+                s.input_key, s.input_kw = "input_neb_files", {}
+        return plan
+
     @property
     def plan(self) -> Plan:
         if self._plan is None:
-            self._plan = build_plan(self.selected, self.model, self.kind, self.chain, self.model_opts.get("custom_type", "mace"))
+            self._plan = self._make_plan()
         return self._plan
 
     @property
@@ -121,7 +128,7 @@ class ComputeSetupPanel(ttk.Frame):
             self._listeners.remove(cb)
 
     def refresh(self) -> None:
-        self._plan = build_plan(self.selected, self.model, self.kind, self.chain, self.model_opts.get("custom_type", "mace"))
+        self._plan = self._make_plan()
         self._refresh_summary()
         for cb in list(self._listeners):
             try:

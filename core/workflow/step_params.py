@@ -328,6 +328,7 @@ PARAMS: dict[str, tuple[ParamDef, ...]] = {
         ParamDef("t_step", "float", 10.0, min=1.0, max=500.0, unit="K"),
     ),
     "neb": (
+        ParamDef("initial_file", "file", "", optional=True),          # empty: the loaded structure / the previous step's
         ParamDef("final_file", "file", ""),
         ParamDef("ts_guess_file", "file", "", optional=True),
         ParamDef("n_images", "int", 7, min=1, max=50),

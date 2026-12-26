@@ -151,6 +151,39 @@ SCREEN_STRINGS: dict[str, dict[str, str]] = {
     "ss_note_md_dt_h": _s("Hidrojen içeren sistemde 2 fs'den büyük zaman adımı kararsız olabilir.",
                           "With hydrogen, a time step above 2 fs can be unstable."),
     # NEB
+    "ss_neb_from_loaded": _s("yüklenen yapı: {name}", "loaded structure: {name}"),
+    "ss_neb_from_step": _s("{n}. adımın sonucu: {calc}", "result of step {n}: {calc}"),
+    "ss_neb_from_none": _s("yüklenen yapı (henüz yüklenmedi)", "loaded structure (none loaded yet)"),
+    "ss_neb_is_back": _s("Yüklenen yapıya dön", "Back to the loaded structure"),
+    "ss_neb_is_unreadable": _s("Başlangıç dosyası bulunamadı ya da okunamadı.", "The initial file was not found or could not be read."),
+    "ss_neb_fixed_moves": _s("⚠ Sabit ama iki uçta yeri farklı: {what}. Yolda hareket etmesi gereken atomu sabitlemeyin.",
+                             "⚠ Fixed, yet in different places at the two ends: {what}. Do not fix an atom that has to move along the path."),
+    "ss_fix_why_bulk": _s("Kristalde genellikle hiçbir atom sabitlenmez: bütün atomlar gevşer. Belirli atomları yerinde tutmak "
+                          "gerekiyorsa (ör. MOF'un metal düğümleri) 3B'de seçin.",
+                          "In a crystal usually no atom is fixed: all of them relax. To hold particular atoms in place (the metal nodes of a "
+                          "MOF, for example) choose them in 3D."),
+    "ss_fix_why_slab": _s("Yüzeyde alttaki katmanlar sabit tutulur, çünkü kristalin içini temsil ederler. Üst katmanlar ve yüzeydeki "
+                          "molekül serbest kalır. Kalın bir yüzeyde katmanların yaklaşık yarısını sabitlemek yaygındır; sayıyı "
+                          "artırıp azaltarak sonucun değişmediğini denetleyin.",
+                          "In a slab the bottom layers are held fixed because they stand for the inside of the crystal. The top layers and the "
+                          "adsorbed molecule stay free. In a thick slab about half of the layers is common; change the number and check that "
+                          "the result does not."),
+    "ss_fix_why_molecule": _s("Tek molekülde genellikle hiçbir atom sabitlenmez. Bir bağı ya da konumu korumak istiyorsanız o atomları 3B'de seçin.",
+                              "In a single molecule usually no atom is fixed. To keep a position, choose those atoms in 3D."),
+    "ss_fix_why_path": _s("Tepkime yolunda iki uçta aynı atomlar sabittir; yer değiştiren atomlar ve komşuları serbest olmalı.",
+                          "On a reaction path the same atoms are fixed at both ends; the atoms that move, and their neighbours, must be free."),
+    "ap_open": _s("3B'de göster / seç…", "Show / choose in 3D…"),
+    "ap_title": _s("Sabit atomları seç", "Choose the fixed atoms"),
+    "ap_click": _s("Atoma tıklayınca sabitle ya da serbest bırak:", "A click on an atom fixes or frees:"),
+    "ap_atom": _s("o atomu", "that atom"),
+    "ap_layer": _s("bütün katmanını", "its whole layer"),
+    "ap_element": _s("aynı elementin hepsini", "all atoms of the element"),
+    "ap_clear": _s("Hepsini serbest bırak", "Free all"),
+    "ap_invert": _s("Tersine çevir", "Invert"),
+    "ap_side": _s("Yandan bak", "Side view"),
+    "ap_oblique": _s("Eğik bak", "Oblique view"),
+    "ap_fit": _s("Sığdır", "Fit"),
+    "ap_no_structure": _s("Önce bir yapı yükleyin.", "Load a structure first."),
     "ss_neb_fs_missing": _s("Bitiş yapısını (FS) seç: başlangıçla aynı atomlar, aynı sırada.", "Choose the final structure (FS): same atoms in the same order as the initial one."),
     "ss_neb_fs_unreadable": _s("Bitiş dosyası okunamadı.", "The final file could not be read."),
     "ss_neb_fs_ok_n": _s("✓ Bitiş yapısı okundu ({n} atom).", "✓ Final structure read ({n} atoms)."),

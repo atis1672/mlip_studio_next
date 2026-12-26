@@ -63,6 +63,7 @@ jobs:
           python tests/test_queue_runner.py
           python tests/test_analysis.py
           python tests/test_diffusion.py
+          python tests/test_fixed_atoms.py
       - name: Worker end-to-end and window tests (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -106,6 +107,7 @@ jobs:
           xvfb-run -a python tests/test_clipboard.py
           xvfb-run -a python tests/test_timers.py
           xvfb-run -a python tests/test_diffusion.py
+          xvfb-run -a python tests/test_fixed_atoms.py
           python tests/test_physics_checks.py
           python tests/test_known_values.py
 

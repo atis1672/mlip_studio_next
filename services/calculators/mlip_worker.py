@@ -2592,6 +2592,17 @@ def step_md(ctx, atoms, p, kind, vac, d, ensemble="nvt", analyses=()):
     return dict(results=res, files=files, out_atoms=atoms, warnings=md_warnings)
 
 
+def fixed_that_move(IS, FS, fixed, tol=0.1):
+    """Fixed atoms whose places differ by more than ``tol`` Å between the two ends of a path (nearest image)."""
+    if not fixed:
+        return []
+    dd = FS.positions - IS.positions
+    if is_periodic(IS):
+        fr = dd @ np.linalg.inv(IS.cell.array)
+        dd = (fr - np.round(fr)) @ IS.cell.array
+    return [int(i) for i in fixed if np.linalg.norm(dd[i]) > tol]
+
+
 def step_neb(ctx, atoms, p, kind, vac, d):
     from ase.mep import NEB
     from ase.mep.neb import NEBOptimizer, NEBTools
@@ -2599,7 +2610,16 @@ def step_neb(ctx, atoms, p, kind, vac, d):
     fs_path = str(p.get("final_file", "")).strip()
     if not fs_path or not Path(fs_path).exists():
         raise FileNotFoundError(L("Bitiş yapısı (FS) dosyası bulunamadı.", "Final-structure (FS) file not found."))
-    IS = atoms.copy()
+    is_path = str(p.get("initial_file", "") or "").strip()
+    if is_path:                                  # chosen by hand, in place of the loaded / previous structure
+        if not Path(is_path).exists():
+            raise FileNotFoundError(L("Başlangıç yapısı (IS) dosyası bulunamadı.", "Initial-structure (IS) file not found."))
+        IS = read(is_path)
+        IS = IS[0] if isinstance(IS, list) else IS
+        kind, vac = detect_kind(IS)
+        log(L(f"[NEB] Başlangıç yapısı dosyadan: {Path(is_path).name}", f"[NEB] Initial structure from the file {Path(is_path).name}"))
+    else:
+        IS = atoms.copy()
     FS = read(fs_path)
     FS = FS[0] if isinstance(FS, list) else FS
     if len(FS) != len(IS) or FS.get_chemical_symbols() != IS.get_chemical_symbols():
@@ -2610,6 +2630,9 @@ def step_neb(ctx, atoms, p, kind, vac, d):
         FS.pbc = IS.pbc
     fixed = apply_fix(IS, p.get("fix", "auto"), p.get("fix_value", "2"), kind, vac if vac is not None else 2)
     FS.set_constraint(FixAtoms(indices=fixed) if fixed else None)
+    if len(fixed) == len(IS):
+        raise ValueError(L("Bütün atomlar sabit: geçiş yolu aranamaz.", "All atoms are fixed: there is no path to look for."))
+    moved_fixed = fixed_that_move(IS, FS, fixed)
     ctx.prep(IS)
     ctx.prep(FS)
     if str(p.get("relax_endpoints", True)).lower() in ("true", "1"):
@@ -2702,7 +2725,9 @@ def step_neb(ctx, atoms, p, kind, vac, d):
         path = {}
     res = dict(energies_ev=np.round(Erel, 5).tolist(), barrier_forward_ev=round(float(Erel.max()), 4),
                barrier_backward_ev=round(float(Erel.max() - Erel[-1]), 4), reaction_energy_ev=round(float(Erel[-1]), 4),
-               ts_image=ts, n_images=len(images) - 2, converged=conv, method=mode, **path)
+               ts_image=ts, n_images=len(images) - 2, converged=conv, method=mode, n_fixed=len(fixed), **path)
+    if is_path:
+        res["initial_file"] = Path(is_path).name
     d.mkdir(parents=True, exist_ok=True)
     band = d / "neb_images.extxyz"
     for i, im in enumerate(images):
@@ -2713,6 +2738,10 @@ def step_neb(ctx, atoms, p, kind, vac, d):
     warnings = []
     if not conv:
         warnings.append(L(f"NEB {steps} adımda yakınsamadı.", f"NEB did not converge in {steps} steps."))
+    if moved_fixed:
+        nos = ", ".join(str(i + 1) for i in moved_fixed[:8])
+        warnings.append(L(f"Sabit atomların yeri iki uçta farklı (atom {nos}): ara görüntülerde zorla kaydırıldılar, bariyer yanlış olabilir.",
+                          f"Fixed atoms sit in different places at the two ends (atom {nos}): they were pushed along in the images, the barrier can be wrong."))
     if 0 < ts < len(images) - 1:
         tangent = images[ts + 1].get_positions() - images[ts - 1].get_positions()
         nrm = np.linalg.norm(tangent)

@@ -18,7 +18,7 @@ import numpy as np
 from core.workflow.step_params import coerce, defaults_for, params_for, parse_hkl, parse_supercell, validate_params
 from services.i18n.i18n import t
 from ui.workbench.step_dialogs import FILE_TYPES, choice_label
-from ui.workbench.ui_kit import C, FONT, Scroll, apply_style, button, card, hint, keep_layout, label, section, window_header
+from ui.workbench.ui_kit import C, FONT, Scroll, apply_style, autowrap, button, card, hint, keep_layout, label, section, window_header
 
 _OPT = ("optimizer", "fmax", "steps")
 _FIX = ("fix", "fix_value")
@@ -35,7 +35,7 @@ SECTIONS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
     "ir": [("ss_sec_atoms", ("indices", "index_list")), ("ss_sec_displacement", ("delta",)), ("ss_sec_spectrum", ("width_cm1",))],
     "phon": [("ss_sec_supercell", ("supercell", "min_length_a")), ("ss_sec_displacement", ("delta",)),
              ("ss_sec_bandpath", ("npoints",)), ("ss_sec_dos_thermal", ("dos_mesh", "t_max", "t_step"))],
-    "neb": [("ss_sec_structures", ("final_file", "ts_guess_file")),
+    "neb": [("ss_sec_structures", ("initial_file", "final_file", "ts_guess_file")),
             ("ss_sec_band", ("n_images", "interpolation", "k", "method", "tangent")),
             ("ss_sec_optimization", ("optimizer", "fmax", "steps", "relax_endpoints", "endpoint_fmax")),
             ("ss_sec_fix", _FIX), ("ss_sec_checks", ("ts_freq_check",))],
@@ -344,6 +344,8 @@ class StepScreen(tk.Toplevel):
             b, g = self.sec(n, key)
             self.place_fields(g, names)
             self.sec_names[key] = names
+            if "fix" in names:
+                self._fix_tools(b)
             self.after_section(key, b, g)
             listed.update(names)
         rest = [p.name for p in self.params if p.name not in listed and p.name not in HIDDEN]
@@ -356,9 +358,69 @@ class StepScreen(tk.Toplevel):
             o.pack(fill="x")
             label(b, t("ss_no_settings"), 10, wrap=600).pack(fill="x")
         self.extra_left()
+        self.left.bind("<Configure>", lambda _e: self._reflow(), add="+")
 
     def after_section(self, key: str, body: tk.Frame, grid: tk.Frame) -> None:
         """Hook: add widgets under a section."""
+
+    # ----------------------------------------------------------- fixed atoms
+    def fix_structure(self) -> tuple[Any, str, int]:
+        """The structure the fixing rule applies to, its kind and the axis of its layers."""
+        return self.atoms, self.kind, self.vac_axis
+
+    def fixed_now(self, v: dict) -> list[int]:
+        """The atoms the calculation would fix with these settings (0-based, same rule as mlip_worker.apply_fix)."""
+        from services.calculators import mlip_worker as w
+
+        atoms, kind, axis = self.fix_structure()
+        if atoms is None:
+            return []
+        try:
+            return sorted(int(i) for i in (w.apply_fix(atoms.copy(), v.get("fix", "auto"), v.get("fix_value", "2"), kind, axis) or []))
+        except Exception:
+            return []
+
+    def _fix_tools(self, body: tk.Frame) -> None:
+        """Choose in 3D, and one line on what is usually fixed for this kind of structure."""
+        self.btn_pick = button(body, t("ap_open"), self.pick_fixed, small=True)
+        self.btn_pick.pack(anchor="w", pady=(2, 4))
+        self.fix_why = autowrap(label(body, "", 9, color=C["muted"], wrap=600))
+        self.fix_why.pack(fill="x")
+
+    def pick_fixed(self):
+        """The 3D window: shows the atoms fixed now and takes clicks. OK writes them as atom numbers."""
+        from ui.workbench.atom_pick import AtomPickWindow, index_text
+
+        atoms, kind, axis = self.fix_structure()
+        if atoms is None:
+            messagebox.showinfo(t("ap_title"), t("ap_no_structure"), parent=self)
+            return None
+
+        def use(indices) -> None:
+            self.set_value("fix", "indices" if indices else "none")
+            if indices:
+                self.set_value("fix_value", index_text(indices))
+
+        win = AtomPickWindow(self, atoms, self.fixed_now(self.raw()), axis, atoms.get_chemical_formula(), use, kind == "slab")
+        win.bind("<Destroy>", lambda e: e.widget is win and self._grab_again(), add="+")
+        return win
+
+    def _grab_again(self) -> None:
+        try:
+            if self.winfo_exists():
+                self.grab_set()
+        except tk.TclError:
+            pass
+
+    def _refresh_fix(self, v: dict) -> None:
+        if not hasattr(self, "fix_why"):
+            return
+        atoms, kind, _axis = self.fix_structure()
+        self.btn_pick.configure(state="normal" if atoms is not None else "disabled")
+        text = t(f"ss_fix_why_{kind}")
+        if self.cid in ("neb", "ts"):
+            text += " " + t("ss_fix_why_path")
+        self.fix_why.configure(text=text)
 
     def extra_left(self) -> None:
         """Hook: extra cards after the sections."""
@@ -406,6 +468,38 @@ class StepScreen(tk.Toplevel):
         """Hook: settings hidden for another reason than their own rule."""
         return set()
 
+    def _place_boxes(self, names: list[str]) -> None:
+        """The settings of a section side by side: three to a row, two or one where three would be cut off."""
+        room = self.left.winfo_width() - 40
+        for per_row in (3, 2, 1):
+            cells, r, c = [], 0, 0
+            for name in names:
+                wide = self.pdefs[name].kind in WIDE_KINDS
+                if wide and c:
+                    r, c = r + 1, 0
+                cells.append((name, r, c, wide))
+                c += 1
+                if wide or c >= per_row:
+                    r, c = r + 1, 0
+            cols = [max((self.boxes[n].winfo_reqwidth() + 14 for n, _r, k, w in cells if k == col and not w), default=0) for col in range(per_row)]
+            if room < 200 or sum(cols) <= room:             # not shown yet, or it fits
+                break
+        for name, r, c, _w in cells:
+            self.boxes[name].grid_configure(row=r, column=c)
+
+    def _reflow(self) -> None:
+        """Another width: lay the sections out again."""
+        width = self.left.winfo_width()
+        if abs(width - getattr(self, "_flow_width", 0)) < 8:
+            return
+        self._flow_width = width
+        shown = getattr(self, "_visible", set(self.boxes))
+        for names in self.sec_names.values():
+            self._place_boxes([n for n in names if n in self.boxes and n in shown])
+            for n in names:
+                if n in self.boxes and n not in shown:
+                    self.boxes[n].grid_remove()
+
     def _arrange(self, shown: set[str]) -> None:
         """The settings of the chosen method side by side without holes; a section with nothing to set is not shown."""
         if shown == self._shown:
@@ -419,15 +513,7 @@ class StepScreen(tk.Toplevel):
             if not names and key != "ss_sec_analyses":
                 continue
             n += 1
-            r = c = 0
-            for name in names:
-                wide = self.pdefs[name].kind in WIDE_KINDS
-                if wide and c:
-                    r, c = r + 1, 0
-                self.boxes[name].grid_configure(row=r, column=c)
-                c += 1
-                if wide or c >= 3:
-                    r, c = r + 1, 0
+            self._place_boxes(names)
             o, lbl = self.sec_cards[key]
             lbl.configure(text=f"{n} · {t(key)}")
             o.pack(fill="x", pady=(0, 8))
@@ -441,11 +527,13 @@ class StepScreen(tk.Toplevel):
         shown = {name for name in self.boxes if self.pdefs[name].visible(sv, self.kind)} - self.switched_off()
         if self.cid in ("mc", "gcmc", "nve", "nvt", "npt"):
             self._arrange(shown)
+        self._visible = shown
         for name, box in self.boxes.items():
             if name in shown:
                 box.grid()
             else:
                 box.grid_remove()
+        self._refresh_fix(v)
         hints = self.hints(v)
         for key, h in self.section_hints.items():
             txt, level = hints.get(key, ("", "info"))
@@ -474,11 +562,23 @@ class StepScreen(tk.Toplevel):
     def hints(self, v: dict) -> dict[str, tuple[str, str]]:
         out: dict[str, tuple[str, str]] = {}
         if "fix" in self.pdefs and self.atoms is not None:
-            n = fixed_count(self.atoms, v.get("fix", "auto"), v.get("fix_value", "2"), self.kind, self.vac_axis)
+            at, _k, _a = self.fix_structure()
+            fixed = self.fixed_now(v)
             key = "ss_sec_fix_opt" if self.cid == "ads" else "ss_sec_fix"
-            if self.cid != "ads" or self.kind != "bulk":
-                out[key] = (t("ss_fixed_count", n=n, total=len(self.atoms)), "info")
+            if at is not None and (self.cid != "ads" or self.kind != "bulk"):
+                out[key] = (self.fixed_text(fixed, at), "warn" if fixed and len(fixed) == len(at) else "info")
         return out
+
+    @staticmethod
+    def fixed_text(fixed: list[int], atoms) -> str:
+        """"→ 24 of 72 atoms fixed (1-24)": how many and which."""
+        from ui.workbench.atom_pick import index_text
+
+        text = t("ss_fixed_count", n=len(fixed), total=len(atoms))
+        if fixed:
+            nos = index_text(fixed)
+            text += f" ({nos if len(nos) <= 60 else nos[:58] + '…'})"
+        return text
 
     def structure_row(self) -> tuple[str, str]:
         if self.atoms is None:
@@ -641,22 +741,84 @@ class NEBScreen(StepScreen):
     PREVIEW = True
 
     def __init__(self, *a, **kw) -> None:
-        self._fs_cache: tuple[str, Any] = ("", None)
+        self._files: dict[str, Any] = {}
         super().__init__(*a, **kw)
 
-    def _final(self, v: dict):
-        path = str(v.get("final_file", "")).strip()
+    # the first row, "Initial structure", is filled in: the loaded structure or the step before. A file replaces it.
+    def _chain_text(self) -> str:
+        """What the path starts from when no file is chosen."""
+        plan = self.panel.plan
+        pos = plan.position("neb")
+        for i in range((pos or 0) - 1, -1, -1):
+            if plan.chain and plan.steps[i].id in ("cell", "opt", "npt", "nvt", "nve"):
+                return t("ss_neb_from_step", n=i + 1, calc=t(f"calc_{plan.steps[i].id}"))
+        name = getattr(self.panel, "active_structure_name", "") or ""
+        return t("ss_neb_from_loaded", name=name) if name else t("ss_neb_from_none")
+
+    def after_section(self, key: str, body: tk.Frame, grid: tk.Frame) -> None:
+        if key != "ss_sec_structures":
+            return
+        self._is_text = self._chain_text()
+        var = self.vars["initial_file"]
+        if not var.get().strip():
+            var.set(self._is_text)
+        row = self.boxes["initial_file"].winfo_children()[-1]
+        self.btn_is_back = button(row, t("ss_neb_is_back"), lambda: var.set(self._is_text), small=True)
+        for name in ("initial_file", "final_file"):              # the two ends stand out from the optional guess
+            self.boxes[name].winfo_children()[0].configure(font=(FONT, 9, "bold"), fg=C["text"])
+
+    def raw(self) -> dict[str, Any]:
+        out = super().raw()
+        if str(out.get("initial_file", "")).strip() == getattr(self, "_is_text", None):
+            out["initial_file"] = ""
+        return out
+
+    def _defaults(self) -> None:
+        super()._defaults()
+        self.vars["initial_file"].set(self._is_text)
+
+    def _read(self, path: str):
+        path = str(path or "").strip()
         if not path or not Path(path).expanduser().exists():
             return None
-        if self._fs_cache[0] != path:
+        if path not in self._files:
             try:
-                self._fs_cache = (path, load_atoms(str(Path(path).expanduser())))
+                self._files[path] = load_atoms(str(Path(path).expanduser()))
             except Exception:
-                self._fs_cache = (path, None)
-        return self._fs_cache[1]
+                self._files[path] = None
+        return self._files[path]
+
+    def _initial(self, v: dict):
+        path = str(v.get("initial_file", "") or "").strip()
+        return self._read(path) if path else self.atoms
+
+    def _final(self, v: dict):
+        return self._read(v.get("final_file", ""))
+
+    def fix_structure(self) -> tuple[Any, str, int]:
+        v = self.raw()
+        if not str(v.get("initial_file", "") or "").strip():
+            return self.atoms, self.kind, self.vac_axis
+        from services.calculators.mlip_worker import detect_kind
+
+        IS = self._initial(v)
+        if IS is None:
+            return None, self.kind, self.vac_axis
+        kind, axis = detect_kind(IS)
+        return IS, kind, axis if axis is not None else 2
+
+    def refresh(self) -> None:
+        super().refresh()
+        if self.winfo_exists() and hasattr(self, "btn_is_back"):
+            if str(self.raw().get("initial_file", "")).strip():
+                self.btn_is_back.pack(side="left", padx=(6, 0))
+            else:
+                self.btn_is_back.pack_forget()
 
     def _compare(self, v: dict) -> tuple[str, str, list[tuple[int, float]]]:
-        IS, FS = self.atoms, self._final(v)
+        IS, FS = self._initial(v), self._final(v)
+        if IS is None and str(v.get("initial_file", "") or "").strip():
+            return t("ss_neb_is_unreadable"), "warn", []
         if FS is None:
             path = str(v.get("final_file", "")).strip()
             return (t("ss_neb_fs_missing") if not path else t("ss_neb_fs_unreadable")), "warn", []
@@ -678,8 +840,17 @@ class NEBScreen(StepScreen):
 
     def hints(self, v: dict) -> dict:
         out = super().hints(v)
-        txt, level, _ = self._compare(v)
+        txt, level, moved = self._compare(v)
         out["ss_sec_structures"] = (txt, level)
+        at, _kind, _axis = self.fix_structure()
+        FS = self._final(v)
+        if at is not None and FS is not None and level == "good" and "ss_sec_fix" in out:
+            from services.calculators.mlip_worker import fixed_that_move
+
+            bad = fixed_that_move(at, FS, self.fixed_now(v))
+            if bad:                                          # a fixed atom that must move: the path cannot be right
+                out["ss_sec_fix"] = (out["ss_sec_fix"][0] + "\n" + t("ss_neb_fixed_moves", what=", ".join(
+                    f"{at[i].symbol} {i + 1}" for i in bad[:6])), "warn")
         n = int(_f(v.get("n_images"), 7))
         out["ss_sec_band"] = (t("ss_neb_band_hint", n=n, total=n + 2), "info")
         return out
@@ -690,22 +861,27 @@ class NEBScreen(StepScreen):
         rows = [self.structure_row(), (t("sw_input"), t(self.step.input_key, **self.step.input_kw)) if self.step else ("", ""),
                 (t("ss_neb_images"), str(n + 2)), (t("ss_neb_force_calls"), str(n)),
                 (t("ss_neb_method"), f"{method} · {v.get('optimizer')}")]
-        if self.atoms is not None:
-            rows.append((t("ss_fixed_atoms"), str(fixed_count(self.atoms, v.get("fix"), v.get("fix_value"), self.kind, self.vac_axis))))
+        if str(v.get("initial_file", "") or "").strip():
+            rows[1] = (t("sw_input"), t("input_neb_files"))
+        at, kind, _axis = self.fix_structure()
+        if at is not None:
+            rows[0] = (t("ss_structure"), f"{at.get_chemical_formula()} · {len(at)} {t('ui_atoms')} · {t('kind_' + kind)}")
+            rows.append((t("ss_fixed_atoms"), str(len(self.fixed_now(v)))))
         return [r for r in rows if r[0]]
 
     def notes(self, v: dict) -> list[str]:
         return super().notes(v) + [t("ss_note_mlip_barrier")]
 
     def update_preview(self, v: dict) -> None:
-        if self.atoms is None:
+        IS, kind, axis = self.fix_structure()
+        FS = self._final(v)
+        if IS is None:
             return
         _, _, moved = self._compare(v)
         fig, ax, cv = self.figure()
-        IS, FS = self.atoms, self._final(v)
-        axis = self.vac_axis if self.kind == "slab" else 2
+        axis = axis if kind == "slab" else 2
         hl = {i: "#C0392B" for i, d in moved if d > 0.3}
-        draw_top_view(ax, IS, axis, layers=3 if self.kind == "slab" else 0, highlight=hl)
+        draw_top_view(ax, IS, axis, layers=3 if kind == "slab" else 0, highlight=hl)
         if FS is not None and moved:
             from ase.geometry import find_mic
 
@@ -762,6 +938,9 @@ class AdsScreen(StepScreen):
         if key == "ss_sec_reference":
             self.ref_formula = hint(body, "", wrap=600)
             self.ref_formula.pack(fill="x", pady=(6, 0))
+
+    def fix_structure(self) -> tuple[Any, str, int]:
+        return self.site_slab, "slab", self.vac_axis if self.kind == "slab" else 2
 
     def _slab(self, v: dict):
         from services.calculators import mlip_worker as w
@@ -861,8 +1040,7 @@ class AdsScreen(StepScreen):
     def hints(self, v: dict) -> dict:
         out = super().hints(v)
         if self.site_slab is not None:
-            n = fixed_count(self.site_slab, v.get("fix"), v.get("fix_value"), "slab", self.vac_axis if self.kind == "slab" else 2)
-            out["ss_sec_fix_opt"] = (t("ss_fixed_count", n=n, total=len(self.site_slab)), "info")
+            out["ss_sec_fix_opt"] = (self.fixed_text(self.fixed_now(v), self.site_slab), "info")
             if self.kind == "bulk":
                 out["ss_sec_surface"] = (t("ss_ads_built", n=len(self.site_slab)), "info")
         elif self.kind == "bulk":
