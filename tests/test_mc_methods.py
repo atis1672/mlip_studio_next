@@ -239,12 +239,13 @@ check("KMC: a hop without its reverse is reported as a drift", "WARNING" in "\n"
 from core.workflow.step_params import defaults_for, params_for, validate_params
 from services.i18n.i18n import STRINGS
 from ui.workbench.step_screens import SECTIONS, mc_cost
+shared = lambda n: n[:-2] if n[-2:] in ("_2", "_3", "_4") else n       # the gases of a mixture share the names of the first
 d = defaults_for("mc")
 check("settings: defaults validate for bulk, slab and molecule", all(not validate_params("mc", dict(d, method=m), k) for k in ("bulk", "slab", "molecule") for m in ("hmc", "metropolis", "anneal", "basin")))
 for cid in ("mc", "gcmc"):
     names = {p.name for p in params_for(cid)}
     in_sec = [n for _s, ns in SECTIONS[cid] for n in ns]
-    miss = [f"p_{n}" for n in names if f"p_{n}" not in STRINGS] + [f"c_{p.name}_{c}" for p in params_for(cid) if p.kind == "choice" for c in p.choices if f"c_{p.name}_{c}" not in STRINGS]
+    miss = [f"p_{n}" for n in names if f"p_{n}" not in STRINGS] + [f"c_{p.name}_{c}" for p in params_for(cid) if p.kind == "choice" for c in p.choices if not {f"c_{p.name}_{c}", f"c_{shared(p.name)}_{c}"} & set(STRINGS)]
     check(f"settings: every {cid} setting is on the screen once and has its texts", sorted(in_sec) == sorted(names) and not miss, (set(names) ^ set(in_sec), miss))
 check("cost: hybrid MC = chains x steps x MD length; a sweep = one move per free atom",
       mc_cost("mc", dict(d, n_equil=10, n_prod=40, hmc_steps=10, n_chains=2))[0] == 1000 and mc_cost("mc", dict(d, method="metropolis", n_equil=10, n_prod=40), 100)[0] == 5000)

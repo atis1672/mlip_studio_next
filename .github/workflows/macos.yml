@@ -51,3 +51,4 @@ jobs:
           python tests/test_analysis.py
           python tests/test_diffusion.py
           python tests/test_fixed_atoms.py
+          python tests/test_gcmc_mixture.py

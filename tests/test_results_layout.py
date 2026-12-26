@@ -102,6 +102,13 @@ STEPS = [
                  "sites": [{"site": n, "e_ads_ev": e, "height_a": 1.7, "lateral_shift_a": 0.0, "converged": True} for n, e in (("hollow-hcp (Cu-Cu-Cu)", -.49), ("bridge (Cu-Cu)", -.48), ("top (Cu)", -.43))]}, "slab"),
     step("nvt", {"avg_temperature_k": 300, "std_temperature_k": 9, "avg_epot_ev_atom": .03, "thermostat": "Langevin", "avg_volume_a3": 379.5, "avg_density_g_cm3": 8.9, "avg_pressure_bar": -100, "steps": 200, "natoms": 32,
                  "series": {"time_fs": t_fs, "temperature_k": wave, "epot_ev_atom": wave, "etot_ev_atom": wave, "volume_a3": wave, "pressure_bar": wave}}),
+    step("gcmc", {"temperature_k": 300, "molecule": "CO2 + N2", "e_mol_ev": 1.88, "host_mass_g_mol": 500, "gases": [{"label": "CO2", "y": .15}, {"label": "N2", "y": .85}],
+                  "points": [dict(q, gases=[{"label": n, "y": y, "x": .5, "mean_n": 1.5, "err_n": .1, "mmol_g": 3.0 + k, "per_nm2": 1.0, "q_st_kj_mol": 40.0 - 20 * k, "q_st_err_kj_mol": None if k else 1.2, "acc_insert": .1}
+                                            for k, (n, y) in enumerate((("CO2", .15), ("N2", .85)))],
+                                  selectivity=[{"of": "CO2", "over": "N2", "value": None if i else 41.2, "err": None if i else 1.3, "above": 120.0 if i else None, "below": None}]) for i, q in enumerate(points)],
+                  "series": {"step": t_fs, "n": [1, 2] * 10, "n_CO2": [1, 1] * 10, "n_N2": [0, 1] * 10}, "moves": {"insert": {"proposed": 9, "accepted": 4}, "identity": {"proposed": 5, "accepted": 1}},
+                  "pair_checks": [{"molecules": "CO2", "status": "ok", "e_min_kj_mol": -6}, {"molecules": "CO2-N2", "status": "too_strong", "e_min_kj_mol": -20, "reference_kj_mol": -4, "reference": "Crusius et al. (2018)",
+                                                                                            "difference_kj_mol": -16, "limit_kj_mol": 2.5, "distance_a": 2.9, "curve": {"distance_a": [2.5, 3, 4], "e_kj_mol": [5, -20, -8]}}]}),
     step("mc", {"acceptance_prod": .4, "step_final_a": .05, "ess_saved": 12, "n_saved": 12, "tau_steps": 8.9, "mean_energy_ev_atom": .02, "energy_error_ev_atom": 2e-4, "rhat": 1.16, "cv_kb_atom": .1, "cv_error_kb_atom": .02,
                 "n_equil": 20, "n_prod": 100, "natoms": 32, "series": {"step": t_fs, "energy_ev_atom": wave}, "tempering": {"replicas": mc_rep, "swaps": [{"pair": "1-2", "tried": 5, "accepted": 2, "rate": .4}], "round_trips": 1},
                 "moves": {"atom": {"proposed": 89, "accepted": 48}}}, warnings=[LONG] * 5),

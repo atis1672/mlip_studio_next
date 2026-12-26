@@ -399,8 +399,8 @@ class NoPair(Zero):
 npr = pair_run(e_ar, NoPair())
 check("pair check: when it fails the isotherm goes on, with a note", "pair_check" not in npr["results"] and len(npr["results"]["points"]) == 1
       and any("could not be done" in x for x in npr["warnings"]))
-check("pair check: every molecule of the list has a reference with its source, and the step's setting is on by default",
-      set(w.PAIR_REFERENCES) == set(w.GCMC_MOLECULES) and all(e_ < 0 and "(" in s_ for e_, s_ in w.PAIR_REFERENCES.values()) and defaults_for("gcmc")["pair_check"] is True)
+check("pair check: every molecule of the list has a reference with its source, and the check is no longer a setting (always done)",
+      set(w.PAIR_REFERENCES) == set(w.GCMC_MOLECULES) and all(e_ < 0 and "(" in s_ for e_, s_ in w.PAIR_REFERENCES.values()) and "pair_check" not in defaults_for("gcmc"))
 
 # ---- optional: Lennard-Jones gas against the second virial coefficient ------------------------------------------------
 if os.environ.get("MLIP_TEST_GCMC_LONG"):

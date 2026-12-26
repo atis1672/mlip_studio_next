@@ -19,7 +19,7 @@ from core.workflow.calc_catalog import PRESETS
 from core.workflow.capability import NO, OK, Capability, capability
 from core.workflow.planner import Plan, build_plan
 from core.workflow.preflight import StructureInfo, has_blockers, run_preflight
-from core.workflow.step_params import defaults_for
+from core.workflow.step_params import RETIRED, defaults_for
 from core.workflow.structure_kind import detect_structure_kind
 from services.i18n import i18n
 from services.i18n.i18n import t
@@ -206,7 +206,7 @@ class ComputeSetupPanel(ttk.Frame):
         pos = self.plan.position(cid)
         analyses = self.plan.steps[pos].analyses if pos is not None else []
         vals = defaults_for(cid, analyses)
-        vals.update(self.step_params.get(cid, {}))
+        vals.update({k: v for k, v in self.step_params.get(cid, {}).items() if k not in RETIRED.get(cid, ())})
         return vals
 
     # ------------------------------------------------------------- structure

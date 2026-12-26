@@ -4761,6 +4761,92 @@ def peng_robinson_fugacity(gas, temperature_k, pressure_pa):
     return P * float(np.exp(ln_phi[k])), bool(len(z) > 1 and k == 0 and z[-1] - z[0] > 1e-6)
 
 
+def peng_robinson_mixture(gases, y, temperature_k, pressure_pa, kij=None, root=None):
+    """(ln of the fugacity coefficients, True when the stable phase is a liquid, root used: "gas" or "liquid") of a mixture with
+    the van der Waals mixing rules: a = sum y_i y_j sqrt(a_i a_j) (1 - k_ij), b = sum y_i b_i. ``kij``: {(i, j): value}, 0 when
+    not given. For one gas it is peng_robinson_fugacity. ``root`` keeps a chosen root (for derivatives)."""
+    T, P = float(temperature_k), float(pressure_pa)
+    y = np.asarray(y, float)
+    tc, pc, om = (np.array([PR_GASES[g][k] for g in gases], float) for k in range(3))
+    kappa = 0.37464 + 1.54226 * om - 0.26992 * om * om
+    alpha = (1.0 + kappa * (1.0 - np.sqrt(T / tc))) ** 2
+    a = 0.45724 * alpha * (P / pc) / (T / tc) ** 2              # A_i and B_i, already dimensionless
+    b = 0.07780 * (P / pc) / (T / tc)
+    k = np.zeros((len(y), len(y)))
+    for (i, j), v in (kij or {}).items():
+        k[i, j] = k[j, i] = float(v)
+    aij = np.sqrt(np.outer(a, a)) * (1.0 - k)
+    A, B, s_ = float(y @ aij @ y), float(y @ b), aij @ y
+    z = np.roots([1.0, B - 1.0, A - 3.0 * B * B - 2.0 * B, -(A * B - B * B - B ** 3)])
+    z = sorted(float(x.real) for x in z if abs(x.imag) < 1e-9 and x.real > B)
+    r2 = np.sqrt(2.0)
+
+    def ln_phi(x):
+        return (b / B * (x - 1.0) - np.log(x - B)
+                - A / (2.0 * r2 * B) * (2.0 * s_ / A - b / B) * np.log((x + (1.0 + r2) * B) / (x + (1.0 - r2) * B)))
+    if root is not None:
+        return ln_phi(z[-1] if root == "gas" else z[0]), root == "liquid", root
+    g = [float(y @ ln_phi(x)) for x in z]                          # the stable phase has the lowest Gibbs energy
+    n = int(np.argmin(g))
+    liquid = bool(len(z) > 1 and n == 0 and z[-1] - z[0] > 1e-6)
+    return ln_phi(z[n]), liquid, "liquid" if liquid else "gas"
+
+
+def pr_residual_enthalpy(gases, y, temperature_k, pressure_pa, kij=None):
+    """Partial molar residual enthalpy (eV per molecule) of each gas: -k T^2 d(ln phi_i)/dT at constant P and y. The heat given
+    off on adsorption is counted from the enthalpy of the gas, which for a real gas is lower than the ideal-gas value."""
+    T, h = float(temperature_k), 0.05
+    root = peng_robinson_mixture(gases, y, T, pressure_pa, kij)[2]
+    up, dn = (peng_robinson_mixture(gases, y, T + x, pressure_pa, kij, root)[0] for x in (h, -h))
+    return -units.kB * T * T * (up - dn) / (2.0 * h)
+
+
+GCMC_MAX_GASES = 4
+
+
+def gcmc_gases(p):
+    """The gases of the reservoir: [{"name", "file", "y"}]. One gas: y = 1. In a mixture the amounts are entered in mole per cent
+    for all but the last gas, which is the rest."""
+    n = max(1, min(GCMC_MAX_GASES, int(float(p.get("n_gases", 1) or 1))))
+    if str(p.get("gcmc_mode", "isotherm")) == "widom":
+        n = 1
+    out = []
+    for k in range(1, n + 1):
+        tail = "" if k == 1 else f"_{k}"
+        default = ("water", "n2", "ch4", "h2")[k - 1]
+        out.append({"name": str(p.get("molecule" + tail, default)), "file": str(p.get("molecule_file" + tail, "") or "").strip()})
+    if n == 1:
+        out[0]["y"] = 1.0
+        return out
+    pct = [float(str(p.get(f"y_{k}", 0) or 0).replace(",", ".")) for k in range(1, n)]
+    if any(v <= 0 for v in pct) or sum(pct) >= 100.0:
+        raise ValueError(L("Karışım: her gazın payı sıfırdan büyük, toplamı %100'den küçük olmalı (kalan son gazındır).",
+                           "Mixture: every share must be above zero and their sum below 100 % (the rest is the last gas)."))
+    for g, v in zip(out, pct + [100.0 - sum(pct)]):
+        g["y"] = v / 100.0
+    keys = [(g["name"], g["file"] if g["name"] == "file" else "") for g in out]
+    if len(set(keys)) < len(keys):
+        raise ValueError(L("Karışımda aynı gaz iki kez var.", "The same gas is in the mixture twice."))
+    return out
+
+
+def parse_kij(text, names):
+    """'co2-n2: -0,02; co2-ch4: 0.09' -> {(i, j): value} for the gases of the mixture. Unknown names raise ValueError."""
+    out = {}
+    low = [str(x).lower() for x in names]
+    alias = {v.lower(): k for k, v in GCMC_MOLECULES.items()}
+    for part in str(text or "").split(";"):
+        if not part.strip():
+            continue
+        pair, _, val = part.partition(":")
+        ends = [alias.get(x.strip().lower(), x.strip().lower()) for x in pair.split("-")]
+        if len(ends) != 2 or not val.strip() or any(x not in low for x in ends) or ends[0] == ends[1]:
+            raise ValueError(L(f"k_ij anlaşılmadı: '{part.strip()}'. Örnek: co2-n2: -0,02", f"k_ij not understood: '{part.strip()}'. Example: co2-n2: -0.02"))
+        i, j = sorted(low.index(x) for x in ends)
+        out[(i, j)] = float(val.strip().replace(",", "."))
+    return out
+
+
 # Lowest interaction energy of two guest molecules (electronic, kJ/mol): ab initio values at or near the complete basis set limit.
 # They are compared with the lowest pair energy of the chosen model before an isotherm (stage 51).
 PAIR_REFERENCES = {
@@ -4771,18 +4857,25 @@ PAIR_REFERENCES = {
     "h2": (-0.475, "Patkowski et al., J. Chem. Phys. 129, 094304 (2008)"),                   # 57.12 K, T-shaped
     "ar": (-1.19, "Patkowski and Szalewicz, J. Chem. Phys. 133, 094304 (2010)"),             # 99.351 cm-1 at 3.762 A
 }
+# ... and of two different molecules, for mixtures
+CROSS_REFERENCES = {
+    ("co2", "n2"): (-3.96, "Crusius et al., J. Chem. Phys. 148, 214306 (2018)"),              # 475.76 K at 3.677 A
+    ("ch4", "co2"): (-4.16, "Hellmann et al., J. Chem. Thermodyn. (2016), doi 10.1016/j.jct.2016.07.034"),   # 500.0 K, the surface as calculated
+}
 
 
-def guest_pair_minimum(energy, energy_forces, rel, d_min=1.5, n_orient=40, n_refine=4):
-    """Lowest interaction energy of two rigid molecules (``rel``: positions about the centre of mass) and the curve along the line
-    between them. ``energy(pos)`` and ``energy_forces(pos)`` take the positions of both molecules and give eV (above two separate
+def guest_pair_minimum(energy, energy_forces, rel, d_min=1.5, n_orient=40, n_refine=4, rel2=None):
+    """Lowest interaction energy of two rigid molecules (``rel``: positions about the centre of mass; ``rel2``: of the second one when
+    it is another molecule) and the curve along the line between them. ``energy(pos)`` and ``energy_forces(pos)`` take the positions of both molecules and give eV (above two separate
     molecules) and eV/A. Orientations are tried at several closest contacts, the best ones are refined with all six rigid degrees
     of freedom. Contacts below ``d_min`` do not count: GCMC never makes them either. Own random numbers: the chain is not affected."""
     from scipy.optimize import minimize
     from scipy.spatial.transform import Rotation
 
     rel = np.asarray(rel, float)
-    n, rng, calls = len(rel), np.random.default_rng(0), [0]
+    other = rel if rel2 is None else np.asarray(rel2, float)
+    n, n2, rng, calls = len(rel), len(other), np.random.default_rng(0), [0]
+    atoms_only = n == 1 and n2 == 1
     best = {"e": np.inf, "pos": None, "contact": None}
 
     def contact(b):
@@ -4804,9 +4897,9 @@ def guest_pair_minimum(energy, energy_forces, rel, d_min=1.5, n_orient=40, n_ref
         return rb + far * u
 
     starts = []
-    contacts = [c for c in (np.arange(3.0, 5.01, 0.1) if n == 1 else (1.9, 2.3, 2.7, 3.1, 3.5, 4.0)) if c >= d_min]
-    for _ in range(1 if n == 1 else n_orient):
-        rb = rel @ (_random_rotation(rng).T if n > 1 else np.eye(3))
+    contacts = [c for c in (np.arange(3.0, 5.01, 0.1) if atoms_only else (1.9, 2.3, 2.7, 3.1, 3.5, 4.0)) if c >= d_min]
+    for _ in range(1 if atoms_only else n_orient):
+        rb = other @ (_random_rotation(rng).T if n2 > 1 else np.eye(3))
         u = rng.normal(size=3)
         u /= np.linalg.norm(u)
         es = []
@@ -4831,7 +4924,7 @@ def guest_pair_minimum(energy, energy_forces, rel, d_min=1.5, n_orient=40, n_ref
             c = contact(b)
             if c < d_min:                                           # a wall: the search turns back, the model is not asked
                 gw = np.zeros(6)
-                for k in range(6 if n > 1 else 3):
+                for k in range(6 if n2 > 1 else 3):
                     dx = np.zeros(6)
                     dx[k] = h
                     gw[k] = -1e3 * (contact(place(x + dx)) - contact(place(x - dx))) / (2 * h)
@@ -4842,7 +4935,7 @@ def guest_pair_minimum(energy, energy_forces, rel, d_min=1.5, n_orient=40, n_ref
             fb = np.asarray(f)[n:]
             g = np.zeros(6)
             g[:3] = -fb.sum(0)
-            for k in range(3, 6) if n > 1 else ():
+            for k in range(3, 6) if n2 > 1 else ():
                 dx = np.zeros(6)
                 dx[k] = h
                 g[k] = -(fb * (place(x + dx) - place(x - dx))).sum() / (2 * h)
@@ -4868,33 +4961,43 @@ def guest_pair_minimum(energy, energy_forces, rel, d_min=1.5, n_orient=40, n_ref
             "curve_a": ds, "curve_kj_mol": es, "calls": calls[0]}
 
 
-def guest_pair_check(ctx, calc, rel, symbols, e_mol, mol, name, label, temperature_k, d_min):
+def guest_pair_check(ctx, calc, rel, symbols, e_mol, mol, name, label, temperature_k, d_min, second=None):
     """Does the model attract two guests to each other as strongly as it should? (result for the record, warning text or None).
+    ``second``: {"rel", "symbols", "e_mol", "name", "label"} of another molecule: the pair of the two different ones.
     The limit is RT, not a fitted number: beyond it the Boltzmann weight of a pair in contact is wrong by more than a factor e."""
     t0 = time.time()
-    box = max(30.0, 3.0 * float(np.ptp(rel, axis=0).max()) + 20.0) if len(rel) > 1 else 30.0
+    s2 = second or {"rel": rel, "symbols": symbols, "e_mol": e_mol, "name": name, "label": label}
+    pair_symbols, e_two = list(symbols) + list(s2["symbols"]), e_mol + s2["e_mol"]
+    ext = max(float(np.ptp(x, axis=0).max()) if len(x) > 1 else 0.0 for x in (rel, s2["rel"]))
+    box = max(30.0, 3.0 * ext + 20.0) if len(rel) > 1 or len(s2["rel"]) > 1 else 30.0
 
     def dimer(pos, c):
-        a = Atoms(list(symbols) * 2, positions=pos + box / 2, cell=[box] * 3, pbc=mol.pbc)      # as for the single molecule
+        a = Atoms(pair_symbols, positions=pos + box / 2, cell=[box] * 3, pbc=mol.pbc)      # as for the single molecule
         if ctx.caps.get("charge_spin"):
             a.info["charge"], a.info["spin"] = 0, 1
         a.calc = c
         return a
 
     def energy(pos):
-        return float(dimer(pos, calc).get_potential_energy()) - 2.0 * e_mol
+        return float(dimer(pos, calc).get_potential_energy()) - e_two
 
     def energy_forces(pos):
         a = dimer(pos, ctx.calc)
         f = a.get_forces()
-        return float(a.get_potential_energy()) - 2.0 * e_mol, f
+        return float(a.get_potential_energy()) - e_two, f
 
-    m = guest_pair_minimum(energy, energy_forces, rel, d_min)
+    m = guest_pair_minimum(energy, energy_forces, rel, d_min, rel2=None if second is None else s2["rel"])
     e, rt = m["e_kj_mol"], 8.314462618e-3 * float(temperature_k)
-    ref, src = PAIR_REFERENCES.get(name, (None, None))
+    if second is None:
+        ref, src = PAIR_REFERENCES.get(name, (None, None))
+        two_tr, two_en = f"iki {label} molekülünü", f"two {label} molecules"
+    else:
+        ref, src = CROSS_REFERENCES.get(tuple(sorted((name, s2["name"]))), (None, None))
+        two_tr, two_en = f"{label} ile {s2['label']} moleküllerini", f"{label} and {s2['label']}"
+        label = f"{label}-{s2['label']}"
     diff = None if ref is None else e - ref
     status = "no_reference" if ref is None else "too_strong" if diff < -rt else "too_weak" if diff > rt else "ok"
-    out = {"e_min_kj_mol": round(e, 3), "distance_a": round(m["distance_a"], 3), "contact_a": round(m["contact_a"], 3), "reference_kj_mol": ref,
+    out = {"molecules": label, "e_min_kj_mol": round(e, 3), "distance_a": round(m["distance_a"], 3), "contact_a": round(m["contact_a"], 3), "reference_kj_mol": ref,
            "reference": src, "difference_kj_mol": None if diff is None else round(diff, 3), "limit_kj_mol": round(rt, 3), "status": status,
            "curve": {"distance_a": m["curve_a"], "e_kj_mol": m["curve_kj_mol"]}, "energy_calls": m["calls"], "seconds": round(time.time() - t0, 1)}
     log(f"[GCMC] guest-guest check ({m['calls']} small calculations, {out['seconds']} s): lowest pair energy {e:.2f} kJ/mol, "
@@ -4909,19 +5012,19 @@ def guest_pair_check(ctx, calc, rel, symbols, e_mol, mol, name, label, temperatu
         fs = f"{fac:.0f}" if fac < 1e4 else f"{fac:.0e}"
         fs1, fs2 = (fs, fs) if fac >= 10 else (tr(fac), f"{fac:.1f}")
         if status == "too_strong":
-            note = L(f"Ön sınama: model iki {label} molekülünü birbirine fazla çekiyor. En düşük çift enerjisi {tr(e)} kJ/mol, referans {tr(ref)} kJ/mol "
+            note = L(f"Ön sınama: model {two_tr} birbirine fazla çekiyor. En düşük çift enerjisi {tr(e)} kJ/mol, referans {tr(ref)} kJ/mol "
                      f"({src}). Fark RT'yi ({tr(rt)} kJ/mol) aşıyor: {temperature_k:g} K'de değen iki molekülün ağırlığı yaklaşık {fs1} kat büyük çıkar, "
                      "yükleme fazla ve gözenek erken dolabilir. İzotermi kullanmadan önce başka bir modelle kıyaslayın. Sıfır yüklemedeki Henry sabiti "
                      "(Widom) bu hatadan etkilenmez.",
-                     f"Pre-check: the model attracts two {label} molecules too strongly. The lowest pair energy is {e:.1f} kJ/mol, the reference {ref:.1f} kJ/mol "
+                     f"Pre-check: the model attracts {two_en} too strongly. The lowest pair energy is {e:.1f} kJ/mol, the reference {ref:.1f} kJ/mol "
                      f"({src}). The difference exceeds RT ({rt:.1f} kJ/mol): at {temperature_k:g} K two molecules in contact get a weight about {fs2} times too "
                      "large, so the loading can come out high and the pores fill too early. Compare with another model before using the isotherm. The Henry "
                      "constant at zero loading (Widom) is not affected by this error.")
         else:
-            note = L(f"Ön sınama: model iki {label} molekülünü birbirine az çekiyor. En düşük çift enerjisi {tr(e)} kJ/mol, referans {tr(ref)} kJ/mol "
+            note = L(f"Ön sınama: model {two_tr} birbirine az çekiyor. En düşük çift enerjisi {tr(e)} kJ/mol, referans {tr(ref)} kJ/mol "
                      f"({src}). Fark RT'yi ({tr(rt)} kJ/mol) aşıyor: {temperature_k:g} K'de değen iki molekülün ağırlığı yaklaşık {fs1} kat küçük çıkar, "
                      "yüksek basınçta yükleme düşük olabilir. " + ("Dispersiyonu (D3) açıp kıyaslayın." if no_d3 else "Başka bir modelle kıyaslayın."),
-                     f"Pre-check: the model attracts two {label} molecules too weakly. The lowest pair energy is {e:.1f} kJ/mol, the reference {ref:.1f} kJ/mol "
+                     f"Pre-check: the model attracts {two_en} too weakly. The lowest pair energy is {e:.1f} kJ/mol, the reference {ref:.1f} kJ/mol "
                      f"({src}). The difference exceeds RT ({rt:.1f} kJ/mol): at {temperature_k:g} K two molecules in contact get a weight about {fs2} times too "
                      "small, so the loading at higher pressure can come out low. "
                      + ("Turn dispersion (D3) on and compare." if no_d3 else "Compare with another model."))
@@ -4941,6 +5044,60 @@ def jackknife_qst(u, n, kT, tau, n_blocks=20):
     jk = np.array([q(np.concatenate([u[: i * L_], u[(i + 1) * L_:]]), np.concatenate([n[: i * L_], n[(i + 1) * L_:]])) for i in range(nb)])
     err = float(np.sqrt((nb - 1) / nb * ((jk - jk.mean()) ** 2).sum())) if nb >= 5 and np.all(np.isfinite(jk)) else None
     return float(q(u, n)), err
+
+
+def _count_blocks(n_steps, tau, n_blocks=20):
+    """Number of blocks and their length for a jackknife: at least 5 correlation times each."""
+    nb = int(min(n_blocks, max(2, n_steps // max(1, int(5 * tau)))))
+    return nb, n_steps // nb
+
+
+def mixture_heats(u, n, kT, tau, h_res=None):
+    """Isosteric heat of each gas of a mixture (kJ/mol) and its jackknife error, from the fluctuations of one chain:
+    q_i = kT + h_res,i - sum_j cov(U, N_j) [cov(N, N)^-1]_ji. ``u``: energy of the cell without the energies of the isolated
+    molecules, U - E_host - sum_j N_j e_j; ``n``: counts, one column per gas; ``h_res``: residual enthalpy of the gas (0: ideal)."""
+    u, n = np.asarray(u, float), np.asarray(n, float)
+    c = n.shape[1]
+    h = np.zeros(c) if h_res is None else np.asarray(h_res, float)
+
+    def q(a, b):
+        out = np.full(c, np.nan)
+        live = np.where(b.var(0) > 1e-12)[0]
+        if len(live):
+            d = b[:, live] - b[:, live].mean(0)
+            cov = d.T @ d / len(b)
+            if np.linalg.cond(cov) < 1e10:
+                out[live] = (kT + h[live] - np.linalg.solve(cov, d.T @ (a - a.mean()) / len(b))) * 96.485332
+        return out
+    nb, L_ = _count_blocks(len(u), tau)
+    jk = np.array([q(np.concatenate([u[: i * L_], u[(i + 1) * L_:]]), np.concatenate([n[: i * L_], n[(i + 1) * L_:]])) for i in range(nb)])
+    err = np.sqrt((nb - 1) / nb * ((jk - jk.mean(0)) ** 2).sum(0)) if nb >= 5 else np.full(c, np.nan)
+    clean = lambda v: [None if not np.isfinite(x) else float(x) for x in v]  # noqa: E731
+    return clean(q(u, n)), clean(err)
+
+
+def selectivity(n, y, i, j, tau):
+    """S_ij = (N_i / N_j) / (y_i / y_j) with its jackknife error. A gas that was never there gives no number but a bound:
+    0 molecules in n_eff independent looks mean fewer than 3 / n_eff on average (95 %)."""
+    n = np.asarray(n, float)
+    m, r = n.mean(0), y[j] / y[i]
+    out = {"i": i, "j": j, "value": None, "err": None, "above": None, "below": None}
+    few = 3.0 * max(float(tau), 1.0) / len(n)
+    if m[i] <= 0 and m[j] <= 0:
+        return out
+    if m[j] <= 0:
+        return {**out, "above": float(m[i] / few * r)}
+    if m[i] <= 0:
+        return {**out, "below": float(few / m[j] * r)}
+    out["value"] = float(m[i] / m[j] * r)
+    nb, L_ = _count_blocks(len(n), tau)
+    jk = []
+    for k in range(nb):
+        rest = (n[: k * L_].sum(0) + n[(k + 1) * L_:].sum(0))
+        jk.append(rest[i] / rest[j] * r if rest[j] > 0 else np.nan)
+    if nb >= 5 and np.all(np.isfinite(jk)):
+        out["err"] = float(np.sqrt((nb - 1) / nb * ((np.array(jk) - np.mean(jk)) ** 2).sum()))
+    return out
 
 
 def widom_insertion(atoms, calc, rel, symbols, e_mol, e_host, temperature_k, n_trials, d_min=1.5, zrange=(0.0, 1.0), rng=None, prep=None,
@@ -4995,13 +5152,34 @@ def _too_close(pos, others, cell, pbc, d_min):
 def gcmc_chain(atoms, calc, n_fw, rel, symbols, e_mol, e_host, temperature_k, fugacity_pa, n_equil, n_prod, thin=10,
                zrange=(0.0, 1.0), d_min=1.5, p_exchange=0.5, p_fw=0.0, step_mol=0.3, rot_deg=30.0, step_fw=0.03,
                adapt=True, rng=None, max_guests=500, prep=None, on_snapshot=None, progress=None, cancelled=None, fixed_fw=()):
-    """One grand-canonical chain at one fugacity. ``atoms``: host atoms first (``n_fw`` of them), then the guests as
-    consecutive blocks in the order of ``symbols``. Move choice per step: u < p_exchange -> insertion or deletion (half
-    each); u < p_exchange + p_fw -> one host atom displaced; else one guest moved and turned rigidly. Steps are tuned in
-    equilibration only. Returns the guest count and the interaction energy (U - E_host - N E_mol) of every production
-    step, the move counts, the final atoms and the number of energy calls."""
+    """One grand-canonical chain of one gas at one fugacity: gcmc_mixture_chain with a single species. ``atoms``: host atoms first
+    (``n_fw`` of them), then the guests as consecutive blocks in the order of ``symbols``. Returns the guest count and the
+    interaction energy (U - E_host - N E_mol) of every production step, the move counts, the final atoms and the number of
+    energy calls."""
+    gas = [{"rel": rel, "symbols": symbols, "e_mol": e_mol, "fugacity_pa": fugacity_pa}]
+    snap = None if on_snapshot is None else (lambda k, a, kinds, keep: on_snapshot(k, a, len(kinds), keep))
+    r = gcmc_mixture_chain(atoms, calc, n_fw, gas, e_host, temperature_k, n_equil, n_prod, thin, zrange, d_min, p_exchange, p_fw, 0.0, step_mol,
+                           rot_deg, step_fw, adapt, rng, max_guests, prep, snap, progress, cancelled, fixed_fw,
+                           [0] * ((len(atoms) - n_fw) // len(symbols)))
+    return {**r, "n": [int(x[0]) for x in r["n"]], "beta_f_v": r["beta_f_v"][0]}
+
+
+def gcmc_mixture_chain(atoms, calc, n_fw, gases, e_host, temperature_k, n_equil, n_prod, thin=10, zrange=(0.0, 1.0), d_min=1.5, p_exchange=0.5,
+                       p_fw=0.0, p_swap=0.15, step_mol=0.3, rot_deg=30.0, step_fw=0.03, adapt=True, rng=None, max_guests=500, prep=None,
+                       on_snapshot=None, progress=None, cancelled=None, fixed_fw=(), kinds=()):
+    """One grand-canonical chain of a gas mixture. ``gases``: [{"rel", "symbols", "e_mol", "fugacity_pa"}]; ``kinds``: the gas number of
+    each guest already in ``atoms`` (host first, then the guests as blocks in that order).
+
+    Move choice per step: u < p_exchange -> insertion or deletion (half each) of a gas picked with equal chance; then one host
+    atom (p_fw); then, in a mixture, one guest turned into another gas (p_swap); else one guest moved and turned rigidly.
+        insertion of i      min[1, beta f_i V / (N_i + 1) exp(-beta (dU - e_i))]
+        deletion of i       min[1, N_i / (beta f_i V) exp(-beta (dU + e_i))]
+        identity i -> j     min[1, f_j N_i / (f_i (N_j + 1)) exp(-beta (dU - e_j + e_i))], same centre of mass, new uniform orientation
+    With one gas nothing but the first three kinds of moves is done and the random numbers are used in the same order as before,
+    so earlier results are reproduced. Steps are tuned in equilibration only."""
     rng = rng if rng is not None else np.random.default_rng(0)
-    msize = len(symbols)
+    c_ = len(gases)
+    sizes = [len(g["symbols"]) for g in gases]
     cell = atoms.cell.array
     pbc = atoms.pbc
     inv = np.linalg.inv(cell)
@@ -5010,40 +5188,38 @@ def gcmc_chain(atoms, calc, n_fw, rel, symbols, e_mol, e_host, temperature_k, fu
     z0, z1 = float(zrange[0]), float(zrange[1])
     full = z0 <= 0.0 and z1 >= 1.0
     vol = abs(float(np.linalg.det(cell))) * (z1 - z0)
-    bfv = beta * float(fugacity_pa) * EV_A3_PER_PA * vol
-    log_bfv = np.log(bfv) if bfv > 0 else -np.inf
-    w = Atoms(symbols).get_masses()
+    bfv = [beta * float(g["fugacity_pa"]) * EV_A3_PER_PA * vol for g in gases]
+    log_bfv = [np.log(x) if x > 0 else -np.inf for x in bfv]
+    e_mol = [float(g["e_mol"]) for g in gases]
+    rels = [np.asarray(g["rel"], float).reshape(-1, 3) for g in gases]
+    masses = [Atoms(g["symbols"]).get_masses() for g in gases]
     rot = np.radians(float(rot_deg))
     calls = [0]
     fw_free = [i for i in range(n_fw) if i not in set(fixed_fw)]
     p_fw = p_fw if fw_free else 0.0
+    p_swap = float(p_swap) if c_ > 1 else 0.0
+    kinds = list(kinds)
+    if n_fw + sum(sizes[k] for k in kinds) != len(atoms):
+        raise ValueError("the guests do not match the list of their kinds")
 
     def in_region(c):
         fz = (c @ inv)[2]
         fz -= np.floor(fz)
         return z0 <= fz < z1
 
-    def n_guests(a):
-        return (len(a) - n_fw) // msize
-
     def block(k):
-        return list(range(n_fw + k * msize, n_fw + (k + 1) * msize))
+        i0 = n_fw + sum(sizes[x] for x in kinds[:k])
+        return list(range(i0, i0 + sizes[kinds[k]]))
 
     def com(a, k):
-        pp = _unwrapped(a, block(k)) if msize > 1 else a.positions[block(k)]
+        idx, w = block(k), masses[kinds[k]]
+        pp = _unwrapped(a, idx) if len(idx) > 1 else a.positions[idx]
         return (w[:, None] * pp).sum(0) / w.sum(), pp
 
-    def region(a):
-        n = n_guests(a)
-        if full:
-            return list(range(n))
-        out = []
-        for k in range(n):
-            fz = (com(a, k)[0] @ inv)[2]
-            fz -= np.floor(fz)
-            if z0 <= fz < z1:
-                out.append(k)
-        return out
+    def region(a, gas):
+        """Guests of one gas inside the insertion region."""
+        own = [k for k, x in enumerate(kinds) if x == gas]
+        return own if full else [k for k in own if in_region(com(a, k)[0])]
 
     def energy(a):
         calls[0] += 1
@@ -5059,7 +5235,8 @@ def gcmc_chain(atoms, calc, n_fw, rel, symbols, e_mol, e_host, temperature_k, fu
     e_cur = energy(atoms)
     if not np.isfinite(e_cur):
         raise ValueError("the starting energy is not finite")
-    moves = {k: [0, 0] for k in ("insert", "delete", "move", "framework")}
+    moves = {k: [0, 0] for k in ("insert", "delete", "move", "framework") + (("identity",) if c_ > 1 else ())}
+    by_gas = [{"insert": [0, 0], "delete": [0, 0]} for _ in gases]
     st, sf = float(step_mol), float(step_fw)
     blk = {"move": [0, 0], "framework": [0, 0]}
     n_tr, u_tr = [], []
@@ -5067,34 +5244,38 @@ def gcmc_chain(atoms, calc, n_fw, rel, symbols, e_mol, e_host, temperature_k, fu
     for it in range(n_equil + n_prod):
         if cancelled is not None and cancelled():
             raise RuntimeError("stopped")
-        n = n_guests(atoms)
+        n = len(kinds)
         u = rng.random()
-        trial, log_acc, kind = None, None, None
+        trial, log_acc, kind, new_kinds, gas = None, None, None, None, 0
         if u < p_exchange:
-            if rng.random() < 0.5:
+            up = rng.random() < 0.5
+            gas = int(rng.integers(c_)) if c_ > 1 else 0
+            if up:
                 kind = "insert"
                 if n < max_guests:
-                    R = _random_rotation(rng) if msize > 1 else np.eye(3)
+                    R = _random_rotation(rng) if sizes[gas] > 1 else np.eye(3)
                     fr = np.array([rng.random(), rng.random(), z0 + (z1 - z0) * rng.random()])
-                    pos = fr @ cell + rel @ R.T
+                    pos = fr @ cell + rels[gas] @ R.T
                     if not _too_close(pos, atoms.positions, cell, pbc, d_min):
-                        nreg = len(region(atoms))
-                        trial = atoms + Atoms(symbols, positions=pos)
+                        nreg = len(region(atoms, gas))
+                        trial = atoms + Atoms(gases[gas]["symbols"], positions=pos)
+                        new_kinds = kinds + [gas]
                         e_new = energy(trial)
                         if np.isfinite(e_new):
-                            log_acc = log_bfv - np.log(nreg + 1) - beta * (e_new - e_cur - e_mol)
+                            log_acc = log_bfv[gas] - np.log(nreg + 1) - beta * (e_new - e_cur - e_mol[gas])
             else:
                 kind = "delete"
-                reg = region(atoms)
+                reg = region(atoms, gas)
                 if reg:
                     # no distance check: from an allowed state the removed guest is far enough by construction, and a
                     # start structure with a too-close guest must be able to lose it
                     k = reg[int(rng.integers(len(reg)))]
                     trial = atoms.copy()
                     del trial[block(k)]
+                    new_kinds = kinds[:k] + kinds[k + 1:]
                     e_new = energy(trial)
                     if np.isfinite(e_new):
-                        log_acc = np.log(len(reg)) - log_bfv - beta * (e_new + e_mol - e_cur)
+                        log_acc = np.log(len(reg)) - log_bfv[gas] - beta * (e_new + e_mol[gas] - e_cur)
         elif p_fw and u < p_exchange + p_fw:
             kind = "framework"
             j = fw_free[int(rng.integers(len(fw_free)))]
@@ -5105,12 +5286,32 @@ def gcmc_chain(atoms, calc, n_fw, rel, symbols, e_mol, e_host, temperature_k, fu
                 e_new = energy(trial)
                 if np.isfinite(e_new):
                     log_acc = -beta * (e_new - e_cur)
+        elif p_swap and u < p_exchange + p_fw + p_swap:
+            kind = "identity"                       # an ordered pair of gases, then one guest of the first
+            old = int(rng.integers(c_))
+            gas = int((old + 1 + rng.integers(c_ - 1)) % c_)
+            reg = region(atoms, old)
+            if reg and np.isfinite(log_bfv[gas]):
+                k = reg[int(rng.integers(len(reg)))]
+                c = com(atoms, k)[0]
+                R = _random_rotation(rng) if sizes[gas] > 1 else np.eye(3)
+                pos = c + rels[gas] @ R.T
+                rest = atoms.copy()
+                del rest[block(k)]
+                if not _too_close(pos, rest.positions, cell, pbc, d_min):
+                    n_to = len(region(atoms, gas))
+                    trial = rest + Atoms(gases[gas]["symbols"], positions=pos)
+                    new_kinds = kinds[:k] + kinds[k + 1:] + [gas]
+                    e_new = energy(trial)
+                    if np.isfinite(e_new):
+                        log_acc = (log_bfv[gas] - log_bfv[old] + np.log(len(reg)) - np.log(n_to + 1)
+                                   - beta * (e_new - e_cur - e_mol[gas] + e_mol[old]))
         elif n:
             kind = "move"
             k = int(rng.integers(n))
             idx = block(k)
             c, pp = com(atoms, k)
-            R = _rotation(rng.normal(size=3), rng.uniform(-rot, rot)) if msize > 1 else np.eye(3)
+            R = _rotation(rng.normal(size=3), rng.uniform(-rot, rot)) if len(idx) > 1 else np.eye(3)
             shift = rng.normal(scale=st, size=3)
             new = c + (pp - c) @ R.T + shift
             rest = np.delete(atoms.positions, idx, axis=0)
@@ -5126,8 +5327,12 @@ def gcmc_chain(atoms, calc, n_fw, rel, symbols, e_mol, e_host, temperature_k, fu
         if kind is not None:
             moves[kind][0] += 1
             moves[kind][1] += int(accept)
+            if kind in by_gas[gas]:
+                by_gas[gas][kind][0] += 1
+                by_gas[gas][kind][1] += int(accept)
         if accept:
             atoms, e_cur = trial, e_new
+            kinds = new_kinds if new_kinds is not None else kinds
         if it < n_equil:
             if adapt and kind in blk:
                 b = blk[kind]
@@ -5141,16 +5346,16 @@ def gcmc_chain(atoms, calc, n_fw, rel, symbols, e_mol, e_host, temperature_k, fu
                         sf = min(sf * 1.2, 0.5) if r > 0.5 else (max(sf * 0.8, 0.002) if r < 0.3 else sf)
                     blk[kind] = [0, 0]
         else:
-            nn = n_guests(atoms)
-            n_tr.append(nn)
-            u_tr.append(e_cur - e_host - nn * e_mol)
+            counts = [kinds.count(x) for x in range(c_)]
+            n_tr.append(counts)
+            u_tr.append(e_cur - e_host - sum(m * e for m, e in zip(counts, e_mol)))
             if on_snapshot is not None:
-                on_snapshot(it - n_equil + 1, atoms, nn, (it - n_equil + 1) % thin == 0)
-        live_frame(atoms, lambda: {"step": it + 1, "steps": n_equil + n_prod, "equilibration": it < n_equil, "molecules": n_guests(atoms),
+                on_snapshot(it - n_equil + 1, atoms, kinds, (it - n_equil + 1) % thin == 0)
+        live_frame(atoms, lambda: {"step": it + 1, "steps": n_equil + n_prod, "equilibration": it < n_equil, "molecules": len(kinds),
                                    "temperature_set_k": float(temperature_k)})
         if progress is not None and (it + 1) % 100 == 0:
             progress(it + 1, n_equil + n_prod)
-    return {"n": n_tr, "u_int": u_tr, "moves": moves, "atoms": atoms, "energy": e_cur, "calls": calls[0],
+    return {"n": n_tr, "u_int": u_tr, "moves": moves, "by_gas": by_gas, "atoms": atoms, "kinds": kinds, "energy": e_cur, "calls": calls[0],
             "step_mol": st, "step_fw": sf, "volume_a3": vol, "beta_f_v": bfv}
 
 
@@ -5213,36 +5418,52 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
         p = dict(p, uncertainty_model="none")
     p_kind = str(p.get("pressure_kind", "ideal"))
     as_fug = p_kind == "fugacity"
-    if p_kind == "pr" and str(p.get("molecule", "water")) not in PR_GASES:
+    gases = gcmc_gases(p)
+    mix, y = len(gases) > 1, [g["y"] for g in gases]
+    kij = {}
+    if p_kind == "pr" and any(g["name"] not in PR_GASES for g in gases):
         raise ValueError(L("Peng–Robinson yalnız listedeki gazlar için var; dosyadan alınan molekülde fugasiteyi kendiniz girin.",
                            "Peng-Robinson is available for the listed gases only; for a molecule from a file enter the fugacity yourself."))
+    if p_kind == "pr" and mix:
+        kij = parse_kij(p.get("pr_kij", ""), [g["name"] for g in gases])
     n_eq, n_prod = int(float(p.get("n_equil", 500))), int(float(p.get("n_prod", 2000)))
     thin = max(1, int(float(p.get("thin", 20))))
     d_min = float(p.get("min_distance_a", 1.5))
-    z0, z1 = float(p.get("region_z_min", 0.0)), float(p.get("region_z_max", 1.0))
+    # the region is a setting for surfaces: in a porous crystal the gas can go everywhere, and the window does not show it there
+    z0, z1 = (float(p.get("region_z_min", 0.0)), float(p.get("region_z_max", 1.0))) if kind == "slab" else (0.0, 1.0)
     if not 0.0 <= z0 < z1 <= 1.0:
         raise ValueError(L("Yerleştirme bölgesi 0 ≤ z_min < z_max ≤ 1 olmalı.", "The insertion region must satisfy 0 <= z_min < z_max <= 1."))
     p_ex = float(p.get("exchange_prob", 0.5))
     framework_free = str(p.get("framework", "fixed")) == "free"
     p_fw = float(p.get("framework_move_prob", 0.1)) if framework_free else 0.0
-    if p_ex + p_fw > 1.0:
-        raise ValueError(L("Ekleme/çıkarma ve konak hamlesi olasılıklarının toplamı 1'i aşamaz.", "The exchange and host-move probabilities cannot add up to more than 1."))
+    p_id = float(p.get("identity_prob", 0.15)) if mix else 0.0
+    if p_ex + p_fw + p_id > 1.0 + 1e-9:
+        raise ValueError(L("Ekleme/çıkarma, tür değiştirme ve konak hamlesi olasılıklarının toplamı 1'i aşamaz.",
+                           "The exchange, identity-change and host-move probabilities cannot add up to more than 1."))
     seed = int(float(p.get("seed", 0)))
     rng = np.random.default_rng(seed)
-    max_guests = int(float(p.get("max_molecules", 500)))
+    # only a guard against a run that never ends: more than a molecule per 12 A^3 fits nowhere (liquid water: 30 A^3)
+    max_guests = int(float(p.get("max_molecules", 0) or 0)) or int(abs(float(np.linalg.det(atoms.cell.array))) * (z1 - z0) / 12.0) + 50
 
-    tmpl, label = gcmc_template(p)
     relax = p.get("relax_template", True)
     relax = relax if isinstance(relax, bool) else str(relax) == "True"
     calc = ctx.calc
-    rel, e_mol, mol_relaxed = gcmc_reference(ctx, calc, tmpl, relax)
-    symbols = mol_relaxed.get_chemical_symbols()
-    log(f"[GCMC] guest {label}: E_mol = {e_mol:.5f} eV (same model" + (", relaxed)" if relax and len(symbols) > 1 else ")"))
+    for g in gases:
+        g["tmpl"], g["label"] = gcmc_template({"molecule": g["name"], "molecule_file": g["file"]})
+        g["rel"], g["e_mol"], g["mol"] = gcmc_reference(ctx, calc, g["tmpl"], relax)
+        g["symbols"] = g["mol"].get_chemical_symbols()
+        log(f"[GCMC] guest {g['label']}: E_mol = {g['e_mol']:.5f} eV (same model" + (", relaxed)" if relax and len(g["symbols"]) > 1 else ")"))
+    labels = [g["label"] for g in gases]
+    label = " + ".join(labels)
+    rel, e_mol, mol_relaxed, symbols = gases[0]["rel"], gases[0]["e_mol"], gases[0]["mol"], gases[0]["symbols"]
 
     # host atoms first, then the guests already present (water only) as consecutive blocks
     host = list(range(len(atoms)))
     guests0 = []
-    if label == "H2O" and str(p.get("existing", "exchangeable")) == "exchangeable":
+    i_water = next((i for i, g in enumerate(gases) if g["name"] == "water"), None)
+    if "H2O" in labels and i_water is None:                         # water given as a file
+        i_water = labels.index("H2O")
+    if i_water is not None and gases[i_water]["symbols"] == ["O", "H", "H"] and str(p.get("existing", "exchangeable")) == "exchangeable":
         guests0 = find_water(atoms)
         if guests0:
             host = [i for i in range(len(atoms)) if i not in {j for g in guests0 for j in g}]
@@ -5295,16 +5516,22 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
             f.unlink()
     grid = _gcmc_density_grid(a, n_fw)
     inv = np.linalg.inv(a.cell.array)
-    wmol = Atoms(symbols).get_masses()
+    wmols = [Atoms(g["symbols"]).get_masses() for g in gases]
     kT = T * units.kB
     area_ab = float(np.linalg.norm(np.cross(a.cell.array[0], a.cell.array[1])))  # A^2, for loadings on a surface
     if str(p.get("gcmc_mode", "isotherm")) == "widom":
         return _step_widom(host_atoms, calc, rel, symbols, label, e_mol, e_host, T, p, d, d_min, (z0, z1), rng, prep, m_host, warnings,
                            ctx.spec.get("d3_dispersion", "none") if not data_dispersion(ctx.spec) else "data", len(guests0), kind)
-    pair = None
-    if str(p.get("pair_check", True)) != "False":
+    # two molecules of each gas, and of each pair of gases with a published value: the model must attract them as it should
+    pairs = []
+    todo = [(i, i) for i in range(len(gases))] + [(i, j) for i in range(len(gases)) for j in range(i + 1, len(gases))
+                                                   if tuple(sorted((gases[i]["name"], gases[j]["name"]))) in CROSS_REFERENCES]
+    for i, j in todo if str(p.get("pair_check", True)) != "False" else ():
+        gi, gj = gases[i], gases[j]
         try:
-            pair, note = guest_pair_check(ctx, calc, rel, symbols, e_mol, mol_relaxed, str(p.get("molecule", "water")), label, T, d_min)
+            c, note = guest_pair_check(ctx, calc, gi["rel"], gi["symbols"], gi["e_mol"], gi["mol"], gi["name"], gi["label"], T, d_min,
+                                       None if i == j else gj)
+            pairs.append(c)
             if note:
                 warnings.append(note)
         except Exception as exc:                                    # a check, never a reason to stop the isotherm
@@ -5312,37 +5539,52 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
             warnings.append(L(f"Konuk–konuk ön sınaması yapılamadı: {exc}", f"The guest-guest pre-check could not be done: {exc}"))
         getattr(calc, "forget", lambda: None)()
     points, series_step, series_n, files = [], [], [], []
-    moves_total = {k: [0, 0] for k in ("insert", "delete", "move", "framework")}
-    n_calls = 1 + 1 + int(mol_relaxed.info.get("energy_calls", 1))  # host + start + single molecule
+    moves_total = {k: [0, 0] for k in ("insert", "delete", "move", "framework", "identity")}
+    n_calls = 1 + 1 + sum(int(g["mol"].info.get("energy_calls", 1)) for g in gases)  # host + start + single molecules
+    kinds = [i_water] * len(guests0)
+    series_g = [[] for _ in gases]
+    counts_all = []
     st_mol, st_fw = float(p.get("step", 0.3)), 0.03
     n_saved = [0]
     gstep = [0]
     log(f"[GCMC] T={T} K, {len(vals)} point(s), {n_eq}+{n_prod} steps each, host {n_fw} atoms, guests at start {len(guests0)}, "
         f"region z {z0}-{z1}, d_min {d_min} A" + (f", check model {unc_label}" if unc_label else ""))
     for ip, val in enumerate(vals):
-        f_pa = val * 1000.0
+        f_gas, h_res = [yi * val * 1000.0 for yi in y], np.zeros(len(gases))
         if p_kind == "pr":
-            f_pa, liquid = peng_robinson_fugacity(str(p.get("molecule", "water")), T, val * 1000.0)
+            names = [g["name"] for g in gases]
+            if mix:
+                ln_phi, liquid, _root = peng_robinson_mixture(names, y, T, val * 1000.0, kij)
+                f_gas = [yi * val * 1000.0 * float(np.exp(x)) for yi, x in zip(y, ln_phi)]
+            else:
+                f1, liquid = peng_robinson_fugacity(names[0], T, val * 1000.0)
+                f_gas = [f1]
             if liquid:
                 warnings.append(L(f"{val} kPa: bu sıcaklıkta gaz sıvılaşır (Peng–Robinson). Fugasite sıvınınkidir; gözenek dışı da dolu olur.",
                                   f"{val} kPa: at this temperature the gas condenses (Peng-Robinson). The fugacity is the liquid's."))
-        hist = np.zeros(grid)
-        cur_p = {"i": ip}
+            else:
+                h_res = pr_residual_enthalpy(names, y, T, val * 1000.0, kij)
+        f_pa = float(sum(f_gas))
+        hist_g = [np.zeros(grid) for _ in gases]
 
-        def snap(k, at, nn, keep, _hist=hist, _val=val):
+        def snap(k, at, kinds_, keep, _hist=hist_g, _val=val):
             gstep[0] += 1
-            for kk in range(nn):
-                idx = list(range(n_fw + kk * len(symbols), n_fw + (kk + 1) * len(symbols)))
+            i0 = n_fw
+            for ik in kinds_:
+                idx, wmol = list(range(i0, i0 + len(wmols[ik]))), wmols[ik]
+                i0 += len(wmol)
                 pp = _unwrapped(at, idx) if len(idx) > 1 else at.positions[idx]
                 fr = ((wmol[:, None] * pp).sum(0) / wmol.sum()) @ inv
                 fr -= np.floor(fr)
                 ijk = tuple(min(g - 1, int(x * g)) for x, g in zip(fr, grid))
-                _hist[ijk] += 1
+                _hist[ik][ijk] += 1
             if not keep:
                 return
             s = at.copy()
             s.calc = None
-            s.info.update({"gcmc_point": ip + 1, "pressure_kpa": _val, "n_guests": int(nn), "gcmc_step": int(k)})
+            s.info.update({"gcmc_point": ip + 1, "pressure_kpa": _val, "n_guests": len(kinds_), "gcmc_step": int(k)})
+            if mix:
+                s.info.update({f"n_{x}": kinds_.count(i) for i, x in enumerate(labels)})
             n_saved[0] += 1
             if unc_calc is not None and (n_saved[0] - 1) % every == 0:
                 try:
@@ -5364,12 +5606,15 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
             write(str(frames_path), s, append=True)
 
         log(f"[GCMC point {ip + 1}/{len(vals)}] {'f' if as_fug else 'P'} = {val} kPa")
-        r = gcmc_chain(a, calc, n_fw, rel, symbols, e_mol, e_host, T, f_pa, n_eq, n_prod, thin, (z0, z1), d_min, p_ex, p_fw,
-                       st_mol, float(p.get("rotation_deg", 30.0)), st_fw, True, rng, max_guests, prep, snap,
-                       lambda i, n: log(f"[GCMC {ip + 1}/{len(vals)} {i}/{n}]"), fixed_fw=fixed_indices(host_atoms))
-        a, st_mol, st_fw = r["atoms"], r["step_mol"], r["step_fw"]
+        r = gcmc_mixture_chain(a, calc, n_fw, [{"rel": g["rel"], "symbols": g["symbols"], "e_mol": g["e_mol"], "fugacity_pa": fi}
+                                               for g, fi in zip(gases, f_gas)], e_host, T, n_eq, n_prod, thin, (z0, z1), d_min, p_ex, p_fw, p_id,
+                               st_mol, float(p.get("rotation_deg", 30.0)), st_fw, True, rng, max_guests, prep, snap,
+                               lambda i, n: log(f"[GCMC {ip + 1}/{len(vals)} {i}/{n}]"), fixed_fw=fixed_indices(host_atoms), kinds=kinds)
+        a, kinds, st_mol, st_fw = r["atoms"], r["kinds"], r["step_mol"], r["step_fw"]
+        hist = sum(hist_g)
         n_calls += r["calls"]
-        nn = np.asarray(r["n"], float)
+        ng = np.asarray(r["n"], float).reshape(-1, len(gases))      # one column per gas
+        nn = ng.sum(1)
         uu = np.asarray(r["u_int"], float)
         mean_n = float(nn.mean())
         var_n = float(nn.var())
@@ -5377,18 +5622,20 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
         err = float(np.sqrt(var_n * tau / max(len(nn), 1)))
         exchanged = r["moves"]["insert"][1] + r["moves"]["delete"][1]
         rhat = split_rhat([nn]) if var_n > 0 else None
-        qst, qst_err = jackknife_qst(uu, nn, kT, tau) if var_n > 1e-12 else (None, None)
+        qst, qst_err = jackknife_qst(uu, nn, kT, tau) if var_n > 1e-12 and not mix else (None, None)
+        if qst is not None:
+            qst += float(h_res[0]) * 96.485332                      # the heat is counted from the enthalpy of the real gas
         u_per = float(uu.mean() / mean_n) if mean_n > 1e-9 else None
         mv = {k: {"proposed": v[0], "accepted": v[1]} for k, v in r["moves"].items() if v[0]}
         for k, v in r["moves"].items():
             moves_total[k][0] += v[0]
             moves_total[k][1] += v[1]
         acc = {k: (round(v["accepted"] / v["proposed"], 4) if v["proposed"] else None) for k, v in mv.items()}
-        dens = hist / max(len(nn), 1) / (abs(np.linalg.det(a.cell.array)) / hist.size)  # molecules per A^3
-        cube = d / f"gcmc_density_{ip + 1:02d}.cube"
         try:
-            write(str(cube), host_atoms, format="cube", data=dens)
-            files.append(str(cube))
+            for tail, h in [("", hist)] + ([(f"_{x}", h_) for x, h_ in zip(labels, hist_g)] if mix else []):
+                cube = d / f"gcmc_density_{ip + 1:02d}{tail}.cube"
+                write(str(cube), host_atoms, format="cube", data=h / max(len(nn), 1) / (abs(np.linalg.det(a.cell.array)) / h.size))  # molecules per A^3
+                files.append(str(cube))
         except Exception as exc:
             warnings.append(L(f"Yoğunluk haritası yazılamadı: {exc}", f"The density map could not be written: {exc}"))
         proj = None
@@ -5403,9 +5650,40 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
                        "mmol_g": round(1000.0 * mean_n / m_host, 5), "per_nm2": round(100.0 * mean_n / area_ab, 5),
                        "u_int_per_molecule_ev": None if u_per is None else round(u_per, 5),
                        "q_st_kj_mol": None if qst is None else round(qst, 3),
-                       "acceptance": acc, "moves": mv, "beta_f_v": round(r["beta_f_v"], 6), "n_final": int(nn[-1]) if len(nn) else 0,
+                       "acceptance": acc, "moves": mv, "beta_f_v": round(sum(r["beta_f_v"]), 6), "n_final": int(nn[-1]) if len(nn) else 0,
                        "density_xy": proj})
+        if mix:
+            taus = [mc_autocorr_time(ng[:, i])[0] if ng[:, i].var() > 0 else 1.0 for i in range(len(gases))]
+            tau_m = max(taus + [tau if var_n > 0 else 1.0])
+            q_g, q_e = mixture_heats(uu, ng, kT, tau_m, h_res) if exchanged else ([None] * len(gases),) * 2
+            rh = [split_rhat([ng[:, i]]) if ng[:, i].var() > 0 else None for i in range(len(gases))]
+            rh = [x for x in rh + [rhat] if x is not None and np.isfinite(x)]
+            rhat = max(rh) if rh else None                          # the total can be steady while the composition still drifts
+            points[-1]["rhat"] = None if rhat is None else round(rhat, 4)
+            rows = []
+            for i, g in enumerate(gases):
+                m_i = float(ng[:, i].mean())
+                e_i = float(np.sqrt(ng[:, i].var() * taus[i] / max(len(ng), 1))) if exchanged and m_i > 0 else None
+                bg = r["by_gas"][i]["insert"]
+                rows.append({"label": g["label"], "y": round(y[i], 6), "fugacity_kpa": round(f_gas[i] / 1000.0, 6), "mean_n": round(m_i, 4),
+                             "err_n": None if e_i is None else round(e_i, 4), "x": round(m_i / mean_n, 5) if mean_n > 0 else None,
+                             "mmol_g": round(1000.0 * m_i / m_host, 5), "per_nm2": round(100.0 * m_i / area_ab, 5),
+                             "q_st_kj_mol": None if q_g[i] is None else round(q_g[i], 3), "q_st_err_kj_mol": None if q_e[i] is None else round(q_e[i], 3),
+                             "acc_insert": round(bg[1] / bg[0], 4) if bg[0] else None})
+            points[-1]["gases"] = rows
+            counts_all.append((ng, tau_m, bool(exchanged)))
+            poor = [f"{g['label']} (%{100 * q_['err_n'] / q_['mean_n']:.0f})" for g, q_ in zip(gases, rows)
+                    if q_["err_n"] is not None and q_["mean_n"] > 0 and q_["err_n"] / q_["mean_n"] > 0.2]
+            none = [q_["label"] for q_ in rows if q_["mean_n"] <= 0] if mean_n > 0 else []
+            if poor:
+                warnings.append(L(f"{val} kPa: şu gazların ortalama molekül sayısı belirsiz: {', '.join(poor)}. Seçicilik de o kadar belirsizdir; üretim adımını artırın.",
+                                  f"{val} kPa: the mean count of these gases is uncertain: {', '.join(poor)}. So is the selectivity; run more production steps."))
+            if none:
+                warnings.append(L(f"{val} kPa: {', '.join(none)} üretim boyunca hiç tutunmadı: seçicilik için bir değer değil, yalnızca bir sınır verilir.",
+                                  f"{val} kPa: {', '.join(none)} was never adsorbed during production: the selectivity is given as a bound only, not as a value."))
         off = len(series_n)
+        for i in range(len(gases) if mix else 0):
+            series_g[i].extend(int(x) for x in ng[:, i])
         series_step.extend(range(off + 1, off + len(nn) + 1))
         series_n.extend(int(x) for x in nn)
         if exchanged == 0:
@@ -5421,23 +5699,41 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
         if acc.get("insert") is not None and acc["insert"] < 0.001 and mean_n < 1:
             warnings.append(L(f"{val} kPa: hiçbir ekleme kabul edilmedi. Gözenek çok dar, en kısa mesafe çok büyük ya da basınç çok düşük olabilir.",
                               f"{val} kPa: no insertion was accepted. The pores may be too narrow, the minimum distance too large or the pressure too low."))
-        if mean_n > 0 and err / mean_n > 0.2:
+        if not mix and mean_n > 0 and err / mean_n > 0.2:
             warnings.append(L(f"{val} kPa: ortalama molekül sayısının istatistik hatası %{100 * err / mean_n:.0f}; üretim adımını artırın.",
                               f"{val} kPa: the statistical error of the mean molecule count is {100 * err / mean_n:.0f} %; run more production steps."))
         if int(nn.max(initial=0)) >= max_guests:
             warnings.append(L(f"{val} kPa: molekül sayısı üst sınıra ({max_guests}) dayandı.", f"{val} kPa: the molecule count reached the upper limit ({max_guests})."))
 
+    if mix:                                                         # one direction for the whole isotherm: the gas that is held more, first
+        for i in range(len(gases)):
+            for j in range(i + 1, len(gases)):
+                hi, lo = (sum(float(c[:, k].mean()) for c, _t, _e in counts_all) / y[k] for k in (i, j))
+                i1, j1 = (i, j) if hi >= lo else (j, i)
+                for q, (c, tau_m, moved) in zip(points, counts_all):
+                    sel = selectivity(c, y, i1, j1, tau_m) if moved else {"value": None, "err": None, "above": None, "below": None}
+                    q.setdefault("selectivity", []).append({"of": labels[i1], "over": labels[j1],
+                                                            **{k: None if sel[k] is None else float(f"{sel[k]:.4g}") for k in ("value", "err", "above", "below")}})
     # isotherm table, and the figure when matplotlib is there
     csv_path = d / "gcmc_isotherm.csv"
     head = ["pressure_kPa" if not as_fug else "fugacity_kPa", "mean_N", "std_N", "err_N", "tau_steps", "mmol_per_g",
             "u_int_per_molecule_eV", "q_st_kJ_per_mol", "acc_insert", "acc_delete", "acc_move", "molecules_per_nm2_ab", "fugacity_used_kPa",
             "q_st_err_kJ_per_mol", "R_hat"]
+    if mix:                                                         # columns 2-15 are the sums over the gases; then each gas, then the selectivities
+        for x in labels:
+            head += [f"{k}_{x}" for k in ("y", "fugacity_kPa", "mean_N", "err_N", "mmol_per_g", "q_st_kJ_per_mol", "q_st_err_kJ_per_mol")]
+        for c in points[0]["selectivity"]:
+            head += [f"S_{c['of']}/{c['over']}", f"S_err_{c['of']}/{c['over']}", f"S_above_{c['of']}/{c['over']}", f"S_below_{c['of']}/{c['over']}"]
     lines = [",".join(head)]
     for q in points:
         ac = q["acceptance"]
         row = [q["value_kpa"], q["mean_n"], q["std_n"], q["err_n"], q["tau_steps"], q["mmol_g"], q["u_int_per_molecule_ev"],
                q["q_st_kj_mol"], ac.get("insert"), ac.get("delete"), ac.get("move"), q["per_nm2"], q["fugacity_kpa"],
                q["q_st_err_kj_mol"], q["rhat"]]
+        for g in q.get("gases", ()):
+            row += [g[k] for k in ("y", "fugacity_kpa", "mean_n", "err_n", "mmol_g", "q_st_kj_mol", "q_st_err_kj_mol")]
+        for c in q.get("selectivity", ()):
+            row += [c["value"], c["err"], c["above"], c["below"]]
         lines.append(",".join("" if x is None else str(x) for x in row))
     csv_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     files.append(str(csv_path))
@@ -5449,11 +5745,17 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
 
         fig, ax = plt.subplots(figsize=(5.2, 3.6))
         xs = [q["value_kpa"] for q in points]
-        ax.errorbar(xs, [q["mmol_g"] for q in points], yerr=[1000.0 * (q["err_n"] or 0.0) / m_host for q in points], marker="o", capsize=3)
+        for i, x in enumerate(labels if mix else ()):
+            ax.errorbar(xs, [q["gases"][i]["mmol_g"] for q in points], yerr=[1000.0 * (q["gases"][i]["err_n"] or 0.0) / m_host for q in points],
+                        marker="osD^"[i], capsize=3, label=f"{x} (y = {y[i]:g})")
+        if mix:
+            ax.legend(fontsize=8, frameon=False)
+        else:
+            ax.errorbar(xs, [q["mmol_g"] for q in points], yerr=[1000.0 * (q["err_n"] or 0.0) / m_host for q in points], marker="o", capsize=3)
         if len(xs) > 1 and max(xs) / min(xs) > 50:
             ax.set_xscale("log")
         ax.set_xlabel(("f" if as_fug else "P") + " (kPa)")
-        ax.set_ylabel(f"{label} (mmol/g)")
+        ax.set_ylabel("mmol/g" if mix else f"{label} (mmol/g)")
         ax.set_title(f"GCMC {T:g} K")
         fig.tight_layout()
         for ext in ("png", "svg"):
@@ -5474,18 +5776,26 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
                           "yükleme düşük çıkabilir. Model D3 destekliyorsa açıp kıyaslayın.",
                           "Dispersion (D3) is off: models trained on PBE data miss physisorption (van der Waals), so the loading can come out "
                           "low. If the model supports D3, turn it on and compare."))
-    reservoir = {"pr": L("Fugasite, girilen basınçtan Peng–Robinson denklemiyle (gerçek gaz) hesaplandı.",
-                         "The fugacity was calculated from the pressure with the Peng-Robinson equation (real gas)."),
-                 "fugacity": L("Rezervuar için girilen fugasite kullanıldı.", "The reservoir uses the fugacity entered."),
-                 }.get(p_kind, L("Rezervuar ideal gazdır (f = P); doymaya yakın basınçlarda Peng–Robinson'u seçin ya da fugasite girin.",
-                                 "The reservoir is an ideal gas (f = P); near saturation, choose Peng-Robinson or enter fugacities."))
+    kij_tr = kij_en = ""
+    if mix and p_kind == "pr":
+        given = {(i, j): kij.get((i, j), 0.0) for i in range(len(gases)) for j in range(i + 1, len(gases))}
+        shown = ", ".join(f"{labels[i]}–{labels[j]} {v:g}" for (i, j), v in given.items())
+        kij_tr = f" İkili etkileşim katsayıları (k_ij): {shown.replace('.', ',')}" + ("." if kij else "; hepsi 0, çünkü değer girilmedi.")
+        kij_en = f" Binary interaction coefficients (k_ij): {shown}" + ("." if kij else "; all 0, because none were given.")
+    reservoir = {"pr": L("Fugasite, girilen basınçtan Peng–Robinson denklemiyle (gerçek gaz) hesaplandı; izosterik ısı da gerçek gazın entalpisine göredir." + kij_tr,
+                         "The fugacity was calculated from the pressure with the Peng-Robinson equation (real gas); the isosteric heat is counted from the "
+                         "enthalpy of the real gas too." + kij_en),
+                 "fugacity": L("Rezervuar için girilen fugasite kullanıldı; izosterik ısıda gaz fazı ideal sayıldı.",
+                               "The reservoir uses the fugacity entered; the isosteric heat takes the gas phase as ideal."),
+                 }.get(p_kind, L("Rezervuar ideal gazdır (f = P" + (" · y_i" if mix else "") + "), izosterik ısıda da; doymaya yakın basınçlarda Peng–Robinson'u seçin ya da fugasite girin.",
+                                 "The reservoir is an ideal gas (f = P" + (" * y_i" if mix else "") + "), in the isosteric heat too; near saturation, choose Peng-Robinson or enter fugacities."))
     warnings.append(L("Sonuç mutlak yüklemedir (gözenekteki tüm moleküller), deneysel aşırı (excess) yükleme değildir. ",
                       "The result is the absolute loading (all molecules in the pores), not the experimental excess loading. ") + reservoir)
     files = ([str(frames_path)] if frames_path.exists() else []) + ([str(flagged_path)] if flagged_path.exists() else []) + files
     last = a.copy()
     last.calc = None
     files += save_structure(last, d, "gcmc_last_frame")
-    w_ = tmpl.get_masses()
+    w_ = gases[0]["tmpl"].get_masses()
     res = {"temperature_k": T, "molecule": label, "e_mol_ev": round(e_mol, 6), "template_relaxed": bool(relax and len(symbols) > 1),
            "pressure_kind": p_kind, "n_equil": n_eq, "n_prod": n_prod, "thin": thin,
            "host_atoms": n_fw, "host_mass_g_mol": round(m_host, 4), "host_energy_ev": round(e_host, 6),
@@ -5500,8 +5810,16 @@ def step_gcmc(ctx, atoms, p, kind, vac, d):
            "energy_only": bool(getattr(calc, "on", False))}
     if unc_label:
         res["uncertainty"] = unc
-    if pair:
-        res["pair_check"] = pair
+    if mix:
+        res["gases"] = [{"label": g["label"], "name": g["name"], "y": round(g["y"], 6), "e_mol_ev": round(g["e_mol"], 6),
+                         "mass_g_mol": round(float(g["tmpl"].get_masses().sum()), 4)} for g in gases]
+        res["series"].update({f"n_{x}": decimate(z) for x, z in zip(labels, series_g)})
+        if p_kind == "pr":
+            res["pr_kij"] = [{"pair": f"{labels[i]}-{labels[j]}", "k": kij.get((i, j), 0.0)} for i in range(len(gases)) for j in range(i + 1, len(gases))]
+        if pairs:
+            res["pair_checks"] = pairs
+    elif pairs:
+        res["pair_check"] = pairs[0]
     return dict(results=res, files=files, out_atoms=None, warnings=warnings)
 
 
@@ -5819,7 +6137,11 @@ def headline(sid, r, kind=""):
                 f", q_st⁰ = {r['q_st0_kj_mol']:.1f} kJ/mol" if r.get("q_st0_kj_mol") is not None else "")
         if sid == "gcmc":
             pts = r.get("points") or []
-            s = ", ".join(f"{q['value_kpa']:g} kPa: <N> = {q['mean_n']:.2f}" for q in pts[:4]) + (" …" if len(pts) > 4 else "")
+            s = ", ".join(f"{q['value_kpa']:g} kPa: <N> = " + (" + ".join(f"{g['mean_n']:.2f} {g['label']}" for g in q["gases"]) if q.get("gases")
+                                                                else f"{q['mean_n']:.2f}") for q in pts[:4]) + (" …" if len(pts) > 4 else "")
+            sel = [c for q in pts[-1:] for c in q.get("selectivity", []) if c["value"] is not None]
+            if sel:
+                s += "; " + ", ".join(f"S({c['of']}/{c['over']}) = {c['value']:.3g}" for c in sel[:3])
             if r.get("uncertainty"):
                 s += "; " + L("eşik üstü kare", "frames above threshold") + f" {r['uncertainty']['n_flagged']}"
             return s

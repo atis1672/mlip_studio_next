@@ -151,6 +151,8 @@ def _gcmc_sentence(r: dict, p: dict) -> str:
     kind = r.get("pressure_kind") or "ideal"
     what = "fugacities" if kind == "fugacity" else "pressures"
     host = "the host atoms were also allowed to move" if str(p.get("framework")) == "free" else "the host was kept rigid"
+    if r.get("gases"):
+        return _gcmc_mixture_sentence(r, pts, kind, what, host)
     out = (f"Adsorption of {r.get('molecule', 'the guest')} was sampled by grand-canonical Monte Carlo with rigid molecules at {_g(r.get('temperature_k'))} K and "
            f"{what} of {', '.join(_g(q.get('value_kpa')) for q in pts)} kPa ({_g(r.get('n_equil'))} equilibration and {_g(r.get('n_prod'))} production steps "
            f"per point); {host}")
@@ -160,6 +162,30 @@ def _gcmc_sentence(r: dict, p: dict) -> str:
     if c.get("reference_kj_mol") is not None:
         out += (f" The lowest interaction energy of two {r.get('molecule', 'guest')} molecules is {c['e_min_kj_mol']:.2f} kJ/mol with this model and "
                 f"{c['reference_kj_mol']:.2f} kJ/mol from ab initio calculations ({c.get('reference')}).")
+    return out
+
+
+def _gcmc_mixture_sentence(r: dict, pts: list, kind: str, what: str, host: str) -> str:
+    gases = r["gases"]
+    names = " + ".join(g["label"] for g in gases)
+    out = (f"Competitive adsorption of a gas mixture ({', '.join(str(g['label']) + ' ' + _g(100 * g['y']) + ' mol%' for g in gases)}) was sampled by grand-canonical Monte Carlo with "
+           f"rigid molecules at {_g(r.get('temperature_k'))} K and total {what} of {', '.join(_g(q.get('value_kpa')) for q in pts)} kPa ({_g(r.get('n_equil'))} equilibration and "
+           f"{_g(r.get('n_prod'))} production steps per point; insertions, deletions, rigid moves"
+           + (" and identity changes" if (r.get("moves") or {}).get("identity") else "") + f"); {host}")
+    if kind == "pr":
+        k = [f"{x['pair']} {x['k']:g}" for x in r.get("pr_kij") or []]
+        given = any(x["k"] for x in r.get("pr_kij") or [])
+        out += (", and fugacities were obtained from the Peng-Robinson equation of state with van der Waals mixing rules "
+                + (f"(binary interaction parameters: {', '.join(k)})." if given else "(all binary interaction parameters set to zero)."))
+    else:
+        out += "." if kind == "fugacity" else ", and the gas was treated as ideal."
+    out += (" The selectivity is S = (x1/x2)/(y1/y2) with adsorbed (x) and gas-phase (y) mole fractions; isosteric heats of the components follow from the covariances of the "
+            "interaction energy (the energies of the isolated molecules subtracted) and the molecule counts, "
+            + ("with the residual enthalpy of the gas from the same equation of state." if kind == "pr" else "taking the gas phase as ideal."))
+    refs = [c for c in r.get("pair_checks") or [] if c.get("reference_kj_mol") is not None]
+    if refs:
+        out += (f" Lowest pair energies of the guests ({names}) with this model and from ab initio calculations: "
+                + "; ".join(f"{c.get('molecules')} {c['e_min_kj_mol']:.2f} and {c['reference_kj_mol']:.2f} kJ/mol ({c.get('reference')})" for c in refs) + ".")
     return out
 
 

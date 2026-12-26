@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 
 from core.workflow.step_params import coerce, defaults_for, params_for, parse_hkl, parse_supercell, validate_params
-from services.i18n.i18n import t
+from services.i18n.i18n import get_language, t
 from ui.workbench.step_dialogs import FILE_TYPES, choice_label
 from ui.workbench.ui_kit import C, FONT, Scroll, apply_style, autowrap, button, card, hint, keep_layout, label, section, window_header
 
@@ -61,10 +61,11 @@ SECTIONS["mc"] = [("ss_sec_mc_method", ("method", "temperature_k", "n_chains", "
                   ("ss_sec_mc_tempering", ("tempering", "t_max_k", "n_replicas", "swap_every")),
                   ("ss_sec_mc_observers", ("rdf", "rdf_rmax")),
                   ("ss_sec_mc_check", _MC_CHECK)]
-SECTIONS["gcmc"] = [("ss_sec_gcmc_guest", ("gcmc_mode", "n_insertions", "molecule", "molecule_file", "relax_template", "pair_check", "existing")),
-                    ("ss_sec_gcmc_reservoir", ("temperature_k", "pressure_kind", "pressures_kpa")),
-                    ("ss_sec_mc_sampling", ("n_equil", "n_prod", "thin", "seed", "max_molecules")),
-                    ("ss_sec_mc_moves", ("exchange_prob", "step", "rotation_deg", "framework", "framework_move_prob")),
+SECTIONS["gcmc"] = [("ss_sec_gcmc_guest", ("gcmc_mode", "n_gases", "n_insertions", "molecule", "y_1", "molecule_file", "molecule_2", "y_2", "molecule_file_2",
+                                            "molecule_3", "y_3", "molecule_file_3", "molecule_4", "molecule_file_4", "relax_template", "existing")),
+                    ("ss_sec_gcmc_reservoir", ("temperature_k", "pressure_kind", "pressures_kpa", "pr_kij")),
+                    ("ss_sec_mc_sampling", ("n_equil", "n_prod", "thin", "seed")),
+                    ("ss_sec_mc_moves", ("exchange_prob", "identity_prob", "step", "rotation_deg", "framework", "framework_move_prob")),
                     ("ss_sec_gcmc_region", ("min_distance_a", "region_z_min", "region_z_max")),
                     ("ss_sec_mc_check", _MC_CHECK)]
 SECTIONS["ce"] = [("ss_sec_ce_lattice", ("substitutions", "cutoffs")),
@@ -77,6 +78,8 @@ for _md in ("nve", "nvt", "npt"):
 
 HIDDEN = {"selected_sites"}
 WIDE_KINDS = ("file",)
+WHOLE_ROW = {"relax_template"}                                     # a long line with a tick
+NEW_ROW = {"molecule", "molecule_2", "molecule_3", "molecule_4"}   # every gas of a mixture on a line of its own, its share beside it
 
 
 def _f(v: Any, default: float = 0.0) -> float:
@@ -95,7 +98,10 @@ def mc_cost(cid: str, v: dict, n_free: int = 1) -> tuple[int, int, int]:
     n_eq, n_prod = int(_f(v.get("n_equil"), 0)), int(_f(v.get("n_prod"), 0))
     thin = max(1, int(_f(v.get("thin"), 1)))
     every = max(1, int(_f(v.get("uncertainty_every"), 1)))
-    relax_mol = 300 if v.get("relax_template", True) in (True, "True") and str(v.get("molecule")) != "ar" else 1
+    from core.workflow.step_params import gcmc_gas_names
+
+    relax = v.get("relax_template", True) in (True, "True")
+    relax_mol = sum(300 if relax and g != "ar" else 1 for g in gcmc_gas_names(v))
     if cid == "gcmc" and str(v.get("gcmc_mode")) == "widom":
         return int(_f(v.get("n_insertions"), 0)) + 2 + relax_mol, 0, 1
     method = str(v.get("method", "metropolis")) if cid == "mc" else ""
@@ -121,6 +127,24 @@ def mc_cost(cid: str, v: dict, n_free: int = 1) -> tuple[int, int, int]:
     if cid == "gcmc":
         calls += 2 + relax_mol
     return calls, check, pts
+
+
+GAS_SHORT = {"water": "H₂O", "co2": "CO₂", "ch4": "CH₄", "n2": "N₂", "h2": "H₂", "ar": "Ar"}
+
+
+def gas_phase(v: dict) -> list[str]:
+    """["CO₂ 15 %", "N₂ 85 %"]: the gases with their shares, the last one the rest ("?" while the shares do not add up)."""
+    from core.workflow.preflight import gcmc_rest
+    from core.workflow.step_params import gcmc_gas_names
+
+    names = gcmc_gas_names(v)
+    out = []
+    for i, n in enumerate(names, 1):
+        short = GAS_SHORT.get(n) or Path(str(v.get("molecule_file" if i == 1 else f"molecule_file_{i}", "") or "")).stem or t("c_molecule_file")
+        share = _f(v.get(f"y_{i}")) if i < len(names) else gcmc_rest(v)
+        txt = "?" if share is None or share <= 0 else f"{share:.6g}"
+        out.append(f"{short} {txt.replace('.', ',') if get_language() == 'tr' else txt} %")
+    return out
 
 
 def load_atoms(path: str):
@@ -271,6 +295,12 @@ class StepScreen(tk.Toplevel):
         rs = Scroll(body)
         rs.grid(row=0, column=1, sticky="nsew", padx=(5, 10), pady=10)
         self.right = rs.inner
+        # until the window is on the screen the columns take their width from the window's size, not from the texts in them: a hint
+        # that wraps to the width and a width that follows the hint would chase each other for ever
+        full = int(self.geometry().split("x")[0]) if self.geometry().split("x")[0].isdigit() else 0
+        full = full if full > 1 else min(1200, self.winfo_screenwidth() - 60)
+        for s_, share in ((ls, 0.6), (rs, 0.4)):
+            s_.canvas.itemconfigure(s_._win, width=int(full * share) - 40)
 
     def sec(self, num: int, title_key: str) -> tuple[tk.Frame, tk.Frame]:
         o, b = card(self.left)
@@ -287,7 +317,7 @@ class StepScreen(tk.Toplevel):
     def field(self, grid: tk.Frame, row: int, col: int, name: str) -> None:
         p = self.pdefs[name]
         box = tk.Frame(grid, bg=C["card"])
-        span = 3 if p.kind in WIDE_KINDS else 1
+        span = 3 if p.kind in WIDE_KINDS or name in WHOLE_ROW else 1
         box.grid(row=row, column=col, columnspan=span, sticky="w", padx=(0, 14), pady=3)
         val = self.values.get(name, p.default)
         unit = f" ({p.unit})" if p.unit else ""
@@ -474,8 +504,8 @@ class StepScreen(tk.Toplevel):
         for per_row in (3, 2, 1):
             cells, r, c = [], 0, 0
             for name in names:
-                wide = self.pdefs[name].kind in WIDE_KINDS
-                if wide and c:
+                wide = self.pdefs[name].kind in WIDE_KINDS or name in WHOLE_ROW
+                if (wide or name in NEW_ROW) and c:
                     r, c = r + 1, 0
                 cells.append((name, r, c, wide))
                 c += 1
@@ -620,6 +650,8 @@ class StepScreen(tk.Toplevel):
             if n_fix:
                 rows.append((t("ss_fixed_atoms"), str(n_fix)))
             if self.cid == "gcmc":
+                if len(gases := gas_phase(v)) > 1:
+                    rows.append((t("ss_gcmc_gas"), " · ".join(gases)))
                 rows.append((t("ss_gcmc_points"), str(n_pts)))
                 p = self.pdefs["pressure_kind"]
                 rows.append((t("ss_gcmc_mu"), choice_label(p, v.get("pressure_kind", "ideal"))))
@@ -655,8 +687,13 @@ class StepScreen(tk.Toplevel):
                 out.append(t("ss_note_gcmc_dispersion"))
             if self.kind == "slab" and _f(v.get("region_z_min"), 0) <= 0 and _f(v.get("region_z_max"), 1) >= 1:
                 out.append(t("ss_note_gcmc_slab"))
-            if _f(v.get("region_z_min"), 0) >= _f(v.get("region_z_max"), 1):
+            if self.kind == "slab" and _f(v.get("region_z_min"), 0) >= _f(v.get("region_z_max"), 1):
                 out.append(t("pf_gcmc_region"))
+            from core.workflow.preflight import _gcmc_mixture_problem
+
+            wrong = _gcmc_mixture_problem(v)
+            if wrong:
+                out.insert(0, t(wrong))
         if self.cid == "ts" and not str(v.get("guess_file", "")).strip() and not (self.step and self.step.input_key == "input_ts_from_neb"):
             out.append(t("ss_note_ts_guess"))
         return out
@@ -1302,6 +1339,35 @@ class MDScreen(StepScreen):
 
 
 # ------------------------------------------------------------------- Elastic
+class GCMCScreen(StepScreen):
+    """Gas mixtures: the share of the last gas follows from the others, and what the program settles itself is not asked."""
+
+    def switched_off(self) -> set[str]:
+        if not hasattr(self, "_has_water"):                         # a setting for the waters of a structure that has some
+            from services.calculators.mlip_worker import find_water
+
+            try:
+                self._has_water = self.atoms is None or bool(find_water(self.atoms))
+            except Exception:
+                self._has_water = True
+        return set() if self._has_water else {"existing"}
+
+    def hints(self, v: dict) -> dict[str, tuple[str, str]]:
+        out = super().hints(v)
+        gases = gas_phase(v)
+        if len(gases) > 1:
+            from core.workflow.preflight import gcmc_rest
+
+            rest = gcmc_rest(v)
+            if rest is None or rest <= 0:
+                out["ss_sec_gcmc_guest"] = (t("pf_gcmc_share"), "warn")
+            else:
+                out["ss_sec_gcmc_guest"] = (t("ss_gcmc_gas_hint", gas=" · ".join(gases), last=gases[-1].rsplit(" ", 2)[0]), "info")
+            if str(v.get("pressure_kind")) == "pr" and not str(v.get("pr_kij", "")).strip():
+                out["ss_sec_gcmc_reservoir"] = (t("ss_gcmc_kij_zero"), "info")
+        return out
+
+
 class ElasticScreen(StepScreen):
     def extra_left(self) -> None:
         o, b = card(self.left)
@@ -1336,4 +1402,4 @@ class ElasticScreen(StepScreen):
 
 
 SCREENS: dict[str, type[StepScreen]] = {"neb": NEBScreen, "ads": AdsScreen, "phon": PhononScreen, "nve": MDScreen, "nvt": MDScreen,
-                                        "npt": MDScreen, "elastic": ElasticScreen}
+                                        "npt": MDScreen, "elastic": ElasticScreen, "gcmc": GCMCScreen}

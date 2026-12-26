@@ -79,6 +79,51 @@ def _fixed_that_move(start, final, params: dict) -> list[int]:
         return []
 
 
+def gcmc_rest(params: dict) -> float | None:
+    """Mole per cent left for the last gas of a mixture; None when a share is not a number or not above zero."""
+    from core.workflow.step_params import gcmc_gas_names
+
+    try:
+        shares = [float(str(params.get(f"y_{k}", 0)).replace(",", ".")) for k in range(1, len(gcmc_gas_names(params)))]
+    except ValueError:
+        return None
+    return None if any(s <= 0 for s in shares) else 100.0 - sum(shares)
+
+
+def _gcmc_mixture_problem(params: dict) -> str | None:
+    """What would stop a GCMC run in the worker, as a message key: found before the start instead of after the queue."""
+    from core.workflow.step_params import gcmc_gas_names
+
+    if str(params.get("gcmc_mode")) == "widom":
+        return None
+    names = gcmc_gas_names(params)
+    pr = str(params.get("pressure_kind")) == "pr"
+    if pr and "file" in names:
+        return "pf_gcmc_pr"
+    if len(names) == 1:
+        return None
+    keys = [(n, str(params.get("molecule_file" if i == 0 else f"molecule_file_{i + 1}", "")).strip() if n == "file" else "") for i, n in enumerate(names)]
+    if len(set(keys)) < len(keys):
+        return "pf_gcmc_same"
+    rest = gcmc_rest(params)
+    if rest is None or rest <= 0:
+        return "pf_gcmc_share"
+    if pr:
+        from services.calculators.mlip_worker import parse_kij
+
+        try:
+            parse_kij(params.get("pr_kij", ""), names)
+        except ValueError:
+            return "pf_gcmc_kij"
+    try:
+        total = sum(float(str(params.get(k, d)).replace(",", ".")) for k, d in (("exchange_prob", 0.5), ("identity_prob", 0.15)))
+        if str(params.get("framework")) == "free":
+            total += float(str(params.get("framework_move_prob", 0.1)).replace(",", "."))
+    except ValueError:
+        return None
+    return "pf_gcmc_prob" if total > 1.0 + 1e-9 else None
+
+
 def run_preflight(plan: Plan, step_params: dict, model: ModelEntry, model_options: dict,
                   structures: list[StructureInfo]) -> list[Issue]:
     issues: list[Issue] = []
@@ -171,12 +216,15 @@ def run_preflight(plan: Plan, step_params: dict, model: ModelEntry, model_option
             try:
                 z0 = float(str(params.get("region_z_min", 0.0)).replace(",", "."))
                 z1 = float(str(params.get("region_z_max", 1.0)).replace(",", "."))
-                if z0 >= z1:
+                if z0 >= z1 and first is not None and first.kind == "slab":
                     issues.append(Issue(BLOCK, "pf_gcmc_region", step=step.id))
             except ValueError:
                 pass
             if first is not None and first.kind == "slab" and first.vacuum_axis not in (2, None):
                 issues.append(Issue(BLOCK, "pf_vacuum_axis", step=step.id))
+            wrong = _gcmc_mixture_problem(params)
+            if wrong:
+                issues.append(Issue(BLOCK, wrong, step=step.id))
         if step.id == "ce":
             from core.env_registry import icet_available
 

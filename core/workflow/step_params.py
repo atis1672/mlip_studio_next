@@ -172,6 +172,21 @@ _ANALYSIS = {
     ),
 }
 
+GCMC_GASES = ("water", "co2", "ch4", "n2", "h2", "ar", "file")
+RETIRED = {"gcmc": ("pair_check", "max_molecules")}       # settings of older versions that a saved project may still hold: not used any more
+
+
+def gcmc_gas_names(v: dict) -> list[str]:
+    """The gases chosen, in order (the Henry constant takes one)."""
+    n = 1 if str(v.get("gcmc_mode")) == "widom" else max(1, min(4, int(float(str(v.get("n_gases", 1) or 1)))))
+    return [str(v.get("molecule" if i == 1 else f"molecule_{i}")) for i in range(1, n + 1)]
+
+
+def _gases(n: int, file_of: str = ""):
+    """Shown from ``n`` gases on; with ``file_of`` only when that gas comes from a file."""
+    return lambda v, k: len(gcmc_gas_names(v)) >= n and (not file_of or str(v.get(file_of)) == "file")
+
+
 PARAMS: dict[str, tuple[ParamDef, ...]] = {
     "sp": (),
     "opt": (
@@ -275,29 +290,39 @@ PARAMS: dict[str, tuple[ParamDef, ...]] = {
         ParamDef("mc_sweeps", "int", 200, min=10, max=1_000_000, show_if=lambda v, k: str(v.get("mc_mode")) != "off"),
         ParamDef("seed", "int", 0, min=0, max=2**31 - 1),
     ),
-    "gcmc": (
+    "gcmc": (                                            # the pair check and the largest number of molecules are the program's own (stage 61)
         ParamDef("gcmc_mode", "choice", "isotherm", ("isotherm", "widom")),
         ParamDef("n_insertions", "int", 5000, min=20, max=10_000_000, show_if=_eq("gcmc_mode", "widom")),
         ParamDef("temperature_k", "float", 298.15, min=1.0, max=5000.0, unit="K"),
-        ParamDef("molecule", "choice", "water", ("water", "co2", "ch4", "n2", "h2", "ar", "file")),
+        ParamDef("n_gases", "choice", "1", ("1", "2", "3", "4"), show_if=_eq("gcmc_mode", "isotherm")),
+        ParamDef("molecule", "choice", "water", GCMC_GASES),
+        ParamDef("y_1", "float", 50.0, min=0.0001, max=99.9999, unit="%", show_if=_gases(2)),
         ParamDef("molecule_file", "file", "", show_if=_eq("molecule", "file")),
+        ParamDef("molecule_2", "choice", "n2", GCMC_GASES, show_if=_gases(2)),
+        ParamDef("y_2", "float", 25.0, min=0.0001, max=99.9999, unit="%", show_if=_gases(3)),
+        ParamDef("molecule_file_2", "file", "", show_if=_gases(2, "molecule_2")),
+        ParamDef("molecule_3", "choice", "ch4", GCMC_GASES, show_if=_gases(3)),
+        ParamDef("y_3", "float", 10.0, min=0.0001, max=99.9999, unit="%", show_if=_gases(4)),
+        ParamDef("molecule_file_3", "file", "", show_if=_gases(3, "molecule_3")),
+        ParamDef("molecule_4", "choice", "h2", GCMC_GASES, show_if=_gases(4)),
+        ParamDef("molecule_file_4", "file", "", show_if=_gases(4, "molecule_4")),
         ParamDef("relax_template", "bool", True),
-        ParamDef("pair_check", "bool", True, show_if=_eq("gcmc_mode", "isotherm")),
         ParamDef("pressure_kind", "choice", "ideal", ("ideal", "pr", "fugacity"), show_if=_eq("gcmc_mode", "isotherm")),
         ParamDef("pressures_kpa", "numlist", "0,1; 1; 3", min=1e-9, max=1e7, unit="kPa", show_if=_eq("gcmc_mode", "isotherm")),
+        ParamDef("pr_kij", "text", "", optional=True, show_if=lambda v, k: _gases(2)(v, k) and str(v.get("pressure_kind")) == "pr"),
         ParamDef("n_equil", "int", 500, min=0, max=10_000_000, show_if=_eq("gcmc_mode", "isotherm")),
         ParamDef("n_prod", "int", 2000, min=1, max=10_000_000, show_if=_eq("gcmc_mode", "isotherm")),
         ParamDef("thin", "int", 20, min=1, max=100000, show_if=_eq("gcmc_mode", "isotherm")),
         ParamDef("exchange_prob", "float", 0.5, min=0.05, max=1.0, show_if=_eq("gcmc_mode", "isotherm")),
+        ParamDef("identity_prob", "float", 0.15, min=0.0, max=0.9, show_if=_gases(2)),
         ParamDef("step", "float", 0.3, min=0.01, max=3.0, unit="Å", show_if=_eq("gcmc_mode", "isotherm")),
         ParamDef("rotation_deg", "float", 30.0, min=0.0, max=180.0, unit="°", show_if=_eq("gcmc_mode", "isotherm")),
         ParamDef("min_distance_a", "float", 1.5, min=0.0, max=4.0, unit="Å"),
-        ParamDef("region_z_min", "float", 0.0, min=0.0, max=0.99),
-        ParamDef("region_z_max", "float", 1.0, min=0.01, max=1.0),
-        ParamDef("existing", "choice", "exchangeable", ("exchangeable", "fixed"), show_if=_eq("molecule", "water")),
+        ParamDef("region_z_min", "float", 0.0, min=0.0, max=0.99, show_if=lambda v, k: k == "slab"),
+        ParamDef("region_z_max", "float", 1.0, min=0.01, max=1.0, show_if=lambda v, k: k == "slab"),
+        ParamDef("existing", "choice", "exchangeable", ("exchangeable", "fixed"), show_if=lambda v, k: "water" in gcmc_gas_names(v)),
         ParamDef("framework", "choice", "fixed", ("fixed", "free"), show_if=_eq("gcmc_mode", "isotherm")),
         ParamDef("framework_move_prob", "float", 0.1, min=0.0, max=0.9, show_if=_eq("framework", "free")),
-        ParamDef("max_molecules", "int", 500, min=1, max=100000, show_if=_eq("gcmc_mode", "isotherm")),
         ParamDef("seed", "int", 0, min=0, max=2**31 - 1),
         ParamDef("uncertainty_model", "choice", "auto", ("auto", "none", "custom")),
         ParamDef("uncertainty_custom", "text", "", optional=True, show_if=_eq("uncertainty_model", "custom")),

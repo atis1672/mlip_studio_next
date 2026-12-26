@@ -1037,22 +1037,21 @@ def render_ce(p: StepPage, r: dict, step: dict) -> None:
         p.tables.append(("ce_mc", cols, data))
 
 
-def _gcmc_pair_tab(p: StepPage, r: dict) -> None:
+def _gcmc_pair_tab(p: StepPage, c: dict, molecule: str) -> None:
     """Attraction of two guest molecules, checked before the isotherm (stage 51)."""
-    c = r["pair_check"]
     ref, st = c.get("reference_kj_mol"), str(c.get("status"))
-    f = p.tab(t("r_gcmc_pair"))
+    f = p.tab(t("r_gcmc_pair") + (f" · {molecule}" if molecule else ""))
     rows = [(t("r_gcmc_pair_e"), f"{c['e_min_kj_mol']:.2f} kJ/mol"),
             (t("r_gcmc_pair_ref"), t("r_gcmc_pair_noref") if ref is None else f"{ref:.2f} kJ/mol · {c.get('reference')}")]
     if ref is not None:
         rows.append((t("r_gcmc_pair_diff"), f"{c['difference_kj_mol']:+.2f} / ±{c['limit_kj_mol']:.2f} kJ/mol"))
     rows.append((t("r_gcmc_pair_d"), f"{c['distance_a']:.2f} Å"))
-    p.kv(p.box(f, f"{t('r_gcmc_pair')} · {r.get('molecule', '')}", expand=False), rows)
+    p.kv(p.box(f, f"{t('r_gcmc_pair')} · {molecule}", expand=False), rows)
     p.note(f, t("r_gcmc_pair_" + st) if st in ("ok", "too_strong", "too_weak", "no_reference") else st, warn=st in ("too_strong", "too_weak"))
     cv = c.get("curve") or {}
     if not cv.get("distance_a"):
         return
-    fig = p.figure(f, "gcmc_pair", 7.6, 3.0)
+    fig = p.figure(f, f"gcmc_pair_{molecule}" if "-" in molecule else "gcmc_pair", 7.6, 3.0)
     if fig is not None:
         ax = fig.add_subplot(111)
         ax.plot(cv["distance_a"], cv["e_kj_mol"], marker="o", ms=3, lw=1.2, color=BLUE, label=t("r_gcmc_pair_model"))
@@ -1067,6 +1066,47 @@ def _gcmc_pair_tab(p: StepPage, r: dict) -> None:
         ax.legend(fontsize=8, frameon=False)
         p.show(fig, f)
     p.tables.append(("gcmc_pair", ["distance_A", "energy_kJ_per_mol"], [list(z) for z in zip(cv["distance_a"], cv["e_kj_mol"])]))
+
+
+GAS_COLORS = (BLUE, ORANGE, "#2a9d6f", "#8e5bc0")
+
+
+def _sel_text(c: dict) -> str:
+    """"41.2 ± 1.3", "> 120" (the second gas was never adsorbed) or "—"."""
+    if c.get("value") is not None:
+        return f"{c['value']:.3g}" + (f" ± {c['err']:.2g}" if c.get("err") is not None else "")
+    return f"> {c['above']:.2g}" if c.get("above") is not None else f"< {c['below']:.2g}" if c.get("below") is not None else "—"
+
+
+def _gcmc_selectivity_tab(p: StepPage, r: dict, pts: list, xl: str) -> None:
+    """Selectivity of every pair of gases against the pressure; a bound is drawn as an arrow head, not as a value."""
+    f = p.tab(t("r_gcmc_sel"))
+    fig = p.figure(f, "gcmc_selectivity", 7.6, 3.2)
+    pairs = [(c["of"], c["over"]) for c in pts[0].get("selectivity") or []]
+    xs = [q["value_kpa"] for q in pts]
+    if fig is not None and pairs:
+        ax = fig.add_subplot(111)
+        for k, (a, b) in enumerate(pairs):
+            cs = [q["selectivity"][k] for q in pts]
+            col = (GAS_COLORS + ("#c0504d", "#6b7280"))[k % 6]
+            v = [(x, c["value"], c["err"] or 0.0) for x, c in zip(xs, cs) if c["value"] is not None]
+            if v:
+                ax.errorbar(*zip(*[(x, s) for x, s, _e in v]), yerr=[e for _x, _s, e in v], marker="o", ms=5, capsize=3, color=col, label=f"{a}/{b}")
+            for key, mark in (("above", "^"), ("below", "v")):
+                w = [(x, c[key]) for x, c in zip(xs, cs) if c[key] is not None]
+                if w:
+                    ax.plot(*zip(*w), ls="", marker=mark, ms=9, mfc="none", color=col, label=f"{a}/{b} {'>' if key == 'above' else '<'}")
+        if ax.has_data():
+            ax.legend(fontsize=8, frameon=False)
+            ax.axhline(1.0, color=C["muted"], lw=0.8, ls=":")
+        if len(xs) > 1 and max(xs) / max(min(xs), 1e-30) > 50:
+            ax.set_xscale("log")
+        ax.set_xlabel(xl)
+        ax.set_ylabel(t("r_gcmc_sel_axis"))
+        p.show(fig, f)
+    p.table(p.box(f, t("r_gcmc_sel")), "gcmc_selectivity", [xl] + [f"S {a}/{b}" for a, b in pairs],
+            [[q["value_kpa"]] + [_sel_text(c) for c in q["selectivity"]] for q in pts], [110] + [130] * len(pairs), 5)
+    p.note(f, t("r_gcmc_sel_note"))
 
 
 def render_gcmc(p: StepPage, r: dict, step: dict) -> None:
@@ -1087,50 +1127,108 @@ def render_gcmc(p: StepPage, r: dict, step: dict) -> None:
     surf = r.get("kind") == "slab" and all("per_nm2" in q for q in pts)  # on a surface the loading per area means more
     yk, yl = ("per_nm2", t("r_gcmc_nm2")) if surf else ("mmol_g", t("r_gcmc_mmol"))
     acc_i = [q["acceptance"].get("insert") for q in pts if q.get("acceptance", {}).get("insert") is not None]
-    items = [(t("r_gcmc_load"), f"{top.get(yk, 0):.3f} " + ("/nm²" if surf else "mmol/g"), f"{top.get('value_kpa', '—')} kPa · N = {top.get('mean_n', 0):.2f}", BLUE),
-             (t("r_gcmc_points"), str(len(pts)), f"{r.get('temperature_k', '—')} K · {r.get('molecule', '')}", None),
-             (t("r_gcmc_acc_ins"), f"{min(acc_i):.3f}–{max(acc_i):.3f}" if acc_i else "—", "", None),
-             (t("r_gcmc_emol"), f"{r.get('e_mol_ev', 0):.4f} eV", r.get("molecule", ""), None)]
+    mix = bool(r.get("gases")) and all(q.get("gases") for q in pts)
+    unit = "/nm²" if surf else "mmol/g"
+    acc_txt = f"{min(acc_i):.3f}–{max(acc_i):.3f}" if acc_i else "—"
+
+    def heat(g: dict) -> str:
+        return "—" if g.get("q_st_kj_mol") is None else f"{g['q_st_kj_mol']:.1f}" + (f" ± {g['q_st_err_kj_mol']:.1f}" if g.get("q_st_err_kj_mol") is not None else "")
+
+    if mix:
+        # loading, selectivity and heat first: that is what an isotherm of a mixture is made for
+        tg = top.get("gases") or []
+        items = [(t("r_gcmc_mix_load") + f", {unit}", " · ".join(f"{g['label']} {g.get(yk, 0):.3g}" for g in tg), f"{top.get('value_kpa', '—')} kPa · {r.get('temperature_k', '—')} K", BLUE)]
+        for c in (top.get("selectivity") or [])[:2]:
+            items.append((t("r_gcmc_sel_card", a=c["of"], b=c["over"]), _sel_text(c),
+                          f"{top.get('value_kpa', '—')} kPa" + (" · " + t("r_gcmc_sel_noerr") if c.get("value") is not None and c.get("err") is None else ""), BLUE))
+        items.append((t("r_gcmc_q_card") + ", kJ/mol", " · ".join(f"{g['label']} {'—' if g.get('q_st_kj_mol') is None else format(g['q_st_kj_mol'], '.1f')}" for g in tg),
+                      " · ".join(f"± {g['q_st_err_kj_mol']:.1f}" if g.get("q_st_err_kj_mol") is not None else "± ?" for g in tg), None))
+    else:
+        items = [(t("r_gcmc_load"), f"{top.get(yk, 0):.3f} {unit}", f"{top.get('value_kpa', '—')} kPa · N = {top.get('mean_n', 0):.2f}", BLUE),
+                 (t("r_gcmc_q_card"), heat(top) + " kJ/mol", f"{top.get('value_kpa', '—')} kPa", BLUE),
+                 (t("r_gcmc_points"), str(len(pts)), f"{r.get('temperature_k', '—')} K · {r.get('molecule', '')}", None)]
+    items.append((t("r_gcmc_acc_ins"), acc_txt, "", None))
     if unc:
         items.append((t("r_mc_flag"), str(unc.get("n_flagged", 0)), f"> {unc.get('threshold_ev_a')} eV/Å · {unc.get('model')}",
                       RED if unc.get("n_flagged") else None))
+    elif not mix:
+        items.append((t("r_gcmc_emol"), f"{r.get('e_mol_ev', 0):.4f} eV", r.get("molecule", ""), None))
     p.cards(items[:5])
-    rows = [[q["value_kpa"], f"{q['mean_n']:.3f}", "—" if q["err_n"] is None else f"{q['err_n']:.3f}", f"{q[yk]:.4f}",
-             "—" if q.get("u_int_per_molecule_ev") is None else f"{q['u_int_per_molecule_ev']:.4f}",
-             "—" if q.get("q_st_kj_mol") is None else f"{q['q_st_kj_mol']:.2f}" + (
-                 f" ± {q['q_st_err_kj_mol']:.2f}" if q.get("q_st_err_kj_mol") is not None else ""),
-             "—" if q["acceptance"].get("insert") is None else f"{q['acceptance']['insert']:.3f}"] for q in pts]
     f1 = p.tab(t("r_gcmc_iso"))
-    fig = p.figure(f1, "gcmc_isotherm", 7.6, 3.8)
+    fig = p.figure(f1, "gcmc_isotherm", 9.6, 3.8)
     if fig is not None and pts:
-        ax = fig.add_subplot(111)
         xs = [q["value_kpa"] for q in pts]
         scale = 100.0 / (r.get("area_ab_a2") or 1.0) if surf else 1000.0 / (r.get("host_mass_g_mol") or 1.0)
-        ax.errorbar(xs, [q[yk] for q in pts], yerr=[scale * (q["err_n"] or 0.0) for q in pts], marker="o", capsize=3, color=BLUE)
-        if len(xs) > 1 and max(xs) / max(min(xs), 1e-30) > 50:
-            ax.set_xscale("log")
-        ax.set_xlabel(xl)
+        curves = [(g["label"], [q["gases"][i] for q in pts]) for i, g in enumerate(r["gases"])] if mix else [("", pts)]
+        with_q = any(z.get("q_st_kj_mol") is not None for _l, c in curves for z in c)
+        ax = fig.add_subplot(121 if with_q else 111)
+        aq = fig.add_subplot(122) if with_q else None
+        for k, (name, c) in enumerate(curves):
+            st = {"marker": "osD^"[k % 4], "capsize": 3, "color": GAS_COLORS[k % 4], "label": name or None, "ms": 5}
+            ax.errorbar(xs, [z[yk] for z in c], yerr=[scale * (z["err_n"] or 0.0) for z in c], **st)
+            here = [(x, z["q_st_kj_mol"], z.get("q_st_err_kj_mol") or 0.0) for x, z in zip(xs, c) if z.get("q_st_kj_mol") is not None]
+            if aq is not None and here:
+                hx, hq, he = zip(*here)
+                aq.errorbar(hx, hq, yerr=he, **st)
         ax.set_ylabel(yl)
+        if aq is not None:
+            aq.set_ylabel(t("r_gcmc_q_axis"))
+        for z in (ax, aq):
+            if z is None:
+                continue
+            if len(xs) > 1 and max(xs) / max(min(xs), 1e-30) > 50:
+                z.set_xscale("log")
+            z.set_xlabel(xl)
+            if mix:
+                z.legend(fontsize=8, frameon=False)
         p.show(fig, f1)
-    bb = p.box(p.tab(t("r_gcmc_points")), t("r_gcmc_points"))
-    p.table(bb, "gcmc_isotherm", [xl, t("r_gcmc_n"), t("r_gcmc_err"), yl, t("r_gcmc_u"), t("r_gcmc_qst") + " (kJ/mol)",
-                                  t("r_gcmc_acc_ins")], rows, [110, 110, 80, 110, 130, 150, 120], 8,
-            short=[xl, t("r_gcmc_n_s"), t("r_gcmc_err"), t("r_gcmc_nm2").split(" (")[0] if surf else yl, t("r_gcmc_u_s"), "q_st (kJ/mol)", t("r_gcmc_acc_s")])
+    if mix:
+        _gcmc_selectivity_tab(p, r, pts, xl)
+        rows = [[q["value_kpa"], g["label"], f"{g['y']:g}", "—" if g["x"] is None else f"{g['x']:.4f}", f"{g['mean_n']:.3f}", "—" if g["err_n"] is None else f"{g['err_n']:.3f}",
+                 f"{g[yk]:.4f}", heat(g), "—" if g.get("acc_insert") is None else f"{g['acc_insert']:.3f}"] for q in pts for g in q["gases"]]
+        bb = p.box(p.tab(t("r_gcmc_points")), t("r_gcmc_points"))
+        p.table(bb, "gcmc_isotherm", [xl, t("r_gcmc_gas"), t("r_gcmc_y"), t("r_gcmc_x"), t("r_gcmc_n"), t("r_gcmc_err"), yl, t("r_gcmc_qst") + " (kJ/mol)", t("r_gcmc_acc_ins")], rows,
+                [90, 70, 80, 90, 80, 70, 100, 120, 80], 10,
+                short=[xl, t("r_gcmc_gas"), "y", "x", t("r_gcmc_n_s"), t("r_gcmc_err"), t("r_gcmc_nm2").split(" (")[0] if surf else yl, "q_st (kJ/mol)", t("r_gcmc_acc_s")])
+    else:
+        rows = [[q["value_kpa"], f"{q['mean_n']:.3f}", "—" if q["err_n"] is None else f"{q['err_n']:.3f}", f"{q[yk]:.4f}",
+                 "—" if q.get("u_int_per_molecule_ev") is None else f"{q['u_int_per_molecule_ev']:.4f}",
+                 "—" if q.get("q_st_kj_mol") is None else f"{q['q_st_kj_mol']:.2f}" + (
+                     f" ± {q['q_st_err_kj_mol']:.2f}" if q.get("q_st_err_kj_mol") is not None else ""),
+                 "—" if q["acceptance"].get("insert") is None else f"{q['acceptance']['insert']:.3f}"] for q in pts]
+        bb = p.box(p.tab(t("r_gcmc_points")), t("r_gcmc_points"))
+        p.table(bb, "gcmc_isotherm", [xl, t("r_gcmc_n"), t("r_gcmc_err"), yl, t("r_gcmc_u"), t("r_gcmc_qst") + " (kJ/mol)",
+                                      t("r_gcmc_acc_ins")], rows, [110, 110, 80, 110, 130, 150, 120], 8,
+                short=[xl, t("r_gcmc_n_s"), t("r_gcmc_err"), t("r_gcmc_nm2").split(" (")[0] if surf else yl, t("r_gcmc_u_s"), "q_st (kJ/mol)", t("r_gcmc_acc_s")])
     s = r.get("series") or {}
+    mv = r.get("moves") or {}
+    f2 = p.tab(t("r_gcmc_trace")) if s.get("step") or mv else None      # the count and the moves that change it, on one tab
     if s.get("step"):
-        f2 = p.tab(t("r_gcmc_trace"))
         fig = p.figure(f2, "gcmc_count", 9.6, 3.6)
         if fig is not None:
             ax = fig.add_subplot(111)
-            ax.plot(s["step"], s["n"], lw=1, color=BLUE, drawstyle="steps-post")
+            if mix:
+                for k, g in enumerate(r["gases"]):
+                    ax.plot(s["step"], s[f"n_{g['label']}"], lw=1, color=GAS_COLORS[k % 4], drawstyle="steps-post", label=g["label"])
+                ax.legend(fontsize=8, frameon=False)
+            else:
+                ax.plot(s["step"], s["n"], lw=1, color=BLUE, drawstyle="steps-post")
             for x0 in (s.get("point_starts") or [])[1:]:
                 ax.axvline(x0, color=C["muted"], ls=":", lw=1)
             ax.set_xlabel(t("r_mc_step"))
             ax.set_ylabel(t("r_gcmc_nmol"))
             p.show(fig, f2)
-        p.tables.append(("gcmc_count", ["production_step", "n_molecules"], [list(z) for z in zip(s["step"], s["n"])]))
-    if r.get("pair_check"):
-        _gcmc_pair_tab(p, r)
+        cols = [s["n"]] + [s[f"n_{g['label']}"] for g in (r["gases"] if mix else ())]
+        p.tables.append(("gcmc_count", ["production_step", "n_molecules"] + [f"n_{g['label']}" for g in (r["gases"] if mix else ())],
+                         [list(z) for z in zip(s["step"], *cols)]))
+    if mv:
+        bb = p.box(f2, t("r_mc_moves"), expand=False)
+        mrows = [[k, v["proposed"], v["accepted"], f"{v['accepted'] / v['proposed']:.3f}" if v["proposed"] else "—"] for k, v in mv.items()]
+        p.table(bb, "gcmc_moves", [t("r_mc_move"), t("r_mc_prop"), t("r_mc_accn"), t("r_mc_acc")], mrows, [160, 100, 100, 100], 6)
+    # the check of two molecules is the program's own business: it has a tab only when there is something to say about it
+    for c in r.get("pair_checks") or ([r["pair_check"]] if r.get("pair_check") else []):
+        if c.get("status") in ("too_strong", "too_weak"):
+            _gcmc_pair_tab(p, c, c.get("molecules") or r.get("molecule", ""))
     dens = [q for q in pts if q.get("density_xy")]
     if dens:
         f3 = p.tab(t("r_gcmc_density"))
@@ -1158,11 +1256,6 @@ def render_gcmc(p: StepPage, r: dict, step: dict) -> None:
             p.show(fig, f4)
         p.tables.append(("gcmc_uncertainty", ["production_step", "max_force_diff_eV_per_A"],
                          [list(z) for z in zip(unc["step"], unc["max_force_diff_ev_a"])]))
-    mv = r.get("moves") or {}
-    if mv:
-        bb = p.box(p.tab(t("r_mc_moves")), t("r_mc_moves"))
-        mrows = [[k, v["proposed"], v["accepted"], f"{v['accepted'] / v['proposed']:.3f}" if v["proposed"] else "—"] for k, v in mv.items()]
-        p.table(bb, "gcmc_moves", [t("r_mc_move"), t("r_mc_prop"), t("r_mc_accn"), t("r_mc_acc")], mrows, [160, 100, 100, 100], 6)
 
 
 def render_generic(p: StepPage, r: dict, step: dict) -> None:

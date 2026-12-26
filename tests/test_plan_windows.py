@@ -142,10 +142,20 @@ for lang in ("tr", "en"):
     check(f"GCMC screen ({lang}): the estimate follows the pressure list", rows.get(i18n.t("ss_calls_estimate")) == "2802", rows)
     notes = [c.cget("text") for c in scr.notes_box.winfo_children()]
     check(f"GCMC screen ({lang}): cost and dispersion notes", i18n.t("ss_note_gcmc_cost") in notes and i18n.t("ss_note_gcmc_dispersion") in notes, notes)
-    check(f"GCMC screen ({lang}): the pair check has a box, on by default", scr.boxes["pair_check"].winfo_manager() != ""
-          and str(scr.vars["pair_check"].get()) in ("True", "1"))
+    on = lambda n: scr.boxes[n].winfo_manager() != ""                       # noqa: E731
+    check(f"GCMC screen ({lang}): what the program settles itself is not asked", not {"pair_check", "max_molecules"} & set(scr.boxes)
+          and not on("existing") and not on("region_z_min") and not on("molecule_2"))
+    scr.vars["n_gases"].set(i18n.t("c_n_gases_3")); scr.vars["molecule"].set(i18n.t("c_molecule_co2")); scr.vars["y_1"].set("15"); scr.vars["y_2"].set("80,5")
+    root.update(); scr.refresh()
+    rows = {c.winfo_children()[0].cget("text"): c.winfo_children()[1].cget("text") for c in scr.summary_box.winfo_children() if len(c.winfo_children()) == 2}
+    dec = "," if lang == "tr" else "."
+    check(f"GCMC screen ({lang}): three gases, the last one is the rest", on("molecule_3") and on("y_2") and not on("y_3")
+          and rows.get(i18n.t("ss_gcmc_gas")) == f"CO₂ 15 % · N₂ 80{dec}5 % · CH₄ 4{dec}5 %", rows)
+    check(f"GCMC screen ({lang}): the hint names the rest", "CH₄" in scr.section_hints["ss_sec_gcmc_guest"].cget("text") and scr.section_hints["ss_sec_gcmc_guest"].winfo_manager() != "")
+    scr.vars["y_2"].set("90"); root.update(); scr.refresh()
+    check(f"GCMC screen ({lang}): shares over 100 % are named beside them", scr.section_hints["ss_sec_gcmc_guest"].cget("text") == i18n.t("pf_gcmc_share"))
     scr.vars["gcmc_mode"].set(i18n.t("c_gcmc_mode_widom")); root.update(); scr.refresh()
-    check(f"GCMC screen ({lang}): no pair check for the Henry constant", scr.boxes["pair_check"].winfo_manager() == "", scr.boxes["pair_check"].winfo_manager())
+    check(f"GCMC screen ({lang}): the Henry constant takes one gas", not on("n_gases") and not on("molecule_2") and not on("y_1") and on("molecule"))
     check(f"GCMC screen ({lang}): molecule file row hidden until 'from a file' is chosen", not scr.boxes["molecule_file"].winfo_ismapped())
     scr.destroy()
 i18n.set_language("tr", persist=False)

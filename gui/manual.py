@@ -465,10 +465,20 @@ Küme açılımı +   : yer değiştirmeler (ör. Cu: Cu, Au | CV hatası, ECI t
  MC (icet,          ya da O: O, X), kesme yarıçapları,| sıcaklık başına E, ısı sığası, kısa erim
  isteğe bağlı)      eğitim yapısı sayısı, MC türü,   | düzeni (kanonik) ya da bileşim (yarı-büyük
                    bileşim ya da Δμ, sıcaklıklar     | kanonik), model.ce, en düşük T yapısı
-GCMC (deneysel)  : molekül (su, CO₂, CH₄, N₂, H₂, Ar | basınç başına ortalama molekül sayısı,
-                   ya da dosya), T, basınç listesi   | izoterm (mmol/g; CSV, PNG, SVG), kabul
-                   (kPa, ';' ile), en kısa mesafe,   | oranları, izosterik ısı, yoğunluk haritası
-                   yerleştirme bölgesi, ikinci model | (.cube), gcmc_frames.extxyz, eşik üstü kareler
+GCMC (deneysel)  : 1-4 gaz (su, CO₂, CH₄, N₂, H₂, Ar | gaz başına yükleme ve izosterik ısı,
+                   ya da dosya) ve gazdaki payları,  | karışımda seçicilik; izoterm (mmol/g; CSV,
+                   T, basınç listesi (kPa, ';' ile), | PNG, SVG), kabul oranları, yoğunluk haritası
+                   en kısa mesafe, ikinci model      | (.cube), gcmc_frames.extxyz, eşik üstü kareler
+ gaz karışımı      "Gaz sayısı"nı 2-4 yapın, son gaz dışındakilerin payını (mol %) yazın; son gaz
+                   kalandır, girilen basınç toplamdır. Seçicilik S = (x₁/x₂)/(y₁/y₂): x tutunan,
+                   y gazdaki pay. Üretim boyunca hiç tutunmayan gaz için değer değil sınır verilir
+                   ("> 120"). İzosterik ısı her gaz için ayrıdır (enerji ile molekül sayılarının
+                   birlikte dalgalanmasından; tek moleküllerin enerjisi çıkarılarak).
+ gerçek gaz        Peng-Robinson'da karışım kuralları van der Waals'tır; k_ij girilmezse 0'dır ve
+                   sonuçta yazar. Isı da gerçek gazın entalpisine göre verilir. İdeal gazda ve
+                   girilen fugasitede gaz fazı ideal sayılır.
+ kendiliğinden     İki molekülün çekimi her hesaptan önce sınanır, yalnız sorun varsa uyarılırsınız.
+                   Yerleştirme bölgesi yalnız yüzeyde, "yapıdaki su" ayarı yalnız su varken sorulur.
 
 13. GİRİŞ EKRANLARI
 ---------------------------------------------------------------------------------
@@ -1312,10 +1322,22 @@ Cluster expansion: substitutions (e.g. Cu: Cu, Au or | CV error, ECI table, pari
  + MC (icet,        O: O, X), cutoffs, number of      | temperature E, heat capacity, short-range
  optional)          training structures, ensemble,    | order (canonical) or composition (semi-
                    composition or Δμ, temperatures   | grand canonical), model.ce, lowest-T cell
-GCMC             : molecule (water, CO₂, CH₄, N₂, H₂,| mean molecule count per pressure, isotherm
- (experimental)    Ar or a file), T, pressure list   | (mmol/g; CSV, PNG, SVG), acceptance rates,
-                   (kPa, with ';'), shortest         | isosteric heat, density map (.cube),
-                   distance, insertion region, model | gcmc_frames.extxyz, frames over the threshold
+GCMC             : 1-4 gases (water, CO₂, CH₄, N₂,   | loading and isosteric heat of each gas, the
+ (experimental)    H₂, Ar or a file) and their shares| selectivity in a mixture; isotherm (mmol/g;
+                   T, pressure list (kPa, with ';'), | CSV, PNG, SVG), acceptance rates, density
+                   shortest distance, check model    | map (.cube), gcmc_frames.extxyz, flagged frames
+ gas mixture       set "Number of gases" to 2-4 and enter the share (mol %) of all but the last gas;
+                   the last one is the rest, and the pressure entered is the total. Selectivity
+                   S = (x₁/x₂)/(y₁/y₂): x adsorbed, y gas-phase share. A gas that is never adsorbed
+                   during production gives a bound ("> 120"), not a value. The isosteric heat is
+                   given for each gas (from the joint fluctuations of energy and counts, with the
+                   energies of the isolated molecules taken out).
+ real gas          Peng-Robinson uses van der Waals mixing rules; k_ij is 0 unless given, and the
+                   result says so. The heat is then counted from the enthalpy of the real gas. With
+                   the ideal gas and with an entered fugacity the gas phase is taken as ideal.
+ on its own        The attraction of two molecules is checked before every run; you hear of it only
+                   when something is wrong. The insertion region is asked for surfaces only, "water
+                   in the structure" only when there is some.
 
 13. INPUT SCREENS
 ---------------------------------------------------------------------------------

@@ -15,6 +15,9 @@ FILE_TYPES = [("Structure files", "*.cif *.xyz *.extxyz *.vasp *.traj *.pdb POSC
 def choice_label(p: ParamDef, value: Any) -> str:
     key = f"c_{p.name}_{value}"
     txt = t(key)
+    if txt == key and p.name[-2:] in ("_2", "_3", "_4"):             # the second, third, ... of a kind (gases of a mixture) share the names
+        key = f"c_{p.name[:-2]}_{value}"
+        txt = t(key)
     return str(value) if txt == key else txt
 
 
