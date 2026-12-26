@@ -57,9 +57,6 @@ SCR = f"window {W}×{H}, screen {root.winfo_screenwidth()}×{root.winfo_screenhe
 print("INFO", SCR)
 
 
-def rows_for(h):
-    return 3 if h < 680 else 4 if h < 860 else 5
-
 # a job folder to open files and results from
 run = Path(app.project.project_dir) / "Runs" / "JOB_WF_001"
 run.mkdir(parents=True, exist_ok=True)
@@ -101,15 +98,10 @@ check("File menu: Report Format with PDF, LaTeX, Markdown, JSON",
 if fmt is not None:
     fmt.invoke(2)
 check("… choosing one sets the report format", app.print_format_var.get() == "Markdown")
-if H >= 680:
-    check(f"laptop: the Jobs panel stays open with {rows_for(H)} rows (4 at 1366×768)",
-          app.jobs_panel.frame.winfo_ismapped() and int(app.jobs_panel.table.cget("height")) == rows_for(H),
-          f"rows={app.jobs_panel.table.cget('height')}; {SCR}")
-else:
-    check("very short window: the Jobs panel folds away by itself (▸ opens it)", not app.jobs_panel.frame.winfo_ismapped(), SCR)
-check("laptop: Properties has more room than before (at least 140 px, it had 125)",
-      app.props_pane.frame.winfo_height() >= (140 if H >= 700 else 110),
-      f"{app.props_pane.frame.winfo_height()} px; {SCR}")
+check("laptop: the jobs table and the Inspector start closed, the 3D view has the room", not app.jobs_panel.frame.winfo_ismapped() and not app._right_pane.winfo_ismapped()
+      and app.right_strip.winfo_ismapped() and app._left_pane.winfo_ismapped(), SCR)
+app.set_panel("jobs", True); settle(300)
+check("the jobs table opens with at least 3 rows", app.jobs_panel.table.winfo_height() >= 3 * 20 and app.jobs_panel.frame.winfo_ismapped(), f"{app.jobs_panel.table.winfo_height()} px; {SCR}")
 check("the job monitor is one line (counters next to its title)",
       app._jm_title.winfo_rooty() == app._jm_texts["queued"].winfo_rooty() or
       abs(app._jm_title.winfo_rooty() - app._jm_texts["queued"].winfo_rooty()) < 6)
@@ -198,13 +190,9 @@ if res:
     check("… they wrap onto a second line", any(r._cards_cols < len(r.winfo_children()) for r in rows),
           str([(r._cards_cols, len(r.winfo_children())) for r in rows]))
 
-# desktop: the jobs table grows again
+# desktop: more room for the work area
 root.geometry("1440x900+0+0")
 settle(500)
-H2 = root.winfo_height()
-check(f"desktop (asked 1440×900, got {root.winfo_width()}×{H2}): {rows_for(H2)} job rows (5 from 860 px up)",
-      int(app.jobs_panel.table.cget("height")) == rows_for(H2), f"rows={app.jobs_panel.table.cget('height')}; screen "
-      f"{root.winfo_screenwidth()}×{root.winfo_screenheight()}")
 area2 = app.child_windows.area()
 check("desktop: the work area is larger than on the laptop", area2[2] >= area[2] and area2[3] >= area[3], f"{area2} vs {area}")
 

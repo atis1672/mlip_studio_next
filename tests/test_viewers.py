@@ -145,16 +145,18 @@ if root is not None:
     settle(300)
     check("3D: a small cell opens as 'cell only': 14 atoms (corner and face copies), no image atoms",
           vw.cell_mode() == "cell" and len(vw.disp_pos) == 14 and not any(vw.disp_ghost) and not vw.stubs, str(len(vw.disp_pos)))
-    check("3D: the button names the position in Turkish", vw._cell_btn.cget("text") == "▣ Yalnız hücre")
-    vw._cell_btn.invoke()
+    m_ = vw._view_menu
+    cell_menu = vw.nametowidget(m_.entrycget(m_.index("Hücrenin çevresi"), "menu"))
+    check("3D: the View menu in Turkish, with the present choice ticked", vw._view_mb.cget("text") == "Görünüm" and vw._cell_var.get() == "cell"
+          and [cell_menu.entrycget(i, "value") for i in range(3)] == ["cell", "images", "file"])
+    cell_menu.invoke(1)
     settle(300)
-    check("3D: one click → image atoms (faded neighbours outside)", vw.cell_mode() == "images" and any(vw.disp_ghost)
-          and vw._cell_btn.cget("text") == "◌ Görüntü atomları")
-    vw._cell_btn.invoke()
+    check("3D: View > Around the cell → image atoms (faded neighbours outside)", vw.cell_mode() == "images" and any(vw.disp_ghost) and vw._cell_var.get() == "images")
+    cell_menu.invoke(2)
     settle(300)
-    check("3D: next click → only the file's atoms", vw.cell_mode() == "file" and len(vw.disp_pos) == 4 and len(vw.bonds) >= 3
-          and vw._cell_btn.cget("text") == "• Dosyadaki atomlar", f"{len(vw.disp_pos)} {len(vw.bonds)}")
-    vw._cell_btn.invoke()
+    check("3D: → only the file's atoms", vw.cell_mode() == "file" and len(vw.disp_pos) == 4 and len(vw.bonds) >= 3
+          and vw._cell_var.get() == "file", f"{len(vw.disp_pos)} {len(vw.bonds)}")
+    cell_menu.invoke(0)
     settle(300)
     check("3D: and back to cell only", vw.cell_mode() == "cell" and len(vw.disp_pos) == 14)
     saved = json.loads((tmp / "settings" / "viewer.json").read_text(encoding="utf-8"))
@@ -171,7 +173,7 @@ if root is not None:
           vw.cell_mode() == "images" and len(vw.coords) == 108)
     i18n.set_language("en", persist=False)
     vw._sync_projection_button()
-    check("3D: the button follows the language", vw._cell_btn.cget("text") == "◌ Image atoms")
+    check("3D: the row and the menu follow the language", vw._view_mb.cget("text") == "View" and vw._fit_btn.cget("text") == "Fit" and vw._view_menu.entrycget(0, "label") == "Axes")
 
     root.destroy()
 

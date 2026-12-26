@@ -20,7 +20,7 @@ MODES = ("light", "dark", "system")
 LIGHT = {
     "bg": "#F4F5F7", "surface": "#FFFFFF", "ink": "#1B2430", "muted": "#5A6575", "line": "#D9DEE5",
     "accent": "#2459D6", "accent_dk": "#1D4AB3", "ok": "#1E8E5A", "err": "#C0392B", "sel": "#E3EBFB",
-    "hover": "#EEF1F5", "shadow": "#DCE1E8", "warn": "#B7791F", "hint": "#EEF3FD", "field": "#FFFFFF",
+    "hover": "#EEF1F5", "sash": "#B7C1CE", "shadow": "#DCE1E8", "warn": "#B7791F", "hint": "#EEF3FD", "field": "#FFFFFF",
     "teal_bg": "#E7F5F1", "teal_line": "#A7D8CB", "teal_ink": "#2A8C7A",
     "indigo_bg": "#ECEEF8", "indigo_line": "#B9C0E3", "indigo_ink": "#4A55A2",
     "sky_bg": "#E8F2FB", "sky_line": "#ADCDEB", "sky_ink": "#2F7CC0",
@@ -31,7 +31,7 @@ LIGHT = {
 DARK = {
     "bg": "#1E222A", "surface": "#262B35", "ink": "#E6EDF3", "muted": "#9AA4B2", "line": "#3A4150",
     "accent": "#4C7DF0", "accent_dk": "#3B6AD8", "ok": "#3FB97A", "err": "#E06C5F", "sel": "#2B4C7E",
-    "hover": "#303746", "shadow": "#15181E", "warn": "#E8B45A", "hint": "#24304A", "field": "#2C323D",
+    "hover": "#303746", "sash": "#566073", "shadow": "#15181E", "warn": "#E8B45A", "hint": "#24304A", "field": "#2C323D",
     "teal_bg": "#1F3833", "teal_line": "#2F6B5E", "teal_ink": "#5CC8B2",
     "indigo_bg": "#272B45", "indigo_line": "#4A5290", "indigo_ink": "#9AA3E8",
     "sky_bg": "#1F3247", "sky_line": "#2F5A85", "sky_ink": "#6FB0EA",
@@ -130,6 +130,10 @@ def apply_ttk(root, pal: dict | None = None) -> None:
         st.configure(name, background=p["bg"])
     st.configure("TLabel", background=p["bg"], foreground=p["ink"])
     st.configure("Muted.TLabel", background=p["bg"], foreground=p["muted"])
+    st.configure("Title.TLabel", background=p["bg"], foreground=p["accent"], font=(FONT, 10, "bold"))
+    for name in ("TMenubutton", "Tool.TMenubutton"):                # the frame and the arrow of a menu button in the theme's colours
+        st.configure(name, background=p["surface"], foreground=p["ink"], arrowcolor=p["ink"], bordercolor=p["line"],
+                     lightcolor=p["surface"], darkcolor=p["surface"])
     st.configure("TCheckbutton", background=p["bg"], foreground=p["ink"])
     st.map("TCheckbutton", background=[("active", p["bg"])])
     st.configure("TRadiobutton", background=p["bg"], foreground=p["ink"])
@@ -273,7 +277,8 @@ def recolor_tree(root, pal: dict | None = None, old: dict | None = None) -> None
             pass
         try:
             if isinstance(w, tk.Menu):
-                w.configure(bg=p["surface"], fg=p["ink"], activebackground=p["sel"], activeforeground=p["ink"])
+                w.configure(bg=p["surface"], fg=p["ink"], activebackground=p["sel"], activeforeground=p["ink"],
+                            selectcolor=p["ink"])
                 continue
             if old:
                 for opts, mp in ((("bg", "highlightbackground", "activebackground", "selectbackground", "troughcolor"), bg_map),

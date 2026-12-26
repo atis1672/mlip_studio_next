@@ -15,11 +15,10 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 2. HIZLI BAŞLANGIÇ
 ---------------------------------------------------------------------------------
 1) "MLIP Start" kısayolu başlangıç ekranını açar. "Bir yapıyı hesapla" kartı
-   Workbench'i açar. İlk kez mi? Üstteki kutuda "Örnek yapıyı yükle" düğmesi 12
-   atomlu anatazla başlatır.
+   Workbench'i açar. İlk kez mi? Adım şeridindeki "Örnek yapıyı yükle" düğmesi
+   12 atomlu anatazla başlatır.
 2) Dosya > Yapı yükle ile bir yapı açın (CIF, XYZ/extxyz, POSCAR, PDB...). Boş
-   projede İnceleyici'deki üç adımlı kart ve "Şu an ne yapmalıyım?" kutusu yolu
-   gösterir.
+   projede adım şeridinin sonundaki "Ne yapmalıyım? ▸ · Yap" yolu gösterir.
 3) Üst çubuktaki "⚙ Hesap kurulumu" düğmesiyle (ya da Araçlar menüsünden) kurulum
    penceresini açın. Pencere üç sütundur: solda model ailesi ve model, ortada
    hesaplar, sağda seçili model, iş akışı ve Başlat.
@@ -29,7 +28,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
    kontrol listesini okuyup onaylayın. Çalışan işi kırmızı "⏹ Durdur" durdurur.
 6) Bitince sonuç penceresi açılır: her hesap türünün kendi sayfası vardır.
    "Sonucu yorumla" biten hesapları bu bilgisayarda denetler.
-"Hesap kurulumu" sekmesinde seçimin özeti, çalışma günlüğü ve ilerleme görünür.
+"Hesap günlüğü" sekmesinde çalışan işin günlüğü ve ilerlemesi görünür.
 
 3. BAŞLANGIÇ EKRANI
 ---------------------------------------------------------------------------------
@@ -49,21 +48,27 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   "▶ Çalıştır", kırmızı "⏹ Durdur" (çalışan iş yokken sönük), "⏭ Kuyruk" (sıradaki
   işleri art arda çalıştırır) ve sesli komut açıksa "◉ Dinle" (bölüm 16).
   Ayarlar Araçlar menüsünde, rapor yazdırma ve rapor biçimi Dosya menüsündedir.
-* Altta tek satırlık İş İzleyici (çalışan işin adı, adımı, ilerlemesi; ▾ / ▸
-  İşler panelini açıp kapatır) ve durum satırı (son yapılan iş, uyarılar).
-* Adım şeridi: 1 Yapı yükle · 2 Gevşet · 3 Kısa MD · 4 Aktif Öğrenme'ye gönder ·
-  5 Makale hesapları. Her adım tıklanır ve ilgili yere götürür.
-* "Şu an ne yapmalıyım?" kutusu boş projede açıktır ve sıradaki işi "Yap"
-  düğmesiyle yapar. Yapı yüklenince şeridin sonunda tek satıra iner
-  ("Ne yapmalıyım? ▸ · Yap"); açıp kapatma tercihi hatırlanır. "Rehberi gizle"
-  ile kapanır, Yardım > Rehberi göster ile geri gelir.
-* Solda Proje gezgini (yapılar, işler, sonuçlar). Ortada 3B görünüm, "Hesap
-  kurulumu" sekmesi ve "★ Aktif Öğrenme çalışma alanı (AL)" sekmesi. Sağda
-  İnceleyici, Bilgi ve Yapay zekâ yardımcısı sekmeleri.
+* Pencere 3B görünüm içindir; çevresindeki paneller açılıp kapanır. Solda Proje
+  gezgini (yapılar, işler, sonuçlar), sağda İnceleyici (Bilgi ve Yapay zekâ
+  sekmeleriyle), altta iş tablosu, üstte rehber. Yan panel ✕ ile kapanır,
+  kenarda kalan dar şeride tıklayınca geri açılır. Hepsinin anahtarı Pencere
+  menüsündedir. Panellerin arasındaki çizgiler sürüklenerek boyları değişir.
+  Açık paneller ve boyları hatırlanır; siz seçene kadar küçük ekranda İnceleyici
+  ve iş tablosu kapalı başlar.
+* Altta tek satır: İş İzleyici (çalışan işin adı, adımı, ilerlemesi), son yapılan
+  iş ya da uyarı ve iş tablosunu açıp kapatan ▾ / ▸.
+* Adım şeridi: 1 Yapı yükle · 2 Gevşet · 3 Kısa MD · 4 Aktif Öğrenme'ye gönder.
+  Her adım tıklanır ve ilgili yere götürür. Diğer hesaplar (EOS, elastik sabitler,
+  fonon...) "⚙ Hesap kurulumu"ndan seçilir. Şeridin sonundaki "Yap" sıradaki işi
+  yapar; "Ne yapmalıyım? ▸" altına "Şu an ne yapmalıyım?" açıklamasını açar. ✕ ile
+  kapanır; Pencere > Rehber ya da Yardım > Rehberi göster ile geri gelir.
+* Ortadaki sekmeler: 3B görünüm, Karşılaştırma, Proje özeti, Hesap günlüğü ve
+  "★ Aktif Öğrenme".
 * İnceleyici: hiçbir şey seçili değilken "Seçili bir şey yok." ve üç adımlı kart
   (1 yapı yükle, 2 Hesap kurulumunda model ve hesap seç, 3 yeşil Çalıştır'a bas;
-  ilk ikisi tıklanır). Gezginde bir şey seçince ayrıntıları gelir. Altındaki
-  düğmeler: Sonucu yorumla, Bunu yapay zekâya sor, Lisans kontrolü, Bağlamı kopyala.
+  ilk ikisi tıklanır). Gezginde bir şey seçince ayrıntıları ve özellikleri gelir
+  (bölüm 20). Altındaki düğmeler: Sonucu yorumla, Lisans kontrolü, Yapay zekâya sor,
+  Bağlamı kopyala.
 * Hesap kurulumunda "Eğitim verisi · düzey" sütunu, Aygıt / Hassasiyet / D3
   dispersiyonu tek satırda, hazır ayar düğmeleri ve her hesap için Var / Dikkat /
   Yok rozetleri vardır. "Birkaç modelle kuyruğa ekle…" aynı hesapları,
@@ -232,7 +237,7 @@ Araçlar
                                     : dil, CUDA (ekran kartı) durumu, tema ve
                                       yapay zekâ ayarları düğmesi.
   Yapay zekâ ayarları...            : bölüm 8.
-  MD / EOS / RDF / MSD grafikleri...: Hesap kurulumu sekmesindeki karşılaştırma alanı.
+  MD / EOS / RDF / MSD grafikleri...: Hesap günlüğü sekmesindeki karşılaştırma alanı.
   İş akışı sonuçları...             : son iş akışının sonuç penceresi (bölüm 14).
   Geometri kıyas raporu...          : bölüm 14.
   Modelleri referansla kıyasla...   : bölüm 14.
@@ -262,6 +267,7 @@ Araçlar
                                     : yüklü yapıları yeni ya da var olan bir Aktif
                                       Öğrenme projesinin havuzuna ekler.
 Pencere
+  Proje gezgini, İnceleyici, İş tablosu, Rehber: paneli açar ya da kapatır (✓ açık).
   Aktif Öğrenme çalışma alanı, Aktif Öğrenme pencereleri (basamaklı), Aktif Öğrenme
   görünümleri (Havuz, Model, Belirsizlik, Seçim, DFT, İnce ayar, Rapor, Kayıt),
   Canlı görünüm... (çalışan hesabın atomları),
@@ -291,7 +297,7 @@ Ana pencere
   tekerlek                yakınlaştır / uzaklaştır
   atoma tık               seç (iki atomda mesafe, üçte açı)
   boş yere çift tık       seçimi temizle
-  sağ tık                 Projeksiyon ve yarım bağ menüsü
+  sağ tık                 Projeksiyon ve yarım bağ menüsü ("Görünüm" menüsünde de var)
   Düzenleme açıkken: Del sil, Ctrl+Z geri al, Ctrl+Y yinele (bölüm 19)
 Kopyalama (bütün pencerelerde)
   sağ tık                 Kes, Kopyala, Yapıştır, Tümünü seç; tabloda hücreyi, seçili
@@ -303,7 +309,6 @@ Alt pencereler ve tablolar
                           başlık çubuğundaki □ düğmesi de)
   başlığa çift tık        ⤢ Büyüt / ⤡ Geri al
   sütun başlığına tık     o sütuna göre sırala (ikinci tık ters çevirir)
-  Özellikler'de Ctrl+C    görünen satırları kopyala
   Proje gezgininde çift tık  iş: sonuç penceresi; dosya: kendi penceresinde açar
 Yardım penceresi
   Enter / F3              sonraki eşleşme (arama boşken sonraki bölüm)
@@ -642,26 +647,27 @@ Claude masaüstü bağlantısı (Araçlar > Claude masaüstü bağlantısı)
 * Kristalde hücrenin yüz, kenar ve köşelerindeki atomlar her tarafta gösterilir.
   Oksitlerde metal–metal yakınlıkları (ör. TiO2'de 3 Å'daki Ti–Ti) bağ olarak
   çizilmez.
-* Hücre düğmesi (ikinci satırda) üç konumludur; her tıklama bir sonrakine geçer
-  ve seçim hatırlanır: "▣ Yalnız hücre" (hücredeki atomlar ve yüz, kenar,
-  köşelerdeki kopyaları; 50 atoma kadar hücreler böyle açılır), "◌ Görüntü
-  atomları" (hücreden çıkan bağların ucundaki komşular soluk çizilir; büyük
-  hücreler böyle açılır), "• Dosyadaki atomlar" (yalnız dosyadaki atomlar).
-  Sağ tık menüsündeki "Hücreden çıkan bağları yarım bağ olarak çiz" yalnız hücre
-  konumunda bu bağları yarım çizer.
+* Neyin çizileceği üst satırdaki "Görünüm" menüsündedir ve seçim hatırlanır.
+  Hücrenin çevresi: "Yalnız hücre" (hücredeki atomlar ve yüz, kenar, köşelerdeki
+  kopyaları; 50 atoma kadar hücreler böyle açılır), "Dışarıdaki soluk komşularla"
+  (hücreden çıkan bağların ucundaki komşular soluk çizilir; büyük hücreler böyle
+  açılır), "Yalnız dosyadaki atomlar"; aynı yerdeki "Hücreden çıkan bağları yarım
+  bağ olarak çiz" yalnız hücre konumunda bu bağları yarım çizer.
 * Fare: sürükle döndürür; Shift+sürükle ya da sağ tuşla sürükle kaydırır;
   tekerlek yakınlaştırır. Sağ tık (sürüklemeden): Projeksiyon menüsü
   (Ortografik varsayılan; Perspektif derinlik hissi verir).
 * Ölçüm: bir atoma tıklayınca seçilir (adı ve numarası yazılır); iki atomda mesafe
   (d = … Å), üç atomda ortadaki atomdaki açı (∠ = …°). Boş yere çift tık seçimi
   temizler.
-* Üst satır: "↻ +30°", 3D / XY / XZ / YZ hazır görünüşler, Projeksiyon,
+* Üst satır: "Görünüm" menüsü, "Sığdır" (Fit: yapı görünümü dolduracak biçimde
+  ortalanır, yakınlaştırma sıfırlanır), "↻ 30°", 3D / XY / XZ / YZ hazır görünüşler,
   "Tekrar" (süper hücreyi yalnız göstermek için a × b × c; yapı değişmez; en çok
   4000 atom gösterilir), "Kaydet" menüsü: PNG (pencerenin üç katı, 300 dpi;
   yardım yazıları ve görünüm küpü olmadan, makale için) ya da PostScript.
-* Alt satır: Axes (x kırmızı, y yeşil, z mavi), Cell, Selection, Distance, Angle,
-  ViewCube, Orientation göstergeleri ve "Fit" (yapı görünümü dolduracak biçimde
-  ortalanır, yakınlaştırma sıfırlanır).
+* "Görünüm" menüsündeki işaretler: Eksenler (x kırmızı, y yeşil, z mavi), Hücre
+  kutusu, Seçili atomlar, Uzaklık, Açı, Görünüm küpü, Ad ve bakış açıları. Altında
+  Hücrenin çevresi, atom etiketleri, Bağ uzunluğu sınırı (kovalent yarıçapların
+  toplamının kaç katına kadar bağ çizileceği) ve Projeksiyon.
 * Görünüm küpü (sağ üst) o anki yönü gösterir; bir yüzüne tıklayınca o eksen
   boyunca bakılır.
 * Dar pencerede düğmeler kesilmez, alt satıra geçer; görünümdeki başlık ve ipucu
@@ -700,14 +706,14 @@ ayarları ai_settings.json, rehber tercihi guide_settings.json dosyasındadır.
 Program varsayılan olarak boş bir projeyle açılır; örnek veriler yalnızca
 MLIP_DEMO_DATA=1 ile gösterilir.
 
-İş klasörleri, Özellikler ve İşler paneli
+İş klasörleri, özellikler ve iş tablosu
 * Proje Gezgini'nde "İşler" altında her iş kendi klasörüyle görünür, örneğin
   "✓ 001 MACE-MP-0b3 medium · Yapı optimizasyonu (+1)". Baştaki işaret
   durumu gösterir: ✓ tamamlandı, ⚠ başarısız adımla tamamlandı, ✗ başarısız,
   ▶ çalışıyor, ⏳ kuyrukta, ■ durduruldu. Gezgin önce Yapılar ve İşler'i
   gösterir; Modeller kapalı gelir, Sonuçlar ve Raporlar boşken görünmez.
-  İşe tıklayınca ayarları Özellikler'de, adımların sonuçları (her adımın
-  ana sayıları) sağdaki İnceleyici'de görünür. Düğümü açınca
+  İşe tıklayınca adımların sonuçları (her adımın ana sayıları) ve altında işin
+  ayarları sağdaki İnceleyici'de görünür. Düğümü açınca
   Runs/<iş> klasöründeki dosyalar listelenir: adım klasörleri, giriş ve sonuç
   yapıları, log ve tablo dosyaları, grafikler. Önceki oturumlardan kalan iş
   klasörleri de buraya gelir.
@@ -724,23 +730,22 @@ MLIP_DEMO_DATA=1 ile gösterilir.
   kareli yörüngelerde (xyz, extxyz, traj) altta kaydırıcı, ◀ ▶ ve ⏵ (oynat)
   vardır; kareler arasında görünüm açısı ve yakınlık korunur. İşler
   panelindeki sonuç klasörü proje içindeki yoluyla (Runs/İŞ) gösterilir; tam
-  yol Özellikler'dedir. Pencereler diğer alt
+  yol İnceleyici'dedir. Pencereler diğer alt
   pencerelerle birlikte basamaklanır; Pencere menüsündeki Basamakla / Döşe onları
   da düzenler. "Klasörü aç" dosyanın klasörünü dosya yöneticisinde açar.
 * Alt pencereler (iş dosyaları, sonuçlar) gezginin sağındaki ve İşler panelinin
-  üstündeki çalışma alanında açılır; gezgin, Özellikler ve işler görünür kalır.
+  üstündeki çalışma alanında açılır; gezgin ve işler görünür kalır.
   Pencere başlığındaki "⤢ Büyüt" (ya da başlığa çift tık) pencereyi bu alanı
   dolduracak kadar büyütür, örneğin bir yapının atomlarına bakmak için; "⤡ Geri
   al" eski boyutuna döndürür. Rapor biçimi (PDF, LaTeX, Markdown, JSON) Dosya >
   Rapor biçimi menüsünde, ayarlar Araçlar menüsündedir.
-* Gezginin altındaki Özellikler paneli seçili düğümün özelliklerini gösterir.
+* İnceleyici seçili düğümün özelliklerini gösterir.
   İş: model, hesaplar, cihaz, D3, fmax, süre, son enerji, başlangıç, klasör.
   Yapı: formül, atom sayısı, hücre, açılar, hacim, yoğunluk. Dosya: tür, boyut,
-  tarih. Süzgeç kutusu satırları süzer; fare bir satırın üstündeyken değerin
-  tamamı tablonun altında yazar; Ctrl+C görünen satırları kopyalar. Gezgin ile
-  panel arasındaki çizgi sürüklenerek boyları değiştirilebilir.
-* İş İzleyici'deki ▾ / ▸ düğmesi alttaki İşler panelini açar ve kapatır
-  (pencere 700 pikselden kısayken kendiliğinden kapanır). Sütunlar: Açıklama,
+  tarih. "Süz" kutusu yalnız o sözcüğü içeren satırları bırakır; seçilen yazı
+  Ctrl+C ile kopyalanır.
+* İş İzleyici'deki ▾ / ▸ düğmesi alttaki iş tablosunu açar ve kapatır; seçiminiz
+  hatırlanır. Sütunlar: Açıklama,
   İş no, Model, Durum, İlerleme, Başlangıç, Sonuç klasörü. Çift tıklama işin
   dosyalarını gezginde gösterir. Sağ tık menüsü: Dosyalarını göster, Klasörü aç,
   Durdur (çalışan işi durdurur; kuyruktaki işi kuyruktan çıkarır, önce sorar),
@@ -802,7 +807,7 @@ Yöntem metni (methods.txt)
 22. MLIP ACTIVE LEARNING STUDIO (AKTİF ÖĞRENME PROGRAMI)
 ---------------------------------------------------------------------------------
 Potansiyeli en az DFT hesabıyla geliştirmek için hangi yapıların DFT ile
-hesaplanacağını seçer. Workbench'te ortadaki "★ Aktif Öğrenme çalışma alanı (AL)"
+hesaplanacağını seçer. Workbench'te ortadaki "★ Aktif Öğrenme"
 sekmesinde açılır (bölüm 7); ayrı pencere için Araçlar > Aktif Öğrenme (ayrı
 pencerede) ya da başlangıç ekranındaki "Modeli DFT ile iyileştir" kartı.
 * Akış: havuz -> komite belirsizliği -> seçim (her satırda gerekçe) -> DFT girdileri
@@ -857,10 +862,10 @@ and your own model file. Calculations run with ASE.
 2. QUICK START
 ---------------------------------------------------------------------------------
 1) The "MLIP Start" shortcut opens the start screen. The "Calculate a structure"
-   card opens the Workbench. First time? "Load the sample structure" in the box at the
-   top starts you with 12-atom anatase.
-2) File > Load Structure (CIF, XYZ/extxyz, POSCAR, PDB...). In an empty project the
-   three-step card in the Inspector and the "What should I do now?" box show the way.
+   card opens the Workbench. First time? "Load the sample structure" on the step
+   strip starts you with 12-atom anatase.
+2) File > Load Structure (CIF, XYZ/extxyz, POSCAR, PDB...). In an empty project
+   "What should I do now? ▸ · Do it" at the end of the step strip shows the way.
 3) Open the setup window with "⚙ Compute Setup" in the top bar (or from Tools).
    It has three columns: model family and model on the left, calculations in the
    middle, selected model, workflow and Start on the right.
@@ -870,7 +875,7 @@ and your own model file. Calculations run with ASE.
    the pre-run check. The red "⏹ Stop" stops a running job.
 6) A results window opens when done: every calculation type has its own page.
    "Interpret Result" checks the finished calculations on this computer.
-The "Compute setup" tab shows the selection summary, the run log and progress.
+The "Job Log" tab shows the log and the progress of the running job.
 
 3. START SCREEN
 ---------------------------------------------------------------------------------
@@ -892,23 +897,28 @@ The "Compute setup" tab shows the selection summary, the run log and progress.
   the queued jobs one after another) and, when voice commands are on, "◉ Listen"
   (section 16). Settings are in the Tools menu; printing a report and the
   report format are in the File menu.
-* At the bottom: the one-line Job Monitor (the running job's name, step and
-  progress; ▾ / ▸ opens and closes the Jobs panel) and the status line (the last
-  thing done, warnings).
-* Step strip: 1 Load structure · 2 Relax · 3 Short MD · 4 Send to Active Learning ·
-  5 Paper calculations. Every step can be clicked and takes you to the right place.
-* The "What should I do now?" box is open in an empty project and does the next
-  job with "Do it". With a structure loaded it collapses into one line at the end
-  of the strip ("What should I do now? ▸ · Do it"); open or closed is remembered.
-  "Hide guide" closes it; Help > Show Guide brings it back.
-* Left: the Project Explorer (structures, jobs, results). Centre: the 3D view, the
-  "Compute setup" tab and the "★ Active Learning Workspace (AL)" tab. Right: the
-  Inspector, Knowledge and AI Assistant tabs.
+* The window is there for the 3D view; the panels around it open and close. Left:
+  the Project Explorer (structures, jobs, results). Right: the Inspector (with the
+  Knowledge and AI tabs). Below: the jobs table. On top: the guide. A side panel is
+  closed with ✕; a click on the narrow strip it leaves at the edge opens it again.
+  The Window menu has a switch for each of them. Drag the lines between the panels
+  to change their sizes. What is open and how large is remembered; until you
+  choose, the Inspector and the jobs table start closed on a small screen.
+* At the bottom one line: the Job Monitor (the running job's name, step and
+  progress), the last thing done or a warning, and ▾ / ▸ for the jobs table.
+* Step strip: 1 Load structure · 2 Relax · 3 Short MD · 4 Send to Active Learning.
+  Every step can be clicked and takes you to the right place. Other calculations
+  (EOS, elastic constants, phonons...) are chosen in "⚙ Compute Setup". "Do it" at
+  the end of the strip does the next step; "What should I do now? ▸" opens an
+  explanation under it. ✕ closes the guide; Window > Guide or Help > Show Guide
+  brings it back.
+* The tabs in the middle: 3D View, Comparison, Project Overview, Job Log and
+  "★ Active Learning".
 * Inspector: with nothing selected it shows "Nothing selected." and a three-step
   card (1 load a structure, 2 choose a model and calculations in Compute Setup,
   3 press the green Run; the first two are links). Selecting something in the
-  explorer shows its details. Buttons below: Interpret Result, Ask AI About This,
-  License Check, Copy Context.
+  explorer shows its details and properties (section 20). Buttons below: Interpret
+  Result, License Check, Ask AI, Copy Context.
 * Compute Setup has a "Training data · level" column, Device / Precision / D3
   dispersion on one row, preset buttons and Yes / Caution / No badges for every
   calculation. "Queue with several models…" queues the same calculations as one
@@ -1087,7 +1097,7 @@ Tools
   Simulation & Workspace Settings...: language, CUDA (graphics card)
                                       status, theme and an AI settings button.
   AI Settings...                    : section 8.
-  MD / EOS / RDF / MSD Plots...     : the comparison area on the Compute setup tab.
+  MD / EOS / RDF / MSD Plots...     : the comparison area on the Job Log tab.
   Workflow Results...               : the last workflow's results window (section 14).
   Geometry Comparison Report...     : section 14.
   Compare Models with a Reference...: section 14.
@@ -1119,6 +1129,7 @@ Tools
                                     : adds the loaded structures to the pool of a
                                       new or existing Active Learning project.
 Window
+  Project Explorer, Inspector, Jobs Table, Guide: opens or closes the panel (✓ open).
   Active Learning Workspace, Active Learning Cascade, Active Learning Views (Pool,
   Models, Uncertainty, Selection, DFT, Fine-tune, Report, Log), Live View... (the atoms of the running job), Cascade, Tile
   Horizontally, Tile Vertically, Close All: section 7.
@@ -1147,7 +1158,7 @@ Main window
   wheel                   zoom in / out
   click an atom           select (two atoms: distance, three: angle)
   double-click empty space clear the selection
-  right-click             Projection and half-bond menu
+  right-click             Projection and half-bond menu (also in the "View" menu)
   While editing: Del delete, Ctrl+Z undo, Ctrl+Y redo (section 19)
 Copying (in every window)
   right click             Cut, Copy, Paste, Select all; in a table copy the cell, the
@@ -1159,7 +1170,6 @@ Child windows and tables
                           Windows also the □ button of the title bar)
   double-click the header ⤢ Enlarge / ⤡ Restore
   click a column header   sort by that column (a second click reverses)
-  Ctrl+C in Properties    copy the visible rows
   double-click in the Project Explorer  a job: its results window; a file: opens
                           it in its own window
 Help window
@@ -1506,26 +1516,27 @@ Claude desktop link (Tools > Claude Desktop Link)
 * In a crystal the atoms on the cell's faces, edges and corners are shown on every
   side. In oxides metal–metal contacts (e.g. Ti–Ti at 3 Å in TiO2) are not drawn
   as bonds.
-* The cell button (second row) has three positions; each click goes to the next
-  and the choice is kept: "▣ Cell only" (the atoms in the cell with their copies
-  on the faces, edges and corners; cells up to 50 atoms open like this), "◌ Image
-  atoms" (the neighbours at the end of bonds leaving the cell, drawn faded; large
-  cells open like this), "• File atoms" (only the atoms of the file). "Bonds
-  leaving the cell as half bonds" in the right-click menu draws those bonds as
-  half bonds in the cell-only position.
+* What is drawn is chosen in the "View" menu on the top row, and the choice is kept.
+  Around the cell: "Cell only" (the atoms in the cell with their copies on the
+  faces, edges and corners; cells up to 50 atoms open like this), "With the faded
+  neighbours outside" (the neighbours at the end of bonds leaving the cell; large
+  cells open like this), "Only the atoms of the file"; "Bonds leaving the cell as
+  half bonds" in the same place draws those bonds as half bonds with the cell only.
 * Mouse: drag rotates; Shift+drag or right-drag pans; the wheel zooms. A right
   click without dragging opens the Projection menu (Orthographic by default;
   Perspective gives a sense of depth).
 * Measuring: click an atom to select it (its name and number are shown); with two
   atoms the distance (d = … Å), with three the angle at the middle atom (∠ = …°).
   A double click on empty space clears the selection.
-* Top row: "↻ +30°", the 3D / XY / XZ / YZ preset views, Projection, "Repeat"
+* Top row: the "View" menu, "Fit" (the structure is centred to fill the view and the
+  zoom is reset), "↻ 30°", the 3D / XY / XZ / YZ preset views, "Repeat"
   (shows the supercell a × b × c for display only; the structure is unchanged; at
   most 4000 atoms are drawn) and the "Save" menu: PNG (three times the window
   size, 300 dpi, without help texts and the view cube, for a paper) or PostScript.
-* Bottom row: Axes (x red, y green, z blue), Cell, Selection, Distance, Angle,
-  ViewCube, Orientation and "Fit" (the structure is centred to fill the view and
-  the zoom is reset).
+* The ticks in the "View" menu: Axes (x red, y green, z blue), Cell box, Selected
+  atoms, Distance, Angle, View cube, Name and view angles. Below them: Around the
+  cell, atom labels, Bond length limit (bonds are drawn up to this many times the sum
+  of the covalent radii) and Projection.
 * The view cube (top right) shows the current direction; a click on one of its
   faces looks along that axis.
 * In a narrow window the buttons are not cut off but move to a new line; the title
@@ -1566,14 +1577,14 @@ settings in ai_settings.json, the guide's open/closed choice in guide_settings.j
 By default the program starts with an empty project; sample data is shown only
 with MLIP_DEMO_DATA=1.
 
-Job folders, Properties and the Jobs panel
+Job folders, properties and the jobs table
 * In the Project Explorer every job under "Jobs" is shown with its own folder,
   for example "✓ 001 MACE-MP-0b3 medium · Geometry optimisation (+1)". The mark
   shows the status: ✓ completed, ⚠ completed with a failed step, ✗ failed,
   ▶ running, ⏳ queued, ■ stopped. Structures and Jobs come first; Models is
   folded, Results and Reports appear only when they have something in them.
-  Clicking a job shows its settings in Properties and its results (each step's
-  key numbers) in the Inspector on the right.
+  Clicking a job shows its results (each step's key numbers) and below them its
+  settings in the Inspector on the right.
   Opening the node lists the files in Runs/<job>: step folders, input and result
   structures, logs and tables, plots. Job folders from earlier sessions appear
   here too.
@@ -1589,23 +1600,21 @@ Job folders, Properties and the Jobs panel
   click reverses. A trajectory with several frames (xyz, extxyz, traj) has a
   slider, ◀ ▶ and ⏵ (play); the view keeps its angle and zoom between frames. The
   Jobs panel shows the results folder inside the project (Runs/JOB); the full
-  path is in Properties. They cascade with the other
+  path is in the Inspector. They cascade with the other
   child windows, and Window > Cascade / Tile arranges them as well. "Open folder"
   shows the file's folder in the file manager.
 * Child windows (job files, results) open in the work area right of the Project
-  Explorer and above the Jobs panel, so the explorer, Properties and the jobs stay
+  Explorer and above the Jobs panel, so the explorer and the jobs stay
   in view. "⤢ Enlarge" on a window's header (or a double-click on the header)
   makes it fill that area, for instance to look at a structure's atoms; "⤡ Restore"
   puts it back. The report format (PDF, LaTeX, Markdown, JSON) is in File > Report
   Format, settings in Tools.
-* The Properties pane under the explorer lists the properties of the selected
-  node. Job: model, calculations, device, D3, fmax, duration, final energy,
+* The Inspector lists the properties of the selected node. Job: model, calculations, device, D3, fmax, duration, final energy,
   start, folder. Structure: formula, atoms, cell, angles, volume, density. File:
-  kind, size, date. The filter box filters the rows; the whole value of the row
-  under the mouse is written below the table; Ctrl+C copies the rows shown. Drag
-  the line between the explorer and the pane to change their heights.
-* The ▾ / ▸ button in the Job Monitor opens and closes the Jobs panel at the
-  bottom (it folds away by itself while the window is less than 700 pixels high). Columns:
+  kind, size, date. The "Filter" box keeps only the lines with that word;
+  selected text is copied with Ctrl+C.
+* The ▾ / ▸ button in the Job Monitor opens and closes the jobs table at the
+  bottom; your choice is remembered. Columns:
   Description, Job id, Model, Status, Progress, Start time, Results folder.
   Double-click shows the job's files in the explorer. Right-click menu: Show its
   files, Open folder, Stop (stops the running job; takes a queued job out of the
@@ -1670,8 +1679,8 @@ Methods text (methods.txt)
 22. MLIP ACTIVE LEARNING STUDIO
 ---------------------------------------------------------------------------------
 Chooses which structures to compute with DFT so the potential improves with as few
-DFT calculations as possible. In the Workbench it opens in the "★ Active Learning
-Workspace (AL)" tab in the middle (section 7); for a separate window use Tools >
+DFT calculations as possible. In the Workbench it opens in the "★ Active Learning"
+tab in the middle (section 7); for a separate window use Tools >
 Active Learning in Its Own Window or the "Improve a model with DFT" card on the
 start screen.
 * Flow: pool -> committee uncertainty -> selection (with a reason per row) -> DFT

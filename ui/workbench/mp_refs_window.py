@@ -1,5 +1,5 @@
 """Tools > Competing Phases (Materials Project)...: downloads the structures of the stable and nearly stable phases
-of a chemical system into a folder that the "Formation energy / energy above hull" step uses as its references
+of a chemical system into a folder that the "Phase stability (E_hull)" step uses as its references
 (plan stage 33). Optional; needs the user's own Materials Project API key."""
 from __future__ import annotations
 

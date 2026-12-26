@@ -78,9 +78,6 @@ check("job folders of earlier sessions are found, the ones already listed are no
 check("a job folder whose results show only failures is Failed; one without results is Unknown",
       {j["id"]: j["status"] for j in dj} == {"JOB_OPT_004": "Failed", "JOB_EOS_005": "Unknown"})
 
-check("filter keeps rows whose name or value contains the text, case ignored",
-      jf.filter_rows([("Model", "MACE"), ("D3", "none"), ("Folder", "/x/mace")], "mace") == [("Model", "MACE"), ("Folder", "/x/mace")]
-      and len(jf.filter_rows([("a", "b")], "")) == 1)
 fp = dict(jf.file_properties(run / "results.json"))
 check("file properties: name, kind, size, date and folder",
       fp.get("Name") == "results.json" and fp.get("Kind") == "text" and fp.get("Size", "").endswith("kB")
@@ -106,7 +103,7 @@ except ImportError:
 i18n.set_language("tr")
 check("Turkish labels for the properties", dict(jf.job_properties(job, run)).get("Son enerji") == "-100.912345 eV")
 i18n.set_language("en")
-missing = [k for k in ("jf_props", "jf_filter", "jf_props_empty", "jf_jobs_empty", "jf_stop_confirm", "jf_st_skipped",
+missing = [k for k in ("jf_jobs_empty", "jf_stop_confirm", "jf_st_skipped",
                        "jf_rerun_done", "jf_rerun_none", "jf_open_folder")
            + tuple(f"jf_col_{c}" for c in jf.JOB_COLS) if k not in STRINGS or not all(STRINGS[k].get(l) for l in ("tr", "en"))]
 check("every text of the job panels has Turkish and English", not missing, str(missing))
@@ -159,8 +156,14 @@ if root is not None:
     app.jobs.append({"id": "JOB_WF_002", "kind": "WorkflowJob", "model": "SevenNet", "status": "Queued", "progress": 0,
                      "spec": {"model_name": "SevenNet-0", "steps": [{"id": "eos"}]}})
     app._refresh_explorer()
-    app._jobs_open = True
-    app._sync_jobs_panel()
+    app.set_panel("jobs", True)
+    app.set_panel("right", True)
+
+    def shown_rows():
+        """The property lines of the Inspector as {name: value}."""
+        lines = app.right_panel.inspector_text.get("1.0", "end").splitlines()
+        return {a_.strip(): b_.strip() for a_, _s, b_ in (x.partition(":") for x in lines) if _s}
+
     app._refresh_job_monitor()
     settle()
 
@@ -187,27 +190,22 @@ if root is not None:
         check("explorer: a step folder opens lazily with its files", any("opt.log" in x for x in files), str(files))
 
         tree.selection_set(jnode); tree.focus(jnode); settle()
-        prow = dict(app.props_pane.rows)
-        check("Properties: a selected job shows model, final energy and folder",
+        prow = dict(app.item_properties("Job", jid))
+        check("properties: a job's rows have model, final energy and folder",
               prow.get("Model") == "MACE-MP-0b3 medium" and prow.get("Final energy") == "-100.912345 eV"
               and prow.get("Folder") == str(d), str(prow))
-        app.props_pane.filter_var.set("energy"); settle(100)
-        shown = [app.props_pane.table.item(i, "values")[0] for i in app.props_pane.table.get_children()]
-        check("Properties: the filter leaves only the matching rows", shown == ["Final energy"], str(shown))
-        first = app.props_pane.table.get_children()[0]
-        app.props_pane._show_detail(first)
-        check("Properties: the whole value of a row is written under the table",
-              app.props_pane.detail.cget("text") == "Final energy: -100.912345 eV")
-        app.props_pane.filter_var.set(""); settle(100)
+        app.right_panel.filter_var.set("folder"); settle(100)
+        shown = [x for x in app.right_panel.inspector_text.get("1.0", "end").splitlines() if x.strip()]
+        check("Inspector: the filter leaves only the lines with the word", shown and all("folder" in x.lower() for x in shown), str(shown))
+        app.right_panel.filter_var.set(""); settle(100)
 
         logn = find(step, "opt.log")
         tree.selection_set(logn); tree.focus(logn); settle()
-        check("Properties: a selected file shows its kind and size", dict(app.props_pane.rows).get("Kind") == "text")
+        check("Inspector: a selected file shows its kind and size", shown_rows().get("Kind") == "text" and "Size" in shown_rows(), str(shown_rows()))
         if have_ase:
             cn = find(step, "opt_final.cif")
             tree.selection_set(cn); tree.focus(cn); settle()
-            check("Properties: a selected structure file shows formula and cell",
-                  dict(app.props_pane.rows).get("Formula") == "Si8" and "Cell a b c" in dict(app.props_pane.rows))
+            check("Inspector: a selected structure file shows formula and cell", shown_rows().get("Formula") == "Si8" and "Cell a b c" in shown_rows(), str(shown_rows()))
 
         n_before = len(app.child_windows.windows())
         fw_t = app.open_file_window(str(d / "01_opt" / "opt.log")); settle()
@@ -278,24 +276,19 @@ if root is not None:
     app.toggle_jobs_panel(); settle()
     check("… and opens it again", app.jobs_panel.frame.winfo_ismapped())
     root.geometry("1024x640+0+0"); settle(400)
-    check("a short window shows fewer job rows (but at least 3)", int(tbl.cget("height")) == 3, tbl.cget("height"))
+    check("a choice of the user stands when the window changes its size", app.jobs_panel.frame.winfo_ismapped() and app.panel_open("jobs"))
     root.geometry("1366x860+0+0"); settle(300)
-    app._jobs_user_choice = False          # as at start, before the user has used ▾ / ▸
-    root.geometry("1024x600+0+0"); settle(400)
-    check("on a short window the jobs panel folds away by itself", not app.jobs_panel.frame.winfo_ismapped())
-    root.geometry("1366x860+0+0"); settle(400)
-    check("… and comes back when the window grows", app.jobs_panel.frame.winfo_ismapped())
 
     app.lang_var.set("tr"); app._on_lang_change(); settle()
     check("language: the panels switch to Turkish",
-          app.props_pane.frame.cget("text") == "Özellikler" and tbl.heading("status", "text") == "Durum")
+          app.right_panel.nb.tab(0, "text") == "İnceleyici" and tbl.heading("status", "text") == "Durum")
     app.lang_var.set("en"); app._on_lang_change(); settle()
 
     app.set_theme("dark"); settle(300)
     from tests.ui_audit import light_patches
-    check("dark theme: no light patches in the Properties pane and the jobs panel",
-          not light_patches(app.props_pane.frame) and not light_patches(app.jobs_panel.frame),
-          str(light_patches(app.props_pane.frame) + light_patches(app.jobs_panel.frame)))
+    check("dark theme: no light patches in the Inspector, the edge strips and the jobs panel",
+          not light_patches(app.right_panel) and not light_patches(app.left_strip) and not light_patches(app.jobs_panel.frame),
+          str(light_patches(app.right_panel) + light_patches(app.jobs_panel.frame)))
     if jnode:
         check("dark theme: file windows have no light patches", not light_patches(fw_t.toplevel), str(light_patches(fw_t.toplevel)))
     app.set_theme("light"); settle()

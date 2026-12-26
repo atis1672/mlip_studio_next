@@ -525,10 +525,10 @@ class ComputeSetupPanel(ttk.Frame):
         self.rowconfigure(0, weight=1)
         paned = ttk.PanedWindow(self, orient="vertical")
         paned.grid(row=0, column=0, sticky="nsew")
-        sc = Scroll(paned)
-        paned.add(sc, weight=3)
         log_f = ttk.Labelframe(paned, text=t("ui_log"), padding=4)
-        paned.add(log_f, weight=2)
+        paned.add(log_f, weight=3)
+        sc = Scroll(paned)
+        paned.add(sc, weight=2)
         log_f.columnconfigure(0, weight=1)
         log_f.rowconfigure(0, weight=1)
         self.live_log = scrolledtext.ScrolledText(log_f, height=8, wrap="word", font=("Consolas", 9), bg="#0f172a",
@@ -546,18 +546,8 @@ class ComputeSetupPanel(ttk.Frame):
 
         body = sc.inner
         body.columnconfigure(0, weight=1)
-        o, b = card(body, t("ui_setup_title"))
-        o.grid(row=0, column=0, sticky="ew", padx=8, pady=(8, 4))
-        autowrap(label(b, t("ui_setup_hint"), 9, color=C["muted"], wrap=480)).pack(fill="x")
-        self.btn_open_setup = button(b, t("ui_open_setup"), self.open_setup_window, primary=True)
-        self.btn_open_setup.pack(anchor="w", pady=(8, 0))
-        row = tk.Frame(b, bg=C["card"])
-        row.pack(fill="x", pady=(6, 0))
-        button(row, t("ui_open_catalog"), self.open_catalog, small=True).pack(side="left")
-        button(row, t("ui_open_matrix"), self.open_matrix, small=True).pack(side="left", padx=(6, 0))
-
         o, b = card(body, t("ui_summary"))
-        o.grid(row=1, column=0, sticky="ew", padx=8, pady=4)
+        o.grid(row=0, column=0, sticky="ew", padx=8, pady=8)
         self.sum_model = label(b, "", 10, True)
         self.sum_model.pack(fill="x")
         self.sum_lic = tk.Label(b, text="", font=(FONT, 8, "bold"), padx=6, pady=2)
@@ -576,14 +566,6 @@ class ComputeSetupPanel(ttk.Frame):
         self.wf_tree.bind("<Double-1>", lambda _e: self._edit_from_tree())
         self.sum_notes = autowrap(label(b, "", 9, color=C["muted"], wrap=480))
         self.sum_notes.pack(fill="x")
-        bar = tk.Frame(b, bg=C["card"])
-        bar.pack(fill="x", pady=(8, 0))
-        self.btn_run_now = button(bar, "", lambda: self.run(), primary=True)
-        self.btn_run_now.pack(side="right")
-        self.btn_queue = button(bar, t("ui_queue"), lambda: self.queue(), small=True)
-        self.btn_queue.pack(side="right", padx=(0, 8))
-        self.btn_queue_many = button(bar, t("mm_button"), lambda: self.queue_many(), small=True)
-        self.btn_queue_many.pack(side="right", padx=(0, 8))
 
     def _edit_from_tree(self) -> None:
         sel = self.wf_tree.selection()
@@ -627,12 +609,6 @@ class ComputeSetupPanel(ttk.Frame):
             if not plan.steps:
                 notes.append(t("ui_wf_empty"))
             self.sum_notes.configure(text="\n".join(notes))
-            if self.running:
-                self.btn_run_now.configure(text=t("ui_running"), state="disabled")
-            elif plan.steps:
-                self.btn_run_now.configure(text=t("ui_start", n=len(plan.steps)), state="normal")
-            else:
-                self.btn_run_now.configure(text=t("ui_start_none"), state="disabled")
         except tk.TclError:
             pass
 

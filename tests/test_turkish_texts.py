@@ -107,13 +107,13 @@ check("explorer is wider (at least 280 px)", app.tree.winfo_width() >= 250 and a
 jnode = tr.get_children(jobs)[0]
 tr.see(jnode); tr.selection_set(jnode); tr.focus(jnode)
 settle(400)
-props = dict(app.props_pane.rows)
+props = dict(app.item_properties("Job", tr.item(jnode, "values")[1]))
 status_key = next((k for k in props if k in ("Durum", "Status")), None)
-check("Properties: the job's status in Turkish", status_key == "Durum" and props.get("Durum") == "Tamamlandı", str(props))
+check("properties of a job: its status in Turkish", status_key == "Durum" and props.get("Durum") == "Tamamlandı", str(props))
 ins_title = str(app.right_panel.inspector_title_lbl.cget("text"))
 ins_text = app.right_panel.inspector_text.get("1.0", "end")
-check("Inspector for a job: its results (step headlines), not its settings again",
-      "B = 145.01 GPa" in ins_text and "E = -0.06197 eV" in ins_text and "İş no" not in ins_text, ins_text[:300])
+check("Inspector for a job: its results (step headlines) first, then its settings and status",
+      "B = 145.01 GPa" in ins_text and "E = -0.06197 eV" in ins_text and ins_text.index("B = 145.01") < ins_text.index("İş no") < ins_text.index("Tamamlandı"), ins_text[:300])
 check("Inspector title in Turkish", ins_title.startswith("İşin sonuçları — JOB_WF_007"), ins_title)
 
 fw = app.open_file_window(str(cif))

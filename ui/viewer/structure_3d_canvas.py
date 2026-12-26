@@ -189,15 +189,16 @@ class Structure3DViewer(ttk.Frame):
                "ed_saved": "Saved as a new structure: {f} (the original file is unchanged).",
                "ed_unsaved": "{n} change(s), not saved yet. The original file is unchanged.",
                "ed_on": "Edit mode: click atoms to select, then use the buttons. Del deletes, Ctrl+Z undoes.",
-               "nb": "Neighbours", "nb_images": "image atoms", "nb_stubs": "half bonds", "nb_hide": "hidden",
+               "view": "View", "fit": "Fit", "cell_view": "Around the cell", "bond_len": "Bond length limit",
+               "view_tip": "What is drawn and how: axes, cell, distance and angle, labels, bonds, projection. "
+                           "Bonds are drawn when two atoms are closer than the chosen factor × the sum of their covalent radii.",
+               "fit_tip": "The whole structure in view again",
+               "fl_Axes": "Axes", "fl_Cell": "Cell box", "fl_Selection": "Selected atoms", "fl_Distance": "Distance (2 atoms)",
+               "fl_Angle": "Angle (3 atoms)", "fl_ViewCube": "View cube", "fl_Orientation": "Name and view angles",
                "lbl": "Labels", "lbl_off": "off", "lbl_element": "element", "lbl_index": "element + no.",
-               "bond": "Bond ×", "bond_tip": "Bond when closer than this × the sum of the covalent radii (1.05–1.35)",
-               "nb_tip": "Bonds that leave the cell: to faded image atoms, as half bonds, or not drawn",
                "save": "Save", "save_png": "Save PNG (300 dpi)...", "save_ps": "Save PostScript...", "edit": "✎ Edit",
-               "cm_cell": "▣ Cell only", "cm_images": "◌ Image atoms", "cm_file": "• File atoms",
-               "cm_tip": "What is drawn around a crystal. Cell only: the atoms in the cell with their copies on the faces, "
-                         "edges and corners. Image atoms: also the faded neighbours just outside. File atoms: only the atoms "
-                         "of the file. Each click goes to the next; your choice is kept.",
+               "cm_cell": "Cell only (with copies on faces and corners)", "cm_images": "With the faded neighbours outside",
+               "cm_file": "Only the atoms of the file",
                "half_bonds": "Bonds leaving the cell as half bonds (cell only)"},
         "tr": {"projection": "Projeksiyon", "perspective": "Perspektif", "orthographic": "Ortografik",
                "repeat": "Tekrar", "hint": "Sürükle: döndür  |  Shift+sürükle ya da sağ tuşla sürükle: kaydır  |  "
@@ -212,15 +213,16 @@ class Structure3DViewer(ttk.Frame):
                "ed_saved": "Yeni yapı olarak kaydedildi: {f} (asıl dosya değişmedi).",
                "ed_unsaved": "{n} değişiklik, henüz kaydedilmedi. Asıl dosya değişmedi.",
                "ed_on": "Düzenleme: atomlara tıklayıp seçin, sonra düğmeleri kullanın. Del siler, Ctrl+Z geri alır.",
-               "nb": "Komşular", "nb_images": "görüntü atomları", "nb_stubs": "yarım bağ", "nb_hide": "gizle",
+               "view": "Görünüm", "fit": "Sığdır", "cell_view": "Hücrenin çevresi", "bond_len": "Bağ uzunluğu sınırı",
+               "view_tip": "Ne çizilir ve nasıl: eksenler, hücre, uzaklık ve açı, etiketler, bağlar, projeksiyon. İki atom, "
+                           "kovalent yarıçapları toplamının seçilen katından yakınsa aralarına bağ çizilir.",
+               "fit_tip": "Yapının tamamını yeniden ekrana sığdırır",
+               "fl_Axes": "Eksenler", "fl_Cell": "Hücre kutusu", "fl_Selection": "Seçili atomlar", "fl_Distance": "Uzaklık (2 atom)",
+               "fl_Angle": "Açı (3 atom)", "fl_ViewCube": "Görünüm küpü", "fl_Orientation": "Ad ve bakış açıları",
                "lbl": "Etiketler", "lbl_off": "kapalı", "lbl_element": "element", "lbl_index": "element + no.",
-               "bond": "Bağ ×", "bond_tip": "Kovalent yarıçaplar toplamının bu katından yakınsa bağ çizilir (1,05–1,35)",
-               "nb_tip": "Hücreden çıkan bağlar: soluk görüntü atomlarına, yarım bağ olarak ya da hiç çizilmez",
                "save": "Kaydet", "save_png": "PNG kaydet (300 dpi)...", "save_ps": "PostScript kaydet...", "edit": "✎ Düzenle",
-               "cm_cell": "▣ Yalnız hücre", "cm_images": "◌ Görüntü atomları", "cm_file": "• Dosyadaki atomlar",
-               "cm_tip": "Kristalin çevresinde ne çizilir. Yalnız hücre: hücredeki atomlar ve yüz, kenar, köşelerdeki "
-                         "kopyaları. Görüntü atomları: hemen dışarıdaki soluk komşular da. Dosyadaki atomlar: yalnız dosyadaki "
-                         "atomlar. Her tıklama bir sonrakine geçer; seçiminiz hatırlanır.",
+               "cm_cell": "Yalnız hücre (yüz ve köşe kopyalarıyla)", "cm_images": "Dışarıdaki soluk komşularla",
+               "cm_file": "Yalnız dosyadaki atomlar",
                "half_bonds": "Hücreden çıkan bağları yarım bağ olarak çiz (yalnız hücre)"},
     }
 
@@ -280,7 +282,6 @@ class Structure3DViewer(ttk.Frame):
         self._fit: tuple | None = None                                    # ((w, h, view), px per Å, world centre)
         self._hud_top = 46.0                    # px taken by the title and hint lines on top (they wrap on a narrow view)
         self._cube_center: tuple[float, float] | None = None
-        self._flag_buttons: dict[str, tk.Button] = {}
 
         self._build_controls()
         self._seed_default_anatase()
@@ -301,23 +302,33 @@ class Structure3DViewer(ttk.Frame):
 
         bar = ttk.Frame(self, padding=(2, 2))
         bar.grid(row=0, column=0, sticky="ew", pady=(0, 4))
-        # Two rows that wrap onto further lines on narrow windows, so no button is cut off (stage 16).
-        from ui.widgets import FlowFrame
+        # One row: what is shown and how (axes, cell, labels, bonds, projection ...) is in the View menu, so the picture
+        # gets the room. The row still wraps onto a second line on a narrow window: no button is cut off.
+        from ui.widgets import FlowFrame, Tooltip
         bg = ttk.Style(self).lookup("TFrame", "background") or "#F4F5F7"
         row1 = FlowFrame(bar, bg=bg)
         row1.pack(fill="x")
-        row2 = FlowFrame(bar, bg=bg)
-        row2.pack(fill="x", pady=(4, 0))
-        self._rows = (row1, row2)
+        self._rows = (row1,)
         ttk.Style(self).configure("Tool.TButton", padding=(8, 3))
         ttk.Style(self).configure("Tool.TMenubutton", padding=(8, 3))
 
-        row1.add(ttk.Button(row1, text="↻ +30°", width=8, style="Tool.TButton", command=self.rotate_step), gap=4)
+        self._view_opts_load()           # cell mode, labels, bond length factor (kept in ~/.mlip_studio/viewer.json)
+        self._view_mb = ttk.Menubutton(row1, width=-6, style="Tool.TMenubutton")
+        self._view_menu = tk.Menu(self._view_mb, tearoff=0, postcommand=self._sync_view_menu)
+        self._view_mb.configure(menu=self._view_menu)
+        self._flag_vars = {k: tk.BooleanVar(master=self, value=v) for k, v in self.flags.items()}
+        self._proj_var = tk.StringVar(master=self, value=self.projection)
+        self._cell_var = tk.StringVar(master=self, value="")
+        self._lbl_var = tk.StringVar(master=self, value=self.labels)
+        self._bond_var = tk.StringVar(master=self, value=f"{self.bond_factor:.2f}")
+        self._half_var = tk.BooleanVar(master=self, value=self.half_bonds)
+        row1.add(self._view_mb, gap=6)
+        self._fit_btn = ttk.Button(row1, width=-3, style="Tool.TButton", command=self.fit_view)
+        row1.add(self._fit_btn, gap=8)
+        row1.add(ttk.Button(row1, text="↻ 30°", width=-5, style="Tool.TButton", command=self.rotate_step), gap=2)
         for preset, (y, p) in (("3D", (240.0, 22.0)), ("XY", (0.0, 0.0)), ("XZ", (0.0, -90.0)), ("YZ", (270.0, -90.0))):
-            row1.add(ttk.Button(row1, text=preset, width=4, style="Tool.TButton",
-                                command=lambda yy=y, pp=p: self.set_view(yy, pp)), gap=2)
-        self._proj_btn = ttk.Button(row1, width=13, style="Tool.TButton", command=self.toggle_projection)
-        row1.add(self._proj_btn, gap=6)
+            row1.add(ttk.Button(row1, text=preset, width=-3, style="Tool.TButton",
+                                command=lambda yy=y, pp=p: self.set_view(yy, pp)), gap=2 if preset != "YZ" else 8)
         # supercell repeat (display only)
         rep = ttk.Frame(row1)
         self._rep_lbl = ttk.Label(rep, text="")
@@ -332,49 +343,18 @@ class Structure3DViewer(ttk.Frame):
             if k < 2:
                 ttk.Label(rep, text="×").pack(side="left")
             self._rep_vars.append(v)
-        row1.add(rep, gap=6)
-        # one "Save" menu instead of two buttons keeps the first row short
-        self._save_mb = ttk.Menubutton(row1, text="Save", style="Tool.TMenubutton")
+        row1.add(rep, gap=8)
+        # one "Save" menu instead of two buttons keeps the row short
+        self._save_mb = ttk.Menubutton(row1, text="Save", width=-5, style="Tool.TMenubutton")
         self._save_menu = tk.Menu(self._save_mb, tearoff=0)
         self._save_menu.add_command(label="Save PNG (300 dpi)...", command=self.save_png_dialog)
         self._save_menu.add_command(label="Save PostScript...", command=self.save_postscript_or_info)
         self._save_mb.configure(menu=self._save_menu)
-        row1.add(self._save_mb, gap=6)
-        self._edit_btn = ttk.Button(row1, text="✎ Edit", style="Tool.TButton", command=self.toggle_edit_mode)
+        row1.add(self._save_mb, gap=2)
+        self._edit_btn = ttk.Button(row1, text="✎ Edit", width=-6, style="Tool.TButton", command=self.toggle_edit_mode)
         row1.add(self._edit_btn)
-
-        for key in ("Axes", "Cell", "Selection", "Distance", "Angle", "ViewCube", "Orientation"):
-            btn = tk.Button(row2, text=key, font=("Segoe UI", 8, "bold"), relief="groove", padx=7, pady=2,
-                            command=lambda k=key: self.toggle_flag(k))
-            row2.add(btn, gap=4)
-            self._flag_buttons[key] = btn
-        self._fit_btn = tk.Button(row2, text="Fit", font=("Segoe UI", 8, "bold"), relief="groove", padx=9, pady=2,
-                                  bg="#FFFFFF", fg="#1B2430", activebackground="#DDE2E9", command=self.fit_view)
-        row2.add(self._fit_btn, gap=12)
-        # neighbours outside the cell, atom labels, bond length factor (kept in ~/.mlip_studio/viewer.json)
-        self._view_opts_load()
-        # one button with three positions: cell only → image atoms → file atoms (half bonds: right-click menu)
-        self._cell_btn = ttk.Button(row2, text="", style="Tool.TButton", command=self.cycle_cell_mode)
-        row2.add(self._cell_btn, gap=10)
-        self._lbl_lbl = ttk.Label(row2, text="")
-        row2.add(self._lbl_lbl, gap=3)
-        self._lbl_cb = ttk.Combobox(row2, state="readonly", width=12)
-        self._lbl_cb.bind("<<ComboboxSelected>>", lambda _e: self.set_labels(self.LABELS[self._lbl_cb.current()]))
-        row2.add(self._lbl_cb, gap=10)
-        self._bond_lbl = ttk.Label(row2, text="")
-        row2.add(self._bond_lbl, gap=3)
-        self._bond_var = tk.StringVar(master=self, value=f"{self.bond_factor:.2f}")
-        self._bond_sb = ttk.Spinbox(row2, from_=BOND_FACTOR_RANGE[0], to=BOND_FACTOR_RANGE[1], increment=0.05, width=5,
-                                    format="%.2f", textvariable=self._bond_var, command=self._on_bond_box)
-        self._bond_sb.bind("<Return>", lambda _e: self._on_bond_box())
-        self._bond_sb.bind("<FocusOut>", lambda _e: self._on_bond_box())
-        row2.add(self._bond_sb)
-        try:
-            from ui.widgets import Tooltip
-            Tooltip(self._bond_sb, lambda: self._txt("bond_tip"))
-            Tooltip(self._cell_btn, lambda: self._txt("cm_tip"))
-        except Exception:
-            pass
+        Tooltip(self._view_mb, lambda: self._txt("view_tip"))
+        Tooltip(self._fit_btn, lambda: self._txt("fit_tip"))
 
         # edit bar (shown in edit mode): element, delete, change, add atom / water, undo, redo, save as new
         self.edit_bar = ttk.Frame(bar)
@@ -403,15 +383,48 @@ class Structure3DViewer(ttk.Frame):
 
         self.canvas = tk.Canvas(self, bg="#FFFFFF", highlightthickness=1, highlightbackground="#D5DCE5")
         self.canvas.grid(row=1, column=0, sticky="nsew")
-        self._sync_flag_button_styles()
         self._sync_projection_button()
 
-    def _sync_flag_button_styles(self) -> None:
-        for k, btn in self._flag_buttons.items():
-            if self.flags.get(k, True):
-                btn.configure(bg="#2459D6", fg="#ffffff", activebackground="#1D4AB3", activeforeground="#ffffff")
-            else:
-                btn.configure(bg="#EEF1F5", fg="#1B2430", activebackground="#DDE2E9", activeforeground="#1B2430")
+    def _build_view_menu(self) -> None:
+        """The View menu: what is drawn (ticks), what is around the cell, labels, bond length, projection."""
+        m = self._view_menu
+        m.delete(0, "end")
+        for ch in m.winfo_children():
+            ch.destroy()
+        for key in self.DEFAULT_FLAGS:
+            m.add_checkbutton(label=self._txt("fl_" + key), variable=self._flag_vars[key],
+                              command=lambda k=key: self.set_flag(k, self._flag_vars[k].get()))
+        m.add_separator()
+
+        def choice(title, var, items, command):
+            sub = tk.Menu(m, tearoff=0)
+            for value, text in items:
+                sub.add_radiobutton(label=text, value=value, variable=var, command=lambda v=value: command(v))
+            m.add_cascade(label=title, menu=sub)
+            return sub
+
+        sub = choice(self._txt("cell_view"), self._cell_var, [(c, self._txt("cm_" + c)) for c in CELL_MODES], self.set_cell_mode)
+        sub.add_separator()
+        sub.add_checkbutton(label=self._txt("half_bonds"), variable=self._half_var,
+                            command=lambda: self.set_half_bonds(self._half_var.get()))
+        choice(self._txt("lbl"), self._lbl_var, [(k, self._txt("lbl_" + k)) for k in self.LABELS], self.set_labels)
+        lo, hi = BOND_FACTOR_RANGE
+        steps = [f"{lo + 0.05 * i:.2f}" for i in range(int(round((hi - lo) / 0.05)) + 1)]
+        choice(self._txt("bond_len"), self._bond_var, [(v, "× " + v) for v in steps], self.set_bond_factor)
+        choice(self._txt("projection"), self._proj_var, [(k, self._txt(k)) for k in self.PROJECTIONS], self.set_projection)
+        self._sync_view_menu()
+
+    def _sync_view_menu(self) -> None:
+        """The ticks of the View menu follow the state, whoever changed it (menu, right click, voice, program)."""
+        if getattr(self, "_flag_vars", None) is None:
+            return
+        for k, v in self._flag_vars.items():
+            v.set(bool(self.flags.get(k, True)))
+        self._proj_var.set(self.projection)
+        self._cell_var.set(self.cell_mode())
+        self._lbl_var.set(self.labels)
+        self._bond_var.set(f"{self.bond_factor:.2f}")
+        self._half_var.set(self.half_bonds)
 
     def bind_events(self) -> None:
         c = self.canvas
@@ -768,8 +781,12 @@ class Structure3DViewer(ttk.Frame):
 
     def toggle_flag(self, key: str) -> None:
         if key in self.flags:
-            self.flags[key] = not self.flags[key]
-            self._sync_flag_button_styles()
+            self.set_flag(key, not self.flags[key])
+
+    def set_flag(self, key: str, on: bool) -> None:
+        if key in self.flags:
+            self.flags[key] = bool(on)
+            self._sync_view_menu()
             if self.on_flags_changed:
                 self.on_flags_changed(dict(self.flags))
             self.redraw()
@@ -1047,25 +1064,21 @@ class Structure3DViewer(ttk.Frame):
             return
         self.projection = mode
         self._save_projection()
-        self._sync_projection_button()
+        self._sync_view_menu()
         self.redraw()
 
     def toggle_projection(self) -> None:
         self.set_projection("perspective" if self.projection == "orthographic" else "orthographic")
 
     def _sync_projection_button(self) -> None:
-        btn = getattr(self, "_proj_btn", None)
-        if btn is not None:
-            btn.configure(text=self._txt(self.projection))
+        """Texts of the tool row and the View menu in the current language."""
         lbl = getattr(self, "_rep_lbl", None)
         if lbl is not None:
             lbl.configure(text=self._txt("repeat") + ":")
-        if getattr(self, "_cell_btn", None) is not None:
-            self._cell_btn.configure(text=self._txt("cm_" + self.cell_mode()))
-            self._lbl_lbl.configure(text=self._txt("lbl") + ":")
-            self._lbl_cb.configure(values=[self._txt("lbl_" + m) for m in self.LABELS])
-            self._lbl_cb.current(self.LABELS.index(self.labels))
-            self._bond_lbl.configure(text=self._txt("bond"))
+        if getattr(self, "_view_mb", None) is not None:
+            self._view_mb.configure(text=self._txt("view"))
+            self._fit_btn.configure(text=self._txt("fit"))
+            self._build_view_menu()
         # Save / Edit follow the language in every 3D view (a 3D file window was left in English)
         if getattr(self, "_save_mb", None) is not None:
             self._save_mb.configure(text=self._txt("save"))
@@ -1134,7 +1147,7 @@ class Structure3DViewer(ttk.Frame):
         self.cell_mode_user = mode
         self._view_opts_save()
         self._rebuild_display(keep_selection=False)
-        self._sync_projection_button()
+        self._sync_view_menu()
         self.redraw()
 
     def cycle_cell_mode(self) -> None:
@@ -1145,6 +1158,7 @@ class Structure3DViewer(ttk.Frame):
     def set_half_bonds(self, on: bool) -> None:
         self.half_bonds = bool(on)
         self._view_opts_save()
+        self._sync_view_menu()
         self._rebuild_display(keep_selection=False)
         self.redraw()
 
@@ -1154,26 +1168,16 @@ class Structure3DViewer(ttk.Frame):
             return
         self.labels = mode
         self._view_opts_save()
-        self._sync_projection_button()
+        self._sync_view_menu()
         self.redraw()
 
     def set_bond_factor(self, factor: float) -> None:
         f = min(max(float(factor), BOND_FACTOR_RANGE[0]), BOND_FACTOR_RANGE[1])
         self.bond_factor = f
         self._view_opts_save()
-        if getattr(self, "_bond_var", None) is not None and self._bond_var.get() != f"{f:.2f}":
-            self._bond_var.set(f"{f:.2f}")
+        self._sync_view_menu()
         self._rebuild_display(keep_selection=True)
         self.redraw()
-
-    def _on_bond_box(self) -> None:
-        try:
-            f = float(str(self._bond_var.get()).replace(",", "."))
-        except ValueError:
-            self._bond_var.set(f"{self.bond_factor:.2f}")
-            return
-        if abs(f - self.bond_factor) > 1e-6:
-            self.set_bond_factor(f)
 
     def _on_context_menu(self, event) -> None:
         menu = tk.Menu(self.canvas, tearoff=0)

@@ -3475,7 +3475,7 @@ def step_defect(ctx, atoms, p, kind, vac, d):
     else:
         limits, ok = mu_limits(host_els, host_frac, dh_host, [(fr, dh) for _n, fr, dh in phases])
         if not ok:
-            warns.append(L("Ev sahibi, verilen rakip fazlara göre kararsız: bazı μ sınırları bulunamadı. Zarf adımıyla "
+            warns.append(L("Ev sahibi, verilen rakip fazlara göre kararsız: bazı μ sınırları bulunamadı. Faz kararlılığı adımıyla "
                            "kontrol edin.", "The host is unstable against the given competing phases: some μ limits were "
                            "not found. Check with the hull step."))
         for name, dmu in limits.items():
@@ -6063,7 +6063,7 @@ STEP_NAMES = {
     "mc": ("Monte Carlo", "Monte Carlo"),
     "gcmc": ("Büyük kanonik Monte Carlo (GCMC)", "Grand-canonical Monte Carlo (GCMC)"),
     "ce": ("Küme açılımı + MC (icet)", "Cluster expansion + MC (icet)"),
-    "hull": ("Oluşum enerjisi / zarf üstü enerji", "Formation energy / energy above hull"),
+    "hull": ("Faz kararlılığı (E_hull)", "Phase stability (E_hull)"),
     "defect": ("Kusur oluşum enerjisi (μ)", "Defect formation energy (μ)"),
 }
 

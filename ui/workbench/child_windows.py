@@ -151,7 +151,7 @@ class ChildWindows:
 
     def area(self) -> tuple[int, int, int, int]:
         """Where child windows go: the work area right of the Project Explorer and above the Jobs panel (the
-        centre tabs and the right panel), so the explorer, the Properties and the jobs stay in view, as in
+        centre tabs and the right panel), so the explorer and the jobs stay in view, as in
         Materials Studio. Falls back to the whole Workbench window when that area is too small to use."""
         r = self.app.root
         r.update_idletasks()

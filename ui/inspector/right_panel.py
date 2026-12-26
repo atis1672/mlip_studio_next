@@ -65,11 +65,22 @@ class UnifiedRightPanel(ttk.Frame):
 
         self.nb.add(self.tab_inspector, text="Inspector")
         self.nb.add(self.tab_knowledge, text="Knowledge")
-        self.nb.add(self.tab_ai, text="AI Assistant")
+        self.nb.add(self.tab_ai, text="AI")
 
+        self._full_text = ""              # the Inspector's whole text; the filter box shows a part of it
         self._build_inspector_tab()
         self._build_knowledge_tab()
         self._build_ai_tab()
+
+    def add_close_button(self, command, tip) -> None:
+        """✕ at the end of the tab row: closes the whole panel (the strip at the window's edge opens it again)."""
+        from ui.widgets import Tooltip
+        # a narrow one: with a wide button the last tab ("Yapay zekâ") would lie under it
+        ttk.Style(self).configure("Close.TButton", padding=(1, 2), font=("Segoe UI", 8))
+        self.btn_close = ttk.Button(self, text="✕", width=2, style="Close.TButton", command=command)
+        self.btn_close.place(relx=1.0, y=0, anchor="ne")
+        self.btn_close.lift()
+        Tooltip(self.btn_close, tip)
 
     def _build_inspector_tab(self) -> None:
         self.tab_inspector.columnconfigure(0, weight=1)
@@ -78,10 +89,10 @@ class UnifiedRightPanel(ttk.Frame):
         self.inspector_title_lbl = ttk.Label(
             self.tab_inspector,
             text="Context Inspector",
-            font=("Segoe UI", 10, "bold"),
-            foreground="#2459D6",
+            style="Title.TLabel", font=("Segoe UI", 10, "bold"), justify="left",
         )
-        self.inspector_title_lbl.grid(row=0, column=0, sticky="w", pady=(0, 4))
+        self.inspector_title_lbl.grid(row=0, column=0, sticky="ew", pady=(0, 4))       # a long name goes on in a second line
+        self.inspector_title_lbl.bind("<Configure>", lambda e: self.inspector_title_lbl.configure(wraplength=max(120, e.width - 4)), add="+")
 
         from ui.widgets import FlowFrame
         from ui import theme as _th
@@ -112,15 +123,21 @@ class UnifiedRightPanel(ttk.Frame):
         self.inspector_text.grid(row=2, column=0, sticky="nsew", pady=(0, 6))
         self.empty_card = None            # "Nothing selected." card, built on first use (show_empty_state)
 
-        btn_grid = ttk.Frame(self.tab_inspector)
-        btn_grid.grid(row=3, column=0, sticky="ew")
-        btn_grid.columnconfigure(0, weight=1)
-        btn_grid.columnconfigure(1, weight=1)
+        # shows only the lines with this word (long job and result lists)
+        self.filter_row = ttk.Frame(self.tab_inspector)
+        self.filter_row.grid(row=3, column=0, sticky="ew", pady=(0, 6))
+        self.filter_row.columnconfigure(1, weight=1)
+        ttk.Label(self.filter_row, text="Filter:").grid(row=0, column=0, padx=(0, 4))
+        self.filter_var = tk.StringVar(master=self)
+        ttk.Entry(self.filter_row, textvariable=self.filter_var, width=8).grid(row=0, column=1, sticky="ew")
+        self.filter_var.trace_add("write", lambda *_a: self._show_filtered())
 
-        ttk.Button(btn_grid, text="Interpret Result", command=self._handle_interpret).grid(row=0, column=0, sticky="ew", padx=(0, 3), pady=2)
-        ttk.Button(btn_grid, text="Ask AI About This", command=self._handle_analyze_ai).grid(row=0, column=1, sticky="ew", padx=(3, 0), pady=2)
-        ttk.Button(btn_grid, text="License Check", command=self._handle_license).grid(row=1, column=0, sticky="ew", padx=(0, 3), pady=2)
-        ttk.Button(btn_grid, text="Copy Context", command=self._handle_copy).grid(row=1, column=1, sticky="ew", padx=(3, 0), pady=2)
+        # side by side while they fit, on further lines when the panel is narrow: no button text is cut
+        btn_flow = FlowFrame(self.tab_inspector, gap=4, bg=_th.palette()["bg"])
+        btn_flow.grid(row=4, column=0, sticky="ew")
+        for text, command in (("Interpret Result", self._handle_interpret), ("License Check", self._handle_license),
+                              ("Ask AI", self._handle_analyze_ai), ("Copy Context", self._handle_copy)):
+            btn_flow.add(ttk.Button(btn_flow, text=text, width=-6, style="Tool.TButton", command=command))
 
     def _build_knowledge_tab(self) -> None:
         self.tab_knowledge.columnconfigure(0, weight=1)
@@ -302,8 +319,8 @@ class UnifiedRightPanel(ttk.Frame):
             self.empty_card.grid_remove()
             self.inspector_text.grid()
         self.inspector_title_lbl.configure(text=title)
-        self.inspector_text.delete("1.0", "end")
-        self.inspector_text.insert("1.0", text)
+        self._full_text = text
+        self._show_filtered()
 
         try:
             _cur = str(self.inspector_text.get("1.0", "end") or "").strip()
@@ -322,6 +339,14 @@ class UnifiedRightPanel(ttk.Frame):
         except Exception:
             pass
 
+
+    def _show_filtered(self) -> None:
+        q = self.filter_var.get().strip().lower()
+        lines = self._full_text.split("\n")
+        if q:
+            lines = [ln for ln in lines if q in ln.lower()]
+        self.inspector_text.delete("1.0", "end")
+        self.inspector_text.insert("1.0", "\n".join(lines))
 
     def set_knowledge_entries(self, lines: list[str]) -> None:
         self.ke_list_txt.delete("1.0", "end")

@@ -485,9 +485,9 @@ UI_PAIRS: list[tuple[str, str]] = [
     ("Compute Setup...", "Hesap kurulumu..."), ("Model Catalogue...", "Model kataloğu..."), ("MLIP Active Learning Studio...", "MLIP Active Learning Studio..."), ("Send Structures to Active Learning...", "Yapıları Aktif Öğrenme'ye gönder..."),
     ("Compatibility Table...", "Uyumluluk tablosu..."), ("⚙ Compute Setup", "⚙ Hesap kurulumu"),
     # notebook tabs
-    ("3D Visualization Workspace", "3B görselleştirme"), ("Comparison Workspace", "Karşılaştırma"),
-    ("Project Overview", "Proje özeti"), ("Compute / Setup", "Hesap kurulumu"),
-    ("Inspector", "İnceleyici"), ("Knowledge", "Bilgi"), ("AI Assistant", "Yapay zekâ yardımcısı"),
+    ("3D View", "3B görünüm"), ("Comparison", "Karşılaştırma"),
+    ("Project Overview", "Proje özeti"), ("Job Log", "Hesap günlüğü"), ("Jobs Table", "İş tablosu"), ("Guide", "Rehber"),
+    ("Inspector", "İnceleyici"), ("Knowledge", "Bilgi"), ("AI Assistant", "Yapay zekâ yardımcısı"), ("AI", "Yapay zekâ"),
     ("Notebook", "Defter"),
     # common buttons/labels
     ("Copy Context", "Bağlamı kopyala"), ("Export PDF", "PDF olarak dışa aktar"), ("Interpret Result", "Sonucu yorumla"),
@@ -515,7 +515,7 @@ UI_PAIRS: list[tuple[str, str]] = [
     ("Run Simulation Now", "Simülasyonu şimdi çalıştır"), ("Queue Job", "Kuyruğa ekle"),
     ("Clear Log", "Günlüğü temizle"),
     ("Context Inspector", "Bağlam inceleyici"), ("< Prev", "< Önceki"), ("Next >", "Sonraki >"),
-    ("Opt Steps: -", "Opt. adımları: -"), ("Ask AI About This", "Bunu yapay zekâya sor"), ("License Check", "Lisans kontrolü"),
+    ("Opt Steps: -", "Opt. adımları: -"), ("Ask AI", "Yapay zekâya sor"), ("License Check", "Lisans kontrolü"),
     ("Knowledge Entries:", "Bilgi kayıtları:"), ("Scientific Notebook:", "Bilimsel defter:"),
     ("Save Note to Project", "Notu projeye kaydet"), ("Provider:", "Sağlayıcı:"), ("Model:", "Model:"), ("API Key:", "API anahtarı:"),
     ("Include active project & result context", "Etkin proje ve sonuç bağlamını ekle"), ("Suggest Model", "Model öner"),
@@ -551,14 +551,8 @@ UI_PAIRS += GUIDE_UI_PAIRS
 UI_PAIRS += PLAN_UI_PAIRS
 UI_PAIRS += UI_UI_PAIRS
 
-# Job folders, Properties pane and Jobs panel (plan stage 24)
+# Job folders and the jobs table (plan stage 24)
 JOB_FILE_STRINGS = {
-    "jf_props": _s("Özellikler", "Properties"),
-    "jf_filter": _s("Süz:", "Filter:"),
-    "jf_col_prop": _s("Özellik", "Property"),
-    "jf_col_value": _s("Değer", "Value"),
-    "jf_props_empty": _s("Proje gezgininde bir şey seçin; özellikleri burada görünür.",
-                         "Select something in the Project Explorer; its properties appear here."),
     "jf_jobs": _s("İşler", "Jobs"),
     "jf_jobs_empty": _s("Henüz iş yok. ⚙ Hesap kurulumu'nda hesap seçip ▶ Çalıştır'a basın.",
                         "No jobs yet. Choose calculations in ⚙ Compute Setup and press ▶ Run."),
@@ -999,11 +993,17 @@ STRINGS.update(PORE_STRINGS)
 
 # Formation energy and energy above the convex hull (plan stage 33)
 HULL_STRINGS = {
-    "calc_hull": _s("Oluşum enerjisi / zarf üstü enerji", "Formation energy / energy above hull"),
+    "calc_hull": _s("Faz kararlılığı (E_hull)", "Phase stability (E_hull)"),
+    "about_hull": _s("Yapının, aynı elementlerin bilinen fazlarına ayrışmaya karşı ne kadar dayanıklı olduğu. E_hull, yapının "
+                     "enerjisinin aynı bileşimdeki en kararlı faz karışımından farkıdır (eV/atom): 0 ise yapı kararlıdır, "
+                     "büyüdükçe ayrışma eğilimi artar. Oluşum enerjisi (ΔH_f) de verilir.",
+                     "How well the structure holds against breaking up into the known phases of its elements. E_hull is its energy "
+                     "relative to the most stable mixture of phases with the same composition (eV/atom): 0 means stable, and the "
+                     "larger it is, the stronger the tendency to decompose. The formation energy (ΔH_f) is given too."),
     "cap_hull_ok": _s("Aynı modelle hesaplanan referanslara göre oluşum enerjisi ve kararlılık.",
                       "Formation energy and stability against references computed with the same model."),
-    "cap_slab_no_hull": _s("Oluşum enerjisi ve zarf hacim (kristal) içindir; yüzeyde anlamsızdır.",
-                           "Formation energy and the hull are for bulk crystals, not slabs."),
+    "cap_slab_no_hull": _s("Oluşum enerjisi ve E_hull hacim (kristal) içindir; yüzeyde anlamsızdır.",
+                           "Formation energy and E_hull are for bulk crystals, not slabs."),
     "p_refs": _s("Referanslar", "References"),
     "p_ref_dir": _s("Referans klasörü (rakip fazlar)", "Reference folder (competing phases)"),
     "p_relax_refs": _s("Referansları gevşet", "Relax the references"),
@@ -1011,13 +1011,13 @@ HULL_STRINGS = {
     "c_refs_folder": _s("elementler + klasördeki rakip fazlar", "elements + competing phases in a folder"),
     "ss_sec_hull_refs": _s("Referans fazlar (aynı modelle hesaplanır)", "Reference phases (computed with the same model)"),
     "r_c_hull_ef": _s("Oluşum enerjisi ΔH_f", "Formation energy ΔH_f"),
-    "r_c_hull_eah": _s("Zarf üstü enerji", "Energy above hull"),
+    "r_c_hull_eah": _s("E_hull (kararlı fazlara uzaklık)", "E_hull (distance to the stable phases)"),
     "r_c_hull_ed": _s("Ayrışma enerjisi", "Decomposition energy"),
     "r_c_hull_refs": _s("Referans sayısı", "References"),
     "r_hull_stable": _s("kararlı", "stable"),
-    "r_hull_unstable": _s("zarfın üstünde", "above the hull"),
+    "r_hull_unstable": _s("kararlı değil", "not stable"),
     "r_hull_from_folder": _s("{n} tanesi klasörden", "{n} from the folder"),
-    "r_b_hull_decomp": _s("Zarf üzerindeki karışım (aynı bileşim)", "Mixture on the hull (same composition)"),
+    "r_b_hull_decomp": _s("En kararlı faz karışımı (aynı bileşim)", "Most stable mixture of phases (same composition)"),
     "r_b_hull_refs": _s("Referans fazlar", "Reference phases"),
     "r_note_hull": _s("Bütün referanslar aynı modelle gevşetildi; enerjiler aynı ölçekte. Ayrışma enerjisi negatifse yapı "
                       "verilen fazlardan daha kararlıdır. Sonuç yalnız verilen referanslar kadar iyidir: rakip bileşikleri "
@@ -1032,7 +1032,7 @@ HULL_STRINGS = {
     "r_col_source": _s("Kaynak", "Source"),
     "r_hull_src_builtin": _s("hazır element", "built-in element"),
     "r_hull_src_folder": _s("klasör", "folder"),
-    "r_t_hull_plot": _s("Zarf grafiği", "Hull plot"),
+    "r_t_hull_plot": _s("Kararlılık grafiği (konveks zarf)", "Stability plot (convex hull)"),
     "r_hull_x": _s("{el} oranı (atom)", "Fraction of {el} (atoms)"),
 }
 STRINGS.update(HULL_STRINGS)
@@ -1590,7 +1590,7 @@ WB_TEXT_STRINGS = {
     "ins_q_n_competing": _s("Rakip faz", "Competing phases"),
     "ins_q_neutral_only": _s("Yalnız yüksüz kusur", "Neutral defect only"),
     "ins_q_formation_energy_ev_atom": _s("Oluşum enerjisi (eV/atom)", "Formation energy (eV/atom)"),
-    "ins_q_e_above_hull_ev_atom": _s("Zarf üstü enerji (eV/atom)", "Energy above the hull (eV/atom)"),
+    "ins_q_e_above_hull_ev_atom": _s("E_hull (eV/atom)", "E_hull (eV/atom)"),
     "ins_q_decomposition_energy_ev_atom": _s("Ayrışma enerjisi (eV/atom)", "Decomposition energy (eV/atom)"),
     "ins_q_stable": _s("Kararlı", "Stable"),
     "ins_q_n_folder_refs": _s("Klasörden alınan faz", "Phases from the folder"),
@@ -1639,10 +1639,9 @@ WB_TEXT_STRINGS = {
     "cmp_no_curve": _s("Bu sonuçta çizilecek veri yok", "This result has no curve to draw"),
     "cmp_ax_step": _s("Adım", "Step"),
     "ins_job_title": _s("İşin sonuçları — {j}", "Job results — {j}"),
-    "ins_job_none": _s("Bu işin henüz sonucu yok. Ayarları ve durumu gezginin altındaki Özellikler'de; satır satır ilerleme İşler panelinde.",
-                       "This job has no results yet. Its settings and status are in Properties below the explorer; progress in the Jobs panel."),
-    "ins_job_more": _s("Ayrıntılar: işe çift tık (sonuç penceresi). Ayarlar: Özellikler.",
-                       "Details: double-click the job (results window). Settings: Properties."),
+    "ins_job_none": _s("Bu işin henüz sonucu yok. Ayarları ve durumu aşağıda; satır satır ilerleme Hesap günlüğü sekmesinde.",
+                       "This job has no results yet. Its settings and status are below; its progress, line by line, is on the Job Log tab."),
+    "ins_job_more": _s("Ayrıntılar: işe çift tık (sonuç penceresi).", "Details: double-click the job (results window)."),
     "sb_ready": _s("Proje: {p} | Hazır", "Project: {p} | Ready"),
     "sb_queued": _s("Kuyruğa alındı: {j} ({w} / {m})", "Queued {j} ({w} / {m})"),
     "sb_job_done": _s("{j} bitti → {r}", "Job {j} completed -> {r}"),

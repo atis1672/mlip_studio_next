@@ -356,9 +356,9 @@ check("AI texts: every new text exists in Turkish and English",
 # ---- stage 19: the Help manual follows the new screens --------------------------------------------------------------
 import re as _re
 from gui.manual import MANUAL as _MAN
-_need = {"tr": ("BAŞLANGIÇ EKRANI", "Şu an ne yapmalıyım?", "Seçili bir şey yok.", "★ Aktif Öğrenme çalışma alanı (AL)",
+_need = {"tr": ("BAŞLANGIÇ EKRANI", "Şu an ne yapmalıyım?", "Seçili bir şey yok.", "★ Aktif Öğrenme",
                 "Basamakla", "Gönderilecek metin", "Yerel / kurum sunucusu", "Sonucu yorumla", "ai_settings.json", "Fit", "KAPALI"),
-         "en": ("START SCREEN", "What should I do now?", "Nothing selected.", "★ Active Learning Workspace (AL)",
+         "en": ("START SCREEN", "What should I do now?", "Nothing selected.", "★ Active Learning",
                 "Cascade", "What will be sent", "Local or institutional server", "Interpret Result", "ai_settings.json", "Fit", "OFF")}
 for _lg in ("tr", "en"):
     _m = _MAN[_lg]

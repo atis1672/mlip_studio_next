@@ -9,7 +9,6 @@ The basic path a newcomer follows in the Workbench:
     1 relax   relax it (geometry or cell + ions) with a model
     2 md      run a short MD (stability at temperature, frames for Active Learning)
     3 send    send the MD frames to Active Learning (optional: only when the model must be improved with DFT)
-    4 paper   further calculations for a paper (EOS, elastic constants, phonons, g(r), MSD ...)
 
 What has been done is read from the project's run folders (``Runs/<job>/results.json`` written by the worker), so
 the guide remembers finished steps after the window is closed and opened again. A step counts for the structure on
@@ -21,7 +20,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-STEPS = ("load", "relax", "md", "send", "paper")
+STEPS = ("load", "relax", "md", "send")
 RELAX_IDS = ("opt", "cell")
 MD_IDS = ("nvt", "npt", "nve")
 GUIDE_FILE = "workbench_guide.json"   # in the project folder: trajectories already sent to Active Learning
@@ -107,7 +106,8 @@ def guide_state(structure_path: str, structure_name: str, records: list[dict], s
                 running: bool = False) -> dict:
     """Where the user is on the basic path.
 
-    Returns {"key": step key or "running", "index": 0..4 (step to highlight), "done": [step keys done],
+    Returns {"key": step key, "done" (the path is finished: further calculations are the user's own choice in Compute
+    Setup) or "running", "index": 0..3 (step to highlight; 4 = none), "done": [step keys done],
     "trajectory": newest MD trajectory of this structure or None}.
     """
     sent = sent or []
@@ -132,8 +132,8 @@ def guide_state(structure_path: str, structure_name: str, records: list[dict], s
     elif traj and not is_sent:
         key = "send"
     else:
-        key = "paper"
-    out = {"key": key, "index": STEPS.index(key), "done": done, "trajectory": traj}
+        key = "done"
+    out = {"key": key, "index": STEPS.index(key) if key in STEPS else len(STEPS), "done": done, "trajectory": traj}
     if running:
         out["key"] = "running"
     return out

@@ -199,7 +199,7 @@ if root is not None:
     nb = win.page.notebook()
     tabs = [nb.tab(i, "text") for i in nb.tabs()]
     check("results window: hull page with the reference table and, for two elements, the hull plot",
-          "Hull plot" in tabs and any(n == "hull_references" for n, _c, _r in win.page.tables)
+          "Stability plot (convex hull)" in tabs and any(n == "hull_references" for n, _c, _r in win.page.tables)
           and any(n == "hull" for n, _f in win.page.figures), str(tabs))
     win.close()
 

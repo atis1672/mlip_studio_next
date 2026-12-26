@@ -109,8 +109,9 @@ def _ins_kind(kind: Any) -> str:
 class MaterialsWorkbenchApp:
     """Project-centered Materials AI Workbench window of MLIP Active Learning Studio."""
 
-    def __init__(self, tk_root: tk.Tk, project_dir=None) -> None:
+    def __init__(self, tk_root: tk.Tk, project_dir=None, ask_first_project: bool = False) -> None:
         self.root = tk_root
+        self._ask_first_project = ask_first_project
         self.root.report_callback_exception = self._on_callback_error
         self.root.title("MLIP Workbench — Materials AI Workbench")
         from core.app_icon import apply_app_icon; apply_app_icon(self.root)
@@ -575,39 +576,31 @@ class MaterialsWorkbenchApp:
         bar.add(ttk.Label(bar, textvariable=self.run_status_var, font=("Segoe UI", 9, "bold")), gap=14)
         # Print (with its format) and Settings are in the File and Tools menus, so the bar stays one row on a laptop
 
-        # 2. Main 3-Pane Split
-        self.main_paned = tk.PanedWindow(self.root, orient="horizontal", sashrelief="flat", sashwidth=6, bg=self._T["line"])
-        self.main_paned.grid(row=2, column=0, sticky="nsew", padx=6, pady=2)
+        # 2. The panes: explorer | tabs | Inspector, and the jobs table under them. The side panels and the jobs table can
+        # be closed and opened (layout.py); a closed side panel leaves a strip at the window's edge.
+        from ui.workbench import layout as _layout
+        self._layout = _layout.load(self.state_dir)
+        self.body = ttk.Frame(self.root)
+        self.body.grid(row=2, column=0, sticky="nsew", padx=6, pady=2)
+        self.body.columnconfigure(1, weight=1)
+        self.body.rowconfigure(0, weight=1)
+        self.left_strip = _layout.EdgeStrip(self.body, "lo_left", "▸", self._T, lambda: self.set_panel("left", True))
+        self.right_strip = _layout.EdgeStrip(self.body, "lo_right", "◂", self._T, lambda: self.set_panel("right", True))
+        self.v_paned = tk.PanedWindow(self.body, orient="vertical", bg=self._T["sash"])
+        self.v_paned.grid(row=0, column=1, sticky="nsew")
+        self.main_paned = tk.PanedWindow(self.v_paned, orient="horizontal", bg=self._T["sash"])
+        self.v_paned.add(self.main_paned, minsize=260, stretch="always")
+        for _p in (self.v_paned, self.main_paned):
+            _layout.grip(_p)
+            _p.bind("<ButtonRelease-1>", lambda _e: self._remember_sizes(), add="+")
 
-        # Left Pane: Full-height Project Explorer (Home Summary removed to eliminate duplication)
-        left_pane = ttk.Frame(self.main_paned, width=290)
+        # Left Pane: Full-height Project Explorer (what is selected there is described in the Inspector)
+        left_pane = ttk.Frame(self.main_paned)
+        self._left_pane = left_pane
         left_pane.columnconfigure(0, weight=1)
         left_pane.rowconfigure(0, weight=1)
-
-        # the Project Explorer above, the Properties of the selected item below (drag the divider to resize)
-        from ui.workbench.job_files import PropertiesPane
-        left_split = ttk.Panedwindow(left_pane, orient="vertical")
-        left_split.grid(row=0, column=0, sticky="nsew")
-        exp_box = ttk.Labelframe(left_split, text="Project Explorer", padding=6)
-        left_split.add(exp_box, weight=3)
-        self.props_pane = PropertiesPane(left_split, self._T)
-        left_split.add(self.props_pane.frame, weight=1)
-        self._left_split = left_split
-        self._left_sash_moved = False
-
-        def _place_left_sash(event=None):
-            # the explorer keeps a little over half the column (Properties shows about 6 rows) until the user drags the divider themselves
-            if self._left_sash_moved:
-                return
-            h = left_split.winfo_height()
-            if h > 60:
-                try:
-                    left_split.sashpos(0, max(80, min(int(h * 0.55), h - 175)))
-                except tk.TclError:
-                    pass
-
-        left_split.bind("<Configure>", _place_left_sash, add="+")
-        left_split.bind("<ButtonRelease-1>", lambda _e: setattr(self, "_left_sash_moved", True), add="+")
+        exp_box = ttk.Labelframe(left_pane, text="Project Explorer", padding=6)
+        exp_box.grid(row=0, column=0, sticky="nsew")
         exp_box.columnconfigure(0, weight=1)
         exp_box.rowconfigure(1, weight=1)
 
@@ -627,6 +620,9 @@ class MaterialsWorkbenchApp:
             command=lambda: self._tree_search_var.set(""),
         )
         clear_btn.grid(row=0, column=1, sticky="e")
+        self.btn_close_left = ttk.Button(search_bar, text="✕", width=-2, style="Tool.TButton", command=lambda: self.set_panel("left", False))
+        self.btn_close_left.grid(row=0, column=2, padx=(4, 0))
+        Tooltip(self.btn_close_left, lambda: i18n.t("lo_close_tip"))
 
         self.tree = ttk.Treeview(exp_box, show="tree")
         ysb = ttk.Scrollbar(exp_box, orient="vertical", command=self.tree.yview)
@@ -661,7 +657,7 @@ class MaterialsWorkbenchApp:
             padding=4,
         )
         self.canvas_3d = self.viewer_3d.canvas
-        self.center_tabs.add(self.viewer_3d, text="3D Visualization Workspace")
+        self.center_tabs.add(self.viewer_3d, text="3D View")
 
         # Tab 2: Comparison Workspace
         self.comp_workspace = ComparisonChartWorkspace(
@@ -670,14 +666,14 @@ class MaterialsWorkbenchApp:
             padding=6,
         )
         self.comp_workspace.set_result_ids(list(self.results.keys()), self.compare_left_id, self.compare_right_id)
-        self.center_tabs.add(self.comp_workspace, text="Comparison Workspace")
+        self.center_tabs.add(self.comp_workspace, text="Comparison")
 
         # Tab 3: Project Overview
         self._project_overview_frame = ttk.Frame(self.center_tabs, padding=8)
         self._build_overview_tab(self._project_overview_frame)
         self.center_tabs.add(self._project_overview_frame, text="Project Overview")
 
-        # Tab 4: Compute / Setup
+        # Tab 4: the running job's log and what is chosen to run (it is chosen in Compute Setup, on the top bar)
         self.compute_panel = ComputeSetupPanel(
             self.center_tabs,
             default_device=("cuda" if HAS_CUDA else "cpu"),
@@ -685,7 +681,7 @@ class MaterialsWorkbenchApp:
             on_run_job=self._run_job_from_spec,
             structures_provider=lambda: [str(v.get("path", "")) for v in self.structures.values()],
         )
-        self.center_tabs.add(self.compute_panel, text="Compute / Setup")
+        self.center_tabs.add(self.compute_panel, text="Job Log")
         self.compute_panel.on_open_results = self.open_last_workflow_results
         self.compute_panel.on_live_view = self.open_live_view
         self.compute_panel.on_open_analysis = self.open_analysis
@@ -697,7 +693,8 @@ class MaterialsWorkbenchApp:
         self.center_tabs.bind("<<NotebookTabChanged>>", self._on_center_tab_changed, add="+")
 
         # Right Pane: Clean 3-tab Unified Panel (Inspector | Knowledge | AI Assistant)
-        right_pane = ttk.Frame(self.main_paned, width=320)
+        right_pane = ttk.Frame(self.main_paned)
+        self._right_pane = right_pane
         right_pane.columnconfigure(0, weight=1)
         right_pane.rowconfigure(0, weight=1)
 
@@ -713,6 +710,7 @@ class MaterialsWorkbenchApp:
             context_provider=self._build_ai_context_summary,
         )
         self.right_panel.grid(row=0, column=0, sticky="nsew")
+        self.right_panel.add_close_button(lambda: self.set_panel("right", False), lambda: i18n.t("lo_close_tip"))
 
         # Compatibility aliases for legacy callers
         self._inspector_nb = self.right_panel.nb
@@ -728,10 +726,7 @@ class MaterialsWorkbenchApp:
         except Exception:
             pass
 
-        # the explorer a little wider (job and file names were cut), the right panel a little narrower
-        self.main_paned.add(left_pane, minsize=230, stretch="never", width=290)
-        self.main_paned.add(center_pane, minsize=560, stretch="always")
-        self.main_paned.add(right_pane, minsize=280, stretch="never", width=310)   # the 3D view gets the rest
+        self.main_paned.add(center_pane, minsize=420, stretch="always")   # the side panels are added by _apply_layout
 
         # 3. Bottom Job Monitor Bar (no prototype Step Progress button)
         # one line: the title, the counters, the ▾ button and the progress bar (a framed box took a line more)
@@ -749,30 +744,131 @@ class MaterialsWorkbenchApp:
             _txt = ttk.Label(_cell, text="")
             _txt.pack(side="left")
             self._jm_dots[_key], self._jm_texts[_key] = _dot, _txt
-        self.job_progress = ttk.Progressbar(job_mon, length=180, mode="determinate", value=0)
+        self.job_progress = ttk.Progressbar(job_mon, length=150, mode="determinate", value=0)
         self.job_progress.pack(side="right", padx=(8, 0))
         # the jobs table (folded away on short screens; the arrow opens and closes it)
         from ui.workbench.job_files import JobsPanel
-        self._jobs_open = self.root.winfo_screenheight() >= 800
-        self._jobs_user_choice = False   # once the user opens or closes the panel, the window height no longer decides
         self.btn_jobs_toggle = ttk.Button(job_mon, width=3, command=self.toggle_jobs_panel)
         self.btn_jobs_toggle.pack(side="right", padx=(8, 0))
-        self.jobs_panel = JobsPanel(self.root, self._T, {
+        self.jobs_panel = JobsPanel(self.v_paned, self._T, {
             "stop": self._jobs_stop, "open_folder": self._jobs_open_folder, "rerun": self._jobs_rerun, "show": self._jobs_show,
             "resume": self._jobs_resume, "can_resume": self._can_resume,
             "methods": self._jobs_methods, "has_results": self._has_results})
-        self._sync_jobs_panel()
-        self.root.bind("<Configure>", lambda e: self._fit_jobs_panel() if e.widget is self.root else None, add="+")
-
-        # 4. Status Bar
-        status_lbl = ttk.Label(self.root, textvariable=self.status_var, relief="sunken", anchor="w", padding=(8, 4))
-        status_lbl.grid(row=5, column=0, sticky="ew", padx=6, pady=(0, 6))
+        # 4. The status line shares the row with the job counters: one row less under the 3D view
+        self.status_lbl = ttk.Label(job_mon, textvariable=self.status_var, anchor="w", style="Muted.TLabel", padding=(8, 0))
+        self.status_lbl.pack(side="left", fill="x", expand=True)
+        Tooltip(self.status_lbl, lambda: self.status_var.get())
+        self._session_open: dict[str, bool] = {}
+        self._panel_open = {"left": False, "right": False, "jobs": False}
+        self._panel_vars = {k: tk.BooleanVar(master=self.root, value=False) for k in ("left", "right", "jobs", "guide")}
+        self._apply_layout()
+        self.root.bind("<Configure>", lambda e: self._on_window_size() if e.widget is self.root else None, add="+")
+        m = self.menu_window
+        m.insert_separator(0)
+        for _i, (_k, _label) in enumerate((("left", "Project Explorer"), ("right", "Inspector"), ("jobs", "Jobs Table"), ("guide", "Guide"))):
+            m.insert_checkbutton(_i, label=_label, variable=self._panel_vars[_k],
+                                 command=lambda k=_k: self._panel_from_menu(k))
 
         # 5. Guide for new users (row 1, between the top bar and the panes): step strip + "What should I do now? / Do it".
         self.guide_panel = GuidePanel(self.root, self, self._T, padding=(8, 0, 8, 4))
         self.guide_panel.grid(row=1, column=0, sticky="ew", padx=6)
-        if not guide_visible(self.state_dir):
+        shown = guide_visible(self.state_dir)
+        self._panel_vars["guide"].set(shown)
+        if not shown:
             self.guide_panel.grid_remove()
+
+    # ── Panels that open and close ───────────────────────────────────────────
+
+    def _window_size(self) -> tuple[int, int]:
+        w, h = self.root.winfo_width(), self.root.winfo_height()
+        if w <= 1 or h <= 1:                                   # not shown yet: the size asked for
+            try:
+                w, h = (int(v) for v in self.root.geometry().split("+")[0].split("x"))
+            except ValueError:
+                w = h = 1
+            if w <= 1:
+                w, h = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        return w, h
+
+    def _apply_layout(self) -> None:
+        from ui.workbench import layout
+        w, h = self._window_size()
+        choice = {**self._session_open, **self._layout}
+        for part in ("left", "right", "jobs"):
+            self._show_panel(part, layout.is_open(choice, part, w, h))
+
+    def _on_window_size(self) -> None:
+        """Until the user opens or closes a panel, the size of the window decides which are open."""
+        size = self._window_size()
+        if size != getattr(self, "_last_size", None):
+            self._last_size = size
+            self._apply_layout()
+
+    def panel_open(self, part: str) -> bool:
+        return bool(self._panel_open.get(part))
+
+    def set_panel(self, part: str, on: bool) -> None:
+        """Open or close a panel ("left", "right", "jobs") and remember it."""
+        from ui.workbench import layout
+        self._remember_sizes()
+        self._layout = layout.save(self.state_dir, **{part: bool(on)})
+        self._show_panel(part, bool(on))
+
+    def _panel_from_menu(self, part: str) -> None:
+        on = bool(self._panel_vars[part].get())
+        if part == "guide":
+            self.set_guide_visible(on)
+        else:
+            self.set_panel(part, on)
+
+    def _show_panel(self, part: str, on: bool) -> None:
+        from ui.workbench import layout
+        self._panel_vars[part].set(on)
+        if self._panel_open[part] == on and getattr(self, "_layout_done", {}).get(part):
+            return
+        self._layout_done = {**getattr(self, "_layout_done", {}), part: True}
+        self._panel_open[part] = on
+        size = {k: self._layout.get(k, v) for k, v in layout.DEFAULTS.items()}
+        if part == "jobs":
+            self.btn_jobs_toggle.configure(text="▾" if on else "▸")
+            if on:
+                self.v_paned.add(self.jobs_panel.frame, minsize=80, height=size["jobs_h"], stretch="never")
+                self._fill_jobs_panel()
+            elif str(self.jobs_panel.frame) in map(str, self.v_paned.panes()):
+                self.v_paned.forget(self.jobs_panel.frame)
+            return
+        pane, strip, col = ((self._left_pane, self.left_strip, 0) if part == "left" else (self._right_pane, self.right_strip, 2))
+        if on:
+            strip.grid_remove()
+            kw = {"before": self._center_pane} if part == "left" else {"after": self._center_pane}
+            self.main_paned.add(pane, minsize=200 if part == "left" else 240, stretch="never",
+                                width=size["left_w" if part == "left" else "right_w"], **kw)
+        else:
+            if str(pane) in map(str, self.main_paned.panes()):
+                self.main_paned.forget(pane)
+            strip.grid(row=0, column=col, sticky="ns", padx=(0, 4) if part == "left" else (4, 0))
+
+    def _remember_sizes(self) -> None:
+        """The widths and the height the user dragged the dividers to."""
+        from ui.workbench import layout
+        now = {}
+        for part, key, w, dim in (("left", "left_w", self._left_pane, "width"), ("right", "right_w", self._right_pane, "width"),
+                                  ("jobs", "jobs_h", self.jobs_panel.frame, "height")):
+            if self._panel_open[part] and w.winfo_ismapped():
+                px = w.winfo_width() if dim == "width" else w.winfo_height()
+                if abs(px - self._layout.get(key, layout.DEFAULTS[key])) > 3:
+                    now[key] = px
+        if now:
+            self._layout = layout.save(self.state_dir, **now)
+
+    def show_right(self, tab=None, ask: bool = False) -> None:
+        """Bring a tab of the right panel to the front. ``ask``: the user asked for something that is shown there, so a
+        closed panel opens. A selection in the explorer opens it only while the user has not closed it themselves."""
+        if tab is not None:
+            self.right_panel.nb.select(tab)
+        if not self.panel_open("right") and (ask or "right" not in self._layout):
+            self._session_open["right"] = True              # for this session; the file keeps only the user's own choices
+            self._show_panel("right", True)
 
     def _build_overview_tab(self, ov_frame: ttk.Frame) -> None:
         ov_frame.columnconfigure(0, weight=1)
@@ -852,10 +948,9 @@ class MaterialsWorkbenchApp:
             try:
                 if w.winfo_class() == "TNotebook":
                     tab_map = {
-                        "3D Visualization Workspace": "3D Visualization Workspace",
-                        "3D Workspace": "3D Visualization Workspace",
-                        "Comparison Workspace": "Comparison Workspace",
-                        "Comparison": "Comparison Workspace",
+                        "3D Visualization Workspace": "3D View",
+                        "3D Workspace": "3D View",
+                        "Comparison Workspace": "Comparison",
                         "Project Overview": "Project Overview",
                         "Dashboard": "Project Overview",
                         "Notebook": "Notebook",
@@ -906,7 +1001,8 @@ class MaterialsWorkbenchApp:
             pass
         self._sync_menubar()
         try:
-            self.props_pane.retranslate()
+            self.left_strip.draw()
+            self.right_strip.draw()
             self.jobs_panel.retranslate()
             self._refresh_explorer()
             self.jobs_panel.fill([], self._run_dir)       # status words are translated: rebuild the rows
@@ -953,7 +1049,7 @@ class MaterialsWorkbenchApp:
         for job in self.all_jobs():
             st = str(job.get("status", ""))
             key = st.split(" ")[0].lower()
-            # a short label: the status is its mark and colour (the full status is in Properties and the Jobs panel)
+            # a short label: the status is its mark and colour (the full status is in the Inspector and the jobs table)
             icon = STATUS_ICON.get(key, "·") if "with failures" not in st else "⚠"
             j_lbl = f"{icon} {job_description(job, short=True)}"
             if _match(j_lbl, str(job.get("id", "")), st, status_text(st), job_description(job)):
@@ -1148,73 +1244,33 @@ class MaterialsWorkbenchApp:
             pass
         return fw
 
-    def _show_properties(self, kind: str, item_id: str) -> None:
+    def item_properties(self, kind: str, item_id: str) -> list[tuple[str, str]]:
+        """Property / value rows of a job, a file or a loaded structure, for the Inspector."""
         from ui.workbench import job_files as jf
-        pane = getattr(self, "props_pane", None)
-        if pane is None:
-            return
-        rows: list[tuple[str, str]] = []
         try:
             if kind == "Job":
                 job = next((j for j in self.all_jobs() if str(j.get("id")) == item_id), {"id": item_id})
-                rows = jf.job_properties(job, self._run_dir(item_id) if self._run_dir(item_id).is_dir() else None)
-            elif kind in ("JobFile", "JobDir"):
+                return jf.job_properties(job, self._run_dir(item_id) if self._run_dir(item_id).is_dir() else None)
+            if kind in ("JobFile", "JobDir"):
                 rows = jf.file_properties(item_id)
                 if jf.file_kind(item_id) == "structure" and Path(item_id).stat().st_size < 5_000_000:
                     atoms = jf.read_structure(item_id)
                     if atoms is not None:
                         rows += jf.structure_properties(atoms)
-            elif kind == "Structure":
+                return rows
+            if kind == "Structure":
                 atoms = self.loaded_atoms.get(item_id)
-                rows = [(i18n.t("jf_p_name"), item_id)] + (jf.structure_properties(atoms) if atoms is not None else [])
-            elif kind == "Model":
-                m = self.models.get(item_id) or {}
-                rows = [(str(k), str(v)) for k, v in m.items() if k in ("id", "version", "license", "backend", "device",
-                                                                         "training_dataset", "checkpoint")]
-            elif kind == "Result" and item_id in self.results:
-                rows = [(str(k), str(v)) for k, v in self.results[item_id].summary_dict().items()]
+                return jf.structure_properties(atoms) if atoms is not None else []
         except Exception:
-            rows = []
-        pane.show(rows)
+            pass
+        return []
 
     def toggle_jobs_panel(self) -> None:
-        self._jobs_open = not self._jobs_open
-        self._jobs_user_choice = True
-        self._sync_jobs_panel()
-
-    def _sync_jobs_panel(self) -> None:
-        panel = getattr(self, "jobs_panel", None)
-        if panel is None:
-            return
-        self.btn_jobs_toggle.configure(text="▾" if self._jobs_open else "▸")
-        if self._jobs_open:
-            panel.frame.grid(row=4, column=0, sticky="ew", padx=6, pady=(0, 2))
-            self._fit_jobs_panel()
-            self._fill_jobs_panel()
-        else:
-            panel.frame.grid_remove()
-
-    def _fit_jobs_panel(self, event=None) -> None:
-        """Fewer rows in the jobs table on a short window, but at least 3 (4 on a 1366×768 laptop), so the jobs stay
-        in view; the panel folds away by itself only on a very short window."""
-        panel = getattr(self, "jobs_panel", None)
-        if panel is None:
-            return
-        h = self.root.winfo_height() if self.root.winfo_height() > 1 else self.root.winfo_screenheight()
-        if not getattr(self, "_jobs_user_choice", True):
-            # on a short window the panel folds away by itself (▸ opens it); it comes back when the window grows
-            want = h >= 680
-            if want != self._jobs_open:
-                self._jobs_open = want
-                self._sync_jobs_panel()
-                return
-        rows = 3 if h < 680 else 4 if h < 860 else 5
-        if int(panel.table.cget("height")) != rows:
-            panel.table.configure(height=rows)
+        self.set_panel("jobs", not self.panel_open("jobs"))
 
     def _fill_jobs_panel(self) -> None:
         panel = getattr(self, "jobs_panel", None)
-        if panel is None or not getattr(self, "_jobs_open", False):
+        if panel is None or not self.panel_open("jobs"):
             return
         try:
             panel.fill(self.all_jobs(), self._run_dir)
@@ -1293,8 +1349,12 @@ class MaterialsWorkbenchApp:
         if len(vals) < 2:
             return
         kind, item_id = str(vals[0]), str(vals[1])
-        self._show_properties(kind, item_id)
-        if kind in ("JobFile", "JobDir", "Placeholder"):
+        if kind == "Placeholder":
+            return
+        if kind in ("JobFile", "JobDir"):          # described in the Inspector; the selected result stays the same
+            self.right_panel.set_opt_steps([])
+            self.right_panel.set_inspector_content(Path(item_id).name, self._rows_text(self.item_properties(kind, item_id)))
+            self.show_right(self.right_panel.tab_inspector)
             return
         self.selected_kind = kind
         self.selected_id = item_id
@@ -1311,11 +1371,18 @@ class MaterialsWorkbenchApp:
         elif kind == "Result":
             self.selected_result_id = item_id
         elif kind == "Knowledge":
-            self.right_panel.nb.select(self.right_panel.tab_knowledge)
+            self.show_right(self.right_panel.tab_knowledge)
             return
 
         self._refresh_inspector_panel()
-        self.right_panel.nb.select(self.right_panel.tab_inspector)
+        if kind == "Structure":                    # loading a structure must not take room from its picture
+            self.right_panel.nb.select(self.right_panel.tab_inspector)
+        else:
+            self.show_right(self.right_panel.tab_inspector)
+
+    @staticmethod
+    def _rows_text(rows: list[tuple[str, str]]) -> str:
+        return "\n".join(f"{k:<10}: {v}" for k, v in rows)
 
     def _refresh_inspector_panel(self) -> None:
         kind = self.selected_kind
@@ -1330,7 +1397,11 @@ class MaterialsWorkbenchApp:
                 self.right_panel.set_opt_steps([])
                 return
             s = self.structures.get(item_id)
-            if s:
+            rows = self.item_properties("Structure", item_id) if s else []
+            if rows:                                             # cell lengths and angles, volume, density, periodicity
+                txt = "\n".join([_ins_line("structure", item_id), _ins_line("file", s.get("file", "-")),
+                                 _ins_line("elements", s.get("elements", "-")), self._rows_text(rows)])
+            elif s:
                 txt = "\n".join([
                     _ins_line("structure", item_id),
                     _ins_line("file", s.get("file", "-")),
@@ -1364,8 +1435,10 @@ class MaterialsWorkbenchApp:
             return
 
         if kind == "Job":
-            # the job's settings and status are in Properties and the Jobs panel; the Inspector shows what came out
-            self.right_panel.set_inspector_content(i18n.t("ins_job_title", j=item_id), self._job_results_text(item_id))
+            # what came out, then the job's settings, times and folder
+            self.right_panel.set_opt_steps([])
+            self.right_panel.set_inspector_content(i18n.t("ins_job_title", j=item_id), self._job_results_text(item_id)
+                                                   + "\n\n" + self._rows_text(self.item_properties("Job", item_id)))
             return
 
         if kind == "Report":
@@ -2205,7 +2278,8 @@ class MaterialsWorkbenchApp:
     # ── Project, File, Knowledge, Export Actions ─────────────────────────────
 
     def _startup_project(self, project_dir) -> Project:
-        """The project to open: the one asked for, else the last used one, else the default project."""
+        """The project to open: the one asked for, else the last used one, else the newest one there is. On the very first
+        start there is none: the user is asked for a name ("Later" gives a neutral one)."""
         candidates = []
         if project_dir:
             candidates.append(Path(project_dir))
@@ -2219,12 +2293,18 @@ class MaterialsWorkbenchApp:
             pj = load_project(c)
             if pj is not None:
                 return pj
-        default_proj = Project(
-            name="TiO2 Anatase Study",
-            location=self.studio_root / "projects",
-            description="Project-centered MLIP investigation on TiO2 anatase.",
-            owner=current_user_name(),
-        )
+        location = self.studio_root / "projects"
+        for old in list_projects(location):              # projects are there but the last one is not known: the newest
+            pj = load_project(old["path"])
+            if pj is not None:
+                return pj
+        name = i18n.t("first_project_name")
+        if self._ask_first_project:                      # the very first start: the user names the project
+            texts = {**self._dialog_texts("new"), "title": i18n.t("ui_first_title"), "cancel": i18n.t("ui_first_later")}
+            res = ask_new_project(self.root, texts, location, safe_folder_name)
+            if res:
+                name, location = res
+        default_proj = Project(name=name, location=location, owner=current_user_name())
         default_proj.initialize()
         return default_proj
 
@@ -2400,6 +2480,7 @@ class MaterialsWorkbenchApp:
 
     def set_guide_visible(self, visible: bool) -> None:
         save_guide_visible(self.state_dir, visible)
+        self._panel_vars["guide"].set(bool(visible))
         if visible:
             self.guide_panel.grid()
             self._refresh_guide()
@@ -2664,10 +2745,10 @@ class MaterialsWorkbenchApp:
                 self._knowledge_entries.append(note)
                 self.right_panel.set_knowledge_entries(self._knowledge_entries)
                 self._save_persisted_memory()
-            self.right_panel.nb.select(self.right_panel.tab_knowledge)
+            self.show_right(self.right_panel.tab_knowledge, ask=True)
 
         def ask_ai(ls) -> None:
-            self.right_panel.nb.select(self.right_panel.tab_ai)
+            self.show_right(self.right_panel.tab_ai, ask=True)
             ctx = self._build_ai_context_summary() + "\n\nOffline checks:\n" + "\n".join(ls)
             self.right_panel.ask_ai("Interpret these MLIP results. What is reliable, what needs a DFT check, and what "
                                     "should I run next?", context=ctx)
@@ -3091,6 +3172,10 @@ class MaterialsWorkbenchApp:
         self._T.update(new)
         self._apply_ttk_theme()
         _theme.recolor_tree(self.root, new, old=old)
+        for p_ in (self.v_paned, self.main_paned):              # the dividers have a colour of their own
+            p_.configure(bg=new["sash"])
+        for s_ in (self.left_strip, self.right_strip):
+            s_.retint()
         try:
             from ui.workbench import ui_kit as _kit
             _kit.refresh_palette()
@@ -3472,25 +3557,25 @@ class MaterialsWorkbenchApp:
         if tok in self.results:
             self.selected_kind, self.selected_id, self.selected_result_id = "Result", tok, tok
             self._refresh_inspector_panel()
-            self.right_panel.nb.select(self.right_panel.tab_inspector)
+            self.show_right(self.right_panel.tab_inspector, ask=True)
             return {"status": "ok", "kind": "result", "id": tok}
         if tok in self.models:
             self.selected_kind, self.selected_id, self.active_model_id = "Model", tok, tok
             self._refresh_inspector_panel()
-            self.right_panel.nb.select(self.right_panel.tab_inspector)
+            self.show_right(self.right_panel.tab_inspector, ask=True)
             return {"status": "ok", "kind": "model", "id": tok}
         if any(j["id"] == tok for j in self.jobs):
             self.selected_kind, self.selected_id = "Job", tok
             self._refresh_inspector_panel()
-            self.right_panel.nb.select(self.right_panel.tab_inspector)
+            self.show_right(self.right_panel.tab_inspector, ask=True)
             return {"status": "ok", "kind": "job", "id": tok}
         if "REPORT" in tok.upper():
             self.selected_kind, self.selected_id = "Report", tok
             self._refresh_inspector_panel()
-            self.right_panel.nb.select(self.right_panel.tab_inspector)
+            self.show_right(self.right_panel.tab_inspector, ask=True)
             return {"status": "ok", "kind": "report", "id": tok}
         if tok in ("FND_001", "ISS_001", "DEC_001", "NEXT_001"):
-            self.right_panel.nb.select(self.right_panel.tab_knowledge)
+            self.show_right(self.right_panel.tab_knowledge, ask=True)
             return {"status": "ok", "kind": "knowledge", "id": tok}
         return {"status": "missing", "kind": "unknown", "id": tok}
 
@@ -3502,7 +3587,7 @@ class MaterialsWorkbenchApp:
         return {"Results": res_m, "Knowledge": k_m, "Reports": rep_m}
 
     def select_v1_1_knowledge_node(self, node_id: str) -> str:
-        self.right_panel.nb.select(self.right_panel.tab_knowledge)
+        self.show_right(self.right_panel.tab_knowledge, ask=True)
         return f"Knowledge Node: {node_id}"
 
     def set_validation_status(self, item_key: str, status: str) -> dict[str, str]:

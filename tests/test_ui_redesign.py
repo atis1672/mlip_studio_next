@@ -52,11 +52,11 @@ theme.set_mode("dark")
 top = tk.Toplevel(root)
 app = MaterialsWorkbenchApp(top)
 top.update()
-check("Workbench opens in the stored dark theme", app._T["bg"] == theme.DARK["bg"] and app.main_paned.cget("bg").lower() == theme.DARK["line"].lower())
+check("Workbench opens in the stored dark theme", app._T["bg"] == theme.DARK["bg"] and app.main_paned.cget("bg").lower() == theme.DARK["sash"].lower())
 app.set_theme("light")
 top.update()
 check("Workbench: switching to light re-colours the open window and stores the choice",
-      theme.get_mode() == "light" and app.main_paned.cget("bg").lower() == theme.LIGHT["line"].lower())
+      theme.get_mode() == "light" and app.main_paned.cget("bg").lower() == theme.LIGHT["sash"].lower())
 from ui.workbench import ui_kit
 check("Workbench: setup windows built afterwards use the light colours", ui_kit.C["card"] == theme.LIGHT["surface"])
 
@@ -86,7 +86,11 @@ check("AL workspace: a tab in the middle, not built until it is shown", app.cent
       and app.al_workspace.al is None)
 gp = app.guide_panel
 gp.refresh(); top.update()
-check("guide: on an empty project the 'What should I do now?' box is open", gp.box.winfo_manager() == "grid" and not gp.mini.winfo_manager())
+check("guide: one row at the start, also on an empty project, with 'Do it' and the sample at its end", gp.mini.winfo_manager() and not gp.box.winfo_manager()
+      and gp.mini_do.winfo_manager() and gp.mini_sample.winfo_manager())
+gp.set_collapsed(False); top.update()
+check("guide: 'What should I do now?' opens the text under it", gp.box.winfo_manager() == "grid")
+gp.set_collapsed(True); top.update()
 title_before = app.root.title()
 gp.go_step("send"); top.update()
 al = app.al_workspace.al
@@ -165,14 +169,27 @@ app.child_windows.close_all()
 # 3D toolbar: wraps at narrow widths, Fit
 vw = app.viewer_3d
 app.center_tabs.select(vw); top.update()
-r1, r2 = vw._rows
-check("3D toolbar: Fit next to the view toggles", vw._fit_btn.winfo_manager() == "place" and set(vw._flag_buttons) ==
-      {"Axes", "Cell", "Selection", "Distance", "Angle", "ViewCube", "Orientation"})
-r2.relayout(240); top.update()
+from ui.viewer.structure_3d_canvas import BOND_FACTOR_RANGE as s3d_range
+_bond0 = vw.bond_factor
+r1, = vw._rows
+_vm = vw._view_menu
+_labels = [_vm.entrycget(i, "label") for i in range(_vm.index("end") + 1) if _vm.type(i) != "separator"]
+check("3D toolbar: Fit is on the row, what is drawn is in the View menu", vw._fit_btn.winfo_manager() == "place" and vw._view_mb.winfo_manager() == "place"
+      and _labels == ["Axes", "Cell box", "Selected atoms", "Distance (2 atoms)", "Angle (3 atoms)", "View cube", "Name and view angles", "Around the cell", vw._txt("lbl"),
+                      "Bond length limit", vw._txt("projection")], _labels)
+_vm.invoke(0); top.update()
+check("3D toolbar: a tick in the View menu switches a part of the picture", vw.flags["Axes"] is False and not vw._flag_vars["Axes"].get())
+vw.toggle_flag("Axes"); top.update()
+check("3D toolbar: the tick follows a change made elsewhere", vw.flags["Axes"] is True and vw._flag_vars["Axes"].get())
+_sub = vw.nametowidget(_vm.entrycget(_vm.index("Bond length limit"), "menu"))
+_sub.invoke(0); top.update()
+check("3D toolbar: the bond length limit is chosen in the menu", abs(vw.bond_factor - s3d_range[0]) < 1e-9 and vw._bond_var.get() == f"{s3d_range[0]:.2f}", vw.bond_factor)
+vw.set_bond_factor(_bond0)
+r1.relayout(240); top.update()
 check("3D toolbar: on a narrow view the buttons wrap onto more rows instead of being cut off",
-      r2.rows() > 1 and all(w.winfo_x() + w.winfo_reqwidth() <= 240 for w, _g in r2.items))
-r2.relayout(2000); top.update()
-check("3D toolbar: on a wide view one row", r2.rows() == 1)
+      r1.rows() > 1 and all(w.winfo_x() + w.winfo_reqwidth() <= 240 for w, _g in r1.items))
+r1.relayout(2000); top.update()
+check("3D toolbar: on a wide view one row", r1.rows() == 1)
 vw.zoom = 2.7; vw.fit_view()
 check("3D toolbar: Fit brings the whole structure back (zoom 1)", vw.zoom == 1.0)
 vw.canvas.configure(width=300); top.update(); vw.redraw()

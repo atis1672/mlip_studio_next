@@ -69,7 +69,7 @@ def main() -> None:
     while True:
         root = tk.Tk()
         root._mlip_startup_checks = first          # the update question / check, once per start (stage 9)
-        app = MaterialsWorkbenchApp(root, project_dir=project_dir)
+        app = MaterialsWorkbenchApp(root, project_dir=project_dir, ask_first_project=first)
         sample_env = os.environ.get("MLIP_SAMPLE_CIF", "")
         if sample_env and first:
             sample = Path(sample_env).expanduser()

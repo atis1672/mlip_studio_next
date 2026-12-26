@@ -52,3 +52,4 @@ jobs:
           python tests/test_diffusion.py
           python tests/test_fixed_atoms.py
           python tests/test_gcmc_mixture.py
+          python tests/test_window_layout.py

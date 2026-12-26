@@ -19,7 +19,7 @@ UI_STRINGS: dict[str, dict[str, str]] = {
     "theme_dark": _s("Koyu", "Dark"),
     "theme_system": _s("Sistem", "System"),
     # ---- Workbench top flow and the Active Learning workspace (stage 15) -----------------------------------
-    "alw_tab": _s("★ Aktif Öğrenme çalışma alanı (AL)", "★ Active Learning Workspace (AL)"),
+    "alw_tab": _s("★ Aktif Öğrenme", "★ Active Learning"),
     "alw_title": _s("AKTİF ÖĞRENME ÇALIŞMA ALANI (AL)", "ACTIVE LEARNING WORKSPACE (AL)"),
     "alw_hint": _s("Havuz, modeller, seçim, DFT, ince ayar. Ayrı pencere için: Araçlar → Aktif Öğrenme (ayrı pencerede).",
                    "Pool, models, selection, DFT, fine-tuning. For a separate window: Tools → Active Learning in Its Own Window."),
@@ -29,6 +29,15 @@ UI_STRINGS: dict[str, dict[str, str]] = {
     "alw_opened": _s("Aktif Öğrenme çalışma alanı açık.", "Active Learning workspace is open."),
     "guide_more": _s("Ne yapmalıyım? ▸", "What should I do now? ▸"),
     "guide_less": _s("▾ Daralt", "▾ Collapse"),
+    # ---- panels that open and close, first project ------------------------------------------------------------
+    "lo_left": _s("Proje gezgini", "Project Explorer"),
+    "lo_right": _s("İnceleyici", "Inspector"),
+    "lo_open_tip": _s("Paneli açar", "Opens the panel"),
+    "lo_close_tip": _s("Paneli kapatır. Yeniden açmak için kenardaki şeride tıklayın ya da Pencere menüsünü kullanın.",
+                       "Closes the panel. Click the strip at the edge or use the Window menu to open it again."),
+    "ui_first_title": _s("İlk projenizin adı", "Name your first project"),
+    "ui_first_later": _s("Sonra", "Later"),
+    "first_project_name": _s("Projem", "My Project"),
     "guide_step_tip": _s("Bu adıma git", "Go to this step"),
     # ---- child windows (stage 16) ---------------------------------------------------------------------------
     "cw_refresh": _s("Yenile", "Refresh"),
@@ -103,7 +112,7 @@ UI_STRINGS: dict[str, dict[str, str]] = {
 
 # Literal English UI strings (menus) -> Turkish.
 UI_UI_PAIRS: list[tuple[str, str]] = [
-    ("Window", "Pencere"),
+    ("Window", "Pencere"), ("Filter:", "Süz:"),
     ("Active Learning Studio", "Aktif Öğrenme Stüdyosu"),
     ("Active Learning in Its Own Window...", "Aktif Öğrenme (ayrı pencerede)..."), ("Physics Laboratories: Physics Campus...", "Fizik laboratuvarları: Physics Campus..."),
     ("Active Learning Workspace", "Aktif Öğrenme çalışma alanı"),

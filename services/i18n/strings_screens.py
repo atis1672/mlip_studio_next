@@ -11,10 +11,6 @@ SCREEN_STRINGS: dict[str, dict[str, str]] = {
     # --- common / tab summary -------------------------------------------------------------------
     "st_part": _s("Kısmen", "Partly"),
     "ui_running": _s("Hesap sürüyor…", "Calculation running…"),
-    "ui_setup_title": _s("Hesap kurulumu", "Compute setup"),
-    "ui_setup_hint": _s("Model, hesaplar ve iş akışı ayrı bir pencerede seçilir. Burada seçimin özeti, çalışma günlüğü ve ilerleme görünür.",
-                        "Model, calculations and workflow are chosen in a separate window. This tab shows the summary, the run log and progress."),
-    "ui_open_setup": _s("Hesap kurulumunu aç…", "Open compute setup…"),
     "ui_open_catalog": _s("Model kataloğu…", "Model catalogue…"),
     "ui_open_matrix": _s("Uyumluluk tablosu…", "Compatibility table…"),
     "ui_summary": _s("Seçim özeti", "Selection summary"),
@@ -32,6 +28,7 @@ SCREEN_STRINGS: dict[str, dict[str, str]] = {
     "sw_force_out": _s("Kuvvet · çıktılar", "Forces · outputs"),
     "sw_input": _s("Girdi", "Input"),
     "sw_settings": _s("Ayarlar…", "Settings…"),
+    "sw_settings_of": _s("⚙ Ayarlar: {name}…", "⚙ Settings: {name}…"),
     # --- catalogue (2A) -------------------------------------------------------------------------
     "cat_title": _s("Model kataloğu", "Model catalogue"),
     "cat_sub": _s("{n} model · ara, süz, ayrıntıya bak ve seç", "{n} models · search, filter, inspect and choose"),

@@ -175,8 +175,10 @@ class SetupWindow(tk.Toplevel):
         self.info_badge_box.pack(side="right")
         self.info_reason = label(b, "", 9, wrap=520)
         self.info_reason.pack(fill="x", pady=(4, 2))
+        self.info_about = autowrap(label(b, "", 9, color=C["muted"], wrap=520))      # what the calculation is, where its name is not enough
         self.info_where = label(b, "", 9, color=C["muted"], wrap=520)
         self.info_where.pack(fill="x")
+        self.btn_info_settings = button(b, t("sw_settings"), self._focus_settings, small=True)
 
         # right: selected model, workflow, start
         right = tk.Frame(wrap, bg=C["bg"])
@@ -193,15 +195,22 @@ class SetupWindow(tk.Toplevel):
         rs.pack(fill="both", expand=True)
         self.model_card_box = tk.Frame(rs.inner, bg=C["bg"])
         self.model_card_box.pack(fill="x")
-        o, b = card(rs.inner, t("ui_workflow"))
+        # closed at first: the program builds the order itself, one line says what it is; a click opens the details
+        o, b = card(rs.inner)
         o.pack(fill="x", pady=(8, 0))
+        self.wf_open = False
+        self.btn_wf = tk.Button(b, text="▸ " + t("ui_workflow"), font=(FONT, 9, "bold"), fg=C["muted"], bg=C["card"], anchor="w",
+                                relief="flat", bd=0, highlightthickness=0, activebackground=C["card"], cursor="hand2",
+                                command=self.toggle_workflow)
+        self.btn_wf.pack(fill="x", pady=(0, 4))
         self.wf_summary = autowrap(label(b, "", 8, color=C["muted"], wrap=300), margin=6)
         self.wf_summary.pack(fill="x", pady=(0, 6))
-        self.steps_box = tk.Frame(b, bg=C["card"])
+        self.wf_body = tk.Frame(b, bg=C["card"])
+        self.steps_box = tk.Frame(self.wf_body, bg=C["card"])
         self.steps_box.pack(fill="x")
         self.wf_notes = autowrap(label(b, "", 8, color=C["warn_fg"], wrap=300), margin=6)
         self.wf_notes.pack(fill="x", pady=(6, 0))
-        opts = tk.Frame(b, bg=C["card"])
+        opts = tk.Frame(self.wf_body, bg=C["card"])
         opts.pack(fill="x", pady=(8, 0))
         self.chain_var = tk.BooleanVar(value=self.panel.chain)
         tk.Checkbutton(opts, text=t("ui_chain"), variable=self.chain_var, bg=C["card"], activebackground=C["card"],
@@ -411,8 +420,22 @@ class SetupWindow(tk.Toplevel):
             self.info_name.configure(text=t("ui_info_select"), font=(FONT, 9))
             self.info_reason.configure(text="")
             self.info_where.configure(text="")
+            self.info_about.pack_forget()
+            self.btn_info_settings.pack_forget()
             return
         cap = p.capability_of(cid)
+        about = t(f"about_{cid}")
+        if about != f"about_{cid}":
+            self.info_about.configure(text=about)
+            self.info_about.pack(fill="x", pady=(4, 0), after=self.info_name.master)
+        else:
+            self.info_about.pack_forget()
+        host = self._settings_step(cid)
+        if host:
+            self.btn_info_settings.configure(text=t("sw_settings_of", name=t(f"calc_{host}")))
+            self.btn_info_settings.pack(anchor="w", pady=(6, 0))
+        else:
+            self.btn_info_settings.pack_forget()
         self.info_name.configure(text=t(f"calc_{cid}"), font=(FONT, 10, "bold"))
         badge(self.info_badge_box, cap.status).pack()
         self.info_reason.configure(text=t(cap.key, **cap.kw))
@@ -430,6 +453,27 @@ class SetupWindow(tk.Toplevel):
         else:
             where = t("ui_where_none")
         self.info_where.configure(text=where)
+
+    def _settings_step(self, cid: str) -> str:
+        """The step of the plan that holds the settings of ``cid`` (g(r) and MSD: the MD they belong to), or ''."""
+        for s in self.panel.plan.steps:
+            if (s.id == cid and (CALC_BY_ID[cid].has_settings or s.analyses)) or cid in s.analyses:
+                return s.id
+        return ""
+
+    def _focus_settings(self) -> None:
+        host = self._settings_step(self.panel.focus_calc or "")
+        if host:
+            self.panel.open_step_editor(host, self)
+
+    def toggle_workflow(self) -> None:
+        """Open or fold the workflow box: the order of the steps, their own settings, several structures, on error."""
+        self.wf_open = not self.wf_open
+        self.btn_wf.configure(text=("▾ " if self.wf_open else "▸ ") + t("ui_workflow"))
+        if self.wf_open:
+            self.wf_body.pack(fill="x", pady=(0, 6), after=self.wf_summary)
+        else:
+            self.wf_body.pack_forget()
 
     def _fill_steps(self) -> None:
         for ch in self.steps_box.winfo_children():

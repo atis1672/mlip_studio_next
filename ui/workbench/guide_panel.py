@@ -1,14 +1,14 @@
 """Workbench guide: a step strip and a "What should I do now? / Do it" box under the top bar.
 
 Same idea as the Active Learning window: the box names the next step on the basic path (load a structure, relax,
-short MD, send to Active Learning, paper calculations) and "Do it" takes the user there. "Do it" never starts a
+short MD, send to Active Learning) and "Do it" takes the user there. "Do it" never starts a
 calculation by itself: it pre-selects the calculation in Compute Setup and opens it, so the user still sees the model,
 the licence and the settings and presses Run. The logic is in core/workflow/guide.py (tested without a display).
 
 The step strip stays; each step is a button that goes to that step (4 opens the Active Learning workspace). The
-"What should I do now?" box is open on an empty project; once a structure is loaded it can be collapsed into one line
-on the strip (next step + "Do it"), and it starts collapsed then, so the top of the window is one row of steps.
-The guide can be hidden ("Hide guide"); Help → Show Guide brings it back. Both choices are kept in
+"What should I do now?" text opens under the strip on request; it starts collapsed, so the guide is one row (next step
+and "Do it" at its end) and the room goes to the 3D view.
+The guide can be closed (✕); Window → Guide or Help → Show Guide brings it back. Both choices are kept in
 <studio root>/.workbench_state/guide_settings.json.
 """
 from __future__ import annotations
@@ -47,10 +47,15 @@ class GuidePanel(ttk.Frame):
             self.step_lbls.append(lbl)
         # collapsed box: one line at the end of the strip
         self.mini = ttk.Frame(self.row)
-        self.mini_do = ttk.Button(self.mini, command=self.do_it)
-        self.mini_do.pack(side="right")
-        self.mini_more = ttk.Button(self.mini, command=lambda: self.set_collapsed(False))
-        self.mini_more.pack(side="right", padx=(0, 4))
+        self.mini_more = ttk.Button(self.mini, width=-4, style="Tool.TButton", command=lambda: self.set_collapsed(False))
+        self.mini_more.pack(side="left", padx=(0, 4))
+        self.mini_do = ttk.Button(self.mini, width=-4, style="Tool.TButton", command=self.do_it)
+        self.mini_do.pack(side="left")
+        self.mini_sample = ttk.Button(self.mini, width=-4, style="Tool.TButton", command=self.load_sample)
+        self.mini_skip = ttk.Button(self.mini, width=-4, style="Tool.TButton", command=self.skip)
+        self.btn_x = ttk.Button(self.row, text="✕", width=-2, style="Tool.TButton", command=self.hide)
+        self.btn_x.pack(side="right")
+        Tooltip(self.btn_x, lambda: t("guide_hide"))
 
         self.box = ttk.LabelFrame(self, padding=(8, 4))
         self.box.grid(row=1, column=0, sticky="ew")
@@ -104,6 +109,17 @@ class GuidePanel(ttk.Frame):
         self.btn_hide.config(text=t("guide_hide"))
         self.btn_less.config(text=t("guide_less"))
         self.mini_do.config(text=t("guide_do"), state="disabled" if key == "running" else "normal")
+        self.mini_sample.config(text=t("guide_sample"))
+        self.mini_skip.config(text=t("guide_skip"))
+        for b in (self.mini_do, self.mini_sample, self.mini_skip, self.btn_do):
+            b.pack_forget()
+        if key != "done":                                   # nothing left on the path: no "Do it"
+            self.mini_do.pack(side="left")
+            self.btn_do.pack(side="left", before=self.btn_hide)
+        if key == "load":
+            self.mini_sample.pack(side="left", padx=(4, 0))
+        elif key == "send":
+            self.mini_skip.pack(side="left", padx=(4, 0))
         self.mini_more.config(text=t("guide_more"))
         for b in (self.btn_sample, self.btn_skip, self.btn_less):
             b.pack_forget()
@@ -111,14 +127,12 @@ class GuidePanel(ttk.Frame):
             self.btn_sample.pack(side="left", padx=(6, 0), before=self.btn_hide)
         elif key == "send":
             self.btn_skip.pack(side="left", padx=(6, 0), before=self.btn_hide)
-        if key != "load":
-            self.btn_less.pack(side="left", padx=(6, 0), before=self.btn_hide)
+        self.btn_less.pack(side="left", padx=(6, 0), before=self.btn_hide)
         self._show_box(not self.collapsed)
 
     @property
     def collapsed(self) -> bool:
-        """Collapsed only when a structure is loaded and the user (or the default) chose it."""
-        return bool(self.collapsed_pref) and self.state.get("key") != "load"
+        return bool(self.collapsed_pref)
 
     def _show_box(self, show: bool) -> None:
         if show:
@@ -144,8 +158,6 @@ class GuidePanel(ttk.Frame):
             opener = getattr(self.app, "open_al_workspace", None)
             if opener is not None:
                 opener()
-        elif key == "paper":
-            self._setup_with([])
         self.refresh()
 
     # -------------------------------------------------------------------------------- actions
@@ -168,8 +180,6 @@ class GuidePanel(ttk.Frame):
             traj = self.compute_state().get("trajectory")
             if traj and self.app.send_trajectory_to_active_learning(traj):
                 guide.mark_sent(self.app.project.project_dir, traj)
-        elif key == "paper":
-            self._setup_with([])
         self.refresh()
 
     def load_sample(self) -> None:
@@ -225,7 +235,7 @@ def save_guide_visible(state_dir, visible: bool) -> None:
 
 
 def guide_collapsed(state_dir) -> bool:
-    """Collapse the box once a structure is loaded (default yes: the top of the window stays one row)."""
+    """The box is folded away (default yes: the guide stays one row)."""
     if state_dir is None:
         return True
     return bool(_read(state_dir).get("collapsed", True))

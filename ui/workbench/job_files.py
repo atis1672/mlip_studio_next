@@ -144,7 +144,7 @@ def _fmt_num(v: Any, unit: str = "", digits: int = 6) -> str:
 
 
 def job_properties(job: dict, run_dir: str | os.PathLike | None) -> list[tuple[str, str]]:
-    """What the Properties pane shows for a job: model, calculations, settings, time, status and the final energy."""
+    """What the Inspector shows for a job: model, calculations, settings, time, status and the final energy."""
     spec = job.get("spec") or {}
     rows: list[tuple[str, str]] = [
         (t("jf_p_desc"), job_description(job)),
@@ -232,89 +232,11 @@ def read_structure(path: str | os.PathLike):
         return None
 
 
-def filter_rows(rows: list[tuple[str, str]], query: str) -> list[tuple[str, str]]:
-    q = (query or "").strip().lower()
-    return [r for r in rows if not q or q in r[0].lower() or q in str(r[1]).lower()]
-
-
 # ======================================================================================================= widgets
 def _tk():
     import tkinter as tk
     from tkinter import ttk
     return tk, ttk
-
-
-class PropertiesPane:
-    """Below the Project Explorer: a filter box and a two-column table (property, value) for the selected node."""
-
-    def __init__(self, master, pal: dict) -> None:
-        tk, ttk = _tk()
-        self.frame = ttk.Labelframe(master, text=t("jf_props"), padding=6)
-        self.frame.columnconfigure(0, weight=1)
-        self.frame.rowconfigure(1, weight=1)
-        self.filter_var = tk.StringVar()
-        top = ttk.Frame(self.frame)
-        top.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 4))
-        top.columnconfigure(1, weight=1)
-        self.filter_lbl = ttk.Label(top, text=t("jf_filter"))
-        self.filter_lbl.grid(row=0, column=0, padx=(0, 4))
-        ttk.Entry(top, textvariable=self.filter_var).grid(row=0, column=1, sticky="ew")
-        self.table = ttk.Treeview(self.frame, columns=("k", "v"), show="headings", height=5)
-        self.table.heading("k", text=t("jf_col_prop"))
-        self.table.heading("v", text=t("jf_col_value"))
-        self.table.column("k", width=96, stretch=False)
-        self.table.column("v", width=150, stretch=True)
-        ys = ttk.Scrollbar(self.frame, orient="vertical", command=self.table.yview)
-        self.table.configure(yscrollcommand=ys.set)
-        self.table.grid(row=1, column=0, sticky="nsew")
-        ys.grid(row=1, column=1, sticky="ns")
-        # the whole value of the row under the mouse (or the selected row), wrapped: long paths and formulas stay readable
-        self.detail = ttk.Label(self.frame, text="", style="Muted.TLabel", justify="left", anchor="w")
-        self.detail.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(4, 0))
-        self.frame.bind("<Configure>", lambda e: self.detail.configure(wraplength=max(120, e.width - 16)), add="+")
-        self.rows: list[tuple[str, str]] = []
-        self.filter_var.trace_add("write", lambda *_a: self._fill())
-        self.table.bind("<Control-c>", lambda _e: self.copy())
-        self.table.bind("<<TreeviewSelect>>", lambda _e: self._show_detail(self.table.focus()), add="+")
-        self.table.bind("<Motion>", lambda e: self._show_detail(self.table.identify_row(e.y) or self.table.focus()), add="+")
-        self.table.bind("<Leave>", lambda _e: self._show_detail(self.table.focus()), add="+")
-        try:
-            from ui.widgets import EmptyHint
-            self._hint = EmptyHint(self.table, lambda: t("jf_props_empty"))
-        except Exception:
-            pass
-
-    def show(self, rows: list[tuple[str, str]]) -> None:
-        self.rows = list(rows)
-        self._fill()
-
-    def _fill(self) -> None:
-        self.table.delete(*self.table.get_children())
-        for k, v in filter_rows(self.rows, self.filter_var.get()):
-            self.table.insert("", "end", values=(k, v))
-        self._show_detail("")
-
-    def _show_detail(self, iid: str) -> None:
-        text = ""
-        if iid and self.table.exists(iid):
-            k, v = (list(self.table.item(iid, "values")) + ["", ""])[:2]
-            text = f"{k}: {v}"
-        self.detail.configure(text=text)
-
-    def copy(self) -> str:
-        text = "\n".join(f"{k}\t{v}" for k, v in filter_rows(self.rows, self.filter_var.get()))
-        try:
-            self.table.clipboard_clear()
-            self.table.clipboard_append(text)
-        except Exception:
-            pass
-        return text
-
-    def retranslate(self) -> None:
-        self.frame.configure(text=t("jf_props"))
-        self.filter_lbl.configure(text=t("jf_filter"))
-        self.table.heading("k", text=t("jf_col_prop"))
-        self.table.heading("v", text=t("jf_col_value"))
 
 
 JOB_COLS = ("desc", "id", "model", "status", "progress", "start", "folder")
@@ -332,8 +254,8 @@ class JobsPanel:
         self.table = ttk.Treeview(self.frame, columns=JOB_COLS, show="headings", height=4, selectmode="browse")
         widths = {"desc": 260, "id": 110, "model": 130, "status": 110, "progress": 70, "start": 110, "folder": 220}
         for c in JOB_COLS:
-            self.table.heading(c, text=t(f"jf_col_{c}"))
             self.table.column(c, width=widths[c], stretch=c in ("desc", "folder"), anchor="w")
+        self.retranslate()
         ys = ttk.Scrollbar(self.frame, orient="vertical", command=self.table.yview)
         self.table.configure(yscrollcommand=ys.set)
         self.table.grid(row=0, column=0, sticky="nsew")
@@ -423,8 +345,15 @@ class JobsPanel:
             fn(jid)
 
     def retranslate(self) -> None:
+        """The titles in the current language; no column is narrower than its own title."""
+        from tkinter import font as tkfont
+
+        bold = tkfont.Font(root=self.table, font=("Segoe UI", 9, "bold"))
         for c in JOB_COLS:
-            self.table.heading(c, text=t(f"jf_col_{c}"))
+            title = t(f"jf_col_{c}")
+            self.table.heading(c, text=title)
+            need = bold.measure(title) + 20
+            self.table.column(c, width=max(need, int(self.table.column(c, "width"))), minwidth=need)
 
 
 TRAJ_EXT = {".xyz", ".extxyz", ".traj"}
