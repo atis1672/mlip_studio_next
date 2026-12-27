@@ -3411,7 +3411,9 @@ REF_RECIPES = {
 def build_slab(bulk_atoms, hkl, layers, vacuum, repeat=(1, 1)):
     from ase.build import surface
 
-    slab = surface(bulk_atoms, tuple(hkl), int(layers), vacuum=float(vacuum) / 2.0, periodic=True)
+    # periodic=False: with periodic=True ASE 3.30 folds an atom at z = -1e-17 to the top of the slab without the sideways part of the
+    # stacking vector, so now and then an atom of the bottom layer landed in a wrong place on the top one (stage 70)
+    slab = surface(bulk_atoms, tuple(int(x) for x in hkl), int(layers), vacuum=float(vacuum) / 2.0, periodic=False)
     if tuple(repeat) != (1, 1):
         slab = slab.repeat((int(repeat[0]), int(repeat[1]), 1))
     slab.pbc = True
