@@ -68,12 +68,13 @@ def plane_vectors(cell, hkl) -> np.ndarray:
     return m
 
 
-def oriented_unit(bulk, hkl) -> "Atoms":
+def oriented_unit(bulk, hkl, basis=None) -> "Atoms":
     """One repeat unit of the bulk with (hkl) as its bottom plane: a and b lie in the plane (z = 0), c is the crystal's own vector to the next
     unit. c is as a rule not perpendicular to the plane (fcc (111), anatase (101)), so the height of the unit is ``cell[2, 2]``, not the
-    length of c. A cell with c put upright would stack every unit straight above the one below, which is another crystal."""
+    length of c. A cell with c put upright would stack every unit straight above the one below, which is another crystal.
+    ``basis``: own whole-number vectors (rows as in ``plane_vectors``) in place of the usual ones."""
     from ase import Atoms
-    m = plane_vectors(bulk.cell, hkl)
+    m = plane_vectors(bulk.cell, hkl) if basis is None else np.asarray(basis, int)
     f = np.linalg.solve(m.T.astype(float), bulk.get_scaled_positions(wrap=False).T).T
     f -= np.floor(f + 1e-9)                                          # an atom on the lower face stays there
     a, b, c = m @ np.array(bulk.cell)
