@@ -430,7 +430,40 @@ Kaynaklar: Togo, Chaput, Tanaka, Phys. Rev. B 91, 094306 (2015); Chaput, Phys. R
 265506 (2013); Tamura, Phys. Rev. B 27, 858 (1983); Kremer ve ark., Solid State Commun. 131,
 499 (2004); Dalton ve ark., Sci. Rep. 3, 2400 (2013); Póta ve ark., arXiv:2408.00755 (2024).
 
-25. İYİ UYGULAMA
+25. ARAYÜZEYLER VE İNCE FİLMLER
+---------------------------------------------------------------------------------
+İki farklı kristal aynı periyodik hücreye ancak yüzeylerinin ortak bir üst örgüsü varsa
+sığar. Program her yüzeyin düzlem içi ilkel örgüsünün belirli bir alana kadar bütün üst
+örgülerini çıkarır, indirgenmiş hücreleri karşılaştırır (Zur ve McGill 1984) ve filmi
+altlığa götüren dönüşümü bulur:
+
+    A = B · F ,   F = R(θ) · U          (A, B: altlığın ve filmin ortak hücresi, satır vektörler)
+
+R filmin dönmesi (açı θ), U geriye kalan gerinimdir; U'nun öz değerlerinden 1 çıkarılınca iki
+ana gerinim ε₁, ε₂ kalır. Bire bir büyümede ε = a_altlık / a_film − 1. Yüzeylerin kendi
+simetrisiyle aynı olan açılar bir kez listelenir. İndisler geleneksel hücreye göredir.
+Gerinimi yalnız film ya da iki taraf yarı yarıya taşır. Film kalınlığı gerinime göre
+değiştirilmez (Poisson etkisi); hücreyi sabit tutup atomları gevşetince kendiliğinden oturur.
+Ara boş bırakılırsa karşılıklı atomlar kovalent yarıçaplarının toplamı kadar yaklaşır; van
+der Waals ile tutunan katmanlarda (grafen, MoS₂) 3,2–3,5 Å yazın ve D3 kullanın.
+
+    Yapışma işi : W = [ E(altlık) + E(film) − E(arayüzey) ] / A
+
+Üç hesap aynı hücrede ve aynı modelle yapılır; vakumlu, tek arayüzeyli yapı içindir. W > 0:
+arayüzey ayrık yüzeylerden kararlıdır. Filmin gerinim enerjisi bu tanımda W'ye girmez.
+Vakum 0 ise yığın periyodiktir ve iki arayüzey vardır: enerji farkını 2A'ya bölün; iki
+arayüzey birbirinin aynı değilse yalnız ortalamaları bulunur.
+Sınırlar: bulunan hücre bir başlangıçtır. Yanal kayma, sonlanma ve ara sonucu değiştirir;
+birkaçını hesaplayıp en düşük enerjiliyi alın. Karışma, yeniden yapılanma ve dislokasyonlar
+hücrenin dışında kalır. MLIP yük aktarımını açıkça hesaplamaz: polar ya da metal/oksit
+arayüzeyinde DFT ile sınayın. Bant hizalanması ve engel yüksekliği bu programdan çıkmaz.
+Denetim: arama, bütün vektör çiftlerini deneyen ayrı bir aramayla aynı hücreleri ve
+gerinimleri verir; iki grafen katmanında bilinen 21,8° (28 atom) ve 13,2° (76 atom) açılarını
+bulur (Cocemasov ve ark. 2013).
+Kaynaklar: Zur ve McGill, J. Appl. Phys. 55, 378 (1984); Cocemasov, Nika ve Balandin, Phys.
+Rev. B 88, 035428 (2013).
+
+26. İYİ UYGULAMA
 ---------------------------------------------------------------------------------
 * Önce yapıyı ve hücreyi gevşetin, sonra özellik hesaplayın (program ön adımları
   kendisi ekler).
@@ -882,7 +915,43 @@ References: Togo, Chaput, Tanaka, Phys. Rev. B 91, 094306 (2015); Chaput, Phys. 
 265506 (2013); Tamura, Phys. Rev. B 27, 858 (1983); Kremer et al., Solid State Commun. 131, 499
 (2004); Dalton et al., Sci. Rep. 3, 2400 (2013); Pota et al., arXiv:2408.00755 (2024).
 
-25. GOOD PRACTICE
+25. INTERFACES AND THIN FILMS
+---------------------------------------------------------------------------------
+Two different crystals fit into one periodic cell only if their surfaces have a common
+superlattice. The program lists every superlattice of the primitive in-plane lattice of each
+surface up to a chosen area, compares the reduced cells (Zur and McGill 1984) and finds the
+transformation that takes the film to the substrate:
+
+    A = B · F ,   F = R(θ) · U          (A, B: common cell of substrate and film, row vectors)
+
+R is the rotation of the film (angle θ), U the strain that is left; its eigenvalues minus 1
+are the two principal strains ε₁, ε₂. For growth one on one ε = a_substrate / a_film − 1.
+Angles that are the same by the symmetry of the surfaces are listed once. The indices refer to
+the conventional cell. The strain is taken by the film only or by both sides, half each. The
+thickness of the film is not adapted to the strain (Poisson effect); it settles by itself when
+the atoms are relaxed at fixed cell. With the gap left empty, facing atoms come as near as the
+sum of their covalent radii; for layers held by van der Waals forces (graphene, MoS₂) enter
+3.2-3.5 Å and use D3.
+
+    Work of adhesion : W = [ E(substrate) + E(film) − E(interface) ] / A
+
+All three in the same cell and with the same model, for the structure with vacuum and one
+interface. W > 0: the interface is more stable than the separated surfaces. The strain energy
+of the film does not enter W in this definition. With vacuum 0 the stack is periodic and has two
+interfaces: divide the energy difference by 2A; if the two are not alike only their mean is
+found.
+Limits: the cell found is a start. The lateral shift, the termination and the gap change the
+result; compute a few and take the lowest energy. Intermixing, reconstruction and dislocations
+lie outside the cell. An MLIP does not compute charge transfer explicitly: test polar and
+metal/oxide interfaces with DFT. Band alignment and barrier heights do not come out of this
+program.
+Check: the search gives the same cells and strains as a separate search over all pairs of
+vectors; for two graphene layers it finds the known angles 21.8° (28 atoms) and 13.2° (76 atoms)
+(Cocemasov et al. 2013).
+References: Zur and McGill, J. Appl. Phys. 55, 378 (1984); Cocemasov, Nika and Balandin, Phys.
+Rev. B 88, 035428 (2013).
+
+26. GOOD PRACTICE
 ---------------------------------------------------------------------------------
 * Relax the structure and cell first, then compute properties (the program adds
   the required steps itself).
