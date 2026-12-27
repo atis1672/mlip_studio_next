@@ -309,6 +309,20 @@ def sweep_timers(root, every: bool = False) -> int:
     return n
 
 
+def _own_cursor_for_panes(e) -> None:
+    """The panes of a divided window get the arrow as a cursor of their own (stage 65).
+
+    Over a divider Tk gives the whole divided window the resize pointer and takes it back 0.15 s later. A pane without a cursor of its
+    own inherits that pointer, and on Windows Tk draws the cursor again only if the mouse is over that very window, not over one inside
+    it: the resize pointer then stayed over the 3D view. Text and entry fields keep their own pointer."""
+    try:
+        for pane in e.widget.tk.splitlist(e.widget.tk.call(str(e.widget), "panes")):
+            if not str(e.widget.tk.call(pane, "cget", "-cursor")):
+                e.widget.tk.call(pane, "configure", "-cursor", "arrow")
+    except (tk.TclError, AttributeError):                              # on its way out, or a widget tkinter does not know
+        pass
+
+
 def install_timer_sweep(root) -> None:
     """Once per Tk interpreter (from ui.theme): timers go with their widget, and a closed window leaves none."""
     def destroyed(e):
@@ -331,6 +345,8 @@ def install_timer_sweep(root) -> None:
     def ended(e):
         if e.widget is root:                                           # the program (or this window of a test) ends: no timer may outlive it
             sweep_timers(root, every=True)
+    for cls in ("Panedwindow", "TPanedwindow"):
+        root.bind_class(cls, "<Motion>", _own_cursor_for_panes, add="+")   # on a divider (Tk reports no <Enter> coming from a pane)
     root.bind_class("all", "<Destroy>", destroyed, add="+")            # every widget carries the tag "all"
     root.bind_class("Toplevel", "<Destroy>", closed, add="+")
     root.bind_class(root.winfo_class(), "<Destroy>", ended, add="+")

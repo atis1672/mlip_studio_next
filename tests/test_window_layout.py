@@ -130,6 +130,24 @@ for lang in ("tr", "en"):
     else:                                                          # a 1024 px screen (GitHub's Windows): not with every panel open
         print(f"NOTE window of {W} px: the workspace tabs are not measured with every panel open ({lang})")
 
+# the pointer over a divider: the resize arrow belongs to the divider alone (events only, the user's mouse is left where it is)
+def shown_over(w):
+    """The cursor Tk shows over a widget: its own or that of the nearest one above."""
+    while w is not None and w is not top:
+        if str(w.cget("cursor")):
+            return str(w.cget("cursor"))
+        w = w.master
+    return ""
+
+
+app.v_paned.event_generate("<Motion>", x=200, y=app.v_paned.sash_coord(0)[1] + 3)
+app.main_paned.event_generate("<Motion>", x=app.main_paned.sash_coord(0)[0] + 3, y=120)
+check("over a divider: the resize pointer", shown_over(app.main_paned) == "sb_h_double_arrow", shown_over(app.main_paned))
+check("over the 3D view at the same moment: the arrow", shown_over(app.viewer_3d.canvas) == "arrow", shown_over(app.viewer_3d.canvas))
+own = [str(top.tk.call(str(n), "cget", "-cursor")) for p in (app.main_paned, app.v_paned) for n in p.panes() if str(n) != str(app.main_paned)]
+check("every panel has a cursor of its own and takes none from the divider", len(own) == 4 and set(own) == {"arrow"}, own)
+settle(top, 350)
+
 # sizes and choices after a restart
 app.main_paned.sash_place(0, 330, 1); settle(top, 200)
 app._remember_sizes()
