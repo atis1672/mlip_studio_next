@@ -74,6 +74,10 @@ googleapis-common-protos==1.76.0
     # via google-api-core
 h11==0.16.0
     # via httpcore
+h5py==3.16.0
+    # via
+    #   phono3py
+    #   phonopy
 hf-xet==1.8.0
     # via huggingface-hub
 httpcore==1.0.9
@@ -146,6 +150,14 @@ palettable==3.3.3
     # via pymatgen-core
 pandas==3.1.2
     # via pymatgen-core
+phono3py==4.13.0
+    # via the Workbench step "Thermal conductivity (BTE)" (stage 69)
+phonopy==4.13.0
+    # via phono3py
+phonors==0.9.0
+    # via
+    #   phono3py
+    #   phonopy
 pillow==13.0.0
     # via matplotlib
 plotly==7.2.0
@@ -205,6 +217,8 @@ spglib==2.8.0
     # via
     #   -r /tmp/in_orb.txt
     #   pymatgen-core
+symfc==1.9.0
+    # via phonopy
 sympy==1.14.0
     # via
     #   pymatgen-core

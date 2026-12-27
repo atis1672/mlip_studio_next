@@ -29,6 +29,10 @@ fonttools==4.69.1
     # via matplotlib
 fsspec==2026.9.0
     # via torch
+h5py==3.16.0
+    # via
+    #   phono3py
+    #   phonopy
 idna==3.21
     # via requests
 jinja2==3.1.6
@@ -78,6 +82,14 @@ palettable==3.3.3
     # via pymatgen-core
 pandas==3.1.2
     # via pymatgen-core
+phono3py==4.13.0
+    # via the Workbench step "Thermal conductivity (BTE)" (stage 69)
+phonopy==4.13.0
+    # via phono3py
+phonors==0.9.0
+    # via
+    #   phono3py
+    #   phonopy
 pillow==13.0.0
     # via matplotlib
 plotly==7.2.0
@@ -96,6 +108,8 @@ python-dateutil==4.0.0
     # via
     #   matplotlib
     #   pandas
+pyyaml==6.0.4
+    # via phonopy
 requests==2.34.2
     # via pymatgen-core
 ruamel-yaml==0.19.1
@@ -110,6 +124,8 @@ spglib==2.8.0
     # via
     #   -r /tmp/in_chgnet.txt
     #   pymatgen-core
+symfc==1.9.0
+    # via phonopy
 sympy==1.14.0
     # via
     #   pymatgen-core
