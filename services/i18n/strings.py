@@ -97,7 +97,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "cap_bulk_builds_slab": _s("Kristal yüklü: önce verdiğin Miller indisleriyle bir yüzey (slab) oluşturulur.", "Bulk crystal loaded: a slab is built first from the Miller indices you give."),
     "cap_molecular_on_periodic": _s("Moleküler model periyodik bir yapıda kullanılıyor; yalnızca moleküler kristal ve sıvılar için anlamlıdır.", "A molecular model on a periodic structure; meaningful only for molecular crystals and liquids."),
     # ---- auto-added reasons -------------------------------------------------------------
-    "why_cell": _s("EOS, elastik, fonon, ısıl genleşme ve NPT gevşetilmiş hücre ister", "EOS, elastic, phonon, thermal expansion and NPT need a relaxed cell"),
+    "why_cell": _s("EOS, elastik, fonon, ısıl özellikler ve NPT gevşetilmiş hücre ister", "EOS, elastic, phonon, thermal properties and NPT need a relaxed cell"),
     "why_opt_vib": _s("titreşim hesabı optimize yapı ister", "vibrational calculations need an optimised structure"),
     "why_md_analysis": _s("MSD ve RDF bir MD yörüngesinden hesaplanır", "MSD and RDF are computed from an MD trajectory"),
     "why_md_no_time": _s("Monte Carlo adımlarının zamanı yoktur; MSD için ayrıca MD gerekir", "Monte Carlo steps have no time; the MSD needs an MD as well"),
