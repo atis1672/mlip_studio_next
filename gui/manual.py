@@ -193,6 +193,13 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   anataz (101)) yeniden kurun: katmanları yanlış dizilmişti. Nokta kusuru: boşluk, yer değiştirme, arayer (en büyük
   boşluğa) ya da antisite, en az 10 Å'lık süper hücrede; kusurlu yapı ve ev
   sahibi Structures klasörüne kaydedilir.
+* Arayüzey kurucu (Araçlar): iki kristalin yüzeylerini ortak bir hücrede birleştirir.
+  Altlık yüklü yapıdır, filmi dosyadan seçin; her biri için (hkl), birleşen katman ve en az
+  kalınlık verilir. "Uyumları bul", kurmadan önce ortak hücreleri listeler: atom sayısı,
+  alan, gerinim, açı, paralel yönler. Birini seçip "Kur" deyin. Vakum yazılırsa altlık
+  üstünde ince film, 0 yazılırsa periyodik yığın (iki arayüzey) olur. Kayıtta yöntem metni
+  de yazılır; istenirse altlık ve film aynı hücrede ayrı kaydedilir (yapışma işi).
+  Sonraki adım: hücre sabit, optimizasyon. Ayrıntı: Fizik ve matematik sekmesi, 25.
 * Gözenekleri molekülle doldur (Araçlar): yüklü yapının boşluklarına su, CO₂, CH₄, N₂,
   H₂, Ar ya da dosyadan bir molekül yerleştirir: sığanın yüzdesi kadar ya da
   verdiğiniz sayıda. En çok kaç molekülün sığdığını kendisi bulur; mmol/g ve
@@ -256,6 +263,7 @@ Araçlar
   Kristal kurucu...                 : bölüm 4.
   Molekül çizici...                 : bölüm 4.
   Yüzey ve kusur kurucu...          : bölüm 4.
+  Arayüzey kurucu...                : bölüm 4.
   Gözenekleri molekülle doldur...   : bölüm 4.
   Toplu tarama...                   : bölüm 4.
   Kinetik Monte Carlo (NEB bariyerleri)...
@@ -1079,6 +1087,14 @@ The "Job Log" tab shows the log and the progress of the running job.
   stacked wrongly. Point defects: vacancy, substitution, interstitial (in the
   largest void) or antisite, in a supercell of at least 10 Å; the defect and its
   host are saved in the Structures folder.
+* Interface Builder (Tools): joins the surfaces of two crystals in a common cell. The
+  substrate is the loaded structure, the film is chosen from a file; give (hkl), the layer
+  that meets the other side and a minimum thickness for each. "Find matches" lists the
+  common cells before anything is built: atoms, area, strain, angle, parallel directions.
+  Choose one and press "Build". With a vacuum the result is a thin film on a substrate,
+  with 0 a periodic stack (two interfaces). Saving also writes a methods text and, if you
+  like, substrate and film alone in the same cell (work of adhesion). Next step: an
+  optimisation at fixed cell. Details: Physics & maths tab, 25.
 * Fill the Pores with Molecules (Tools): puts water, CO₂, CH₄, N₂, H₂, Ar or a
   molecule from a file into the free space of the loaded structure: a percentage of
   what fits, or a number. It finds out itself how many fit and gives mmol/g and the
@@ -1142,6 +1158,7 @@ Tools
   Crystal Builder...                : section 4.
   Molecule Sketcher...              : section 4.
   Slab and Defect Builder...        : section 4.
+  Interface Builder...              : section 4.
   Fill the Pores with Molecules...  : section 4.
   Batch Screening...                : section 4.
   Kinetic Monte Carlo (NEB barriers)...

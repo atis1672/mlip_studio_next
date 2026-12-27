@@ -434,6 +434,7 @@ class MaterialsWorkbenchApp:
         m_tools.add_command(label="Crystal Builder...", command=self.open_crystal)
         m_tools.add_command(label="Molecule Sketcher...", command=self.open_molecule)
         m_tools.add_command(label="Slab and Defect Builder...", command=self.open_builder)
+        m_tools.add_command(label="Interface Builder...", command=self.open_interface)
         m_tools.add_command(label="Fill the Pores with Molecules...", command=self.open_fill)
         m_tools.add_command(label="Batch Screening...", command=self.open_screening)
         m_tools.add_command(label="Kinetic Monte Carlo (NEB barriers)...", command=self.open_kmc)
@@ -2561,6 +2562,19 @@ class MaterialsWorkbenchApp:
             structure = str(self.structures[self.active_structure_id].get("path") or "")
         win = BuilderWindow(self.root, self.project.project_dir, structure, app=self)
         self._popup_windows["builder"] = win
+        return win
+
+    def open_interface(self, structure: str = ""):
+        """Two surfaces joined on a common cell: a film on a substrate or a periodic stack (stage 71)."""
+        from ui.workbench.interface_window import InterfaceWindow
+        old = self._popup_windows.get("interface")
+        if old is not None and old.winfo_exists():
+            old.lift()
+            return old
+        if not structure and self.active_structure_id in self.structures:
+            structure = str(self.structures[self.active_structure_id].get("path") or "")
+        win = InterfaceWindow(self.root, self.project.project_dir, structure, app=self)
+        self._popup_windows["interface"] = win
         return win
 
     def open_fill(self, structure: str = ""):
