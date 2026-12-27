@@ -57,7 +57,7 @@ check("IR POLAR ok, MP no", capability("ir", polar, "molecule").status == OK and
 check("MDP: sp ok, opt no", capability("sp", mdp).status == OK and capability("opt", mdp).status == NO)
 check("OFF23 eos no (molecular)", capability("eos", off, "bulk").status == NO)
 check("orb omol cell no (no stress)", capability("cell", omolorb, "molecule").status == NO)
-check("BTE / ft not in version", capability("bte", mp).status == NO and capability("ft", mp).status == NO)
+check("BTE offered (stage 69), ft not in this program", capability("bte", mp).status == OK and capability("ft", mp).status == NO)
 check("unc: MACE committee, orb-v3 conf, CHGNet spread of its own models (stage 30), CHGNet r2scan no",
       capability("unc", mp).key == "cap_unc_committee" and capability("unc", M("ORB:orb-v3-direct-20-omat")).key == "cap_unc_orb"
       and capability("unc", chg).key == "cap_unc_spread" and capability("unc", M("CHGNet:r2scan")).status == NO)
