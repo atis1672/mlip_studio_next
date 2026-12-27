@@ -332,6 +332,7 @@ class MaterialsWorkbenchApp:
     def _apply_ttk_theme(self) -> None:
         t = self._T
         ff = "Segoe UI"
+        _theme.apply_ttk(self.root, t)           # the shared styles first: a live switch must change the button and list text too
         _theme.install_auto_follow(self.root)    # child windows (Help, Interpret, reports...) follow the dark theme
         style = ttk.Style(self.root)
         try:
@@ -477,6 +478,13 @@ class MaterialsWorkbenchApp:
         m_lang.add_radiobutton(label="Türkçe", variable=self.lang_var, value="tr")
         m_lang.add_radiobutton(label="English", variable=self.lang_var, value="en")
 
+        # Theme: in sight, next to the language (it was only in a settings window under Tools)
+        self._theme_choice = tk.StringVar(master=self.root, value=_theme.get_mode())
+        m_theme = tk.Menu(menubar, tearoff=0)
+        m_theme.add_radiobutton(label="Light", variable=self._theme_choice, value="light", command=lambda: self.set_theme("light"))
+        m_theme.add_radiobutton(label="Dark", variable=self._theme_choice, value="dark", command=lambda: self.set_theme("dark"))
+        m_theme.add_radiobutton(label="Same as the System", variable=self._theme_choice, value="system", command=lambda: self.set_theme("system"))
+
         m_help = tk.Menu(menubar, tearoff=0)
         m_help.add_command(label="Show Guide", command=self.show_guide)
         m_help.add_command(label="Path to a Paper...", command=self.open_paper_path)
@@ -496,6 +504,7 @@ class MaterialsWorkbenchApp:
         menubar.add_cascade(label="Tools", menu=m_tools)
         menubar.add_cascade(label="Window", menu=m_window)
         menubar.add_cascade(label="Dil / Language", menu=m_lang)
+        menubar.add_cascade(label="Theme", menu=m_theme)
         menubar.add_cascade(label="Help", menu=m_help)
         self.root.configure(menu=menubar)
         self._menubar = menubar
@@ -3182,6 +3191,7 @@ class MaterialsWorkbenchApp:
         """Light / dark / system for this window and its open child windows; stored for all windows."""
         old = dict(self._T)
         _theme.set_mode(mode)
+        self._theme_choice.set(_theme.get_mode())                # the tick in the Theme menu, also after a voice command
         new = _theme.palette()
         self._T.update(new)
         self._apply_ttk_theme()

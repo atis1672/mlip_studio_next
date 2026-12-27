@@ -113,6 +113,7 @@ UI_STRINGS: dict[str, dict[str, str]] = {
 # Literal English UI strings (menus) -> Turkish.
 UI_UI_PAIRS: list[tuple[str, str]] = [
     ("Window", "Pencere"), ("Filter:", "Süz:"),
+    ("Light", "Açık"), ("Dark", "Koyu"), ("Same as the System", "Sistemle aynı"),
     ("Active Learning Studio", "Aktif Öğrenme Stüdyosu"),
     ("Active Learning in Its Own Window...", "Aktif Öğrenme (ayrı pencerede)..."), ("Physics Laboratories: Physics Campus...", "Fizik laboratuvarları: Physics Campus..."),
     ("Active Learning Workspace", "Aktif Öğrenme çalışma alanı"),

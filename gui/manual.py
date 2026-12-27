@@ -281,6 +281,8 @@ Pencere
   Basamakla, Yatay döşe, Dikey döşe, Tümünü kapat: bölüm 7.
 Dil / Language
   Türkçe / English: bütün pencereler hemen değişir; seçim saklanır.
+Tema
+  Açık, Koyu, Sistemle aynı (Windows'un açık/koyu ayarını izler); seçim saklanır.
 Yardım
   Bölüm 21.
 
@@ -563,9 +565,9 @@ GCMC (deneysel)  : 1-4 gaz (su, CO₂, CH₄, N₂, H₂, Ar | gaz başına yük
 
 15. DİL VE TEMA
 ---------------------------------------------------------------------------------
-Üst menüde "Dil / Language" > Türkçe / English. Tema (Açık / Koyu / Sistem)
-Araçlar > Simülasyon ve çalışma alanı ayarları penceresinden ya da başlangıç
-ekranındaki "Ayarlar"dan seçilir. İkisi de saklanır ve bütün pencerelerde
+Üst menüde "Dil / Language" > Türkçe / English ve "Tema" > Açık / Koyu / Sistemle
+aynı. Tema, Araçlar > Simülasyon ve çalışma alanı ayarları penceresinden ve
+başlangıç ekranındaki "Ayarlar"dan da seçilir. İkisi de saklanır ve bütün pencerelerde
 (Workbench, Aktif Öğrenme) ortaktır.
 
 16. SESLİ KOMUT (İSTEĞE BAĞLI)
@@ -1149,6 +1151,9 @@ Window
   Horizontally, Tile Vertically, Close All: section 7.
 Dil / Language
   Türkçe / English: every window changes at once; the choice is saved.
+Theme
+  Light, Dark, Same as the System (follows the light/dark setting of Windows); the
+  choice is saved.
 Help
   Section 21.
 
@@ -1437,9 +1442,9 @@ GCMC             : 1-4 gases (water, CO₂, CH₄, N₂,   | loading and isoster
 
 15. LANGUAGE AND THEME
 ---------------------------------------------------------------------------------
-Top menu "Dil / Language" > Türkçe / English. The theme (Light / Dark / System) is
-chosen in Tools > Simulation & Workspace Settings or under "Settings" on the start
-screen. Both are saved and shared by every window (Workbench, Active Learning).
+Top menu "Dil / Language" > Türkçe / English and "Theme" > Light / Dark / Same as the
+System. The theme can also be chosen in Tools > Simulation & Workspace Settings and
+under "Settings" on the start screen. Both are saved and shared by every window (Workbench, Active Learning).
 
 16. VOICE COMMANDS (OPTIONAL)
 ---------------------------------------------------------------------------------

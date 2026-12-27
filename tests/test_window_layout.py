@@ -166,7 +166,17 @@ app._panel_vars["jobs"].set(False); app._panel_from_menu("jobs"); settle(top)
 check("the Window menu closes a panel", not app.jobs_panel.frame.winfo_ismapped() and app.btn_jobs_toggle.cget("text") == "▸")
 top.geometry(f"{W - 200}x{H - 40}+0+0"); settle(top)
 check("another window size does not undo a choice", app.panel_open("right") and not app.panel_open("jobs"))
-app.set_theme("dark"); settle(top)
+bar = app._menubar
+m_theme = next(app.root.nametowidget(bar.entrycget(i, "menu")) for i in range(bar.index("end") + 1) if bar.type(i) == "cascade" and bar.entrycget(i, "label") in ("Theme", "Tema"))
+check("the Theme menu is in the menu bar with its three choices, the light theme ticked",
+      [m_theme.entrycget(i, "label") for i in range(m_theme.index("end") + 1)] in (["Light", "Dark", "Same as the System"], ["Açık", "Koyu", "Sistemle aynı"])
+      and app._theme_choice.get() == "light", app._theme_choice.get())
+m_theme.invoke(1); settle(top)
+_st = ttk.Style(app.root)
+check("after a live switch the text of buttons, menu buttons and lists has the dark theme's colour",
+      all(str(_st.lookup(s, "foreground")) == theme.DARK["ink"] for s in ("TButton", "TMenubutton", "Treeview", "TCheckbutton")),
+      str([str(_st.lookup(s, "foreground")) for s in ("TButton", "TMenubutton", "Treeview", "TCheckbutton")]))
+check("Theme > Dark changes the window and is stored", theme.get_mode() == "dark" and app._T["surface"] == theme.DARK["surface"])
 sash = theme.DARK["sash"].lower()
 check("dark theme: dividers and strips take its colours", app.main_paned.cget("bg").lower() == sash == app.v_paned.cget("bg").lower()
       and app.left_strip.cget("bg").lower() == theme.DARK["surface"].lower(), (app.main_paned.cget("bg"), app.left_strip.cget("bg")))
