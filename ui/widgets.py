@@ -5,6 +5,7 @@ sharp at any scaling.
 """
 from __future__ import annotations
 
+import sys
 import tkinter as tk
 from tkinter import ttk
 
@@ -309,6 +310,16 @@ def sweep_timers(root, every: bool = False) -> int:
     return n
 
 
+def _own_cursor_when_shown(e) -> None:
+    """A pane gets its arrow the moment it appears, before the mouse ever was on a divider (stage 67)."""
+    w = e.widget
+    try:
+        if getattr(w, "master", None) is not None and w.master.winfo_class() in ("Panedwindow", "TPanedwindow") and not str(w.cget("cursor")):
+            w.configure(cursor="arrow")
+    except (tk.TclError, AttributeError):                              # a widget without a cursor of its own
+        pass
+
+
 def _own_cursor_for_panes(e) -> None:
     """The panes of a divided window get the arrow as a cursor of their own (stage 65).
 
@@ -321,6 +332,83 @@ def _own_cursor_for_panes(e) -> None:
                 e.widget.tk.call(pane, "configure", "-cursor", "arrow")
     except (tk.TclError, AttributeError):                              # on its way out, or a widget tkinter does not know
         pass
+
+
+_RESIZE_POINTERS = ("sb_h_double_arrow", "sb_v_double_arrow", "size_we", "size_ns")
+
+
+def pointer_over(w) -> str:
+    """The cursor Tk means to show over a widget: its own or that of the nearest one above, within its window."""
+    try:
+        while w is not None:
+            name = str(w.cget("cursor")) if "cursor" in w.keys() else ""
+            if name or w.winfo_toplevel() is w:
+                return name
+            w = w.master
+    except (tk.TclError, AttributeError):
+        pass
+    return ""
+
+
+class PointerGuard:
+    """Windows: the resize pointer is seen over a divider and nowhere else (stage 67).
+
+    Windows leaves the pointer as it was until the program sets another, and Tk sets one only when the mouse crosses into another
+    widget. A window that opens or is laid out again under a mouse at rest can so keep a resize pointer. This looks at the pointer
+    Windows really shows, at each move of the mouse and a few times after a window opens, and puts the right one back."""
+    LOOKS = (100, 300, 700, 1500, 3000, 6000)                          # ms after a window opens
+
+    def __init__(self, root):
+        import ctypes
+        u = ctypes.WinDLL("user32")
+        u.LoadCursorW.argtypes, u.LoadCursorW.restype = (ctypes.c_void_p, ctypes.c_void_p), ctypes.c_void_p
+        u.SetCursor.argtypes, u.SetCursor.restype = (ctypes.c_void_p,), ctypes.c_void_p
+        u.GetCursor.argtypes, u.GetCursor.restype = (), ctypes.c_void_p
+        self.root, self.user32 = root, u
+        self.shape = {n: u.LoadCursorW(None, i) for n, i in (("arrow", 32512), ("xterm", 32513), ("hand2", 32649), ("we", 32644), ("ns", 32645))}
+        root.bind_all("<Motion>", self.moved, add="+")
+        root.bind_all("<Enter>", self.moved, add="+")
+        root.bind_class("Toplevel", "<Map>", self.opened, add="+")
+        root.bind_class(root.winfo_class(), "<Map>", self.opened, add="+")
+
+    def moved(self, e) -> None:
+        if not (isinstance(e.state, int) and e.state & 0x700):         # a button is down: a divider may be on its way
+            self.mend(e.widget)
+
+    def opened(self, e) -> None:
+        try:
+            for ms in self.LOOKS:
+                self.root.after(ms, self.look)
+        except tk.TclError:
+            pass
+
+    def look(self) -> None:
+        try:
+            x, y = self.root.winfo_pointerxy()
+            if not self.user32.GetAsyncKeyState(1) & 0x8000:
+                self.mend(self.root.winfo_containing(x, y))
+        except (tk.TclError, KeyError):                                # the mouse is over a list tkinter does not know
+            pass
+
+    def mend(self, w) -> bool:
+        """Put the right pointer back if a resize pointer is shown over a widget that has none. True: it was put back."""
+        if w is None or isinstance(w, str) or self.user32.GetCursor() not in (self.shape["we"], self.shape["ns"]):
+            return False
+        name = pointer_over(w)
+        if name in _RESIZE_POINTERS:
+            return False
+        self.user32.SetCursor(self.shape.get(name) or self.shape["arrow"])
+        return True
+
+
+def install_pointer_guard(root):
+    """The guard on Windows, None elsewhere (X11 and macOS follow the widget under the mouse by themselves)."""
+    if sys.platform != "win32":
+        return None
+    try:
+        return PointerGuard(root)
+    except (OSError, AttributeError, tk.TclError):                     # never a reason not to start
+        return None
 
 
 def install_timer_sweep(root) -> None:
@@ -347,6 +435,7 @@ def install_timer_sweep(root) -> None:
             sweep_timers(root, every=True)
     for cls in ("Panedwindow", "TPanedwindow"):
         root.bind_class(cls, "<Motion>", _own_cursor_for_panes, add="+")   # on a divider (Tk reports no <Enter> coming from a pane)
+    root.bind_class("all", "<Map>", _own_cursor_when_shown, add="+")
     root.bind_class("all", "<Destroy>", destroyed, add="+")            # every widget carries the tag "all"
     root.bind_class("Toplevel", "<Destroy>", closed, add="+")
     root.bind_class(root.winfo_class(), "<Destroy>", ended, add="+")

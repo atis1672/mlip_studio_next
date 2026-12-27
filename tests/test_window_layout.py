@@ -140,9 +140,42 @@ def shown_over(w):
     return ""
 
 
+from ui import widgets as _w
+
+first = [str(top.tk.call(str(n), "cget", "-cursor")) for p in (app.main_paned, app.v_paned) for n in p.panes()]
+check("before any move of the mouse: every panel already has the arrow", set(first) == {"arrow"}, first)
+guard = getattr(root, "_pointer_guard", None)                          # one for the program, kept by its first window
+check("the guard of the pointer is there on Windows, and only there", (guard is not None) == (sys.platform == "win32"), guard)
+
+
+class _User32:                                                        # stands in for Windows: one pointer, set and read
+    now = "we"
+    def GetCursor(self): return self.now
+    def SetCursor(self, c): self.now = c
+
+
+g = object.__new__(_w.PointerGuard)
+g.root, g.user32, g.shape = top, _User32(), {n: n for n in ("arrow", "xterm", "hand2", "we", "ns")}
+seen = []
+for shown in ("we", "ns"):
+    for w in (app.viewer_3d.canvas, app.tree, app.center_tabs, app.left_strip):
+        g.user32.now = shown
+        seen.append((g.mend(w), g.user32.now))
+check("a resize pointer left over a panel is put back", seen == [(True, "arrow"), (True, "arrow"), (True, "arrow"), (True, "hand2")] * 2, seen)
+g.user32.now = "arrow"
+check("the right pointer is left alone", not g.mend(app.viewer_3d.canvas) and g.user32.now == "arrow")
+if sys.platform == "win32" and guard is not None:                      # the real pointer of Windows
+    guard.user32.SetCursor(guard.shape["we"])
+    if guard.user32.GetCursor() == guard.shape["we"]:                  # not every service session keeps one
+        check("Windows: the arrow is really back", guard.mend(app.viewer_3d.canvas) and guard.user32.GetCursor() == guard.shape["arrow"])
+    else:
+        print("NOTE this session keeps no pointer: not checked with the real one")
+
 app.v_paned.event_generate("<Motion>", x=200, y=app.v_paned.sash_coord(0)[1] + 3)
 app.main_paned.event_generate("<Motion>", x=app.main_paned.sash_coord(0)[0] + 3, y=120)
 check("over a divider: the resize pointer", shown_over(app.main_paned) == "sb_h_double_arrow", shown_over(app.main_paned))
+g.user32.now = "we"
+check("over a divider the guard leaves the resize pointer", not g.mend(app.main_paned) and g.user32.now == "we")
 check("over the 3D view at the same moment: the arrow", shown_over(app.viewer_3d.canvas) == "arrow", shown_over(app.viewer_3d.canvas))
 own = [str(top.tk.call(str(n), "cget", "-cursor")) for p in (app.main_paned, app.v_paned) for n in p.panes() if str(n) != str(app.main_paned)]
 check("every panel has a cursor of its own and takes none from the divider", len(own) == 4 and set(own) == {"arrow"}, own)
