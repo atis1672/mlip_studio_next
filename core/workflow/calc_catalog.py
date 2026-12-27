@@ -34,7 +34,7 @@ CALCS: tuple[CalcDef, ...] = (
     CalcDef("freq", "vibrations"),
     CalcDef("phon", "vibrations"),
     CalcDef("qha", "vibrations"),
-    CalcDef("bte", "vibrations", implemented=False),
+    CalcDef("bte", "vibrations"),
     CalcDef("ir", "vibrations"),
     CalcDef("neb", "reaction", produces_structure=True),
     CalcDef("ts", "reaction", produces_structure=True),
