@@ -33,7 +33,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb
       - name: Install dependencies
-        run: python -m pip install ase numpy scipy matplotlib spglib rdkit
+        run: python -m pip install ase numpy scipy matplotlib spglib rdkit phono3py==4.13.0 phonopy==4.13.0 phonors==0.9.0 symfc==1.9.0
       - name: Unit tests
         shell: bash
         run: |
@@ -117,6 +117,7 @@ jobs:
           python tests/test_physics_checks.py
           python tests/test_known_values.py
           python tests/test_qha.py
+          python tests/test_bte.py
 
   windows-installer:
     # Runs on a manual run and on a version tag. Builds the installer and fails before anything is published if the built program is broken.
