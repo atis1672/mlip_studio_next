@@ -480,7 +480,7 @@ def _build_model(spec):
 
 # ------------------------------------------------------------------------------------------- provenance (stage 26)
 PROVENANCE_PACKAGES = ("ase", "numpy", "scipy", "torch", "mace-torch", "sevenn", "orb-models", "mattersim", "chgnet",
-                       "torch-dftd", "phonopy", "spglib", "icet")
+                       "torch-dftd", "phonopy", "phono3py", "spglib", "icet")
 WEIGHT_EXT = (".model", ".pt", ".pth", ".ckpt", ".safetensors", ".tar")
 
 
@@ -1944,6 +1944,21 @@ def _phonon_run(ctx, at, sc, delta):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def is_polar(atoms):
+    """More than one element and not an alloy: Born charges, so an LO-TO splitting, are to be expected."""
+    syms = set(atoms.get_chemical_symbols())
+    return len(syms) > 1 and not syms <= METALS
+
+
+def polar_note(sid):
+    """The missing LO-TO splitting, said where it matters: phonons, thermal expansion, thermal conductivity."""
+    head = L("Polar kristallerde LO–TO yarılması yoktur: MLIP uzun erimli dipol etkileşimini (Born yükleri) vermez; ", "No LO-TO splitting in polar crystals: the MLIP gives no long-range dipole interaction (Born charges); ")
+    return head + {"phon": L("Γ yakınındaki optik dallar DFT ile kıyaslanmalı.", "compare the optical branches near Γ with DFT."),
+                   "qha": L("serbest enerjiye ve α'ya etkisi genellikle küçüktür, ama bu hesapta yoktur.", "its effect on the free energy and on α is usually small, but it is not in this calculation."),
+                   "bte": L("boyuna optik dal olması gerekenden alçakta kalır, bu da akustik dalların saçılmasını ve κ'yı değiştirir. DFT'den Born yükleri varsa BORN dosyasını verin.",
+                            "the longitudinal optical branch lies too low, which changes the scattering of the acoustic branches and κ. If you have Born charges from DFT, give the BORN file.")}[sid]
+
+
 def step_phon(ctx, atoms, p, kind, vac, d):
     from ase.dft.kpoints import monkhorst_pack
 
@@ -1999,9 +2014,8 @@ def step_phon(ctx, atoms, p, kind, vac, d):
                           f"Imaginary phonon modes (lowest {min_thz:.2f} THz): the structure may be dynamically unstable."))
         warnings.append(L("Sanal modlar serbest enerji, entropi ve ısı sığasına katılmadı; bu değerler kararsız yapıda anlamlı değildir.",
                           "The imaginary modes were left out of the free energy, entropy and heat capacity; these have no meaning for an unstable structure."))
-    if len(set(at.get_chemical_symbols())) > 1:
-        warnings.append(L("Polar kristallerde LO–TO yarılması yoktur: MLIP uzun erimli dipol etkileşimini (Born yükleri) vermez; Γ yakınındaki optik dallar DFT ile kıyaslanmalı.",
-                          "No LO-TO splitting in polar crystals: the MLIP gives no long-range dipole interaction (Born charges); compare the optical branches near Γ with DFT."))
+    if is_polar(at):
+        warnings.append(polar_note("phon"))
     log(f"[PHONON] lowest frequency {min_thz:.3f} THz, ZPE {zpe:.4f} eV/cell")
     return dict(results=res, files=[], out_atoms=None, warnings=warnings)
 
@@ -2213,6 +2227,8 @@ def step_qha(ctx, atoms, p, kind, vac, d):
     if sp is not None and sp > max(1.0, 0.1 * abs(res["alpha_v_ref_1e6_k"])):
         warnings.append(L(f"α uç hacimlere duyarlı: en küçük ya da en büyük hacim çıkınca {Tr:g} K'de {sp:.1f}·10⁻⁶ 1/K değişiyor. Daha çok hacim ya da daha geniş aralık kullanın.",
                           f"α depends on the end volumes: without the smallest or the largest one it changes by {sp:.1f}·10⁻⁶ 1/K at {Tr:g} K. Use more volumes or a wider range."))
+    if is_polar(base):
+        warnings.append(polar_note("qha"))
     if set(base.get_chemical_symbols()) <= METALS:
         warnings.append(L("Metalde elektronların ısıl payı hesaba girmez: C_p yüksek ve çok düşük sıcaklıkta biraz küçük çıkar.",
                           "The thermal part of the electrons of a metal is not included: C_p comes out somewhat low at high and at very low temperature."))
@@ -2226,6 +2242,351 @@ def step_qha(ctx, atoms, p, kind, vac, d):
         log(f"[WARN] expanded structure not written: {exc}")
     log(f"[QHA] {Tr:g} K: V = {res['v_ref_a3']:.4f} A^3, alpha_V = {res['alpha_v_ref_1e6_k']:.2f}e-6 1/K, B_T = {res['b_t_ref_gpa']:.1f} GPa")
     return dict(results=res, files=files, out_atoms=None, warnings=warnings)
+
+
+# ------------------------------------------------------------------------------------------- lattice thermal conductivity (stage 69)
+BTE_DIRECTIONS = np.array([(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 0), (1, 0, 1), (0, 1, 1), (1, -1, 0), (1, 0, -1), (0, 1, -1), (1, 1, 1), (1, 1, -1), (1, -1, 1), (-1, 1, 1)], float)
+
+
+def _bte_auto_cell(atoms, lmin):
+    h = axis_heights(atoms.cell.array)
+    return tuple(max(1, int(math.ceil(lmin / x - 1e-6))) for x in h)
+
+
+def fc3_displacement_count(atoms, sc, cutoff=0.0, symprec=SYMPREC):
+    """How many displaced supercells the third-order force constants need after symmetry: pairs of displaced atoms, one or two signs each.
+    The settings screen shows this number; the same rule as phono3py's displacement generator (which makes the real list)."""
+    import spglib
+
+    big = atoms.repeat(sc)
+    if len(big) > 4000:
+        return 6 * len(atoms) * (6 * len(big) + 1)                   # no use of symmetry: the upper limit
+    cell, f, z = big.cell.array, big.get_scaled_positions(), big.numbers
+    ds = spglib.get_symmetry((cell, f, z), symprec=symprec)
+    if ds is None:
+        rots, trans, equiv = np.eye(3, dtype=int)[None], np.zeros((1, 3)), np.arange(len(big))
+    else:
+        rots, trans, equiv = ds["rotations"], ds["translations"], ds["equivalent_atoms"]
+    n = len(big)
+    n_sites = len(set(int(x) for x in equiv))
+    if n_sites * n > 40000:
+        return 6 * n_sites * (6 * n + 1)
+    dirs = BTE_DIRECTIONS
+
+    def least(group, allowed):                                       # the fewest directions whose images under the group span space
+        for d in allowed:
+            if np.linalg.matrix_rank(group @ d) == 3:
+                return [d]
+        for d in allowed:
+            if np.linalg.matrix_rank(group @ d) == 2:
+                for e in dirs[:3]:
+                    if np.linalg.matrix_rank(np.vstack([group @ d, e])) == 3:
+                        return [d, e]
+        return [dirs[0], dirs[1], dirs[2]]
+
+    signs = lambda group, d: 1 if (np.abs(group @ d + d).sum(axis=1) < 1e-6).any() else 2  # noqa: E731
+    total = 0
+    for a in sorted(set(int(x) for x in equiv)):
+        img = np.einsum("gij,j->gi", rots, f[a]) + trans - f[a]
+        img -= np.rint(img)
+        keep = np.linalg.norm(img @ cell, axis=1) < max(symprec, 1e-3)
+        site = np.unique(rots[keep], axis=0)                         # rotations about atom a
+        if cutoff > 0:
+            dv = f - f[a]
+            dv -= np.rint(dv)
+            sh = np.stack(np.meshgrid(*[(-1, 0, 1)] * 3, indexing="ij"), -1).reshape(-1, 3)
+            dist = np.linalg.norm((dv[:, None] + sh[None]) @ cell, axis=2).min(axis=1)
+        for u in least(site, dirs[:3]):
+            red = site[np.abs(site @ u - u).sum(axis=1) < 1e-6]      # those that leave the first displacement as it is
+            rel = f - f[a]
+            seen = np.zeros(n, bool)
+            pairs = 0
+            for b in range(n):
+                if seen[b]:
+                    continue
+                r = np.einsum("gij,j->gi", red, rel[b])
+                diff = r[:, None] - rel[None]
+                diff -= np.rint(diff)
+                hit = (np.linalg.norm(diff @ cell, axis=2) < max(symprec, 1e-3)).argmax(axis=1)
+                seen[hit] = True
+                if cutoff > 0 and dist[b] > cutoff:
+                    continue
+                bond = red[hit == b]
+                pairs += sum(signs(bond, e) for e in least(bond, dirs))
+            total += (pairs + 1) * signs(site, u)                    # + 1: the first atom displaced alone
+    return total
+
+
+def bte_accumulation(mfp, weight, n=80):
+    """Cumulative conductivity against the mean free path: (paths in nm, share 0..1). ``weight``: the contribution of each mode."""
+    o = np.argsort(mfp)
+    x, y = mfp[o] / 10.0, np.cumsum(weight[o])
+    y = y / y[-1]
+    good = (x > 0) & (weight[o] > 0)
+    x, y = x[good], y[good]
+    lo = x[np.searchsorted(y, 1e-3)] if y[-1] > 1e-3 else x[0]
+    g = np.geomspace(max(lo, 1e-3), x[-1], n)
+    return g, np.interp(g, x, y), x, y
+
+
+def step_bte(ctx, atoms, p, kind, vac, d):
+    """Lattice thermal conductivity: third-order force constants by finite displacements, phonon Boltzmann equation (phono3py)."""
+    if not is_periodic(atoms):
+        raise ValueError(L("Isıl iletkenlik periyodik bir hücre ister.", "The thermal conductivity needs a periodic cell."))
+    try:
+        from phono3py import Phono3py
+        from phonopy.structure.atoms import PhonopyAtoms
+    except ImportError as exc:
+        raise RuntimeError(L(f"Bu model ortamında phono3py yok ({exc}). Install.bat'ı bir kez daha çalıştırın: eksik paketleri (yaklaşık 6 MB) kendisi kurar.",
+                             f"phono3py is missing in this model environment ({exc}). Run Install.bat once more: it adds the missing packages (about 6 MB)."))
+    d.mkdir(parents=True, exist_ok=True)
+    warnings = []
+    unit = atoms.copy()
+    unit.set_constraint()
+    unit.wrap()
+    try:                                                             # the leftover noise of the relaxation (< 0.01 Å) would hide the symmetry
+        from ase.spacegroup.symmetrize import refine_symmetry
+        ref = unit.copy()
+        refine_symmetry(ref, SYMPREC, verbose=False)
+        dmax = np.linalg.norm(ref.positions - unit.positions, axis=1).max()
+        if dmax < 0.05:
+            unit = ref
+    except Exception as exc:
+        log(f"[WARN] symmetry was not refined: {exc}")
+    sc = parse_supercell(p.get("supercell", "auto"))
+    if sc == "auto":
+        sc = _bte_auto_cell(unit, float(p.get("min_length_a", 8.0)))
+    sc2 = _bte_auto_cell(unit, float(p.get("fc2_length_a", 12.0) or 0.0) or 0.1)
+    sc2 = tuple(max(a, b) for a, b in zip(sc, sc2))
+    cut = float(p.get("pair_cutoff_a", 0.0) or 0.0)
+    delta = float(p.get("delta", 0.03))
+    pa = PhonopyAtoms(symbols=unit.get_chemical_symbols(), cell=unit.cell.array, scaled_positions=unit.get_scaled_positions(), masses=unit.get_masses())
+    ph3 = Phono3py(pa, supercell_matrix=np.diag(sc), phonon_supercell_matrix=np.diag(sc2) if sc2 != sc else None, primitive_matrix="auto", log_level=0)
+    ph3.generate_displacements(distance=delta, cutoff_pair_distance=cut or None)
+    cells3 = ph3.supercells_with_displacements
+    cells2 = ph3.phonon_supercells_with_displacements if sc2 != sc else []
+    n3, n2 = sum(c is not None for c in cells3), len(cells2)
+    nat3, nat2 = len(ph3.supercell), len(unit) * int(np.prod(sc2))
+    log(f"[BTE] third order: {n3} displaced supercells of {nat3} atoms ({sc[0]}x{sc[1]}x{sc[2]})"
+        + (f"; second order: {n2} of {nat2} atoms ({sc2[0]}x{sc2[1]}x{sc2[2]})" if n2 else ""))
+    limit = float(p.get("max_hours", 24.0) or 0.0)
+
+    def forces_of(c):
+        a = Atoms(c.symbols, cell=c.cell, scaled_positions=c.scaled_positions, pbc=True)
+        ctx.prep(a)
+        return np.asarray(a.get_forces(), dtype=float)
+
+    # Forces of a stopped job: kept in the step folder, used again only for exactly the same displaced cells and model
+    import hashlib
+    sig = hashlib.sha256(repr((ctx.spec.get("model_family"), ctx.spec.get("model_variant"), D3_USED.get("damping", "none"), sc, sc2, cut, delta,
+                               np.round(unit.cell.array, 6).tolist(), np.round(unit.positions, 5).tolist(), unit.numbers.tolist())).encode()).hexdigest()
+    store = d / "bte_forces.npz"
+    todo = [("a", 0, ph3.supercell)] + ([("b", 0, ph3.phonon_supercell)] if n2 else []) + [("2", i, c) for i, c in enumerate(cells2)] + [("3", i, c) for i, c in enumerate(cells3) if c is not None]
+    done = {}
+    if store.exists():
+        try:
+            with np.load(store) as z:
+                if str(z["sig"]) == sig:
+                    done = {k: z[k] for k in z.files if k != "sig"}
+                    log(f"[RESUME] {len(done)} force calculations of the stopped job are used again")
+        except Exception:
+            done = {}
+    save = lambda: np.savez(store, sig=np.array(sig), **done)  # noqa: E731
+    size = {"a": nat3, "b": nat2, "2": nat2, "3": nat3}
+    left0 = sum(size[k] for k, i, _c in todo if f"{k}{i}" not in done)
+    t0 = t_save = time.time()
+    did, told, n_t, t3_0 = 0, 0.0, 0, 0.0                            # n_t: third-order cells computed in this run
+    for m, (k, i, c) in enumerate(todo):
+        key = f"{k}{i}"
+        if key in done:
+            continue
+        done[key] = forces_of(c)
+        did += size[k]
+        el = time.time() - t0
+        n_t += k == "3"
+        if k == "3" and not told and n_t == 3:                       # the first calls also load the model: judge from the second and third of these cells
+            t3 = (time.time() - t3_0) / 2
+            told = t3 * sum(1 for kk, ii, _c in todo if kk == "3" and f"{kk}{ii}" not in done)
+            log(f"[BTE] estimate: {t3:.1f} s per supercell, about {told / 3600:.2f} h for the {n3} force calculations")
+            if limit and told > limit * 3600:
+                save()
+                raise RuntimeError(L(f"Kuvvet hesapları yaklaşık {told / 3600:.1f} saat sürecek, sınır {limit:g} saat; hesap başlamadan durduruldu. Süper hücreyi küçültün, çift kesmesi verin ya da süre sınırını yükseltin.",
+                                     f"The force calculations would take about {told / 3600:.1f} hours and the limit is {limit:g}; stopped before the real work. Use a smaller supercell, set a pair cutoff or raise the time limit."))
+        if k == "3" and n_t == 1:
+            t3_0 = time.time()
+        if m % max(1, len(todo) // 40) == 0 or m == len(todo) - 1:
+            log(f"[BTE {m + 1}/{len(todo)}] forces, about {el / max(did, 1) * (left0 - did) / 60:.1f} min left")
+        if time.time() - t_save > 120:
+            save()
+            t_save = time.time()
+    save()
+    t_forces = time.time() - t0
+    base3 = done["a0"]
+    F3 = np.array([np.zeros((nat3, 3)) if c is None else done[f"3{i}"] - base3 for i, c in enumerate(cells3)])
+    ph3.forces = F3
+    if n2:
+        ph3.phonon_forces = np.array([done[f"2{i}"] - done["b0"] for i in range(n2)])
+    ph3.produce_fc3()
+    ph3.symmetrize_fc3()
+    ph3.produce_fc2()
+    ph3.symmetrize_fc2()
+    born = str(p.get("born_file", "") or "").strip()
+    nac = False
+    if born:
+        from phonopy.file_IO import parse_BORN
+        ph3.nac_params = parse_BORN(ph3.primitive, filename=born)
+        nac = True
+    # phonons first: with imaginary modes there is no conductivity to give
+    nb = 3 * len(ph3.primitive)
+    qlen = float(p.get("q_length_a", 50.0))
+    lens = [0.5 * qlen, 0.75 * qlen, qlen]
+    temps = np.arange(float(p.get("t_min", 100.0)), float(p.get("t_max", 1000.0)) + 1e-6, float(p.get("t_step", 50.0)))
+    Tr = float(p.get("temperature_k", 300.0))
+    if not np.any(abs(temps - Tr) < 1e-6):
+        temps = np.sort(np.append(temps, Tr))
+    jr = int(np.argmin(abs(temps - Tr)))
+    iso = str(p.get("isotopes", True)).lower() in ("true", "1")
+    grain = float(p.get("grain_um", 0.0) or 0.0)
+    want_lbte = str(p.get("bte_solution", "rta")) == "lbte"
+
+    def solve(length, ts, lbte=False):
+        ph3.mesh_numbers = float(length)
+        ph3.init_phph_interaction()
+        t = time.time()
+        ph3.run_thermal_conductivity(temperatures=ts, is_LBTE=lbte, is_isotope=iso, boundary_mfp=grain or None)
+        c = ph3.thermal_conductivity
+        return c, np.array(c.kappa)[0], time.time() - t
+
+    def lowest(length):
+        ph3.mesh_numbers = float(length)
+        ph3.init_phph_interaction()
+        ph3.run_phonon_solver()
+        return float(np.min(ph3.get_phonon_data()[0]))
+
+    low = lowest(lens[0])
+    if low < -0.3:
+        raise ValueError(L(f"Sanal fonon var (en düşük {low:.2f} THz): Boltzmann denklemi kararsız bir örgüde anlamsızdır. Önce fonon hesabıyla bakın: süper hücreyi büyütün ya da kararlı fazı kullanın.",
+                           f"Imaginary phonons (lowest {low:.2f} THz): the Boltzmann equation has no meaning for an unstable lattice. Look at the phonons first: use a larger supercell or the stable phase."))
+    if low < -0.05:
+        warnings.append(L(f"Γ yakınında küçük sanal frekans var ({low:.2f} THz); bu modlar hesaba katılmadı, düşük sıcaklıktaki κ etkilenebilir. İkinci mertebe süper hücreyi büyütün.",
+                          f"Small imaginary frequencies near Γ ({low:.2f} THz); these modes were left out and κ at low temperature may be affected. Use a larger second-order supercell."))
+    conv, times, res_c, kap = [], [], None, None
+    seen_mesh = set()
+    for q_l in lens:
+        ph3.mesh_numbers = float(q_l)
+        mesh = tuple(int(x) for x in ph3.mesh_numbers)
+        if mesh in seen_mesh:
+            continue
+        seen_mesh.add(mesh)
+        n_q = int(np.prod(mesh))
+        if len(times) >= 1 and limit:
+            guess = times[-1][1] * (n_q / times[-1][0]) ** 2
+            log(f"[BTE] mesh {mesh[0]}x{mesh[1]}x{mesh[2]}: about {guess / 60:.1f} min")
+            if guess > limit * 3600:
+                warnings.append(L(f"{mesh[0]}×{mesh[1]}×{mesh[2]} ağı yaklaşık {guess / 3600:.1f} saat sürecekti (sınır {limit:g}); sonuç bir önceki, daha seyrek ağdan.",
+                                  f"The mesh {mesh[0]}×{mesh[1]}×{mesh[2]} would have taken about {guess / 3600:.1f} hours (limit {limit:g}); the result is from the coarser mesh before it."))
+                break
+        res_c, kap, sec = solve(q_l, temps)
+        times.append((n_q, sec))
+        used_len = q_l
+        if not np.mean(kap[jr, :3]) > 0:                             # one or two points per axis: no phonon that carries heat
+            continue
+        if not conv:
+            first_len, first_ir = q_l, len(res_c.grid_weights)
+        conv.append(dict(mesh=list(mesh), kappa=[round(float(x), 4) for x in kap[jr]], seconds=round(sec, 1)))
+        log(f"[BTE] mesh {mesh[0]}x{mesh[1]}x{mesh[2]}: kappa({Tr:g} K) = {kap[jr, 0]:.3f} {kap[jr, 1]:.3f} {kap[jr, 2]:.3f} W/(m K)  ({sec:.0f} s)")
+    avg = lambda k: float(np.mean(np.asarray(k)[..., :3]))  # noqa: E731
+    if not conv or not avg(kap[jr]) > 0:
+        raise ValueError(L("q-ağı çok seyrek: hiçbir nokta ısı taşımıyor. q-ağı uzunluğunu büyütün.", "The q-mesh is too coarse: no point of it carries heat. Raise the q-mesh length."))
+    mesh = conv[-1]["mesh"]
+    # where the heat is carried: every mode's share against frequency and mean free path (relaxation-time solution at the reference temperature)
+    fr, wq = np.array(res_c.frequencies), np.array(res_c.grid_weights)
+    gam = np.array(res_c.gamma)[0, jr] + (np.array(res_c.gamma_isotope)[0] if iso and res_c.gamma_isotope is not None else 0.0)
+    gv = np.linalg.norm(np.array(res_c.group_velocities), axis=2)
+    mk = np.array(res_c.mode_kappa)[0, jr, :, :, :3].mean(axis=2)
+    ok = (gam > 1e-10) & (fr > 0.01) & (mk > 0)
+    life = np.where(ok, 1.0 / (4 * np.pi * np.where(ok, gam, 1.0)), 0.0)      # ps
+    path = gv * life                                                          # Å
+    if grain:
+        path = np.where(ok, 1.0 / (1.0 / np.where(path > 0, path, 1e30) + 1.0 / (grain * 1e4)), 0.0)
+    gx, gy, fx, fy = bte_accumulation(path[ok], mk[ok])
+    half = float(np.interp(0.5, fy, fx))
+    edges = np.linspace(0, fr.max() * 1.0001, 41)
+    spec = np.histogram(fr[ok], bins=edges, weights=mk[ok])[0] / mk[ok].sum() * avg(kap[jr]) / (edges[1] - edges[0])
+    # third-order force constants cut at shorter distances: does the supercell hold all of the interaction?
+    cuts = []
+    if str(p.get("check_cutoff", True)).lower() in ("true", "1"):
+        dv = ph3.supercell.scaled_positions[None] - ph3.supercell.scaled_positions[ph3.primitive.p2s_map][:, None]
+        dv = (dv - np.rint(dv)) @ ph3.supercell.cell
+        shell = np.unique(np.round(np.linalg.norm(dv, axis=2), 2))
+        reach = 0.5 * float(min(axis_heights(ph3.supercell.cell)))
+        shell = shell[(shell > 0.5) & (shell <= reach + 0.01)]
+        pick = sorted({float(shell[int(round(x * (len(shell) - 1)))]) for x in (0.34, 0.67)} if len(shell) >= 3 else set(map(float, shell[:-1])))
+        full = ph3.fc3.copy()
+        k_full = conv[0]["kappa"]
+        for r_c in pick:
+            ph3.fc3 = full.copy()
+            ph3.cutoff_fc3_by_zero(r_c + 0.05)
+            ph3.symmetrize_fc3()
+            cuts.append(dict(cutoff_a=round(r_c, 2), kappa=round(avg(solve(first_len, [Tr])[1][0]), 4)))
+            log(f"[BTE] fc3 up to {r_c:.2f} A: kappa({Tr:g} K) = {cuts[-1]['kappa']:.3f} W/(m K) on the first mesh")
+        cuts.append(dict(cutoff_a=None, kappa=round(avg(k_full), 4)))
+        ph3.fc3 = full
+    k_rta, sol = kap, "rta"
+    if want_lbte:
+        n_mat = len(wq) * nb * 3
+        if n_mat ** 2 * 8 > 6e9:
+            warnings.append(L(f"Tam çözümün çarpışma matrisi {n_mat ** 2 * 8 / 1e9:.0f} GB bellek isterdi; sonuç durulma süresi yaklaşımındandır (RTA). q-ağını seyreltin.",
+                              f"The collision matrix of the full solution would need {n_mat ** 2 * 8 / 1e9:.0f} GB of memory; the result is from the relaxation-time approximation (RTA). Use a coarser q-mesh."))
+        else:                                                        # the time grows with about the power 2.5 of the matrix: measured on the first mesh
+            guess = 0.0 if len(wq) == first_ir else solve(first_len, temps, True)[2] * (len(wq) / first_ir) ** 2.5
+            log(f"[BTE] full solution (collision matrix {n_mat} x {n_mat}) at {len(temps)} temperatures: about {max(guess / 60, 0.1):.1f} min")
+            k_l = None
+            if limit and guess > limit * 3600:
+                warnings.append(L(f"Tam çözüm yaklaşık {guess / 3600:.1f} saat sürecekti (sınır {limit:g}); sonuç durulma süresi yaklaşımındandır (RTA). q-ağını seyreltin ya da sıcaklık sayısını azaltın.",
+                                  f"The full solution would have taken about {guess / 3600:.1f} hours (limit {limit:g}); the result is from the relaxation-time approximation (RTA). Use a coarser q-mesh or fewer temperatures."))
+            else:
+                k_l = solve(used_len, temps, True)[1]
+            if k_l is None:
+                pass
+            elif np.all(np.isfinite(k_l)) and np.all(k_l[:, :3] > 0):
+                kap, sol = k_l, "lbte"
+            else:
+                warnings.append(L("Tam çözüm anlamlı değer vermedi; sonuç durulma süresi yaklaşımındandır (RTA).", "The full solution gave no meaningful values; the result is from the relaxation-time approximation (RTA)."))
+    try:
+        ph3.save(d / "phono3py_params.yaml")
+    except Exception as exc:
+        log(f"[WARN] phono3py_params.yaml not written: {exc}")
+    r4 = lambda y, nd=4: [round(float(z), nd) for z in y]  # noqa: E731
+    pts = np.flatnonzero(ok.ravel())
+    pts = pts[:: max(1, len(pts) // 2500)]
+    res = dict(supercell=list(sc), fc2_supercell=list(sc2), n_displaced=n3, n_displaced_fc2=n2, natoms_supercell=nat3, pair_cutoff_a=cut, solution=sol, isotopes=iso, grain_um=grain, nac=nac, mesh_final="x".join(map(str, mesh)),
+               temperatures_k=r4(temps, 3), kappa_w_mk=[r4(x) for x in kap], kappa_rta_w_mk=[r4(x) for x in k_rta], t_ref_k=Tr, kappa_ref_w_mk=round(avg(kap[jr]), 4),
+               kappa_xx_ref_w_mk=round(float(kap[jr, 0]), 4), kappa_yy_ref_w_mk=round(float(kap[jr, 1]), 4), kappa_zz_ref_w_mk=round(float(kap[jr, 2]), 4), kappa_rta_ref_w_mk=round(avg(k_rta[jr]), 4),
+               mesh_convergence=conv, cutoff_convergence=cuts, mfp_half_nm=round(half, 2), min_freq_thz=round(low, 4), accumulation=dict(mfp_nm=r4(gx, 5), share=r4(gy, 5)),
+               spectral=dict(freq_thz=r4(0.5 * (edges[1:] + edges[:-1]), 4), kappa=r4(spec, 5)), modes=dict(freq_thz=r4(fr.ravel()[pts], 4), lifetime_ps=[float(f"{x:.5g}") for x in life.ravel()[pts]]),
+               force_time_s=round(t_forces, 1))
+    if len(conv) >= 2:
+        ch = 100 * (avg(conv[-1]["kappa"]) / avg(conv[-2]["kappa"]) - 1)
+        res["mesh_change_pct"] = round(ch, 2)
+        if abs(ch) > 5:
+            warnings.append(L(f"κ q-ağıyla henüz yerleşmedi: son iki ağ arasında %{abs(ch):.0f} değişti. q-ağı uzunluğunu büyütün.",
+                              f"κ is not converged with the q-mesh: it changed by {abs(ch):.0f} % between the last two meshes. Raise the q-mesh length."))
+    if len(cuts) >= 2:
+        ch = 100 * (cuts[-2]["kappa"] / cuts[-1]["kappa"] - 1)
+        res["cutoff_change_pct"] = round(ch, 2)
+        if abs(ch) > 15:
+            warnings.append(L(f"Üçüncü mertebe etkileşim süper hücrenin sınırına kadar sürüyor: {cuts[-2]['cutoff_a']:g} Å'de kesince κ %{abs(ch):.0f} değişiyor. Daha büyük süper hücreyle yineleyin.",
+                              f"The third-order interaction reaches the edge of the supercell: cutting it at {cuts[-2]['cutoff_a']:g} Å changes κ by {abs(ch):.0f} %. Repeat with a larger supercell."))
+    syms = set(unit.get_chemical_symbols())
+    if is_polar(unit) and not nac:
+        warnings.append(polar_note("bte"))
+    if syms <= METALS:
+        warnings.append(L("Bu yalnız örgünün payıdır: metalde ısının çoğunu elektronlar taşır ve bir MLIP bunu veremez.", "This is the lattice part only: in a metal the electrons carry most of the heat and an MLIP cannot give that."))
+    warnings.append(L("κ modelin hatasına çok duyarlıdır (üçüncü türevler): genel amaçlı MLIP'lerde deneyden 2–3 kat sapma görülür. Sayıyı deneyle ya da DFT ile karşılaştırmadan yayımlamayın; eğilimler ve malzeme karşılaştırması daha güvenilirdir.",
+                      "κ is very sensitive to the error of the model (third derivatives): general-purpose MLIPs can be off by a factor of 2-3 from experiment. Do not publish the number without a comparison with experiment or DFT; trends and comparisons between materials are more reliable."))
+    log(f"[BTE] {Tr:g} K: kappa = {res['kappa_ref_w_mk']:.3f} W/(m K) ({sol.upper()}), half of it from mean free paths below {half:.1f} nm")
+    return dict(results=res, files=[str(d / "phono3py_params.yaml")] if (d / "phono3py_params.yaml").exists() else [], out_atoms=None, warnings=warnings)
 
 
 def _md_dynamics(atoms, ensemble, p, kind, vac):
@@ -6276,7 +6637,7 @@ def step_ce(ctx, atoms, p, kind, vac, d):
 
 STEP_FUNCS = {
     "sp": step_sp, "opt": step_opt, "cell": step_cell, "eos": step_eos, "elastic": step_elastic,
-    "freq": step_freq, "ir": step_ir, "phon": step_phon, "qha": step_qha, "neb": step_neb, "ts": step_ts,
+    "freq": step_freq, "ir": step_ir, "phon": step_phon, "qha": step_qha, "bte": step_bte, "neb": step_neb, "ts": step_ts,
     "ads": step_ads, "surf": step_surf, "vac": step_vac,
     "nve": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "nve", an),
     "nvt": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "nvt", an),
@@ -6285,12 +6646,13 @@ STEP_FUNCS = {
 }
 STRUCTURE_STEPS = {"cell", "opt", "ads", "neb", "ts", "npt", "nvt", "nve"}
 BRANCH_STEPS = {"ads", "neb", "ts"}  # their structure feeds only freq / IR / TS, not the main line
-PERIODIC_STEPS = {"cell", "eos", "elastic", "phon", "qha", "npt", "ads", "surf", "vac", "gcmc", "ce", "hull", "defect"}
+PERIODIC_STEPS = {"cell", "eos", "elastic", "phon", "qha", "bte", "npt", "ads", "surf", "vac", "gcmc", "ce", "hull", "defect"}
 STEP_NAMES = {
     "sp": ("Tek nokta enerji", "Single point"), "opt": ("Yapı optimizasyonu", "Geometry optimisation"),
     "cell": ("Hücre + iyon gevşetme", "Cell + ion relaxation"), "eos": ("EOS", "EOS"),
     "elastic": ("Elastik sabitler", "Elastic constants"), "freq": ("Titreşim / ZPE", "Vibrations / ZPE"),
-    "ir": ("IR spektrumu", "IR spectrum"), "phon": ("Fonon", "Phonons"), "qha": ("Isıl genleşme (QHA)", "Thermal expansion (QHA)"), "neb": ("NEB / CI-NEB", "NEB / CI-NEB"),
+    "ir": ("IR spektrumu", "IR spectrum"), "phon": ("Fonon", "Phonons"), "qha": ("Isıl genleşme (QHA)", "Thermal expansion (QHA)"),
+    "bte": ("Isıl iletkenlik (BTE)", "Thermal conductivity (BTE)"), "neb": ("NEB / CI-NEB", "NEB / CI-NEB"),
     "ts": ("TS arama (dimer)", "TS search (dimer)"), "ads": ("Adsorpsiyon", "Adsorption"),
     "surf": ("Yüzey enerjisi", "Surface energy"), "vac": ("Boşluk oluşumu", "Vacancy formation"),
     "nve": ("MD · NVE", "MD · NVE"), "nvt": ("MD · NVT", "MD · NVT"), "npt": ("MD · NPT", "MD · NPT"),
@@ -6309,6 +6671,8 @@ def incompatible(sid, kind):
         return L("yüzeyde EOS yapılmaz", "no EOS for slabs")
     if kind == "slab" and sid == "qha":
         return L("ısıl genleşme yüzeyde değil, yığın kristalde hesaplanır", "thermal expansion is computed for a bulk crystal, not for a slab")
+    if kind == "slab" and sid == "bte":
+        return L("ısıl iletkenlik yüzeyde değil, yığın kristalde hesaplanır", "the thermal conductivity is computed for a bulk crystal, not for a slab")
     return None
 
 
@@ -6343,6 +6707,10 @@ def headline(sid, r, kind=""):
         if sid == "qha":
             return (f"{r['t_ref_k']:g} K: V = {r['v_ref_a3']:.3f} Å³, α_V = {r['alpha_v_ref_1e6_k']:.2f}·10⁻⁶ 1/K, B_T = {r['b_t_ref_gpa']:.1f} GPa, "
                     f"C_p = {r['cp_ref_j_mol_k']:.2f} J/(mol·K)")
+        if sid == "bte":
+            k = [r["kappa_xx_ref_w_mk"], r["kappa_yy_ref_w_mk"], r["kappa_zz_ref_w_mk"]]
+            one = max(k) - min(k) < 0.005 * max(k)
+            return f"κ({r['t_ref_k']:g} K) = " + (f"{r['kappa_ref_w_mk']:.2f}" if one else " / ".join(f"{x:.2f}" for x in k)) + f" W/(m·K) ({r['solution'].upper()})"
         if sid == "neb":
             return f"Ea = {r['barrier_forward_ev']:.3f} eV, ΔE = {r['reaction_energy_ev']:.3f} eV, " + L("yakınsadı", "converged") + f": {_yn(r['converged'])}"
         if sid == "ts":
@@ -6717,6 +7085,19 @@ def write_step_data(sid, res, d):
                                                            ("used", [int(x) for x in res["used"]])]))
             files.append(_png(Path(d) / "qha.png", [("T (K)", "α_V (10⁻⁶ 1/K)", [(T, res["alpha_v_1e6_k"], "")]), ("T (K)", "V (Å³)", [(T, res["volume_a3"], "")]),
                                                     ("T (K)", "C_p (J/(mol·K))", [(T, res["cp_j_mol_k"], "C_p"), (T, res["cv_j_mol_k"], "C_V")])], L("Isıl genleşme (QHA)", "Thermal expansion (QHA)")))
+        elif sid == "bte" and res.get("kappa_w_mk"):
+            T = res["temperatures_k"]
+            k, kr = list(zip(*res["kappa_w_mk"])), list(zip(*res["kappa_rta_w_mk"]))
+            files.append(_csv(Path(d) / "kappa.csv", [("T_K", T)] + [(f"kappa_{n}_W_mK", list(k[i])) for i, n in enumerate(("xx", "yy", "zz", "yz", "xz", "xy"))]
+                              + [(f"kappa_RTA_{n}_W_mK", list(kr[i])) for i, n in enumerate(("xx", "yy", "zz"))]))
+            acc, sp, mo = res["accumulation"], res["spectral"], res["modes"]
+            files.append(_csv(Path(d) / "kappa_mean_free_path.csv", [("mean_free_path_nm", acc["mfp_nm"]), ("share_of_kappa", acc["share"])]))
+            files.append(_csv(Path(d) / "kappa_spectrum.csv", [("nu_THz", sp["freq_thz"]), ("kappa_W_mK_THz", sp["kappa"])]))
+            files.append(_csv(Path(d) / "phonon_lifetimes.csv", [("nu_THz", mo["freq_thz"]), ("lifetime_ps", mo["lifetime_ps"])]))
+            files.append(_csv(Path(d) / "kappa_convergence.csv", [("mesh", ["x".join(map(str, c["mesh"])) for c in res["mesh_convergence"]]), ("kappa_W_mK", [round(sum(c["kappa"][:3]) / 3, 4) for c in res["mesh_convergence"]]),
+                                                                 ("fc3_cutoff_A", [c["cutoff_a"] or "full" for c in res["cutoff_convergence"]]), ("kappa_first_mesh_W_mK", [c["kappa"] for c in res["cutoff_convergence"]])]))
+            files.append(_png(Path(d) / "kappa.png", [("T (K)", "κ (W/(m·K))", [(T, k[i], n) for i, n in enumerate(("xx", "yy", "zz"))]),
+                                                      ("ν (THz)", "κ(ν) (W/(m·K·THz))", [(sp["freq_thz"], sp["kappa"], "")])], L("Isıl iletkenlik", "Thermal conductivity")))
         elif sid in ("nve", "nvt", "npt") and res.get("series"):
             ser = res["series"]
             t = ser.get("time_fs") or list(range(len(next(iter(ser.values())))))
