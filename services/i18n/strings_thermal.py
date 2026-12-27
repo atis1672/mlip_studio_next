@@ -1,0 +1,68 @@
+# -*- coding: utf-8 -*-
+"""Texts of the thermal properties: thermal expansion (stage 68). Turkish / English."""
+from __future__ import annotations
+
+
+def _s(tr: str, en: str) -> dict[str, str]:
+    return {"tr": tr, "en": en}
+
+
+THERMAL_STRINGS: dict[str, dict[str, str]] = {
+    # ---- thermal expansion (QHA) ------------------------------------------------------------------------------------------
+    "calc_qha": _s("Isıl genleşme (QHA)", "Thermal expansion (QHA)"),
+    "cap_qha_ok": _s("Birkaç hacimde fonon (yarı harmonik yaklaşım): V(T), α(T), C_p, B(T), Gibbs enerjisi. Fonon hesabının hacim sayısı katı sürer.",
+                     "Phonons at several volumes (quasi-harmonic approximation): V(T), α(T), C_p, B(T), Gibbs energy. Takes as many phonon runs as there are volumes."),
+    "cap_slab_no_qha": _s("Isıl genleşme yığın kristalde hesaplanır: yüzeyde hacim vakumu da içerir.", "Thermal expansion is computed for a bulk crystal: the volume of a slab includes its vacuum."),
+    "p_vol_min_pct": _s("En küçük hacim (gevşemiş hacme göre)", "Smallest volume (relative to the relaxed one)"),
+    "p_vol_max_pct": _s("En büyük hacim (gevşemiş hacme göre)", "Largest volume (relative to the relaxed one)"),
+    "p_qha_shape": _s("Hücre biçimi", "Cell shape"),
+    "c_qha_shape_auto": _s("otomatik (kübikte sabit, ötekilerde gevşer)", "automatic (fixed when cubic, relaxed otherwise)"),
+    "c_qha_shape_scale": _s("sabit (her yönde aynı oran)", "fixed (same ratio in every direction)"),
+    "c_qha_shape_relax": _s("her hacimde gevşet (a, b, c ayrı genleşir)", "relax at each volume (a, b, c expand separately)"),
+    "ss_sec_qha_volumes": _s("Hacimler", "Volumes"),
+    "ss_sec_qha_temps": _s("Sıcaklık ve q-ağı", "Temperatures and q-mesh"),
+    "ss_qha_vol_hint": _s("→ {n} hacim, V₀'ın %{a} … %{b} çevresinde. Isınan kristal büyür: üst sınır, en yüksek sıcaklıktaki hacmi içine almalı.",
+                          "→ {n} volumes, {a} … {b} % around V₀. A crystal grows when heated: the upper limit must enclose the volume at the highest temperature."),
+    "ss_qha_sc_hint": _s("→ {a}×{b}×{c} süper hücre · {n} atom · {v} × {d} = {m} yer değiştirme hesabı", "→ {a}×{b}×{c} supercell · {n} atoms · {v} × {d} = {m} displaced calculations"),
+    "ss_qha_outputs": _s("V(T), α(T), C_p, B(T), G(T), eksen başına α", "V(T), α(T), C_p, B(T), G(T), α per axis"),
+    "ss_note_qha_valid": _s("Yarı harmonik yaklaşım erime sıcaklığının kabaca üçte ikisinden sonra güvenilmez; kuvvetli anharmonik fazlarda MD (NPT) kullanın.",
+                            "The quasi-harmonic approximation is not reliable above roughly two thirds of the melting temperature; use MD (NPT) for strongly anharmonic phases."),
+    "ss_note_qha_pressure": _s("Basınç yazdıysanız hücre gevşetme adımına da aynı basıncı yazın: hacimler gevşemiş hücrenin çevresinde seçilir.",
+                               "With a pressure here, give the same pressure to the cell relaxation: the volumes are chosen around the relaxed cell."),
+    "r_c_alpha_v": _s("Hacimce genleşme α_V", "Volume expansion α_V"),
+    "r_c_alpha_l": _s("Doğrusal α (a, b, c)", "Linear α (a, b, c)"),
+    "r_c_at_t": _s("{t:g} K'de", "at {t:g} K"),
+    "r_c_v_t": _s("Hacim", "Volume"),
+    "r_c_v_static": _s("durgun örgü V₀ = {v:.3f} Å³", "static lattice V₀ = {v:.3f} Å³"),
+    "r_c_bt": _s("İzotermal B_T", "Isothermal B_T"),
+    "r_c_bs": _s("adyabatik B_S = {v:.1f} GPa", "adiabatic B_S = {v:.1f} GPa"),
+    "r_c_cp": _s("C_p", "C_p"),
+    "r_c_per_fu": _s("mol {f} başına", "per mol of {f}"),
+    "r_c_gruneisen": _s("Grüneisen γ", "Grueneisen γ"),
+    "r_c_alpha_spread": _s("uydurma payı ±{v:g}", "fit uncertainty ±{v:g}"),
+    "r_t_qha_alpha": _s("Genleşme", "Expansion"),
+    "r_t_qha_thermo": _s("C_p, B ve γ", "C_p, B and γ"),
+    "r_t_qha_fv": _s("Serbest enerji F(V)", "Free energy F(V)"),
+    "r_t_qha_table": _s("Tablo", "Table"),
+    "r_note_qha_fv": _s("Noktalar hesaplanan hacimlerdir, eğriler Birch–Murnaghan uydurmasıdır; × her sıcaklıktaki denge hacmini gösterir.",
+                        "Points are the volumes computed, curves the Birch–Murnaghan fit; × marks the equilibrium volume at each temperature."),
+    "r_col_used": _s("Uydurmada", "In the fit"),
+    "r_col_lowest": _s("En düşük ν (THz)", "Lowest ν (THz)"),
+    "ins_q_t_ref_k": _s("Başvuru sıcaklığı (K)", "Reference temperature (K)"),
+    "ins_q_v_ref_a3": _s("Bu sıcaklıkta hacim (Å³)", "Volume at this temperature (Å³)"),
+    "ins_q_alpha_v_ref_1e6_k": _s("Hacimce genleşme α_V (10⁻⁶ 1/K)", "Volume expansion α_V (10⁻⁶ 1/K)"),
+    "ins_q_alpha_spread_ref_1e6_k": _s("α_V'nin uydurma payı (10⁻⁶ 1/K)", "Fit uncertainty of α_V (10⁻⁶ 1/K)"),
+    "ins_q_b_t_ref_gpa": _s("İzotermal hacim modülü B_T (GPa)", "Isothermal bulk modulus B_T (GPa)"),
+    "ins_q_b_s_ref_gpa": _s("Adyabatik hacim modülü B_S (GPa)", "Adiabatic bulk modulus B_S (GPa)"),
+    "ins_q_cp_ref_j_mol_k": _s("C_p (J/(mol·K))", "C_p (J/(mol·K))"),
+    "ins_q_gruneisen_ref": _s("Grüneisen parametresi γ", "Grueneisen parameter γ"),
+    "ins_q_v_static_a3": _s("Durgun örgünün hacmi (Å³)", "Volume of the static lattice (Å³)"),
+    "ins_q_b_static_gpa": _s("Durgun örgünün B'si (GPa)", "B of the static lattice (GPa)"),
+    "ins_q_v_0k_a3": _s("0 K hacmi, sıfır noktası ile (Å³)", "Volume at 0 K with zero-point motion (Å³)"),
+    "ins_q_fit_rms_mev_atom": _s("F(V) uydurma saçılması (meV/atom)", "Scatter of the F(V) fit (meV/atom)"),
+    "ins_q_cell_shape": _s("Hücre biçimi", "Cell shape"),
+    "ins_q_formula": _s("Formül", "Formula"),
+    "ins_q_formula_units": _s("Hücredeki formül birimi", "Formula units in the cell"),
+    "ins_q_natoms_cell": _s("Hücredeki atom", "Atoms in the cell"),
+    "ins_q_n_displaced": _s("Yer değiştirme hesabı", "Displaced calculations"),
+}

@@ -18,6 +18,8 @@ from typing import Any
 D3_REF = ("Grimme, S., Antony, J., Ehrlich, S. & Krieg, H. A consistent and accurate ab initio parametrization of density "
           "functional dispersion correction (DFT-D) for the 94 elements H-Pu. J. Chem. Phys. 132, 154104 (2010). "
           "doi:10.1063/1.3382344")
+QHA_REF = ("Togo, A., Chaput, L., Tanaka, I. & Hug, G. First-principles phonon calculations of thermal expansion in Ti3SiC2, Ti3AlC2, and Ti3GeC2. "
+           "Phys. Rev. B 81, 174301 (2010). https://doi.org/10.1103/PhysRevB.81.174301")
 D3_BJ_REF = ("Grimme, S., Ehrlich, S. & Goerigk, L. Effect of the damping function in dispersion corrected density "
              "functional theory. J. Comput. Chem. 32, 1456 (2011). doi:10.1002/jcc.21759")
 
@@ -199,7 +201,7 @@ def _held(p: dict, r: dict) -> str:
     return "."
 
 
-def step_sentence(step: dict, res: dict | None = None) -> str:
+def step_sentence(step: dict, res: dict | None = None, refs: "_Refs | None" = None) -> str:
     sid = str(step.get("id"))
     p = _params(step)
     r = (step.get("results") or {}) if isinstance(step, dict) else {}
@@ -263,6 +265,18 @@ def step_sentence(step: dict, res: dict | None = None) -> str:
         return (f"Phonons were computed with the finite-displacement method (displacement {_num(p.get('delta'))} Å) in "
                 f"{sc_txt}; the phonon density of states used a {_num(p.get('dos_mesh'))}³ q-point mesh and thermodynamic "
                 f"functions were evaluated in the harmonic approximation up to {_num(p.get('t_max'))} K.")
+    if sid == "qha":
+        sc = r.get("supercell") or p.get("supercell", "auto")
+        sc = "x".join(str(int(x)) for x in sc) if isinstance(sc, (list, tuple)) else str(sc)
+        press = float(p.get("pressure_gpa", 0.0) or 0.0)
+        used = sum(bool(x) for x in r.get("used") or []) or p.get("points")
+        shape = ("relaxing the cell shape and the atomic positions at constant volume" if r.get("cell_shape") == "relaxed" else "scaling the cell isotropically and relaxing the atomic positions")
+        return (f"Thermal expansion was obtained in the quasi-harmonic approximation{refs.cite(QHA_REF) if refs else ''}: phonons were computed with the finite-displacement method "
+                f"(displacement {_num(p.get('delta'))} Å, {'a supercell at least ' + _num(p.get('min_length_a')) + ' Å long in each direction' if sc == 'auto' else 'a ' + sc + ' supercell'}) at "
+                f"{_num(used)} volumes between {_num(p.get('vol_min_pct'))} % and {_num(p.get('vol_max_pct'))} % of the relaxed volume, {shape} to {_num(p.get('fmax'))} eV/Å. At each temperature the "
+                f"Helmholtz energy F(V, T) = E(V) + F_vib(V, T), with F_vib from a {_num(p.get('dos_mesh'))}³ q-point mesh, was fitted with the third-order Birch-Murnaghan equation of state"
+                f"{'' if press == 0 else f' and F + pV was minimised at p = {_num(press)} GPa'}; the volume, the thermal expansion coefficient, the isothermal bulk modulus and "
+                f"C_p = C_V + α²·B_T·V·T follow from the minimum. Electronic excitations and anharmonicity beyond the volume dependence of the phonons were not included.")
     if sid in ("freq", "ir"):
         s = (f"Vibrational frequencies were obtained from finite differences (displacement {_num(p.get('delta'))} Å"
              + (f", {p.get('nfree')}-point stencil" if sid == "freq" else "") + ") in the harmonic approximation")
@@ -332,7 +346,7 @@ def build(res: dict, spec: dict | None = None, job_id: str = "") -> str:
     for s in (res.get("structures") or [{}])[0].get("steps") or []:
         if s.get("status") == "skipped":
             continue
-        sent = step_sentence(s, res)
+        sent = step_sentence(s, res, refs)
         if sent not in seen:
             seen.append(sent)
     para.extend(seen)

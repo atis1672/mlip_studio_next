@@ -78,6 +78,17 @@ def step(sid, res, kind="bulk", warnings=(), headline="", files=("a.json",)):
     return {"id": sid, "status": "ok", "time_s": 3.2, "kind": kind, "results": res, "warnings": list(warnings), "headline": headline, "files": list(files), "params": {}}
 
 
+def qha_result():
+    """A real thermal expansion result: hexagonal copper with EMT (a and c expand separately, so every chart has its curves)."""
+    sys.path.insert(0, str(ROOT / "services" / "calculators"))
+    import mlip_worker as mw
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+
+    mw.log = lambda *a, **k: None
+    return mw.step_qha(mw.Ctx({"model_family": "TEST"}, EMT()), bulk("Cu", "hcp", a=2.544, c=4.156), {"supercell": "2x2x2", "dos_mesh": 5, "points": 6, "t_max": 500}, "bulk", None, tmp / "qha")["results"]
+
+
 f = [-120.0, 52.3, 110.2, 315.8, 640.1, 812.7, 1102.9, 1385.2, 1450.6, 2980.4, 3055.1, 3620.7]
 x = list(range(0, 4000, 40))
 t_fs = list(range(0, 200, 10))
@@ -95,6 +106,7 @@ STEPS = [
     step("phon", {"dynamically_stable": True, "min_freq_thz": 0.0, "zpe_ev_per_cell": .125, "f_300k_ev": -.07, "cv_300k_ev_k": .001, "supercell": [2, 2, 2], "band_x": [0, .5, 1], "band_thz": [[0, 1], [3, 4], [5, 7]],
                   "band_special_x": [0, 1], "band_labels": ["G", "X"], "dos_thz": [0, 2, 4, 6], "dos": [0, 5, 9, 1], "temperatures_k": T, "free_energy_ev": [-k / 1e3 for k in T], "entropy_ev_k": [k / 1e6 for k in T],
                   "cv_ev_k": [k / 1e6 for k in T]}),
+    step("qha", qha_result(), warnings=[LONG] * 2),
     step("freq", {"frequencies_cm1": f, "n_imag": 1, "imag_cm1": [-120.0], "indices": [0, 1, 2, 3], "zpe_ev": 1.2, "u_vib_ev": 1.3, "s_vib_ev_k": 1e-4, "f_vib_ev": 1.2, "temperature_k": 298.15}, "molecule", ["bir", "iki"]),
     step("ir", {"frequencies_cm1": f, "intensities": [1.0] * 12, "intensity_unit": "(D/Å)² amu⁻¹", "width_cm1": 20, "spectrum_x": x, "spectrum_y": [1 + math.sin(v / 300) for v in x]}, "molecule"),
     step("neb", {"barrier_forward_ev": .78, "barrier_backward_ev": .93, "reaction_energy_ev": -.15, "ts_image": 3, "energies_ev": E, "path_a": [0, .5, 1, 1.5, 2, 2.5, 3], "ts_check": {"n_imag": 1}, "converged": True, "method": "CI-NEB"}),

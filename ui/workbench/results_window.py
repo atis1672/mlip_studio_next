@@ -527,6 +527,94 @@ def render_phon(p: StepPage, r: dict, step: dict) -> None:
     p.tables.append(("thermal", ["T_K", "F_eV", "S_eV_K", "Cv_eV_K"], [list(z) for z in zip(T, r.get("free_energy_ev", []), r.get("entropy_ev_k", []), r.get("cv_ev_k", []))]))
 
 
+def render_qha(p: StepPage, r: dict, step: dict) -> None:
+    Tr, ax_ref = r["t_ref_k"], r["alpha_axes_ref_1e6_k"]
+    at = t("r_c_at_t", t=Tr)
+    sp = r.get("alpha_spread_ref_1e6_k")
+    one = max(ax_ref) - min(ax_ref) < 0.02
+    p.cards([(t("r_c_alpha_v"), f"{r['alpha_v_ref_1e6_k']:.2f}·10⁻⁶ 1/K", at + ("" if sp is None else " · " + t("r_c_alpha_spread", v=sp)), BLUE),
+             (t("r_c_alpha_l"), f"{ax_ref[0]:.2f}·10⁻⁶" if one else " / ".join(f"{x:.2f}" for x in ax_ref), "1/K" if one else "10⁻⁶ 1/K", None),
+             (t("r_c_v_t"), f"{r['v_ref_a3']:.3f} Å³", t("r_c_v_static", v=r["v_static_a3"]) if r.get("v_static_a3") else at, None),
+             (t("r_c_bt"), f"{r['b_t_ref_gpa']:.1f} GPa", t("r_c_bs", v=r["b_s_ref_gpa"]), None),
+             (t("r_c_cp"), f"{r['cp_ref_j_mol_k']:.2f} J/(mol·K)", t("r_c_per_fu", f=r.get("formula", "")), None),
+             (t("r_c_gruneisen"), f"{r['gruneisen_ref']:.2f}", at, None)])
+    T = r["temperatures_k"]
+    f1 = p.tab(t("r_t_qha_alpha"))
+    fig = p.figure(f1, "qha_expansion", 9.6, 4.0)
+    if fig is not None:
+        ax = fig.add_subplot(131)
+        ax.plot(T, r["alpha_v_1e6_k"], color=BLUE)
+        ax.axhline(0, color=GREY, lw=0.5)
+        ax.set_xlabel("T (K)")
+        ax.set_ylabel("α_V (10⁻⁶ 1/K)")
+        ax = fig.add_subplot(132)
+        cols = list(zip(*r["alpha_axes_1e6_k"]))
+        for k, (n, c) in enumerate(zip("abc", (BLUE, ORANGE, GREEN))):
+            if one and k:
+                break
+            ax.plot(T, cols[k], color=c, label="a = b = c" if one else n)
+        ax.set_xlabel("T (K)")
+        ax.set_ylabel("α (10⁻⁶ 1/K)")
+        ax.legend(fontsize=8)
+        ax = fig.add_subplot(133)
+        ax.plot(T, r["volume_a3"], color=BLUE)
+        ax.set_xlabel("T (K)")
+        ax.set_ylabel("V (Å³)")
+        p.show(fig, f1)
+    f2 = p.tab(t("r_t_qha_thermo"))
+    fig = p.figure(f2, "qha_thermo", 9.6, 4.0)
+    if fig is not None:
+        ax = fig.add_subplot(131)
+        ax.plot(T, r["cp_j_mol_k"], color=BLUE, label="C_p")
+        ax.plot(T, r["cv_j_mol_k"], color=ORANGE, label="C_V")
+        ax.set_xlabel("T (K)")
+        ax.set_ylabel("J/(mol·K)")
+        ax.legend(fontsize=8)
+        ax = fig.add_subplot(132)
+        ax.plot(T, r["b_t_gpa"], color=BLUE, label="B_T")
+        ax.plot(T, r["b_s_gpa"], color=ORANGE, label="B_S")
+        ax.set_xlabel("T (K)")
+        ax.set_ylabel("B (GPa)")
+        ax.legend(fontsize=8)
+        ax = fig.add_subplot(133)
+        ax.plot(T, [float("nan") if g is None else g for g in r["gruneisen"]], color=GREEN)
+        ax.set_xlabel("T (K)")
+        ax.set_ylabel("γ")
+        p.show(fig, f2)
+    f3 = p.tab(t("r_t_qha_fv"))
+    p.note(f3, t("r_note_qha_fv"))
+    fig = p.figure(f3, "qha_fv", 9.6, 4.0)
+    fv = r.get("fv") or {}
+    if fig is not None and fv.get("curves"):
+        ax = fig.add_subplot(111)
+        n = max(1, len(fv["curves"]) - 1)
+        nat = max(1, int(r.get("natoms_cell") or 1))
+        for i, c in enumerate(fv["curves"]):
+            col = (0.18 + 0.7 * i / n, 0.38 - 0.1 * i / n, 0.85 - 0.65 * i / n)
+            ax.plot(fv["volumes"], [y / nat for y in c["f"]], color=col, lw=1.2, label=f"{c['t']:g} K")
+            ax.plot(fv["point_volumes"], [y / nat for y in c["points"]], "o", ms=3, color=col)
+            if c["t"] in T:
+                v = r["volume_a3"][T.index(c["t"])]
+                if fv["volumes"][0] <= v <= fv["volumes"][-1]:
+                    j = min(range(len(fv["volumes"])), key=lambda q: abs(fv["volumes"][q] - v))
+                    ax.plot([v], [c["f"][j] / nat], "x", ms=7, color="black")
+        ax.set_xlabel("V (Å³)")
+        ax.set_ylabel("F (eV/atom)")
+        ax.legend(fontsize=8, loc="center left", bbox_to_anchor=(1.0, 0.5))
+        p.show(fig, f3)
+    f4 = p.tab(t("r_t_qha_table"))
+    a, b = p.split(f4, (3, 2))
+    bb = p.box(a, t("r_t_qha_alpha"))
+    head = ["T (K)", "V (Å³)", "α_V", "α_a", "α_b", "α_c", "C_p", "B_T"]
+    rows = [[f"{x:g}", f"{v:.4f}", f"{q:.3f}"] + [f"{y:.3f}" for y in ax3] + [f"{c:.3f}", f"{bt:.2f}"]
+            for x, v, q, ax3, c, bt in zip(T, r["volume_a3"], r["alpha_v_1e6_k"], r["alpha_axes_1e6_k"], r["cp_j_mol_k"], r["b_t_gpa"])]
+    p.table(bb, "qha", ["T (K)", "V (Å³)", "alpha_V (1e-6/K)", "alpha_a (1e-6/K)", "alpha_b (1e-6/K)", "alpha_c (1e-6/K)", "Cp (J/mol/K)", "B_T (GPa)"], rows,
+            [58, 78, 66, 60, 60, 60, 66, 66], 12, short=head)
+    bb = p.box(b, t("ss_sec_qha_volumes"))
+    p.table(bb, "qha_volumes", ["V (Å³)", "E (eV)", t("r_col_lowest"), t("r_col_used")],
+            [[f"{v:.4f}", f"{e:.6f}", f"{m:.2f}", "✓" if u else "–"] for v, e, m, u in zip(r["volumes_a3"], r["energies_ev"], r["min_freq_thz"], r["used"])], [80, 100, 100, 80], 12)
+
+
 def render_freq(p: StepPage, r: dict, step: dict, ts_expected: bool = False) -> None:
     f = r.get("frequencies_cm1", [])
     n_imag = int(r.get("n_imag", 0))
@@ -1264,7 +1352,7 @@ def render_generic(p: StepPage, r: dict, step: dict) -> None:
 
 
 RENDERERS: dict[str, Callable] = {"opt": render_opt, "cell": render_opt, "sp": render_sp, "eos": render_eos, "elastic": render_elastic,
-                                  "phon": render_phon, "freq": render_freq, "ir": render_ir, "neb": render_neb, "ts": render_ts,
+                                  "phon": render_phon, "qha": render_qha, "freq": render_freq, "ir": render_ir, "neb": render_neb, "ts": render_ts,
                                   "ads": render_ads, "surf": render_surf, "vac": render_vac, "nve": render_md, "nvt": render_md,
                                   "npt": render_md, "mc": render_mc, "gcmc": render_gcmc, "ce": render_ce, "hull": render_hull, "defect": render_defect}
 

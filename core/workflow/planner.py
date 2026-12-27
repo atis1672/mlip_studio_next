@@ -3,7 +3,7 @@
 Rules (approved design):
 * steps run in RUN_ORDER, whatever order the user clicked them in;
 * prerequisites are added automatically and marked as such
-  (relaxed cell before EOS/elastic/phonons/NPT, optimised structure before a
+  (relaxed cell before EOS/elastic/phonons/thermal expansion/NPT, optimised structure before a
   frequency or IR calculation, an MD run for MSD/RDF, a single point when only
   model outputs were chosen);
 * MSD and RDF are analyses of the last MD step's trajectory, not steps;
@@ -19,7 +19,7 @@ from core.models.model_registry import ModelEntry
 from core.workflow.calc_catalog import ANALYSES, CALC_BY_ID, EXTRAS, MD_STEPS, RUN_ORDER
 from core.workflow.capability import NO, WARN, Capability, capability
 
-BULK_PROPERTY_STEPS = ("eos", "elastic", "phon", "bte", "npt")
+BULK_PROPERTY_STEPS = ("eos", "elastic", "phon", "qha", "bte", "npt")
 VIB_STEPS = ("freq", "ir")
 
 

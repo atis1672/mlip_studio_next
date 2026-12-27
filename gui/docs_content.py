@@ -353,7 +353,37 @@ düzeltmesi) MLIP ile hesaplanamaz.
     Çokyüzlü    : karesel uzama ⟨(l/l0)²⟩ ve açı varyansı (Robinson 1971); ideal: 1 ve 0.
     Lindemann   : titreşim genliği / en yakın komşu uzaklığı; 0,1–0,15 üstü erimeye işarettir.
 
-23. İYİ UYGULAMA
+23. ISIL GENLEŞME (YARI HARMONİK YAKLAŞIM, QHA)
+---------------------------------------------------------------------------------
+Harmonik bir kristal ısınınca genleşmez. Yarı harmonik yaklaşımda fononlar her hacimde
+harmonik kalır, ama frekansları hacme bağlıdır. Program birkaç hacimde (varsayılan 7)
+yapıyı gevşetir, durgun örgü enerjisi E(V) ile fononları hesaplar ve her sıcaklıkta
+
+    G(T, p) = min_V [ E(V) + F_vib(V, T) + pV ]
+
+en düşük noktasını bulur; F(V) üçüncü mertebe Birch–Murnaghan eğrisine uydurulur. Buradan:
+
+    α_V = (1/V)(∂V/∂T)_p,   B_T = V (∂²F/∂V²)_T,   C_p = C_V + α_V² B_T V T
+    B_S = B_T C_p / C_V,    γ = α_V B_T V / C_V
+
+Kübik kristalde hücre her yönde aynı oranda ölçeklenir (α_a = α_V / 3). Ötekilerde hücre
+biçimi her sabit hacimde gevşetilir; a(T), b(T), c(T) bu yol üzerinden okunur. Biçim
+fononların değil durgun enerjinin en düşüğüne göre seçildiği için, çok yönlü kristallerde
+tek tek eksenlerin α'sı toplam α_V'den daha az kesindir.
+Sınırlar: hacme bağlı olmayan anharmoniklik ve metallerde elektronların ısıl payı yoktur;
+yaklaşım erime sıcaklığının kabaca üçte ikisinden sonra bozulur. Sanal fonon veren hacimler
+uydurmaya katılmaz, beşten az hacim kalırsa sonuç verilmez. Denge hacmi hesaplanan en büyük
+hacmin dışına çıkınca program sıcaklığı yazar: hacim üst sınırını büyütün.
+Denetim: aynı kuvvetlerle phonopy'nin QHA'sı ile α_V farkı %0,03'ün altındadır (Al, Cu).
+Modelin hatası bundan ayrıdır ve çok daha büyüktür. MACE-MPA-0 ile 300 K'de:
+    Si  : α = 2,61·10⁻⁶ 1/K  (deney 2,62; Swenson 1983),  100 K'de −0,90 (deney −0,34)
+    MgO : α_V = 38,1·10⁻⁶ 1/K (deney 31,2),  B_S = 144 GPa (deney 164; Anderson ve Zou 1990)
+Model örgüyü fazla yumuşak verirse α büyük, B küçük çıkar. Yayından önce E(V)'yi birkaç
+DFT noktasıyla karşılaştırın.
+Kaynaklar: Togo ve ark., Phys. Rev. B 81, 174301 (2010); Swenson, J. Phys. Chem. Ref. Data
+12, 179 (1983); Anderson ve Zou, J. Phys. Chem. Ref. Data 19, 69 (1990).
+
+24. İYİ UYGULAMA
 ---------------------------------------------------------------------------------
 * Önce yapıyı ve hücreyi gevşetin, sonra özellik hesaplayın (program ön adımları
   kendisi ekler).
@@ -722,7 +752,39 @@ level, image-charge corrections) cannot be computed with an MLIP.
     Polyhedra   : quadratic elongation ⟨(l/l0)²⟩ and angle variance (Robinson 1971); ideal: 1 and 0.
     Lindemann   : vibration amplitude / nearest-neighbour distance; above 0.1–0.15 points to melting.
 
-23. GOOD PRACTICE
+23. THERMAL EXPANSION (QUASI-HARMONIC APPROXIMATION, QHA)
+---------------------------------------------------------------------------------
+A harmonic crystal does not expand when heated. In the quasi-harmonic approximation the
+phonons stay harmonic at every volume, but their frequencies depend on the volume. The
+program relaxes the structure at several volumes (7 by default), computes the static lattice
+energy E(V) and the phonons, and finds at each temperature the minimum
+
+    G(T, p) = min_V [ E(V) + F_vib(V, T) + pV ]
+
+with F(V) fitted by a third-order Birch–Murnaghan curve. From it:
+
+    α_V = (1/V)(∂V/∂T)_p,   B_T = V (∂²F/∂V²)_T,   C_p = C_V + α_V² B_T V T
+    B_S = B_T C_p / C_V,    γ = α_V B_T V / C_V
+
+A cubic cell is scaled equally in every direction (α_a = α_V / 3). Other cells relax their
+shape at each fixed volume, and a(T), b(T), c(T) are read along that path. The shape follows
+the minimum of the static energy, not of the phonons, so in strongly anisotropic crystals the
+α of a single axis is less exact than the total α_V.
+Limits: anharmonicity that does not come from the volume and the thermal part of the electrons
+of a metal are missing; the approximation breaks down above roughly two thirds of the melting
+temperature. Volumes with imaginary phonons are left out of the fit; with fewer than five
+volumes left there is no result. When the equilibrium volume leaves the largest volume
+computed, the program names the temperature: raise the upper volume limit.
+Check: with the same forces, α_V differs from phonopy's QHA by less than 0.03 % (Al, Cu).
+The error of the model is a separate matter and much larger. MACE-MPA-0 at 300 K:
+    Si  : α = 2.61·10⁻⁶ 1/K  (experiment 2.62; Swenson 1983),  at 100 K −0.90 (exp. −0.34)
+    MgO : α_V = 38.1·10⁻⁶ 1/K (exp. 31.2),  B_S = 144 GPa (exp. 164; Anderson and Zou 1990)
+A model that makes the lattice too soft gives a large α and a small B. Compare E(V) with a few
+DFT points before publishing.
+References: Togo et al., Phys. Rev. B 81, 174301 (2010); Swenson, J. Phys. Chem. Ref. Data 12,
+179 (1983); Anderson and Zou, J. Phys. Chem. Ref. Data 19, 69 (1990).
+
+24. GOOD PRACTICE
 ---------------------------------------------------------------------------------
 * Relax the structure and cell first, then compute properties (the program adds
   the required steps itself).

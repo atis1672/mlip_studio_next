@@ -428,9 +428,10 @@ Sürükle-bırak
 11. İŞ AKIŞI
 ---------------------------------------------------------------------------------
 * Sıra programca kurulur: hücre → optimizasyon → tek nokta → EOS → elastik →
-  fonon → adsorpsiyon → yüzey → boşluk → NEB → TS → frekans → IR → NPT → NVT → NVE.
-* Otomatik ön adımlar: EOS, elastik, fonon ve NPT için hücre gevşetme; titreşim
-  için optimizasyon; MSD ve RDF için NVT; yalnızca modele özgü çıktı seçilirse
+  fonon → ısıl genleşme → adsorpsiyon → yüzey → boşluk → NEB → TS → frekans → IR →
+  NPT → NVT → NVE.
+* Otomatik ön adımlar: EOS, elastik, fonon, ısıl genleşme ve NPT için hücre gevşetme;
+  titreşim için optimizasyon; MSD ve RDF için NVT; yalnızca modele özgü çıktı seçilirse
   tek nokta.
 * Zincirleme: her adım bir önceki ana yapı adımının (hücre, optimizasyon, MD)
   çıktısını kullanır. Adsorpsiyon ve geçiş durumu yapıları yalnızca frekans, IR
@@ -458,6 +459,8 @@ MSD              : uyum aralığı, izlenecek moleküller| MSD(t), D (cm²/s), e
 RDF              : rmax, aralık, çiftler             | g(r), kısmi g(r)
 Frekans / ZPE    : atomlar, yer değiştirme, T        | frekanslar, sanal modlar, ZPE, U/S/F (harmonik)
 Fonon            : süper hücre, yer değiştirme, q-ağı| bant yapısı, DOS, en düşük frekans, F/S/Cv(T)
+Isıl genleşme    : hacim aralığı, hacim sayısı,      | V(T), α(T) (hacimce ve eksen başına), C_p, B_T, B_S,
+  (QHA)            süper hücre, sıcaklıklar          | γ, G(T), seçilen sıcaklıktaki hücre (CIF)
 IR               : atomlar, yer değiştirme, genişlik | IR şiddetleri ve spektrum (MACE-POLAR)
 NEB / CI-NEB     : iki uç yapı, ara yapı, görüntü    | enerji profili, ileri/geri bariyer, ΔE, TS yapısı,
                    sayısı, interpolasyon, k, optimizer| TS'de sanal frekans kontrolü
@@ -512,6 +515,10 @@ GCMC (deneysel)  : 1-4 gaz (su, CO₂, CH₄, N₂, H₂, Ar | gaz başına yük
 * Adsorpsiyon: "Siteleri bul" yüzeydeki üst / köprü / oyuk sitelerini listeler;
   denenecek siteler tek tek seçilir. Referans formülü yazılır.
 * Fonon: otomatik süper hücre, atom ve yer değiştirme sayısı, örgüden bant yolu.
+* Isıl genleşme (QHA): birkaç hacimde fonon hesaplar; ekran toplam yer değiştirme
+  hesabını yazar. Hacim üst sınırı en yüksek sıcaklıktaki hacmi içine almalıdır; yetmezse
+  sonuç hangi sıcaklıktan sonra güvenilmez olduğunu söyler. Kübik olmayan kristalde a, b
+  ve c ayrı genleşir. Yöntem, denetim ve sınırlar: Fizik ve matematik sekmesi, 23.
 * MD: topluluk (NVE / NVT / NPT), toplam süre (ps), kare sayısı, MSD / RDF ayarları.
 * Difüzyon (MSD): program molekülleri ve çerçeveyi bağlardan tanır (ör. MOF'ta CO2).
   Her molekül türü için kütle merkezinin MSD'si ve D verilir; molekülün kendi
@@ -1299,10 +1306,10 @@ Drag and drop
 11. WORKFLOW
 ---------------------------------------------------------------------------------
 * Order is set by the program: cell → optimisation → single point → EOS → elastic
-  → phonons → adsorption → surface → vacancy → NEB → TS → frequencies → IR → NPT
-  → NVT → NVE.
-* Automatic steps: cell relaxation before EOS, elastic, phonons and NPT; an
-  optimisation before vibrations; NVT for MSD and RDF; a single point when only
+  → phonons → thermal expansion → adsorption → surface → vacancy → NEB → TS →
+  frequencies → IR → NPT → NVT → NVE.
+* Automatic steps: cell relaxation before EOS, elastic, phonons, thermal expansion and
+  NPT; an optimisation before vibrations; NVT for MSD and RDF; a single point when only
   model outputs are selected.
 * Chaining: each step uses the output of the previous main-line step (cell,
   optimisation, MD). Adsorption and transition-state structures feed only
@@ -1330,6 +1337,8 @@ MSD              : fit window, molecules to follow   | MSD(t), D (cm²/s), per e
 RDF              : rmax, bins, pairs                 | g(r), partial g(r)
 Frequencies / ZPE: atoms, displacement, T            | frequencies, imaginary modes, ZPE, U/S/F (harmonic)
 Phonons          : supercell, displacement, q-mesh   | band structure, DOS, lowest frequency, F/S/Cv(T)
+Thermal expansion: volume range, number of volumes,  | V(T), α(T) (volume and per axis), C_p, B_T, B_S, γ,
+  (QHA)            supercell, temperatures           | G(T), the cell at a chosen temperature (CIF)
 IR               : atoms, displacement, width        | IR intensities and spectrum (MACE-POLAR)
 NEB / CI-NEB     : both ends, TS guess, images,      | energy profile, forward/backward barrier, ΔE,
                    interpolation, k, optimizer       | TS structure, imaginary-mode check at the TS
@@ -1388,6 +1397,11 @@ GCMC             : 1-4 gases (water, CO₂, CH₄, N₂,   | loading and isoster
   try one by one. The reference formula is shown.
 * Phonons: automatic supercell, number of atoms and displacements, band path from
   the lattice.
+* Thermal expansion (QHA): phonons at several volumes; the screen shows the total number
+  of displaced calculations. The upper volume limit must enclose the volume at the highest
+  temperature; if it does not, the result says above which temperature it cannot be trusted.
+  In a crystal that is not cubic a, b and c expand separately. Method, checks and limits:
+  Physics & maths tab, 23.
 * MD: ensemble (NVE / NVT / NPT), total time (ps), frames, MSD / RDF settings.
 * Diffusion (MSD): the program recognises molecules and the framework from the bonds
   (CO2 in a MOF, for example). For each kind of molecule it gives the MSD of the

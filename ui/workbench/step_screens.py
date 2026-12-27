@@ -35,6 +35,9 @@ SECTIONS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
     "ir": [("ss_sec_atoms", ("indices", "index_list")), ("ss_sec_displacement", ("delta",)), ("ss_sec_spectrum", ("width_cm1",))],
     "phon": [("ss_sec_supercell", ("supercell", "min_length_a")), ("ss_sec_displacement", ("delta",)),
              ("ss_sec_bandpath", ("npoints",)), ("ss_sec_dos_thermal", ("dos_mesh", "t_max", "t_step"))],
+    "qha": [("ss_sec_qha_volumes", ("vol_min_pct", "vol_max_pct", "points", "pressure_gpa")), ("ss_sec_relax", ("qha_shape", "fmax")),
+            ("ss_sec_supercell", ("supercell", "min_length_a")), ("ss_sec_displacement", ("delta",)),
+            ("ss_sec_qha_temps", ("temperature_k", "t_max", "t_step", "dos_mesh"))],
     "neb": [("ss_sec_structures", ("initial_file", "final_file", "ts_guess_file")),
             ("ss_sec_band", ("n_images", "interpolation", "k", "method", "tangent")),
             ("ss_sec_optimization", ("optimizer", "fmax", "steps", "relax_endpoints", "endpoint_fmax")),
@@ -1184,6 +1187,36 @@ class PhononScreen(StepScreen):
         return out
 
 
+class QHAScreen(PhononScreen):
+    """Thermal expansion: phonons at several volumes, so the cost is that of the phonons times the number of volumes."""
+
+    def hints(self, v: dict) -> dict:
+        out = StepScreen.hints(self, v)
+        nv = max(5, int(_f(v.get("points"), 7)))
+        out["ss_sec_qha_volumes"] = (t("ss_qha_vol_hint", n=nv, a=f"{_f(v.get('vol_min_pct'), -3):+g}", b=f"{_f(v.get('vol_max_pct'), 6):+g}"), "info")
+        sc = self._sc(v)
+        if sc is not None and self.atoms is not None:
+            n = len(self.atoms)
+            out["ss_sec_supercell"] = (t("ss_qha_sc_hint", a=sc[0], b=sc[1], c=sc[2], n=n * sc[0] * sc[1] * sc[2], v=nv, d=6 * n, m=nv * 6 * n), "info")
+        return out
+
+    def summary(self, v: dict) -> list[tuple[str, str]]:
+        rows = [self.structure_row()]
+        sc = self._sc(v)
+        if sc is not None:
+            n = len(self.atoms)
+            rows += [(t("ss_supercell_row"), f"{sc[0]}×{sc[1]}×{sc[2]} = {n * sc[0] * sc[1] * sc[2]} {t('ui_atoms')}"),
+                     (t("ss_calc_count"), str(6 * n * max(5, int(_f(v.get("points"), 7)))))]
+        rows.append((t("ss_outputs"), t("ss_qha_outputs")))
+        return rows
+
+    def notes(self, v: dict) -> list[str]:
+        out = super().notes(v) + [t("ss_note_qha_valid")]
+        if abs(_f(v.get("pressure_gpa"), 0.0)) > 1e-9:
+            out.append(t("ss_note_qha_pressure"))
+        return out
+
+
 # ------------------------------------------------------------------------ MD
 class MDScreen(StepScreen):
     def build_sections(self) -> None:
@@ -1401,5 +1434,5 @@ class ElasticScreen(StepScreen):
         return rows
 
 
-SCREENS: dict[str, type[StepScreen]] = {"neb": NEBScreen, "ads": AdsScreen, "phon": PhononScreen, "nve": MDScreen, "nvt": MDScreen,
+SCREENS: dict[str, type[StepScreen]] = {"neb": NEBScreen, "ads": AdsScreen, "phon": PhononScreen, "qha": QHAScreen, "nve": MDScreen, "nvt": MDScreen,
                                         "npt": MDScreen, "elastic": ElasticScreen, "gcmc": GCMCScreen}

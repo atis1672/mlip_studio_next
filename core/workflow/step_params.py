@@ -352,6 +352,21 @@ PARAMS: dict[str, tuple[ParamDef, ...]] = {
         ParamDef("t_max", "float", 1000.0, min=10.0, max=5000.0, unit="K"),
         ParamDef("t_step", "float", 10.0, min=1.0, max=500.0, unit="K"),
     ),
+    "qha": (
+        ParamDef("vol_min_pct", "float", -3.0, min=-20.0, max=5.0, unit="%"),
+        ParamDef("vol_max_pct", "float", 6.0, min=-5.0, max=40.0, unit="%"),
+        ParamDef("points", "int", 7, min=5, max=25),
+        ParamDef("qha_shape", "choice", "auto", ("auto", "scale", "relax")),
+        ParamDef("fmax", "float", 0.005, min=1e-5, max=0.1, unit="eV/Å"),
+        ParamDef("pressure_gpa", "float", 0.0, min=-20.0, max=500.0, unit="GPa"),
+        ParamDef("supercell", "supercell", "auto"),
+        ParamDef("min_length_a", "float", 10.0, min=4.0, max=40.0, unit="Å", show_if=_eq("supercell", "auto")),
+        ParamDef("delta", "float", 0.01, min=0.001, max=0.1, unit="Å"),
+        ParamDef("dos_mesh", "int", 20, min=4, max=80),
+        ParamDef("temperature_k", "float", 300.0, min=1.0, max=5000.0, unit="K"),
+        ParamDef("t_max", "float", 1000.0, min=20.0, max=5000.0, unit="K"),
+        ParamDef("t_step", "float", 10.0, min=1.0, max=100.0, unit="K"),
+    ),
     "neb": (
         ParamDef("initial_file", "file", "", optional=True),          # empty: the loaded structure / the previous step's
         ParamDef("final_file", "file", ""),

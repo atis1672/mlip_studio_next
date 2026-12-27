@@ -1914,54 +1914,66 @@ class _PhononBands:
         return out * units._hbar * 1e10 / math.sqrt(units._e * units._amu)
 
 
-def step_phon(ctx, atoms, p, kind, vac, d):
-    from ase.dft.kpoints import monkhorst_pack
-    from ase.phonons import Phonons
-
-    if not is_periodic(atoms):
-        raise ValueError(L("Fonon hesabı periyodik bir hücre ister.", "Phonons need a periodic cell."))
-    ax = vac if (kind == "slab" and vac is not None) else None
+def _phonon_supercell(atoms, p, ax=None):
+    """The supercell of the settings; "auto": every side at least ``min_length_a`` (``ax``: the vacuum axis of a slab, never repeated)."""
     sc = parse_supercell(p.get("supercell", "auto"))
     if sc == "auto":
         lmin = float(p.get("min_length_a", 10.0))
         h = axis_heights(atoms.cell.array)
         sc = tuple(1 if i == ax else max(1, int(math.ceil(lmin / h[i] - 1e-6))) for i in range(3))
-    log(f"[PHONON] supercell {sc[0]}x{sc[1]}x{sc[2]} ({len(atoms) * sc[0] * sc[1] * sc[2]} atoms), "
-        f"{6 * len(atoms)} displaced calculations")
-    at = atoms.copy()
-    ctx.prep(at)
+    return sc
+
+
+def _phonon_run(ctx, at, sc, delta):
+    """The displaced calculations of one structure -> its _PhononBands."""
+    from ase.phonons import Phonons
+
     work = Path(tempfile.mkdtemp(prefix="mlip_phon_"))
     try:
-        ph = Phonons(at, ctx.calc, supercell=sc, name=str(work / "phonon"), delta=float(p.get("delta", 0.01)),
-                     use_mean_minimum_images=False)
+        ph = Phonons(at, ctx.calc, supercell=sc, name=str(work / "phonon"), delta=delta, use_mean_minimum_images=False)
     except TypeError:  # older ASE
-        ph = Phonons(at, ctx.calc, supercell=sc, name=str(work / "phonon"), delta=float(p.get("delta", 0.01)))
+        ph = Phonons(at, ctx.calc, supercell=sc, name=str(work / "phonon"), delta=delta)
     try:
         ph.run()
-        bands = _PhononBands(ph, at, sc)
-        pbc = [i != ax for i in range(3)]
-        path = at.cell.bandpath(npoints=int(float(p.get("npoints", 200))), pbc=pbc)
-        en = bands.omega(path.kpts)  # (nk, nbranch), eV
-        x, X, labels = path.get_linear_kpoint_axis()
-        m = int(float(p.get("dos_mesh", 20)))
-        mesh = tuple(1 if i == ax else m for i in range(3))
-        q = monkhorst_pack(mesh)
-        omega = bands.omega(q)  # (nq, nbranch) eV
-        exact_thz = float(bands.omega(bands.exact_q).min() * EV_TO_THZ)
-        fmin, fmax_ = float(omega.min()), float(omega.max())
-        hist_e = np.linspace(min(0.0, fmin), fmax_ * 1.05 + 1e-4, 400)
-        sigma = max(1e-4, (fmax_ - min(0.0, fmin)) / 200.0)
-        dos = np.exp(-((hist_e[:, None] - omega.ravel()[None, :]) ** 2) / (2 * sigma ** 2)).sum(axis=1)
-        dos /= (dos.sum() * (hist_e[1] - hist_e[0])) / (3 * len(at))
-        tmax = float(p.get("t_max", 1000.0))
-        tstep = float(p.get("t_step", 10.0))
-        temps = np.arange(0.0, tmax + 1e-9, tstep)
-        zpe, F, S, Cv = _thermal_from_modes(omega, temps)
+        return _PhononBands(ph, at, sc)
     finally:
         try:
             ph.clean()
         except Exception:
             pass
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def step_phon(ctx, atoms, p, kind, vac, d):
+    from ase.dft.kpoints import monkhorst_pack
+
+    if not is_periodic(atoms):
+        raise ValueError(L("Fonon hesabı periyodik bir hücre ister.", "Phonons need a periodic cell."))
+    ax = vac if (kind == "slab" and vac is not None) else None
+    sc = _phonon_supercell(atoms, p, ax)
+    log(f"[PHONON] supercell {sc[0]}x{sc[1]}x{sc[2]} ({len(atoms) * sc[0] * sc[1] * sc[2]} atoms), "
+        f"{6 * len(atoms)} displaced calculations")
+    at = atoms.copy()
+    ctx.prep(at)
+    bands = _phonon_run(ctx, at, sc, float(p.get("delta", 0.01)))
+    pbc = [i != ax for i in range(3)]
+    path = at.cell.bandpath(npoints=int(float(p.get("npoints", 200))), pbc=pbc)
+    en = bands.omega(path.kpts)  # (nk, nbranch), eV
+    x, X, labels = path.get_linear_kpoint_axis()
+    m = int(float(p.get("dos_mesh", 20)))
+    mesh = tuple(1 if i == ax else m for i in range(3))
+    q = monkhorst_pack(mesh)
+    omega = bands.omega(q)  # (nq, nbranch) eV
+    exact_thz = float(bands.omega(bands.exact_q).min() * EV_TO_THZ)
+    fmin, fmax_ = float(omega.min()), float(omega.max())
+    hist_e = np.linspace(min(0.0, fmin), fmax_ * 1.05 + 1e-4, 400)
+    sigma = max(1e-4, (fmax_ - min(0.0, fmin)) / 200.0)
+    dos = np.exp(-((hist_e[:, None] - omega.ravel()[None, :]) ** 2) / (2 * sigma ** 2)).sum(axis=1)
+    dos /= (dos.sum() * (hist_e[1] - hist_e[0])) / (3 * len(at))
+    tmax = float(p.get("t_max", 1000.0))
+    tstep = float(p.get("t_step", 10.0))
+    temps = np.arange(0.0, tmax + 1e-9, tstep)
+    zpe, F, S, Cv = _thermal_from_modes(omega, temps)
     min_thz = float(min(en.min(), omega.min()) * EV_TO_THZ)       # the path and the whole mesh
     unstable = min_thz < -0.3
     undecided = unstable and exact_thz > -0.3                     # imaginary only where the result is interpolated
@@ -1992,6 +2004,228 @@ def step_phon(ctx, atoms, p, kind, vac, d):
                           "No LO-TO splitting in polar crystals: the MLIP gives no long-range dipole interaction (Born charges); compare the optical branches near Γ with DFT."))
     log(f"[PHONON] lowest frequency {min_thz:.3f} THz, ZPE {zpe:.4f} eV/cell")
     return dict(results=res, files=[], out_atoms=None, warnings=warnings)
+
+
+class _FitF:
+    """Birch-Murnaghan (third order) fit of F(V): a cubic in x = (V/V1)^(-2/3), so a plain linear least-squares problem."""
+
+    def __init__(self, V, F):
+        self.v1 = float(np.mean(V))
+        A = np.vander((np.asarray(V) / self.v1) ** (-2.0 / 3.0), 4, increasing=True)
+        f0 = float(np.mean(F))
+        self.c = np.linalg.lstsq(A, np.asarray(F) - f0, rcond=None)[0]
+        self.rms = float(np.sqrt(np.mean((A @ self.c - (np.asarray(F) - f0)) ** 2)))
+        self.c[0] += f0
+
+    def __call__(self, v, k=0):
+        """F and its first or second derivative with respect to V."""
+        c, u = self.c, np.asarray(v, float) / self.v1
+        x = u ** (-2.0 / 3.0)
+        if k == 0:
+            return c[0] + x * (c[1] + x * (c[2] + x * c[3]))
+        g1 = c[1] + x * (2 * c[2] + 3 * x * c[3])
+        dx = -2.0 / 3.0 * x / u
+        if k == 1:
+            return g1 * dx / self.v1
+        return ((2 * c[2] + 6 * x * c[3]) * dx ** 2 + g1 * 10.0 / 9.0 * x / u ** 2) / self.v1 ** 2
+
+    def volume(self, pressure, lo, hi):
+        """The volume where -dF/dV = pressure with a positive bulk modulus, between lo and hi; None when there is none."""
+        v = np.linspace(lo, hi, 400)
+        g = self(v, 1) + pressure
+        k = np.nonzero((g[:-1] < 0) & (g[1:] >= 0))[0]
+        if not len(k):
+            return None
+        a, b = v[k[0]], v[k[0] + 1]
+        for _ in range(60):
+            m = 0.5 * (a + b)
+            a, b = (m, b) if self(m, 1) + pressure < 0 else (a, m)
+        return 0.5 * (a + b)
+
+
+def qha_solve(volumes, e_static, temps, F_vib, S_vib, Cv, pressure=0.0, span=0.02):
+    """Quasi-harmonic approximation: at each temperature the volume that minimises E(V) + F_vib(V, T) + pV.
+
+    F_vib, S_vib, Cv: arrays (n_volumes, n_temperatures) per cell. Energies in eV, volumes in Å³, ``pressure`` in eV/Å³. The equilibrium
+    volume may lie at most ``span`` (relative) outside the volumes computed; the results end at the first temperature where it does not.
+    alpha = (1/V) dV/dT, B_T = V d²F/dV², C_p = C_V + alpha² B_T V T, gamma = alpha B_T V / C_V."""
+    V, E, T = np.asarray(volumes, float), np.asarray(e_static, float), np.asarray(temps, float)
+    lo, hi = V.min() * (1 - span), V.max() * (1 + span)
+    rows, rms = [], 0.0
+    for j in range(len(T)):
+        fit = _FitF(V, E + F_vib[:, j])
+        v = fit.volume(pressure, lo, hi)
+        if v is None:
+            break
+        u = (V - v) / v
+        s_v = np.polyval(np.polyfit(u, S_vib[:, j], 2), 0.0)
+        c_v = np.polyval(np.polyfit(u, Cv[:, j], 2), 0.0)
+        rows.append((v, float(fit(v)) + pressure * v, v * float(fit(v, 2)), s_v, c_v))
+        rms = max(rms, fit.rms)
+    n = len(rows)
+    if n < 3:
+        return None
+    v, g, b, s, c = np.array(rows).T
+    t = T[:n]
+    alpha = np.gradient(v, t) / v
+    if t[0] < 1e-6:
+        alpha[0] = 0.0
+    c = np.maximum(c, 0.0)
+    cp = c + alpha ** 2 * b * v * t
+    with np.errstate(divide="ignore", invalid="ignore"):
+        gam = np.where(c > 1e-3 * c.max(), alpha * b * v / c, np.nan)
+        bs = np.where(c > 1e-3 * c.max(), b * cp / c, b)
+    return dict(t=t, v=v, g=g, b=b, s=s, cv=c, cp=cp, alpha=alpha, gamma=gam, bs=bs, rms=rms)
+
+
+def step_qha(ctx, atoms, p, kind, vac, d):
+    """Thermal expansion: phonons at several volumes, quasi-harmonic approximation."""
+    from ase.dft.kpoints import monkhorst_pack
+
+    if not is_periodic(atoms):
+        raise ValueError(L("Isıl genleşme periyodik bir hücre ister.", "Thermal expansion needs a periodic cell."))
+    base = atoms.copy()
+    base.set_constraint()
+    n0, warnings = len(base), []
+    nv = max(5, int(float(p.get("points", 7))))
+    lo, hi = float(p.get("vol_min_pct", -3.0)) / 100.0, float(p.get("vol_max_pct", 6.0)) / 100.0
+    if hi - lo < 0.01:
+        raise ValueError(L("Hacim aralığı çok dar: en büyük ve en küçük hacim arasında en az %1 olmalı.", "The volume range is too narrow: at least 1 % between the smallest and the largest volume."))
+    fmax = float(p.get("fmax", 0.005))
+    shape = str(p.get("qha_shape", "auto"))
+    par = np.asarray(base.cell.cellpar())
+    try:
+        import spglib
+        ds = spglib.get_symmetry_dataset((base.cell.array, base.get_scaled_positions(), base.get_atomic_numbers()), symprec=SYMPREC)
+        cubic = int(ds.number) >= 195
+    except Exception:
+        cubic = bool(np.ptp(par[:3]) < 1e-3 * par[0] and np.ptp(par[3:]) < 0.05)
+    relax_shape = shape == "relax" or (shape == "auto" and not cubic)
+    sc = _phonon_supercell(base, p)
+    delta = float(p.get("delta", 0.01))
+    m = int(float(p.get("dos_mesh", 20)))
+    q = monkhorst_pack((m, m, m))
+    tmax, tstep = float(p.get("t_max", 1000.0)), float(p.get("t_step", 10.0))
+    temps = np.arange(0.0, tmax + 1e-9, tstep)
+    P = float(p.get("pressure_gpa", 0.0)) * units.GPa
+    natsc = n0 * int(np.prod(sc))
+    log(f"[QHA] {nv} volumes ({100 * lo:+g} ... {100 * hi:+g} %), supercell {sc[0]}x{sc[1]}x{sc[2]} ({natsc} atoms), {nv * 6 * n0} displaced calculations")
+    if natsc > 1 and min(axis_heights(base.cell.array) * np.array(sc)) < 7.0:
+        warnings.append(L("Süper hücrenin bir kenarı 7 Å'den kısa: kuvvet sabitleri kesiliyor, sonuç süper hücreyle değişir. Daha büyük süper hücreyle yineleyin.",
+                          "One side of the supercell is shorter than 7 Å: the force constants are cut off and the result changes with the supercell. Repeat with a larger one."))
+    pts, structs, n_bad = [], [], 0
+    t_all = time.time()
+    for i, x in enumerate(np.linspace(lo, hi, nv)):
+        at = base.copy()
+        at.set_cell(base.cell.array * (1 + x) ** (1 / 3), scale_atoms=True)
+        ctx.prep(at)
+        ok = True
+        if relax_shape:
+            from ase.filters import FrechetCellFilter
+            ok = run_optimizer(FrechetCellFilter(at, constant_volume=True), "BFGS", fmax, 300)[0]
+        elif n0 > 1 and max_force(at) > 1e-4:
+            ok = run_optimizer(at, "BFGS", fmax, 300)[0]
+        n_bad += not ok
+        e = float(at.get_potential_energy())
+        bands = _phonon_run(ctx, at, sc, delta)
+        w = bands.omega(q)
+        zpe, F, S, Cv = _thermal_from_modes(w, temps)
+        pts.append(dict(volume=float(at.get_volume()), energy=e, F=F, S=S, Cv=Cv, zpe=float(zpe), min_mesh=float(w.min() * EV_TO_THZ),
+                        min_exact=float(bands.omega(bands.exact_q).min() * EV_TO_THZ), cell=at.cell.cellpar().tolist()))
+        structs.append(at.copy())
+        left = (time.time() - t_all) / (i + 1) * (nv - i - 1)
+        log(f"[QHA {i + 1}/{nv}] V = {pts[-1]['volume']:.3f} A^3 | E = {e:.6f} eV | lowest frequency {pts[-1]['min_mesh']:.3f} THz | about {left / 60:.1f} min left")
+    bad = [k for k, x in enumerate(pts) if x["min_mesh"] < -0.3]
+    use = [k for k in range(nv) if k not in bad]
+    if bad:
+        exact = [k for k in bad if pts[k]["min_exact"] < -0.3]
+        vs = ", ".join(f"{pts[k]['volume']:.2f}" for k in bad)
+        why = (L("süper hücreye tam uyan q noktalarında da sanal: bu hacimlerde yapı dinamik olarak kararsız", "imaginary also at the q points that fit the supercell: the structure is dynamically unstable at these volumes") if exact else
+               L("yalnız ara değerlenen q noktalarında sanal: süper hücre büyük olasılıkla küçük", "imaginary only at interpolated q points: the supercell is probably too small"))
+        if len(use) < 5:
+            raise ValueError(L(f"{nv} hacmin {len(bad)} tanesinde sanal fonon var ({why}); geriye {len(use)} hacim kaldı, en az 5 gerekir. Yarı harmonik yaklaşım sanal modla anlamlı bir serbest enerji vermez. "
+                               "Süper hücreyi büyütün, hacim aralığını daraltın ya da yapının bu sıcaklıkta kararlı faz olduğunu denetleyin.",
+                               f"{len(bad)} of the {nv} volumes have imaginary phonons ({why}); {len(use)} volumes are left and at least 5 are needed. With an imaginary mode the quasi-harmonic free energy has no meaning. "
+                               "Use a larger supercell, a narrower volume range, or check that the structure is the stable phase."))
+        warnings.append(L(f"{len(bad)} hacimde sanal fonon var ve bu hacimler uydurmaya katılmadı (V = {vs} Å³): {why}.",
+                          f"{len(bad)} volumes have imaginary phonons and were left out of the fit (V = {vs} Å³): {why}."))
+    V = np.array([pts[k]["volume"] for k in use])
+    E = np.array([pts[k]["energy"] for k in use])
+    Fm, Sm, Cm = (np.array([pts[k][x] for k in use]) for x in ("F", "S", "Cv"))
+    sol = qha_solve(V, E, temps, Fm, Sm, Cm, P)
+    if sol is None:
+        raise ValueError(L("Serbest enerjinin en düşük noktası taranan hacimlerin dışında: hücre bu basınçta gevşetilmemiş ya da hacim aralığı uygun değil.",
+                           "The minimum of the free energy lies outside the volumes computed: the cell is not relaxed at this pressure or the volume range does not suit."))
+    static = _FitF(V, E)
+    v_st = static.volume(P, V.min() * 0.98, V.max() * 1.02)
+    T = sol["t"]
+    out_of = np.nonzero(sol["v"] > V.max())[0]
+    if len(T) < len(temps) or len(out_of):
+        t_ok = float(T[out_of[0] - 1]) if len(out_of) and out_of[0] else float(T[-1])
+        warnings.append(L(f"{t_ok:g} K üstünde denge hacmi hesaplanan en büyük hacmin ({V.max():.2f} Å³) dışına çıkıyor: oradaki değerler dışa uzatmadır ya da yoktur. Hacim üst sınırını büyütün.",
+                          f"Above {t_ok:g} K the equilibrium volume leaves the largest volume computed ({V.max():.2f} Å³): values there are extrapolated or missing. Raise the upper volume limit."))
+    # how much the fit itself decides: again without the smallest and without the largest volume
+    spread = None
+    if len(V) >= 6:
+        alts = [qha_solve(V[k], E[k], temps, Fm[k], Sm[k], Cm[k], P, 0.05) for k in (slice(1, None), slice(None, -1))]
+        alts = [a for a in alts if a is not None]
+        if alts:
+            j = min(len(T), *(len(a["t"]) for a in alts))
+            spread = np.max([abs(a["alpha"][:j] - sol["alpha"][:j]) for a in alts], axis=0)
+    # lattice parameters along the path of the relaxed cells
+    cells = np.array([pts[k]["cell"] for k in use])
+    u = V / V.mean() - 1.0
+    ut = sol["v"] / V.mean() - 1.0
+    cp_t = np.stack([np.polyval(np.polyfit(u, cells[:, k], 3 if len(V) > 5 else 2), ut) for k in range(6)], axis=1) if relax_shape else \
+        np.column_stack([np.outer((sol["v"] / V[0]) ** (1 / 3), cells[0, :3]), np.tile(cells[0, 3:], (len(T), 1))])
+    a_ax = np.stack([np.gradient(cp_t[:, k], T) / cp_t[:, k] for k in range(3)], axis=1)
+    a_ax[0] = 0.0
+    from math import gcd
+    cnt = [base.get_chemical_symbols().count(x) for x in dict.fromkeys(base.get_chemical_symbols())]
+    nf = 0
+    for c_ in cnt:
+        nf = gcd(nf, c_)
+    kj = units.kJ / units.mol                                       # eV per (kJ/mol)
+    Tr = min(float(p.get("temperature_k", 300.0)), float(T[-1]))
+    at_t = lambda y: float(np.interp(Tr, T, y))  # noqa: E731
+    r6 = lambda y, nd=4: [None if not np.isfinite(z) else round(float(z), nd) for z in y]  # noqa: E731
+    res = dict(supercell=list(sc), natoms_cell=n0, formula=base.get_chemical_formula(mode="hill", empirical=True), formula_units=nf, cell_shape="relaxed" if relax_shape else "scaled",
+               pressure_gpa=float(p.get("pressure_gpa", 0.0)), n_displaced=nv * 6 * n0, volumes_a3=r6([x["volume"] for x in pts]), energies_ev=r6([x["energy"] for x in pts], 6),
+               zpe_ev=r6([x["zpe"] for x in pts], 6), min_freq_thz=r6([x["min_mesh"] for x in pts], 3), used=[k in use for k in range(nv)],
+               temperatures_k=r6(T, 3), volume_a3=r6(sol["v"], 5), gibbs_ev=r6(sol["g"], 6), alpha_v_1e6_k=r6(sol["alpha"] * 1e6), alpha_axes_1e6_k=[r6(x) for x in (a_ax * 1e6)],
+               cell_t=[r6(x, 5) for x in cp_t], b_t_gpa=r6(sol["b"] / units.GPa, 3), b_s_gpa=r6(sol["bs"] / units.GPa, 3), gruneisen=r6(sol["gamma"]),
+               cp_j_mol_k=r6(sol["cp"] / kj * 1000 / nf), cv_j_mol_k=r6(sol["cv"] / kj * 1000 / nf), entropy_j_mol_k=r6(sol["s"] / kj * 1000 / nf),
+               alpha_fit_spread_1e6_k=None if spread is None else r6(spread * 1e6), fit_rms_mev_atom=round(1000 * sol["rms"] / n0, 4),
+               v_static_a3=None if v_st is None else round(v_st, 5), b_static_gpa=None if v_st is None else round(float(v_st * static(v_st, 2) / units.GPa), 3),
+               v_0k_a3=round(float(sol["v"][0]), 5), t_ref_k=Tr, v_ref_a3=round(at_t(sol["v"]), 5), alpha_v_ref_1e6_k=round(at_t(sol["alpha"]) * 1e6, 3),
+               alpha_axes_ref_1e6_k=[round(at_t(a_ax[:, k]) * 1e6, 3) for k in range(3)], cell_ref=[round(at_t(cp_t[:, k]), 5) for k in range(6)],
+               b_t_ref_gpa=round(at_t(sol["b"]) / units.GPa, 2), b_s_ref_gpa=round(at_t(sol["bs"]) / units.GPa, 2), cp_ref_j_mol_k=round(at_t(sol["cp"]) / kj * 1000 / nf, 3),
+               gruneisen_ref=round(at_t(np.nan_to_num(sol["gamma"])), 3), alpha_spread_ref_1e6_k=None if spread is None else round(float(np.interp(Tr, T[:len(spread)], spread)) * 1e6, 3))
+    step = max(1, len(T) // 6)
+    vg = np.linspace(V.min(), V.max(), 60)
+    res["fv"] = dict(volumes=r6(vg), curves=[dict(t=float(T[j]), f=r6(_FitF(V, E + Fm[:, j])(vg), 6), points=r6(E + Fm[:, j], 6)) for j in range(0, len(T), step)], point_volumes=r6(V))
+    if n_bad:
+        warnings.append(L(f"{n_bad} hacimde gevşetme fmax = {fmax:g} eV/Å'ye inmedi.", f"The relaxation did not reach fmax = {fmax:g} eV/Å at {n_bad} volumes."))
+    if res["fit_rms_mev_atom"] > 0.5:
+        warnings.append(L(f"F(V) uydurması {res['fit_rms_mev_atom']:.2f} meV/atom saçılıyor: enerji eğrisi pürüzlü, α güvenilir olmayabilir.",
+                          f"The F(V) fit scatters by {res['fit_rms_mev_atom']:.2f} meV/atom: the energy curve is rough and α may not be reliable."))
+    sp = res["alpha_spread_ref_1e6_k"]
+    if sp is not None and sp > max(1.0, 0.1 * abs(res["alpha_v_ref_1e6_k"])):
+        warnings.append(L(f"α uç hacimlere duyarlı: en küçük ya da en büyük hacim çıkınca {Tr:g} K'de {sp:.1f}·10⁻⁶ 1/K değişiyor. Daha çok hacim ya da daha geniş aralık kullanın.",
+                          f"α depends on the end volumes: without the smallest or the largest one it changes by {sp:.1f}·10⁻⁶ 1/K at {Tr:g} K. Use more volumes or a wider range."))
+    if set(base.get_chemical_symbols()) <= METALS:
+        warnings.append(L("Metalde elektronların ısıl payı hesaba girmez: C_p yüksek ve çok düşük sıcaklıkta biraz küçük çıkar.",
+                          "The thermal part of the electrons of a metal is not included: C_p comes out somewhat low at high and at very low temperature."))
+    files = []
+    try:                                                            # the cell at the reference temperature, for MD or DFT
+        k = int(np.argmin(abs(np.array([x["volume"] for x in pts]) - res["v_ref_a3"])))
+        ex = structs[k].copy()
+        ex.set_cell(res["cell_ref"] if relax_shape else base.cell.array * (res["v_ref_a3"] / base.get_volume()) ** (1 / 3), scale_atoms=True)
+        files = save_structure(ex, d, f"cell_at_{Tr:.0f}K")
+    except Exception as exc:
+        log(f"[WARN] expanded structure not written: {exc}")
+    log(f"[QHA] {Tr:g} K: V = {res['v_ref_a3']:.4f} A^3, alpha_V = {res['alpha_v_ref_1e6_k']:.2f}e-6 1/K, B_T = {res['b_t_ref_gpa']:.1f} GPa")
+    return dict(results=res, files=files, out_atoms=None, warnings=warnings)
 
 
 def _md_dynamics(atoms, ensemble, p, kind, vac):
@@ -6042,7 +6276,7 @@ def step_ce(ctx, atoms, p, kind, vac, d):
 
 STEP_FUNCS = {
     "sp": step_sp, "opt": step_opt, "cell": step_cell, "eos": step_eos, "elastic": step_elastic,
-    "freq": step_freq, "ir": step_ir, "phon": step_phon, "neb": step_neb, "ts": step_ts,
+    "freq": step_freq, "ir": step_ir, "phon": step_phon, "qha": step_qha, "neb": step_neb, "ts": step_ts,
     "ads": step_ads, "surf": step_surf, "vac": step_vac,
     "nve": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "nve", an),
     "nvt": lambda c, a, p, k, v, d, an=(): step_md(c, a, p, k, v, d, "nvt", an),
@@ -6051,12 +6285,12 @@ STEP_FUNCS = {
 }
 STRUCTURE_STEPS = {"cell", "opt", "ads", "neb", "ts", "npt", "nvt", "nve"}
 BRANCH_STEPS = {"ads", "neb", "ts"}  # their structure feeds only freq / IR / TS, not the main line
-PERIODIC_STEPS = {"cell", "eos", "elastic", "phon", "npt", "ads", "surf", "vac", "gcmc", "ce", "hull", "defect"}
+PERIODIC_STEPS = {"cell", "eos", "elastic", "phon", "qha", "npt", "ads", "surf", "vac", "gcmc", "ce", "hull", "defect"}
 STEP_NAMES = {
     "sp": ("Tek nokta enerji", "Single point"), "opt": ("Yapı optimizasyonu", "Geometry optimisation"),
     "cell": ("Hücre + iyon gevşetme", "Cell + ion relaxation"), "eos": ("EOS", "EOS"),
     "elastic": ("Elastik sabitler", "Elastic constants"), "freq": ("Titreşim / ZPE", "Vibrations / ZPE"),
-    "ir": ("IR spektrumu", "IR spectrum"), "phon": ("Fonon", "Phonons"), "neb": ("NEB / CI-NEB", "NEB / CI-NEB"),
+    "ir": ("IR spektrumu", "IR spectrum"), "phon": ("Fonon", "Phonons"), "qha": ("Isıl genleşme (QHA)", "Thermal expansion (QHA)"), "neb": ("NEB / CI-NEB", "NEB / CI-NEB"),
     "ts": ("TS arama (dimer)", "TS search (dimer)"), "ads": ("Adsorpsiyon", "Adsorption"),
     "surf": ("Yüzey enerjisi", "Surface energy"), "vac": ("Boşluk oluşumu", "Vacancy formation"),
     "nve": ("MD · NVE", "MD · NVE"), "nvt": ("MD · NVT", "MD · NVT"), "npt": ("MD · NPT", "MD · NPT"),
@@ -6073,6 +6307,8 @@ def incompatible(sid, kind):
         return L("periyodik hücre gerekir; yapı molekül", "needs a periodic cell; structure is a molecule")
     if kind == "slab" and sid == "eos":
         return L("yüzeyde EOS yapılmaz", "no EOS for slabs")
+    if kind == "slab" and sid == "qha":
+        return L("ısıl genleşme yüzeyde değil, yığın kristalde hesaplanır", "thermal expansion is computed for a bulk crystal, not for a slab")
     return None
 
 
@@ -6104,6 +6340,9 @@ def headline(sid, r, kind=""):
             return L(f"{len(r['frequencies_cm1'])} mod", f"{len(r['frequencies_cm1'])} modes")
         if sid == "phon":
             return L("en düşük frekans", "lowest frequency") + f" {r['min_freq_thz']:.3f} THz, " + L("kararlı", "stable") + ": " + (L("belirsiz (süper hücre küçük)", "undecided (small supercell)") if r["dynamically_stable"] is None else _yn(r["dynamically_stable"]))
+        if sid == "qha":
+            return (f"{r['t_ref_k']:g} K: V = {r['v_ref_a3']:.3f} Å³, α_V = {r['alpha_v_ref_1e6_k']:.2f}·10⁻⁶ 1/K, B_T = {r['b_t_ref_gpa']:.1f} GPa, "
+                    f"C_p = {r['cp_ref_j_mol_k']:.2f} J/(mol·K)")
         if sid == "neb":
             return f"Ea = {r['barrier_forward_ev']:.3f} eV, ΔE = {r['reaction_energy_ev']:.3f} eV, " + L("yakınsadı", "converged") + f": {_yn(r['converged'])}"
         if sid == "ts":
@@ -6466,6 +6705,18 @@ def write_step_data(sid, res, d):
             files.append(_csv(Path(d) / "eos_curve.csv", [("volume_a3", v), ("energy_ev", e)]))
             files.append(_png(Path(d) / "eos_curve.png", [("V (Å³)", "E (eV)", [(v, e, f"V0 = {res.get('v0_a3')} Å³, B = {res.get('bulk_modulus_gpa')} GPa")])],
                               "EOS"))
+        elif sid == "qha" and res.get("volume_a3"):
+            T = res["temperatures_k"]
+            ax3 = list(zip(*res["alpha_axes_1e6_k"]))
+            cel = list(zip(*res["cell_t"]))
+            files.append(_csv(Path(d) / "qha.csv", [("T_K", T), ("V_A3", res["volume_a3"]), ("alpha_V_1e-6_per_K", res["alpha_v_1e6_k"])]
+                              + [(f"alpha_{n}_1e-6_per_K", list(ax3[k])) for k, n in enumerate("abc")] + [(f"{n}_A", list(cel[k])) for k, n in enumerate("abc")]
+                              + [("Cp_J_molK", res["cp_j_mol_k"]), ("Cv_J_molK", res["cv_j_mol_k"]), ("S_J_molK", res["entropy_j_mol_k"]), ("B_T_GPa", res["b_t_gpa"]),
+                                 ("B_S_GPa", res["b_s_gpa"]), ("Grueneisen", res["gruneisen"]), ("G_eV_cell", res["gibbs_ev"])]))
+            files.append(_csv(Path(d) / "qha_volumes.csv", [("V_A3", res["volumes_a3"]), ("E_eV", res["energies_ev"]), ("ZPE_eV", res["zpe_ev"]), ("lowest_THz", res["min_freq_thz"]),
+                                                           ("used", [int(x) for x in res["used"]])]))
+            files.append(_png(Path(d) / "qha.png", [("T (K)", "α_V (10⁻⁶ 1/K)", [(T, res["alpha_v_1e6_k"], "")]), ("T (K)", "V (Å³)", [(T, res["volume_a3"], "")]),
+                                                    ("T (K)", "C_p (J/(mol·K))", [(T, res["cp_j_mol_k"], "C_p"), (T, res["cv_j_mol_k"], "C_V")])], L("Isıl genleşme (QHA)", "Thermal expansion (QHA)")))
         elif sid in ("nve", "nvt", "npt") and res.get("series"):
             ser = res["series"]
             t = ser.get("time_fs") or list(range(len(next(iter(ser.values())))))

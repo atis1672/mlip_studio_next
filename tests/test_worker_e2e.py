@@ -41,6 +41,7 @@ S = lambda i, auto=False, **p: {"id": i, "auto": auto, "params": p}
 spec = {"structure_path": str(cuc_p), "chain": True, "on_fail": "skip", "extras": ["unc"],
         "steps": [S("cell", True), S("sp"), S("eos", points=7), S("elastic", points="2"),
                   S("phon", supercell="2x2x2", npoints=60, dos_mesh=8, t_max=600, t_step=50),
+                  S("qha", supercell="2x2x2", points=5, dos_mesh=8, t_max=400, t_step=20),
                   S("ads", adsorbate="O", hkl="1,1,1", layers=3, repeat="2x2", max_sites=3, vacuum_a=10),
                   S("surf", hkl="1,0,0", layers=4, vacuum_a=10),
                   S("vac", index=1, supercell="2x2x2"),
@@ -60,6 +61,7 @@ check("elastic K_Hill ~ EOS B", abs(r["k_hill_gpa"] - st["eos"]["results"]["bulk
 check("Born stable", r["born_stable"])
 r = st["phon"]["results"]; check("phonons stable, max ~7-8 THz", r["dynamically_stable"] and 5 < max(max(b) for b in r["band_thz"]) < 10, r["min_freq_thz"])
 check("phonon thermal props", len(r["free_energy_ev"]) == 13 and r["cv_ev_k"][-1] > 0 and r["band_labels"])
+r = st["qha"]["results"]; check("thermal expansion of copper (EMT) positive, V(300 K) above the static volume", 20 < r["alpha_v_ref_1e6_k"] < 120 and r["v_ref_a3"] > r["v_static_a3"], (r["alpha_v_ref_1e6_k"], r["v_ref_a3"]))
 r = st["ads"]["results"]; check("adsorption sites + best", r["n_sites"] >= 2 and r["best_e_ads_ev"] < 0 and "H2O" in r["reference"], r)
 check("adsorption site types", {s["type"] for s in r["sites"]} >= {"top", "hollow"}, [s["site"] for s in r["sites"]])
 r = st["surf"]["results"]; check("surface energy positive", 0.3 < r["gamma_j_m2"] < 3.0, r["gamma_j_m2"])

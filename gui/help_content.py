@@ -23,7 +23,7 @@ HELP_SECTIONS = {
     "workflows": (
         "İş Akışı İlkeleri",
         "Birden çok hesap aynı anda seçilebilir; program sırayı kendisi kurar ve gereken ön adımları ekler "
-        "(EOS, elastik, fonon ve NPT için önce hücre gevşetme; titreşim için optimizasyon; MSD ve RDF için MD). "
+        "(EOS, elastik, fonon, ısıl genleşme ve NPT için önce hücre gevşetme; titreşim için optimizasyon; MSD ve RDF için MD). "
         "Her adım bir önceki adımın yapısını kullanır; adsorpsiyon ve geçiş durumu yapıları yalnızca titreşim, IR "
         "ve TS aramaya aktarılır. Her hesap seçili model ve yapı için Var / Dikkat / Yok olarak işaretlenir: Yok "
         "seçilemez, Dikkat başlatmadan önce onay ister. Başlatmadan önce bir kontrol listesi engelleri, onay isteyen "
@@ -37,7 +37,7 @@ HELP_SECTIONS = {
         "Tek nokta enerji; yapı optimizasyonu; hücre + iyon gevşetme (yüzeyde yalnızca düzlem içi); EOS; elastik "
         "sabitler (kristalde 6x6 Cij, Voigt-Reuss-Hill modülleri; yüzey/2B katmanda N/m cinsinden düzlem içi sabitler); "
         "NVE / NVT / NPT MD; MSD ve RDF; titreşim frekansları, ZPE ve ısıl düzeltmeler; fonon bant yapısı, DOS ve "
-        "ısıl özellikler; IR spektrumu (MACE-POLAR); NEB / CI-NEB (başlangıç ve bitiş yapısı ister, TS'de sanal frekans "
+        "ısıl özellikler; ısıl genleşme (yarı harmonik yaklaşım); IR spektrumu (MACE-POLAR); NEB / CI-NEB (başlangıç ve bitiş yapısı ister, TS'de sanal frekans "
         "kontrolü yapar); dimer yöntemiyle TS arama; adsorpsiyon enerjisi (site bulma, H2 / H2O / N2 referansları); "
         "yüzey enerjisi; boşluk oluşum enerjisi; CHGNet manyetik momentleri, MACE-POLAR dipol ve Fukui, MACE komitesi ve "
         "Orb-v3 belirsizlik tahmini. Isıl iletkenlik (BTE) ve ince ayar bu sürümde yoktur."
