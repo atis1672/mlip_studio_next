@@ -36,12 +36,53 @@ def _layers(z: np.ndarray, tol: float) -> list[np.ndarray]:
     return groups
 
 
+def plane_vectors(cell, hkl) -> np.ndarray:
+    """Three vectors of the lattice in whole numbers (rows, determinant 1): two short ones in the (hkl) plane and one to the next plane.
+    The same choice as ASE's ``surface``, so the in-plane cells are the usual ones."""
+    from ase.build.general_surface import ext_gcd
+    h, k, l = (int(x) for x in hkl)
+    if (h, k, l) == (0, 0, 0):
+        raise ValueError("(0 0 0) is not a plane")
+    g = math.gcd(h, k, l)
+    h, k, l = h // g, k // g, l // g
+    if k == l == 0:
+        m = [(0, 1, 0), (0, 0, 1), (1, 0, 0)]
+    elif h == l == 0:
+        m = [(0, 0, 1), (1, 0, 0), (0, 1, 0)]
+    elif h == k == 0:
+        m = [(1, 0, 0), (0, 1, 0), (0, 0, 1)]
+    else:
+        p, q = ext_gcd(k, l)
+        a1, a2, a3 = np.asarray(cell, float)
+        k1 = np.dot(p * (k * a1 - h * a2) + q * (l * a1 - h * a3), l * a2 - k * a3)
+        k2 = np.dot(l * (k * a1 - h * a2) - k * (l * a1 - h * a3), l * a2 - k * a3)
+        if abs(k2) > 1e-10:
+            i = -int(round(k1 / k2))
+            p, q = p + i * l, q - i * k
+        a, b = ext_gcd(p * k + q * l, h)
+        d = abs(math.gcd(l, k))
+        m = [(p * k + q * l, -p * h, -q * h), (0, l // d, -k // d), (b, a * p, a * q)]
+    m = np.array(m, int)
+    if np.linalg.det(m) * np.linalg.det(np.asarray(cell, float)) < 0:    # right-handed, so that the normal points up
+        m[2] *= -1
+    return m
+
+
 def oriented_unit(bulk, hkl) -> "Atoms":
-    """One repeat unit of the bulk with (hkl) as its bottom plane, c along the surface normal."""
-    from ase.build import surface
-    u = surface(bulk, tuple(int(x) for x in hkl), 1, vacuum=None, periodic=True)
-    u.wrap()
-    return u
+    """One repeat unit of the bulk with (hkl) as its bottom plane: a and b lie in the plane (z = 0), c is the crystal's own vector to the next
+    unit. c is as a rule not perpendicular to the plane (fcc (111), anatase (101)), so the height of the unit is ``cell[2, 2]``, not the
+    length of c. A cell with c put upright would stack every unit straight above the one below, which is another crystal."""
+    from ase import Atoms
+    m = plane_vectors(bulk.cell, hkl)
+    f = np.linalg.solve(m.T.astype(float), bulk.get_scaled_positions(wrap=False).T).T
+    f -= np.floor(f + 1e-9)                                          # an atom on the lower face stays there
+    a, b, c = m @ np.array(bulk.cell)
+    x = a / np.linalg.norm(a)
+    z = np.cross(a, b) / np.linalg.norm(np.cross(a, b))
+    turn = np.array([x, np.cross(z, x), z]).T
+    cell = np.array([a, b, c]) @ turn
+    cell[np.abs(cell) < 1e-12] = 0.0
+    return Atoms(numbers=bulk.numbers, cell=cell, scaled_positions=f, pbc=True)
 
 
 def terminations(bulk, hkl, tol: float = 0.3) -> list[dict]:
@@ -49,7 +90,7 @@ def terminations(bulk, hkl, tol: float = 0.3) -> list[dict]:
     top layer holds. Layers are found in the middle of three stacked units, so a layer cut by the cell edge stays whole.
     Layers with the same composition and the same layer below count once."""
     u = oriented_unit(bulk, hkl)
-    c = u.cell.lengths()[2]
+    c = u.cell[2, 2]
     v = u.repeat((1, 1, 3))
     z = v.get_positions()[:, 2]
     groups = _layers(z, tol)
@@ -67,6 +108,8 @@ def terminations(bulk, hkl, tol: float = 0.3) -> list[dict]:
         zt = float(np.max(z[g])) + tol / 2          # just above the layer's highest atom (layers can be rumpled)
         label = "".join(f"{e}{n if n > 1 else ''}" for e, n in sorted(top.items()))
         out.append({"index": len(out), "label": label, "shift": (zt / c) % 1.0})
+    if not out and tol > 1e-3:                       # a high-index plane: its layers lie closer together than the tolerance
+        return terminations(bulk, hkl, tol / 2)
     return out
 
 
@@ -86,16 +129,18 @@ def build_slab(bulk, hkl, layers: int = 4, vacuum: float = 15.0, repeat=(1, 1), 
     u = oriented_unit(bulk, hkl)
     terms = terminations(bulk, hkl, tol)
     t = terms[min(max(int(termination), 0), len(terms) - 1)]
-    f = u.get_scaled_positions()
+    f = u.get_scaled_positions(wrap=False)
     f[:, 2] = (f[:, 2] - t["shift"]) % 1.0      # chosen top layer now sits just below 1.0
     u.set_scaled_positions(f)
-    c = u.cell.lengths()[2]
+    c = u.cell[2, 2]
     n = max(int(layers), 1)
     if min_thickness > 0:
         n = max(n, int(math.ceil(min_thickness / c)))
     slab = u.repeat((int(repeat[0]), int(repeat[1]), n))
+    slab.set_cell([slab.cell[0], slab.cell[1], (0.0, 0.0, n * c)], scale_atoms=False)      # the stack is complete: c may now stand upright
     slab.center(vacuum=float(vacuum) / 2.0, axis=2)
     slab.pbc = (True, True, True)
+    slab.wrap()
     # Tasker type III (polar): the formal-charge dipole grows with every repeat unit added
     d1, d2 = _dipole(u.repeat((1, 1, n))), _dipole(u.repeat((1, 1, n + 1)))
     polar = None if d1 is None else bool(abs(d2 - d1) > 0.02)
