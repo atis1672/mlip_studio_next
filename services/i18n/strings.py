@@ -471,6 +471,9 @@ STRINGS.update(UI_STRINGS)
 from services.i18n.strings_thermal import THERMAL_STRINGS  # noqa: E402  (thermal expansion, stage 68)
 
 STRINGS.update(THERMAL_STRINGS)
+from services.i18n.strings_interface import INTERFACE_STRINGS  # noqa: E402  (interface builder, stage 71)
+
+STRINGS.update(INTERFACE_STRINGS)
 
 UI_PAIRS: list[tuple[str, str]] = [
     # window titles
