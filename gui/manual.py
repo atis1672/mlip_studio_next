@@ -189,7 +189,8 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   sonlanmalar listelenir, katman ya da en az kalınlık, vakum, düzlemde tekrar,
   alttan sabit katman. Kurucu stokiyometriyi, üst/alt benzerliğini ve polarlığı
   (biçimsel yük dipolü katmanla büyüyorsa, Tasker III) söyler. Miller indisleri
-  yüklü hücreye göredir. Nokta kusuru: boşluk, yer değiştirme, arayer (en büyük
+  yüklü hücreye göredir. 2.3.0 ve 2.4.0 ile kurulmuş eğik istifli slabları (ör. (111),
+  anataz (101)) yeniden kurun: katmanları yanlış dizilmişti. Nokta kusuru: boşluk, yer değiştirme, arayer (en büyük
   boşluğa) ya da antisite, en az 10 Å'lık süper hücrede; kusurlu yapı ve ev
   sahibi Structures klasörüne kaydedilir.
 * Gözenekleri molekülle doldur (Araçlar): yüklü yapının boşluklarına su, CO₂, CH₄, N₂,
@@ -1073,7 +1074,9 @@ The "Job Log" tab shows the log and the progress of the running job.
   repeat, fixed bottom layers. The builder says whether the slab is
   stoichiometric, whether top and bottom are alike and whether it is polar (the
   formal-charge dipole grows with each layer, Tasker III). Miller indices refer
-  to the loaded cell. Point defects: vacancy, substitution, interstitial (in the
+  to the loaded cell. Slabs with a tilted stacking, (111) or anatase (101) for example,
+  that were built with 2.3.0 or 2.4.0 have to be built again: their layers were
+  stacked wrongly. Point defects: vacancy, substitution, interstitial (in the
   largest void) or antisite, in a supercell of at least 10 Å; the defect and its
   host are saved in the Structures folder.
 * Fill the Pores with Molecules (Tools): puts water, CO₂, CH₄, N₂, H₂, Ar or a
