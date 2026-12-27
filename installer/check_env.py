@@ -69,6 +69,7 @@ def _check_model(key: str) -> str:
 
     import ase  # noqa: F401
     import spglib  # noqa: F401
+    from phono3py import Phono3py  # noqa: F401  (thermal conductivity, stage 69)
     return f"torch {torch.__version__}"
 
 

@@ -44,6 +44,10 @@ fsspec==2026.9.0
     # via
     #   torch
     #   torch-geometric
+h5py==3.16.0
+    # via
+    #   phono3py
+    #   phonopy
 idna==3.21
     # via
     #   requests
@@ -118,6 +122,14 @@ pandas==3.1.2
     # via
     #   pymatgen-core
     #   sevenn
+phono3py==4.13.0
+    # via the Workbench step "Thermal conductivity (BTE)" (stage 69)
+phonopy==4.13.0
+    # via phono3py
+phonors==0.9.0
+    # via
+    #   phono3py
+    #   phonopy
 pillow==13.0.0
     # via matplotlib
 plotly==7.2.0
@@ -170,6 +182,8 @@ spglib==2.8.0
     # via
     #   -r /tmp/in_sevenn.txt
     #   pymatgen-core
+symfc==1.9.0
+    # via phonopy
 sympy==1.14.0
     # via
     #   e3nn

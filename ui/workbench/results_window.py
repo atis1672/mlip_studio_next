@@ -615,6 +615,78 @@ def render_qha(p: StepPage, r: dict, step: dict) -> None:
             [[f"{v:.4f}", f"{e:.6f}", f"{m:.2f}", "✓" if u else "–"] for v, e, m, u in zip(r["volumes_a3"], r["energies_ev"], r["min_freq_thz"], r["used"])], [80, 100, 100, 80], 12)
 
 
+def render_bte(p: StepPage, r: dict, step: dict) -> None:
+    Tr = r["t_ref_k"]
+    ax3 = [r["kappa_xx_ref_w_mk"], r["kappa_yy_ref_w_mk"], r["kappa_zz_ref_w_mk"]]
+    one = max(ax3) - min(ax3) < 0.005 * max(ax3)
+    full = r.get("solution") == "lbte"
+    cards = [(t("r_c_kappa"), f"{r['kappa_ref_w_mk']:.2f} W/(m·K)", t("r_c_at_t", t=Tr) + (" · " + t("r_c_kappa_rta", v=r["kappa_rta_ref_w_mk"]) if full else ""), BLUE)]
+    if not one:
+        cards.append((t("r_c_kappa_axes"), " / ".join(f"{x:.2f}" for x in ax3), "W/(m·K)", None))
+    cards += [(t("r_c_solution"), "LBTE" if full else "RTA", t("r_c_bte_mesh", m=r.get("mesh_final", "").replace("x", "×")), None),
+              (t("r_c_mfp"), f"{r['mfp_half_nm']:.1f} nm", t("r_c_mfp_sub"), None)]
+    if r.get("mesh_change_pct") is not None:
+        cards.append((t("r_c_mesh_change"), f"{r['mesh_change_pct']:+.1f} %", t("r_c_mesh_change_sub"), OK_FG if abs(r["mesh_change_pct"]) <= 5 else C["warn_fg"]))
+    cuts = r.get("cutoff_convergence") or []
+    if r.get("cutoff_change_pct") is not None and len(cuts) >= 2:
+        cards.append((t("r_c_cut_change"), f"{r['cutoff_change_pct']:+.1f} %", t("r_c_cut_change_sub", r=cuts[-2]["cutoff_a"]), OK_FG if abs(r["cutoff_change_pct"]) <= 15 else C["warn_fg"]))
+    p.cards(cards)
+    T = r["temperatures_k"]
+    k = list(zip(*r["kappa_w_mk"]))
+    kr = list(zip(*r["kappa_rta_w_mk"]))
+    f1 = p.tab("κ(T)")
+    fig = p.figure(f1, "kappa_t", 9.6, 4.0)
+    if fig is not None:
+        for j, log in enumerate((False, True)):
+            ax = fig.add_subplot(1, 2, j + 1)
+            for i, (n, c) in enumerate(zip(("xx", "yy", "zz"), (BLUE, ORANGE, GREEN))):
+                if one and i:
+                    break
+                lab = "κ" if one else f"κ_{n}"
+                ax.plot(T, k[i], "-o", ms=3, color=c, label=lab + (" (LBTE)" if full else " (RTA)"))
+                if full:
+                    ax.plot(T, kr[i], "--", lw=1, color=c, label=lab + " (RTA)")
+            ax.set_xlabel("T (K)")
+            ax.set_ylabel("κ (W/(m·K))")
+            if log:
+                ax.set_xscale("log")
+                ax.set_yscale("log")
+            else:
+                ax.set_ylim(bottom=0)
+                ax.legend(fontsize=8)
+        p.show(fig, f1)
+    f2 = p.tab(t("r_t_bte_modes"))
+    fig = p.figure(f2, "kappa_modes", 9.6, 4.0)
+    acc, sp, mo = r["accumulation"], r["spectral"], r["modes"]
+    if fig is not None:
+        ax = fig.add_subplot(131)
+        ax.fill_between(sp["freq_thz"], 0, sp["kappa"], step="mid", color="#9DB6EE")
+        ax.set_xlabel("ν (THz)")
+        ax.set_ylabel("κ(ν) (W/(m·K·THz))")
+        ax = fig.add_subplot(132)
+        ax.semilogx(acc["mfp_nm"], acc["share"], color=BLUE)
+        ax.axvline(r["mfp_half_nm"], color=GREY, lw=0.7, ls=":")
+        ax.set_ylim(0, 1.02)
+        ax.set_xlabel(t("r_bte_path"))
+        ax.set_ylabel(t("r_bte_share"))
+        ax = fig.add_subplot(133)
+        ax.semilogy(mo["freq_thz"], mo["lifetime_ps"], ".", ms=2, color=BLUE)
+        ax.set_xlabel("ν (THz)")
+        ax.set_ylabel(t("r_bte_life"))
+        p.show(fig, f2)
+    f3 = p.tab(t("r_t_bte_conv"))
+    a, b = p.split(f3, (1, 1))
+    bb = p.box(a, t("r_b_bte_mesh", t=Tr))
+    p.table(bb, "kappa_mesh", [t("r_col_mesh"), "xx", "yy", "zz", t("r_col_time_s")],
+            [["×".join(map(str, c["mesh"]))] + [f"{x:.3f}" for x in c["kappa"][:3]] + [f"{c['seconds']:g}"] for c in r["mesh_convergence"]], [84, 66, 66, 66, 72], 6)
+    bb = p.box(b, t("r_b_bte_cut"))
+    p.table(bb, "kappa_cutoff", [t("r_col_cutoff"), "κ (W/(m·K))"], [[t("r_bte_full") if c["cutoff_a"] is None else f"{c['cutoff_a']:g}", f"{c['kappa']:.3f}"] for c in cuts], [100, 120], 6)
+    f4 = p.tab(t("r_t_qha_table"))
+    names = ["xx", "yy", "zz", "yz", "xz", "xy"]
+    rows = [[f"{x:g}"] + [f"{0.0 if abs(y) < 5e-5 else y:.3f}" for y in row] for x, row in zip(T, r["kappa_w_mk"])]
+    p.table(f4, "kappa", ["T (K)"] + [f"kappa_{n} (W/m/K)" for n in names], rows, [70] + [84] * 6, 12, short=["T (K)"] + [f"κ_{n}" for n in names])
+
+
 def render_freq(p: StepPage, r: dict, step: dict, ts_expected: bool = False) -> None:
     f = r.get("frequencies_cm1", [])
     n_imag = int(r.get("n_imag", 0))
@@ -1352,7 +1424,7 @@ def render_generic(p: StepPage, r: dict, step: dict) -> None:
 
 
 RENDERERS: dict[str, Callable] = {"opt": render_opt, "cell": render_opt, "sp": render_sp, "eos": render_eos, "elastic": render_elastic,
-                                  "phon": render_phon, "qha": render_qha, "freq": render_freq, "ir": render_ir, "neb": render_neb, "ts": render_ts,
+                                  "phon": render_phon, "qha": render_qha, "bte": render_bte, "freq": render_freq, "ir": render_ir, "neb": render_neb, "ts": render_ts,
                                   "ads": render_ads, "surf": render_surf, "vac": render_vac, "nve": render_md, "nvt": render_md,
                                   "npt": render_md, "mc": render_mc, "gcmc": render_gcmc, "ce": render_ce, "hull": render_hull, "defect": render_defect}
 

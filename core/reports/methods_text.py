@@ -20,6 +20,10 @@ D3_REF = ("Grimme, S., Antony, J., Ehrlich, S. & Krieg, H. A consistent and accu
           "doi:10.1063/1.3382344")
 QHA_REF = ("Togo, A., Chaput, L., Tanaka, I. & Hug, G. First-principles phonon calculations of thermal expansion in Ti3SiC2, Ti3AlC2, and Ti3GeC2. "
            "Phys. Rev. B 81, 174301 (2010). https://doi.org/10.1103/PhysRevB.81.174301")
+P3PY_REF = ("Togo, A., Chaput, L. & Tanaka, I. Distributions of phonon lifetimes in Brillouin zones. Phys. Rev. B 91, 094306 (2015). "
+            "https://doi.org/10.1103/PhysRevB.91.094306")
+LBTE_REF = ("Chaput, L. Direct solution to the linearized phonon Boltzmann equation. Phys. Rev. Lett. 110, 265506 (2013). "
+            "https://doi.org/10.1103/PhysRevLett.110.265506")
 D3_BJ_REF = ("Grimme, S., Ehrlich, S. & Goerigk, L. Effect of the damping function in dispersion corrected density "
              "functional theory. J. Comput. Chem. 32, 1456 (2011). doi:10.1002/jcc.21759")
 
@@ -276,7 +280,22 @@ def step_sentence(step: dict, res: dict | None = None, refs: "_Refs | None" = No
                 f"{_num(used)} volumes between {_num(p.get('vol_min_pct'))} % and {_num(p.get('vol_max_pct'))} % of the relaxed volume, {shape} to {_num(p.get('fmax'))} eV/Å. At each temperature the "
                 f"Helmholtz energy F(V, T) = E(V) + F_vib(V, T), with F_vib from a {_num(p.get('dos_mesh'))}³ q-point mesh, was fitted with the third-order Birch-Murnaghan equation of state"
                 f"{'' if press == 0 else f' and F + pV was minimised at p = {_num(press)} GPa'}; the volume, the thermal expansion coefficient, the isothermal bulk modulus and "
-                f"C_p = C_V + α²·B_T·V·T follow from the minimum. Electronic excitations and anharmonicity beyond the volume dependence of the phonons were not included.")
+                f"C_p = C_V + α²·B_T·V·T follow from the minimum. Electronic excitations and anharmonicity beyond the volume dependence of the phonons were not included; "
+                f"no LO-TO splitting was applied (the potential gives no Born charges).")
+    if sid == "bte":
+        sc = "x".join(str(int(x)) for x in r["supercell"]) if r.get("supercell") else str(p.get("supercell", "auto"))
+        sc2 = "x".join(str(int(x)) for x in r["fc2_supercell"]) if r.get("fc2_supercell") else sc
+        cut = float(p.get("pair_cutoff_a", 0.0) or 0.0)
+        grain = float(p.get("grain_um", 0.0) or 0.0)
+        full = r.get("solution", p.get("bte_solution")) == "lbte"
+        return (f"The lattice thermal conductivity was obtained from the linearised phonon Boltzmann equation with phono3py{refs.cite(P3PY_REF) if refs else ''}, "
+                f"{'solved directly with the full collision matrix' + (refs.cite(LBTE_REF) if refs else '') if full else 'solved in the relaxation-time approximation'}. "
+                f"Third-order force constants were computed by finite displacements of {_num(p.get('delta'))} Å in {_num(r.get('n_displaced', 0))} symmetry-inequivalent supercells ({sc}"
+                f"{', atom pairs up to ' + _num(cut) + ' Å' if cut else ''}), second-order force constants in a {sc2} supercell. Three-phonon scattering "
+                f"{'and scattering by the natural isotope distribution were' if r.get('isotopes', True) else 'was'} evaluated on a {r.get('mesh_final', '[not recorded]')} q-point mesh with the linear tetrahedron method"
+                f"{f', with boundary scattering for a size of {_num(grain)} µm' if grain else ''}. "
+                + ("The non-analytical term correction used Born charges and a dielectric constant from DFT. " if r.get("nac") else "No non-analytical term correction (LO-TO splitting) was applied. ")
+                + "Four-phonon scattering, the temperature dependence of the force constants and the electronic contribution were not included.")
     if sid in ("freq", "ir"):
         s = (f"Vibrational frequencies were obtained from finite differences (displacement {_num(p.get('delta'))} Å"
              + (f", {p.get('nfree')}-point stencil" if sid == "freq" else "") + ") in the harmonic approximation")

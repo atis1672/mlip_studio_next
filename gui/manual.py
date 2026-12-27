@@ -428,9 +428,9 @@ Sürükle-bırak
 11. İŞ AKIŞI
 ---------------------------------------------------------------------------------
 * Sıra programca kurulur: hücre → optimizasyon → tek nokta → EOS → elastik →
-  fonon → ısıl genleşme → adsorpsiyon → yüzey → boşluk → NEB → TS → frekans → IR →
+  fonon → ısıl genleşme → ısıl iletkenlik → adsorpsiyon → yüzey → boşluk → NEB → TS → frekans → IR →
   NPT → NVT → NVE.
-* Otomatik ön adımlar: EOS, elastik, fonon, ısıl genleşme ve NPT için hücre gevşetme;
+* Otomatik ön adımlar: EOS, elastik, fonon, ısıl genleşme, ısıl iletkenlik ve NPT için hücre gevşetme;
   titreşim için optimizasyon; MSD ve RDF için NVT; yalnızca modele özgü çıktı seçilirse
   tek nokta.
 * Zincirleme: her adım bir önceki ana yapı adımının (hücre, optimizasyon, MD)
@@ -461,6 +461,8 @@ Frekans / ZPE    : atomlar, yer değiştirme, T        | frekanslar, sanal modla
 Fonon            : süper hücre, yer değiştirme, q-ağı| bant yapısı, DOS, en düşük frekans, F/S/Cv(T)
 Isıl genleşme    : hacim aralığı, hacim sayısı,      | V(T), α(T) (hacimce ve eksen başına), C_p, B_T, B_S,
   (QHA)            süper hücre, sıcaklıklar          | γ, G(T), seçilen sıcaklıktaki hücre (CIF)
+Isıl iletkenlik  : süper hücre, q-ağı, çözüm, izotop,| κ tensörü (T), ağ ve kesme yakınsaması, serbest yol,
+  (BTE)            tane boyu, BORN dosyası, süre     | frekansa göre pay, fonon ömürleri
 IR               : atomlar, yer değiştirme, genişlik | IR şiddetleri ve spektrum (MACE-POLAR)
 NEB / CI-NEB     : iki uç yapı, ara yapı, görüntü    | enerji profili, ileri/geri bariyer, ΔE, TS yapısı,
                    sayısı, interpolasyon, k, optimizer| TS'de sanal frekans kontrolü
@@ -519,6 +521,12 @@ GCMC (deneysel)  : 1-4 gaz (su, CO₂, CH₄, N₂, H₂, Ar | gaz başına yük
   hesabını yazar. Hacim üst sınırı en yüksek sıcaklıktaki hacmi içine almalıdır; yetmezse
   sonuç hangi sıcaklıktan sonra güvenilmez olduğunu söyler. Kübik olmayan kristalde a, b
   ve c ayrı genleşir. Yöntem, denetim ve sınırlar: Fizik ve matematik sekmesi, 23.
+* Isıl iletkenlik (BTE): programın en uzun hesaplarından biridir. Ekran kaç süper hücrenin
+  hesaplanacağını yazar; koşu başında ilk hücreler ölçülür ve toplam süre günlüğe yazılır,
+  "Süre sınırı" aşılacaksa iş baştan durur. Yarım kalan iş kaldığı yerden sürer. Sonuçta
+  önce "Yakınsama" sekmesine bakın: κ, q-ağı ve süper hücreyle yerleşmiş olmalıdır. phono3py
+  paketi gerekir; 2.5.0'dan önce kurulmuş ortamlarda Install.bat bir kez daha çalıştırılır
+  (model başına yaklaşık 6 MB). Yöntem, denetim ve sınırlar: Fizik ve matematik sekmesi, 24.
 * MD: topluluk (NVE / NVT / NPT), toplam süre (ps), kare sayısı, MSD / RDF ayarları.
 * Difüzyon (MSD): program molekülleri ve çerçeveyi bağlardan tanır (ör. MOF'ta CO2).
   Her molekül türü için kütle merkezinin MSD'si ve D verilir; molekülün kendi
@@ -861,8 +869,8 @@ CASTEP, VASP, Quantum ESPRESSO, DMol³ girdileri; büyük hücrelerde HPC paketi
 Eğitim verisinin dışındaki kimya, basınç ya da bağ kırılması için hata çubuğu
 ve "eğitim verisinin dışında olabilir" uyarısına bakın ve DFT ile doğrulayın.
 MLIP sonuçları, özellikle reaksiyon bariyerleri ve adsorpsiyon enerjileri, DFT
-ile doğrulanmalıdır. Isıl iletkenlik (BTE) bu sürümde yoktur; ince ayar bu
-çalışma alanında değil, Active Learning programındadır.
+ile doğrulanmalıdır. Isıl iletkenlik yalnız örgünün payıdır; metalde elektronların
+payı buna girmez. İnce ayar bu çalışma alanında değil, Active Learning programındadır.
 Yazılım "olduğu gibi" sunulur; ayrıntılar Lisanslar sekmesindedir.
 """,
     "en": """=================================================================================
@@ -1306,10 +1314,10 @@ Drag and drop
 11. WORKFLOW
 ---------------------------------------------------------------------------------
 * Order is set by the program: cell → optimisation → single point → EOS → elastic
-  → phonons → thermal expansion → adsorption → surface → vacancy → NEB → TS →
+  → phonons → thermal expansion → thermal conductivity → adsorption → surface → vacancy → NEB → TS →
   frequencies → IR → NPT → NVT → NVE.
-* Automatic steps: cell relaxation before EOS, elastic, phonons, thermal expansion and
-  NPT; an optimisation before vibrations; NVT for MSD and RDF; a single point when only
+* Automatic steps: cell relaxation before EOS, elastic, phonons, thermal expansion,
+  thermal conductivity and NPT; an optimisation before vibrations; NVT for MSD and RDF; a single point when only
   model outputs are selected.
 * Chaining: each step uses the output of the previous main-line step (cell,
   optimisation, MD). Adsorption and transition-state structures feed only
@@ -1339,6 +1347,8 @@ Frequencies / ZPE: atoms, displacement, T            | frequencies, imaginary mo
 Phonons          : supercell, displacement, q-mesh   | band structure, DOS, lowest frequency, F/S/Cv(T)
 Thermal expansion: volume range, number of volumes,  | V(T), α(T) (volume and per axis), C_p, B_T, B_S, γ,
   (QHA)            supercell, temperatures           | G(T), the cell at a chosen temperature (CIF)
+Thermal conduct. : supercell, q-mesh, solution,      | κ tensor (T), convergence with mesh and cutoff, mean
+  (BTE)            isotopes, grain, BORN file, time  | free paths, share by frequency, phonon lifetimes
 IR               : atoms, displacement, width        | IR intensities and spectrum (MACE-POLAR)
 NEB / CI-NEB     : both ends, TS guess, images,      | energy profile, forward/backward barrier, ΔE,
                    interpolation, k, optimizer       | TS structure, imaginary-mode check at the TS
@@ -1402,6 +1412,13 @@ GCMC             : 1-4 gases (water, CO₂, CH₄, N₂,   | loading and isoster
   temperature; if it does not, the result says above which temperature it cannot be trusted.
   In a crystal that is not cubic a, b and c expand separately. Method, checks and limits:
   Physics & maths tab, 23.
+* Thermal conductivity (BTE): one of the longest calculations of the program. The screen
+  shows how many supercells it needs; at the start of the run the first cells are timed and
+  the total goes to the log, and if the "Time limit" would be passed the job stops at once.
+  An interrupted job goes on where it stopped. In the results look at "Convergence" first: κ
+  must have settled with the q-mesh and the supercell. It needs the package phono3py: in
+  environments installed before 2.5.0 run Install.bat once more (about 6 MB per model).
+  Method, checks and limits: Physics & maths tab, 24.
 * MD: ensemble (NVE / NVT / NPT), total time (ps), frames, MSD / RDF settings.
 * Diffusion (MSD): the program recognises molecules and the framework from the bonds
   (CO2 in a MOF, for example). For each kind of molecule it gives the MSD of the
@@ -1752,7 +1769,8 @@ large cells). For chemistry, pressures or bond breaking outside the training dat
 look at the error bars and the "may lie outside the training data" warning, and
 check with DFT.
 MLIP results, especially reaction barriers and adsorption energies, should be
-validated with DFT. Thermal conductivity (BTE) is not in this version; fine-tuning is
+validated with DFT. The thermal conductivity is the part of the lattice only; the
+electrons of a metal are not in it. Fine-tuning is
 not in this workbench but in the Active Learning program.
 The software is provided "as is"; see the Licences tab for details.
 """,

@@ -38,6 +38,9 @@ SECTIONS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
     "qha": [("ss_sec_qha_volumes", ("vol_min_pct", "vol_max_pct", "points", "pressure_gpa")), ("ss_sec_relax", ("qha_shape", "fmax")),
             ("ss_sec_supercell", ("supercell", "min_length_a")), ("ss_sec_displacement", ("delta",)),
             ("ss_sec_qha_temps", ("temperature_k", "t_max", "t_step", "dos_mesh"))],
+    "bte": [("ss_sec_bte_fc", ("supercell", "min_length_a", "fc2_length_a", "pair_cutoff_a", "delta", "born_file")),
+            ("ss_sec_bte_solve", ("bte_solution", "q_length_a", "grain_um", "isotopes", "check_cutoff")),
+            ("ss_sec_bte_temps", ("temperature_k", "t_min", "t_max", "t_step")), ("ss_sec_bte_cost", ("max_hours",))],
     "neb": [("ss_sec_structures", ("initial_file", "final_file", "ts_guess_file")),
             ("ss_sec_band", ("n_images", "interpolation", "k", "method", "tangent")),
             ("ss_sec_optimization", ("optimizer", "fmax", "steps", "relax_endpoints", "endpoint_fmax")),
@@ -1217,6 +1220,67 @@ class QHAScreen(PhononScreen):
         return out
 
 
+class BTEScreen(PhononScreen):
+    """Thermal conductivity: the number of displaced supercells (after symmetry) decides the cost, so it is counted here before the start."""
+
+    _counted: tuple | None = None
+
+    def _cost(self, v: dict):
+        """(supercell, second-order supercell, displaced supercells) or None."""
+        if self.atoms is None:
+            return None
+        from services.calculators.mlip_worker import fc3_displacement_count
+
+        sc = parse_supercell(str(v.get("supercell", "auto")), allow_auto=True)
+        if sc == "auto":
+            sc = auto_supercell(self.atoms, max(1.0, _f(v.get("min_length_a"), 8.0)))
+        if sc is None:
+            return None
+        sc2 = tuple(max(a, b) for a, b in zip(sc, auto_supercell(self.atoms, max(0.1, _f(v.get("fc2_length_a"), 12.0)))))
+        key = (sc, round(_f(v.get("pair_cutoff_a"), 0.0), 3))
+        if self._counted is None or self._counted[0] != key:
+            try:
+                self._counted = (key, fc3_displacement_count(self.atoms, sc, key[1]))
+            except Exception:
+                return None
+        return sc, sc2, self._counted[1]
+
+    def hints(self, v: dict) -> dict:
+        out = StepScreen.hints(self, v)
+        c = self._cost(v)
+        if c is not None:
+            sc, sc2, n = c
+            nat = len(self.atoms)
+            text = t("ss_bte_count", n=n, m=nat * sc[0] * sc[1] * sc[2], a=sc[0], b=sc[1], c=sc[2])
+            if sc2 != sc:
+                text += t("ss_bte_count2", m=nat * sc2[0] * sc2[1] * sc2[2], a=sc2[0], b=sc2[1], c=sc2[2])
+            out["ss_sec_bte_fc"] = (text, "info")
+        out["ss_sec_bte_solve"] = (t("ss_bte_mesh_hint"), "info")
+        out["ss_sec_bte_cost"] = (t("ss_bte_cost_hint"), "info")
+        return out
+
+    def summary(self, v: dict) -> list[tuple[str, str]]:
+        rows = [self.structure_row()]
+        c = self._cost(v)
+        if c is not None:
+            rows.append((t("ss_calc_count"), t("ss_bte_calls", n=c[2], m=len(self.atoms) * c[0][0] * c[0][1] * c[0][2])))
+        rows.append((t("ss_outputs"), t("ss_bte_outputs")))
+        return rows
+
+    def notes(self, v: dict) -> list[str]:
+        out = StepScreen.notes(self, v) + [t("ss_note_bte_model")]
+        c = self._cost(v)
+        if c is not None and c[2] > 1000:
+            out.append(t("ss_note_bte_big", n=c[2]))
+        if str(v.get("bte_solution")) == "rta":
+            out.append(t("ss_note_bte_rta"))
+        from services.calculators.mlip_worker import is_polar
+
+        if self.atoms is not None and is_polar(self.atoms) and not str(v.get("born_file", "") or "").strip():
+            out.append(t("ss_note_bte_polar"))
+        return out
+
+
 # ------------------------------------------------------------------------ MD
 class MDScreen(StepScreen):
     def build_sections(self) -> None:
@@ -1434,5 +1498,5 @@ class ElasticScreen(StepScreen):
         return rows
 
 
-SCREENS: dict[str, type[StepScreen]] = {"neb": NEBScreen, "ads": AdsScreen, "phon": PhononScreen, "qha": QHAScreen, "nve": MDScreen, "nvt": MDScreen,
+SCREENS: dict[str, type[StepScreen]] = {"neb": NEBScreen, "ads": AdsScreen, "phon": PhononScreen, "qha": QHAScreen, "bte": BTEScreen, "nve": MDScreen, "nvt": MDScreen,
                                         "npt": MDScreen, "elastic": ElasticScreen, "gcmc": GCMCScreen}

@@ -371,6 +371,7 @@ biçimi her sabit hacimde gevşetilir; a(T), b(T), c(T) bu yol üzerinden okunur
 fononların değil durgun enerjinin en düşüğüne göre seçildiği için, çok yönlü kristallerde
 tek tek eksenlerin α'sı toplam α_V'den daha az kesindir.
 Sınırlar: hacme bağlı olmayan anharmoniklik ve metallerde elektronların ısıl payı yoktur;
+polar kristallerde LO–TO yarılması yoktur (MgO'da α_V'yi yalnız %0,6 değiştirir);
 yaklaşım erime sıcaklığının kabaca üçte ikisinden sonra bozulur. Sanal fonon veren hacimler
 uydurmaya katılmaz, beşten az hacim kalırsa sonuç verilmez. Denge hacmi hesaplanan en büyük
 hacmin dışına çıkınca program sıcaklığı yazar: hacim üst sınırını büyütün.
@@ -378,12 +379,58 @@ Denetim: aynı kuvvetlerle phonopy'nin QHA'sı ile α_V farkı %0,03'ün altınd
 Modelin hatası bundan ayrıdır ve çok daha büyüktür. MACE-MPA-0 ile 300 K'de:
     Si  : α = 2,61·10⁻⁶ 1/K  (deney 2,62; Swenson 1983),  100 K'de −0,90 (deney −0,34)
     MgO : α_V = 38,1·10⁻⁶ 1/K (deney 31,2),  B_S = 144 GPa (deney 164; Anderson ve Zou 1990)
+MgO'daki fark LO–TO eksiğinden gelmez: Born yükleri katılınca α_V 38,1'den 37,9'a iner.
 Model örgüyü fazla yumuşak verirse α büyük, B küçük çıkar. Yayından önce E(V)'yi birkaç
 DFT noktasıyla karşılaştırın.
 Kaynaklar: Togo ve ark., Phys. Rev. B 81, 174301 (2010); Swenson, J. Phys. Chem. Ref. Data
 12, 179 (1983); Anderson ve Zou, J. Phys. Chem. Ref. Data 19, 69 (1990).
 
-24. İYİ UYGULAMA
+24. ISIL İLETKENLİK (FONON BOLTZMANN DENKLEMİ, BTE)
+---------------------------------------------------------------------------------
+Yalıtkan ve yarı iletkende ısıyı fononlar taşır; iletkenliği sınırlayan, fononların
+birbirine çarpmasıdır. Bunun için enerjinin üçüncü türevleri gerekir:
+
+    Φ_αβγ(i, j, k) = ∂³E / (∂u_iα ∂u_jβ ∂u_kγ)
+
+Program süper hücrede iki atomu birden yerinden oynatır, kuvvetleri modelle hesaplar ve
+üçüncü (ve ikinci) mertebe kuvvet sabitlerini bulur. Simetri, gereken hücre sayısını
+azaltır; sayı ayar ekranında yazar. Bir fononun çizgi genişliği (üç fonon süreçleri):
+
+    Γ_λ(ω) = (18π/ħ²) Σ_λ'λ'' |Φ_−λλ'λ''|² { (n' + n'' + 1) δ(ω − ω' − ω'')
+                                   + (n' − n'') [ δ(ω + ω' − ω'') − δ(ω − ω' + ω'') ] }
+    τ_λ = 1 / 2Γ_λ(ω_λ)
+
+Durulma süresi yaklaşımında (RTA) ısıl iletkenlik tensörü
+
+    κ_αβ = (1/N V₀) Σ_λ C_λ v_λα v_λβ τ_λ,     Λ_λ = |v_λ| τ_λ  (ortalama serbest yol)
+
+C_λ modun ısı sığası, v_λ grup hızıdır. RTA her çarpışmayı ısı akısını bozan sayar; oysa
+normal (N) süreçler akıyı korur, bu yüzden RTA κ'yı küçük verir. "Tam çözüm" (LBTE) doğrusal
+Boltzmann denkleminin çarpışma matrisini köşegenleştirir. Fark silisyumda birkaç yüzde,
+elmas, grafen, BN ve düşük sıcaklıkta büyüktür. δ, dörtyüzlü yöntemiyle alınır. İsteğe
+bağlı ekler: izotop saçılması (doğal bolluk; Tamura) ve tane sınırı, 1/τ += |v| / L.
+
+Yakınsama iki yönde gösterilir: q-ağı (üç ağ) ve üçüncü mertebe etkileşimin uzaklığı
+(sabitler iki kısa uzaklıkta kesilip κ yeniden bulunur). İkisi yerleşmeden sayı kullanılmaz.
+Hesap başlamadan ilk hücrelerin süresi ölçülür, toplam yazılır; verdiğiniz sınırı aşacaksa
+durur. Yarım kalan iş kuvvetleri saklar ve kaldığı yerden sürer.
+
+Sınırlar: dört fonon süreçleri ve frekansların sıcaklıkla değişmesi yoktur (yüksek sıcaklıkta
+ve çok anharmonik kristalde κ büyük çıkar); metalde elektronların payı yoktur; nokta kusuru
+yoktur. Polar kristalde LO–TO yarılması ancak DFT'den gelen Born yükleriyle eklenir (BORN
+dosyası). Sanal fonon varsa sonuç verilmez. Camda ve sıvıda bu denklem geçerli değildir.
+Denetim: argon için (Lennard-Jones), kuvvet sabitleri elle türetilmiş ayrı bir çözümle çizgi
+genişlikleri %0,01, κ yüzde bir içinde aynıdır; tam çözümde fark en çok %3'tür (ızgara 7–9).
+Modelin hatası çok daha büyüktür. MACE-MPA-0, 300 K, 64 atomlu süper hücre, W/(m·K):
+    Si  : 59 (tam çözüm; RTA 58)  (deney 140–143; Kremer 2004, Touloukian 1970)
+    MgO : 54 (tam çözüm; RTA 49), Born yükleriyle 51  (deney 53–55, 298 K; Dalton 2013)
+MgO'daki uyum modelin genel başarısı sayılmaz: silisyumda aynı model κ'yı 2,4 kat küçük verir.
+Genel amaçlı MLIP'ler κ'yı çoğunlukla küçük verir (Póta 2024). Yayın için aynı küçük hücrede DFT kuvvetleriyle ya da ince ayarlı modelle sınayın.
+Kaynaklar: Togo, Chaput, Tanaka, Phys. Rev. B 91, 094306 (2015); Chaput, Phys. Rev. Lett. 110,
+265506 (2013); Tamura, Phys. Rev. B 27, 858 (1983); Kremer ve ark., Solid State Commun. 131,
+499 (2004); Dalton ve ark., Sci. Rep. 3, 2400 (2013); Póta ve ark., arXiv:2408.00755 (2024).
+
+25. İYİ UYGULAMA
 ---------------------------------------------------------------------------------
 * Önce yapıyı ve hücreyi gevşetin, sonra özellik hesaplayın (program ön adımları
   kendisi ekler).
@@ -771,7 +818,8 @@ shape at each fixed volume, and a(T), b(T), c(T) are read along that path. The s
 the minimum of the static energy, not of the phonons, so in strongly anisotropic crystals the
 α of a single axis is less exact than the total α_V.
 Limits: anharmonicity that does not come from the volume and the thermal part of the electrons
-of a metal are missing; the approximation breaks down above roughly two thirds of the melting
+of a metal are missing, and so is the LO-TO splitting of polar crystals (in MgO it changes α_V by
+only 0.6 %); the approximation breaks down above roughly two thirds of the melting
 temperature. Volumes with imaginary phonons are left out of the fit; with fewer than five
 volumes left there is no result. When the equilibrium volume leaves the largest volume
 computed, the program names the temperature: raise the upper volume limit.
@@ -779,12 +827,62 @@ Check: with the same forces, α_V differs from phonopy's QHA by less than 0.03 %
 The error of the model is a separate matter and much larger. MACE-MPA-0 at 300 K:
     Si  : α = 2.61·10⁻⁶ 1/K  (experiment 2.62; Swenson 1983),  at 100 K −0.90 (exp. −0.34)
     MgO : α_V = 38.1·10⁻⁶ 1/K (exp. 31.2),  B_S = 144 GPa (exp. 164; Anderson and Zou 1990)
-A model that makes the lattice too soft gives a large α and a small B. Compare E(V) with a few
+The difference in MgO does not come from the missing LO-TO splitting: with Born charges α_V goes
+from 38.1 to 37.9 only. A model that makes the lattice too soft gives a large α and a small B. Compare E(V) with a few
 DFT points before publishing.
 References: Togo et al., Phys. Rev. B 81, 174301 (2010); Swenson, J. Phys. Chem. Ref. Data 12,
 179 (1983); Anderson and Zou, J. Phys. Chem. Ref. Data 19, 69 (1990).
 
-24. GOOD PRACTICE
+24. THERMAL CONDUCTIVITY (PHONON BOLTZMANN EQUATION, BTE)
+---------------------------------------------------------------------------------
+In an insulator or a semiconductor the phonons carry the heat, and what limits them is their
+collisions with each other. That needs the third derivatives of the energy:
+
+    Φ_αβγ(i, j, k) = ∂³E / (∂u_iα ∂u_jβ ∂u_kγ)
+
+The program displaces two atoms at a time in a supercell, computes the forces with the model
+and obtains the third-order (and second-order) force constants. Symmetry reduces the number of
+cells; the settings screen shows it. The linewidth of a phonon (three-phonon processes):
+
+    Γ_λ(ω) = (18π/ħ²) Σ_λ'λ'' |Φ_−λλ'λ''|² { (n' + n'' + 1) δ(ω − ω' − ω'')
+                                   + (n' − n'') [ δ(ω + ω' − ω'') − δ(ω − ω' + ω'') ] }
+    τ_λ = 1 / 2Γ_λ(ω_λ)
+
+In the relaxation-time approximation (RTA) the conductivity tensor is
+
+    κ_αβ = (1/N V₀) Σ_λ C_λ v_λα v_λβ τ_λ,     Λ_λ = |v_λ| τ_λ  (mean free path)
+
+with C_λ the heat capacity and v_λ the group velocity of the mode. The RTA treats every
+collision as a loss of heat current, but normal (N) processes conserve it, so the RTA gives too
+small a κ. The "full solution" (LBTE) diagonalises the collision matrix of the linearised
+Boltzmann equation. The difference is a few per cent in silicon and large in diamond, graphene,
+BN and at low temperature. The δ functions use the tetrahedron method. Optional: isotope
+scattering (natural abundance; Tamura) and grain boundaries, 1/τ += |v| / L.
+
+Convergence is shown in two directions: the q-mesh (three meshes) and the reach of the
+third-order interaction (the constants are cut at two shorter distances and κ is computed
+again). Do not use the number before both have settled. Before the real work the first cells are
+timed and the total is written; if it would pass your limit, the step stops. A job that was
+interrupted keeps its forces and goes on from there.
+
+Limits: four-phonon processes and the change of the frequencies with temperature are missing (κ
+comes out too large at high temperature and in very anharmonic crystals); in a metal the share of
+the electrons is missing; so are point defects. In a polar crystal the LO-TO splitting enters only
+with Born charges from DFT (BORN file). With imaginary phonons there is no result. The equation
+does not hold for glasses and liquids.
+Check: for argon (Lennard-Jones) a separate solution with force constants derived by hand gives
+the same linewidths within 0.01 % and the same κ within about one per cent; for the full solution
+the difference is at most 3 % (meshes 7-9).
+The error of the model is much larger. MACE-MPA-0, 300 K, supercell of 64 atoms, W/(m·K):
+    Si  : 59 (full solution; RTA 58)  (experiment 140-143; Kremer 2004, Touloukian 1970)
+    MgO : 54 (full solution; RTA 49), 51 with Born charges  (experiment 53-55 at 298 K; Dalton 2013)
+The agreement in MgO is no proof of the model: in silicon the same model gives a κ 2.4 times too
+small. General-purpose MLIPs mostly give too small a κ (Pota 2024). For a publication, test with DFT forces in the same small cell or fine-tune the model.
+References: Togo, Chaput, Tanaka, Phys. Rev. B 91, 094306 (2015); Chaput, Phys. Rev. Lett. 110,
+265506 (2013); Tamura, Phys. Rev. B 27, 858 (1983); Kremer et al., Solid State Commun. 131, 499
+(2004); Dalton et al., Sci. Rep. 3, 2400 (2013); Pota et al., arXiv:2408.00755 (2024).
+
+25. GOOD PRACTICE
 ---------------------------------------------------------------------------------
 * Relax the structure and cell first, then compute properties (the program adds
   the required steps itself).

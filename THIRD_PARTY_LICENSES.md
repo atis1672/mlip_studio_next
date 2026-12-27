@@ -31,6 +31,8 @@ MLIP Active Learning Studio itself is MIT-licensed. The source code does **not**
 | PyTorch | BSD-3-Clause |
 | ASE | LGPL-2.1-or-later |
 | spglib | BSD-3-Clause |
+| phonopy, phono3py, phonors, symfc (thermal conductivity; the model environments only) | BSD-3-Clause |
+| h5py, PyYAML (used by phonopy and phono3py) | BSD-3-Clause; MIT |
 | RDKit (molecule sketcher; the interface environment only) | BSD-3-Clause |
 | NumPy, SciPy | BSD-3-Clause |
 | Matplotlib | Matplotlib licence (PSF-based) |

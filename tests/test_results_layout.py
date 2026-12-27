@@ -89,6 +89,19 @@ def qha_result():
     return mw.step_qha(mw.Ctx({"model_family": "TEST"}, EMT()), bulk("Cu", "hcp", a=2.544, c=4.156), {"supercell": "2x2x2", "dos_mesh": 5, "points": 6, "t_max": 500}, "bulk", None, tmp / "qha")["results"]
 
 
+def bte_result():
+    """The shape of a thermal conductivity result of a crystal with three different axes (made-up numbers: phono3py is not needed here)."""
+    ts = [100.0 * k for k in range(1, 11)]
+    ks = [[12.4e3 / x, 9.1e3 / x, 4.3e3 / x, 0.0, 0.0, 0.0] for x in ts]
+    nu = [0.2 * k for k in range(1, 41)]
+    return dict(supercell=[2, 2, 1], fc2_supercell=[3, 3, 2], n_displaced=1482, n_displaced_fc2=12, natoms_supercell=96, pair_cutoff_a=0.0, solution="lbte", isotopes=True, grain_um=0.0, nac=False, mesh_final="13x13x7",
+                temperatures_k=ts, kappa_w_mk=ks, kappa_rta_w_mk=[[0.9 * y for y in row] for row in ks], t_ref_k=300.0, kappa_ref_w_mk=28.67, kappa_xx_ref_w_mk=41.33, kappa_yy_ref_w_mk=30.33, kappa_zz_ref_w_mk=14.33,
+                kappa_rta_ref_w_mk=25.8, mesh_convergence=[dict(mesh=[a, a, b], kappa=[37.0 + a / 3, 27.0 + a / 4, 13.0, 0, 0, 0], seconds=12.5 * a) for a, b in ((7, 3), (10, 5), (13, 7))],
+                cutoff_convergence=[dict(cutoff_a=3.87, kappa=31.2), dict(cutoff_a=4.53, kappa=29.4), dict(cutoff_a=None, kappa=24.1)], mfp_half_nm=48.3, min_freq_thz=-0.0123, mesh_change_pct=3.1, cutoff_change_pct=22.0,
+                accumulation=dict(mfp_nm=[10 ** (k / 10) for k in range(30)], share=[k / 29 for k in range(30)]), spectral=dict(freq_thz=nu, kappa=[3 * math.exp(-x) for x in nu]),
+                modes=dict(freq_thz=nu, lifetime_ps=[200 / x ** 2 for x in nu]), force_time_s=5321.4)
+
+
 f = [-120.0, 52.3, 110.2, 315.8, 640.1, 812.7, 1102.9, 1385.2, 1450.6, 2980.4, 3055.1, 3620.7]
 x = list(range(0, 4000, 40))
 t_fs = list(range(0, 200, 10))
@@ -107,6 +120,7 @@ STEPS = [
                   "band_special_x": [0, 1], "band_labels": ["G", "X"], "dos_thz": [0, 2, 4, 6], "dos": [0, 5, 9, 1], "temperatures_k": T, "free_energy_ev": [-k / 1e3 for k in T], "entropy_ev_k": [k / 1e6 for k in T],
                   "cv_ev_k": [k / 1e6 for k in T]}),
     step("qha", qha_result(), warnings=[LONG] * 2),
+    step("bte", bte_result(), warnings=[LONG] * 3),
     step("freq", {"frequencies_cm1": f, "n_imag": 1, "imag_cm1": [-120.0], "indices": [0, 1, 2, 3], "zpe_ev": 1.2, "u_vib_ev": 1.3, "s_vib_ev_k": 1e-4, "f_vib_ev": 1.2, "temperature_k": 298.15}, "molecule", ["bir", "iki"]),
     step("ir", {"frequencies_cm1": f, "intensities": [1.0] * 12, "intensity_unit": "(D/Å)² amu⁻¹", "width_cm1": 20, "spectrum_x": x, "spectrum_y": [1 + math.sin(v / 300) for v in x]}, "molecule"),
     step("neb", {"barrier_forward_ev": .78, "barrier_backward_ev": .93, "reaction_energy_ev": -.15, "ts_image": 3, "energies_ev": E, "path_a": [0, .5, 1, 1.5, 2, 2.5, 3], "ts_check": {"n_imag": 1}, "converged": True, "method": "CI-NEB"}),
