@@ -7,6 +7,7 @@ Shortcuts (in the main window):
   Ctrl+N  new project                 Ctrl+Shift+S  save the structure as
   Ctrl+P  report                      Ctrl+F  search in the Project Explorer
   Ctrl+Q  exit                        Ctrl+W  close a child window
+  Ctrl+K, Ctrl+Shift+P  the command palette, in every window
   Ctrl+Z / Y / X / C / V: undo, redo, cut, copy, paste in every window (ui/edit_actions.py)
 Ctrl+O, N, P and F also work while the cursor is in a text box (Tk's own keys there insert a line break or move the cursor).
 
@@ -34,6 +35,7 @@ SHORTCUTS = (
     (("<Control-p>", "<Control-P>"), "Ctrl+P", "report", "sc_report"),
     (("<Control-f>", "<Control-F>"), "Ctrl+F", "find", "sc_find"),
     (("<Control-q>", "<Control-Q>"), "Ctrl+Q", "quit", "sc_quit"),
+    ((), "Ctrl+K", "palette", "sc_palette"),                              # its keys work in every window: ui/workbench/palette.py
     (("<F1>",), "F1", "help", "sc_help"),
     (("<Control-slash>",), "Ctrl+/", "list", "sc_list"),
 )
@@ -118,6 +120,8 @@ class Shortcuts:
             root.bind_class("Text", seq, lambda e, a=action: self._text_key(e, a))
         for seq in ("<Control-w>", "<Control-W>"):
             root.bind_all(seq, self._close_child, add="+")
+        from ui.workbench import palette
+        palette.install(self.app)
         from ui import dnd
         self.dnd_ok = dnd.register(root, self.on_drop)
         return self
@@ -191,6 +195,10 @@ class Shortcuts:
             app.set_panel("left", True)
         app.search_entry.focus_set()
         app.search_entry.selection_range(0, "end")
+
+    def do_palette(self):
+        from ui.workbench import palette
+        return palette.show(self.app)
 
     def do_quit(self):
         return self.app._on_close()

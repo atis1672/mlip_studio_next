@@ -120,6 +120,7 @@ def clear_recent(app, kind: str) -> None:
 
 def recent_menu(app, master: tk.Menu, kind: str) -> tk.Menu:
     m = tk.Menu(master, tearoff=0)
+    m._recent = kind
     m.configure(postcommand=lambda: _fill_recent(app, m, kind))
     _fill_recent(app, m, kind)
     return m
