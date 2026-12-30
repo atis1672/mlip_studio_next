@@ -71,8 +71,7 @@ class AtomPickWindow(tk.Toplevel):
         bar.add(tk.Label(bar, text=t("ap_click"), bg=C["bg"], fg=C["muted"], font=fnt(FONT, 9)))
         self.mode_var = tk.StringVar(master=self, value="atom")
         for m in self.MODES:
-            bar.add(tk.Radiobutton(bar, text=t("ap_" + m), value=m, variable=self.mode_var, bg=C["bg"], fg=C["text"], activebackground=C["bg"],
-                                   activeforeground=C["text"], selectcolor=C["field"], font=fnt(FONT, 9)))
+            bar.add(ttk.Radiobutton(bar, text=t("ap_" + m), value=m, variable=self.mode_var))
         bar.add(button(bar, t("ap_clear"), lambda: self.set_fixed(()), small=True))
         bar.add(button(bar, t("ap_invert"), lambda: self.set_fixed(set(range(len(self.atoms))) - self.fixed), small=True))
         self.viewer = Structure3DViewer(self)

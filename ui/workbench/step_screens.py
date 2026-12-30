@@ -19,9 +19,10 @@ from core.workflow.step_params import coerce, defaults_for, params_for, parse_hk
 from services.i18n.i18n import get_language, t
 from ui.edit_actions import EditStrip, History, HistoryProvider, provide, touch
 from ui.workbench.step_dialogs import FILE_TYPES, choice_label
-from ui.workbench.ui_kit import C, FONT, Scroll, apply_style, autowrap, button, card, hint, keep_layout, label, section, window_header
+from ui.workbench.ui_kit import C, FONT, Scroll, apply_style, autowrap, button, card, entry, hint, keep_layout, label, section, tick, window_header
 from ui import tips
-from ui.textsize import fit_table, fnt
+from ui.skin import row_mark
+from ui.textsize import fit_table, fnt, px
 
 _OPT = ("optimizer", "fmax", "steps")
 _FIX = ("fix", "fix_value")
@@ -376,8 +377,7 @@ class StepScreen(tk.Toplevel):
         text = self.field_name(name)
         if p.kind == "bool":
             var = tk.BooleanVar(value=bool(coerce(p, val)))
-            tk.Checkbutton(box, text=text, variable=var, bg=C["card"], fg=C["text"], activebackground=C["card"], activeforeground=C["text"], selectcolor=C["field"], font=fnt(FONT, 9),
-                           anchor="w").pack(anchor="w", pady=(14, 0))
+            tick(box, text, var).pack(anchor="w", pady=(px(18), 0))
         else:
             tk.Label(box, text=text + unit, font=fnt(FONT, 8), fg=C["muted"], bg=C["card"], anchor="w").pack(anchor="w")
             if p.kind == "choice":
@@ -389,12 +389,12 @@ class StepScreen(tk.Toplevel):
                 var = tk.StringVar(value=str(val or ""))
                 row_ = tk.Frame(box, bg=C["card"])
                 row_.pack(anchor="w")
-                tk.Entry(row_, textvariable=var, width=52, font=fnt(FONT, 9), bg=C["field"], fg=C["text"], insertbackground=C["text"], relief="solid", bd=1).pack(side="left")
-                button(row_, t("ui_browse"), lambda v=var, f=name.endswith("_dir"): self._browse(v, f), small=True).pack(side="left", padx=(6, 0))
+                button(row_, t("ui_browse"), lambda v=var, f=name.endswith("_dir"): self._browse(v, f), small=True).pack(side="right", padx=(6, 0))
+                entry(row_, var, 48).pack(side="left")
             else:
                 var = tk.StringVar(value=str(val))
                 w = 10 if p.kind in ("int", "float", "supercell", "grid", "hkl") else 22
-                tk.Entry(box, textvariable=var, width=w, font=fnt(FONT, 9), bg=C["field"], fg=C["text"], insertbackground=C["text"], relief="solid", bd=1).pack(anchor="w")
+                entry(box, var, w).pack(anchor="w")
         var.trace_add("write", lambda *_a: self.schedule_refresh())
         self.vars[name] = var
         self.boxes[name] = box
@@ -621,7 +621,7 @@ class StepScreen(tk.Toplevel):
         for key, h in self.section_hints.items():
             txt, level = hints.get(key, ("", "info"))
             if txt:
-                fg, bg = {"info": (C["blue"], C["hint_bg"]), "good": (C["good_fg"], C["good_bg"]),
+                fg, bg = {"info": (C["hint_fg"], C["hint_bg"]), "good": (C["good_fg"], C["good_bg"]),
                           "warn": (C["warn_fg"], C["warn_bg"])}[level]
                 h.configure(text=txt, fg=fg, bg=bg)
                 h.pack(fill="x", pady=(6, 0))
@@ -1095,8 +1095,7 @@ class AdsScreen(StepScreen):
         self.site_tree.delete(*self.site_tree.get_children())
         for k, s in enumerate(self.sites):
             name, _, nb = s["label"].partition(" ")
-            mark = "☑" if s["label"] in self.checked else "☐"
-            self.site_tree.insert("", "end", iid=str(k), text=f"{mark}  {name}", values=(s["type"], nb.strip("()")))
+            self.site_tree.insert("", "end", iid=str(k), text=name, **row_mark(self.site_tree, s["label"] in self.checked), values=(s["type"], nb.strip("()")))
         self.site_tree.configure(height=max(3, min(10, len(self.sites))))
 
     def _on_site_click(self, e: tk.Event) -> str:
@@ -1349,8 +1348,8 @@ class MDScreen(StepScreen):
         seg.pack(fill="x", pady=(0, 8))
         for cid in ("nve", "nvt", "npt"):
             on = cid == self.cid
-            tk.Label(seg, text=cid.upper(), bg=C["blue"] if on else C["card"], fg="#FFFFFF" if on else C["muted"],
-                     font=fnt(FONT, 10, "bold"), padx=22, pady=4, highlightbackground=C["line"], highlightthickness=1).pack(side="left")
+            tk.Label(seg, text=cid.upper(), bg=C["sel"] if on else C["bg"], fg=C["text"] if on else C["muted"], font=fnt(FONT, 9, "bold"), padx=16, pady=4,
+                     highlightbackground=C["sel_line"] if on else C["line"], highlightthickness=1).pack(side="left")
         label(seg, "  " + t(f"ss_md_{self.cid}_desc"), 9, color=C["muted"], bg=C["bg"]).pack(side="left")
         super().build_sections()
 
@@ -1373,8 +1372,7 @@ class MDScreen(StepScreen):
         bar.pack(fill="x", before=grid)
         for a in self.offered_analyses():
             var = tk.BooleanVar(value=a in self.analyses)
-            tk.Checkbutton(bar, text=t(f"calc_{a}"), variable=var, bg=C["card"], fg=C["text"], activebackground=C["card"], activeforeground=C["text"], selectcolor=C["field"],
-                           font=fnt(FONT, 9), command=self.on_analyses).pack(side="left", padx=(0, 14))
+            tick(bar, t(f"calc_{a}"), var, self.on_analyses).pack(side="left", padx=(0, 14))
             self.an_vars[a] = var
         self.btn_analysis = button(bar, t("ss_an_saved"), self._open_analysis, small=True)
         self.btn_analysis.pack(side="right")

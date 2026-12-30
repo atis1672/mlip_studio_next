@@ -2,7 +2,7 @@
 
 The 3D view is what the window is for, so everything around it can be closed and opened again: the Project Explorer
 (left), the Inspector (right), the jobs table (below) and the guide row. A closed side panel leaves a narrow strip at
-the window's edge that opens it with one click; the Window menu has the same switches. Widths and the height of the
+the window's edge that opens it with one click; the View menu has the same switches. Widths and the height of the
 jobs table are changed by dragging the dividers.
 
 The choices are kept in <studio root>/.workbench_state/layout.json. As long as the user has made no choice, the size of
@@ -64,7 +64,7 @@ class EdgeStrip(tk.Canvas):
     """The narrow strip a closed side panel leaves at the window's edge: its name, written upwards. A click opens it."""
 
     def __init__(self, master, key: str, arrow: str, pal: dict, command) -> None:
-        super().__init__(master, width=24, highlightthickness=1, highlightbackground=pal["line"], bg=pal["surface"], cursor="hand2",
+        super().__init__(master, width=24, highlightthickness=0, bg=pal["bg"], cursor="hand2",
                          takefocus=1)
         self._theme_keep = True                    # coloured here (also after a theme change, see retint)
         self.key, self.arrow, self.pal = key, arrow, pal
@@ -73,7 +73,7 @@ class EdgeStrip(tk.Canvas):
         for k in ("<Return>", "<space>"):
             self.bind(k, lambda _e: self.command())
         self.bind("<Enter>", lambda _e: self.configure(bg=self.pal["hover"]))
-        self.bind("<Leave>", lambda _e: self.configure(bg=self.pal["surface"]))
+        self.bind("<Leave>", lambda _e: self.configure(bg=self.pal["bg"]))
         self.bind("<Configure>", lambda _e: self.draw())
         from ui.widgets import Tooltip
         Tooltip(self, lambda: i18n.t("lo_open_tip"))
@@ -81,16 +81,19 @@ class EdgeStrip(tk.Canvas):
     def draw(self) -> None:
         self.delete("all")
         w = max(24, self.winfo_width())
-        self.create_text(w // 2, 14, text=self.arrow, fill=self.pal["accent"], font=fnt("Segoe UI", 10, "bold"))
-        self.create_text(w // 2, 30, text=i18n.t(self.key), angle=90, anchor="e", fill=self.pal["ink"], font=fnt("Segoe UI", 9))
+        from ui import icons
+        pic = icons.photo(self, self.arrow, self.pal["muted"])
+        if pic is not None:
+            self.create_image(w // 2, 16, image=pic)
+        self.create_text(w // 2, 34, text=i18n.t(self.key), angle=90, anchor="e", fill=self.pal["ink"], font=fnt("Segoe UI", 9))
 
     def retint(self) -> None:
-        self.configure(bg=self.pal["surface"], highlightbackground=self.pal["line"])
+        self.configure(bg=self.pal["bg"])
         self.draw()
 
 
 def grip(paned: tk.PanedWindow) -> None:
     """Dividers one can see and find: a wider line in a clearer colour and the resize pointer."""
     vertical = str(paned.cget("orient")) == "vertical"
-    paned.configure(sashwidth=7, sashrelief="raised", sashpad=0, opaqueresize=True, borderwidth=0,
+    paned.configure(sashwidth=5, sashrelief="flat", sashpad=0, opaqueresize=True, borderwidth=0,
                     sashcursor="sb_v_double_arrow" if vertical else "sb_h_double_arrow")

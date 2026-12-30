@@ -1,4 +1,4 @@
-"""Tools > Model Weights...: which models can run without the internet, and downloading the others ahead of time
+"""Calculation > Model Weights...: which models can run without the internet, and downloading the others ahead of time
 (plan stage 29). The work is done by core.models.weights in the models' own environments."""
 from __future__ import annotations
 
@@ -90,11 +90,11 @@ class WeightsWindow(tk.Toplevel):
 
         btns = FlowFrame(frm, gap=4)
         btns.grid(row=4, column=0, sticky="ew")
-        self.b_sel = btns.add(ttk.Button(btns, text=t("wt_download_sel"), command=lambda: self.download(self.selected())))
+        self.b_sel = btns.add(ttk.Button(btns, text=t("wt_download_sel"), command=lambda: self.download(self.selected()), style="Accent.TButton"))
         self.b_missing = btns.add(ttk.Button(btns, text=t("wt_download_missing"), command=lambda: self.download(self.missing())))
         self.b_check = btns.add(ttk.Button(btns, text=t("wt_check_sel"), command=lambda: self.check(self.selected())))
         self.b_stop = btns.add(ttk.Button(btns, text=t("wt_stop"), command=self.stop, state="disabled"))
-        btns.add(ttk.Button(btns, text=t("wt_close"), command=self.close))
+        btns.add(ttk.Button(btns, text=t("wt_close"), command=self.close), push=True)
         self.bar = ttk.Progressbar(frm, mode="determinate", maximum=100)
         self.bar.grid(row=5, column=0, sticky="ew", pady=(8, 2))
         self.status_lbl = ttk.Label(frm, textvariable=self.status_var, justify="left")

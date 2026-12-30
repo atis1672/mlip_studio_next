@@ -1,4 +1,4 @@
-"""File > Find a Structure Online (COD)...: search, look at cell and space group, download the CIF and load it (stage 49)."""
+"""Structure > Find a Structure Online (COD)...: search, look at cell and space group, download the CIF and load it (stage 49)."""
 from __future__ import annotations
 
 import threading

@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from services.i18n.i18n import t
-from ui import tips
+from ui import icons, tips
 from ui.textsize import fnt, row_height, set_base
 
 FONT = "Segoe UI" if sys.platform.startswith("win") else "DejaVu Sans"
@@ -25,7 +25,7 @@ def refresh_palette() -> dict:
     p = theme.palette()
     C.update(bg=p["bg"], card=p["surface"], line=p["line"], text=p["ink"], muted=p["muted"], blue=p["accent"],
              blue_dk=p["accent_dk"], green=p["ok"], sel=p["sel"], sel_line=p["accent"], head=p["ink"], red=p["err"],
-             hint_bg=p["hint"], field=p["field"], hover=p["hover"], shadow=p["shadow"])
+             hint_bg=p["hint"], hint_fg=p["hint_ink"], field=p["field"], hover=p["hover"], shadow=p["shadow"])
     C.update(_DARK_STATUS if theme.effective() == "dark" else _LIGHT_STATUS)
     return C
 
@@ -71,12 +71,12 @@ def apply_style(root: tk.Misc) -> None:
 
 
 def card(parent: tk.Misc, title: str | None = None, pad: int = 10, bg: str | None = None) -> tuple[tk.Frame, tk.Frame]:
-    """A card with a 1-px border and a thin shadow line under and right of it (card depth of the sketches).
+    """A card with a 1-px border.
     Returns (outer, body): place ``outer``, put the content in ``body``."""
     bgc = bg or C["card"]
     outer = tk.Frame(parent, bg=C.get("shadow", C["line"]))
     face = tk.Frame(outer, bg=bgc, highlightbackground=C["line"], highlightcolor=C["line"], highlightthickness=1)
-    face.pack(fill="both", expand=True, padx=(0, 2), pady=(0, 2))
+    face.pack(fill="both", expand=True)
     if title:
         tk.Label(face, text=title, font=fnt(FONT, 9, "bold"), fg=C["muted"], bg=bgc, anchor="w").pack(fill="x", padx=pad, pady=(pad - 2, 4))
     body = tk.Frame(face, bg=bgc)
@@ -95,29 +95,37 @@ def label(parent: tk.Misc, text: str, size: int = 9, bold: bool = False, color: 
                     fg=color or C["text"], bg=bg or parent.cget("bg"), anchor="w", justify="left", wraplength=wrap)
 
 
-def button(parent: tk.Misc, text: str, command=None, primary: bool = False, small: bool = False, state: str = "normal") -> tk.Button:
-    if primary:
-        return tk.Button(parent, text=text, command=command, bg=C["blue"], fg="#FFFFFF", activebackground=C["blue_dk"],
-                         activeforeground="#fff", font=fnt(FONT, 10 if not small else 9, "bold"), relief="flat",
-                         padx=14, pady=6 if not small else 3, bd=0, state=state, disabledforeground="#C9D6F5", cursor="hand2")
-    # secondary: flat, a soft 1-px line instead of the black system border
-    return tk.Button(parent, text=text, command=command, bg=C["card"], fg=C["text"], font=fnt(FONT, 9), relief="flat", bd=0,
-                     highlightthickness=1, highlightbackground=C["line"], highlightcolor=C["blue"], padx=10,
-                     pady=2 if small else 3, activebackground=C["hover"], state=state, cursor="hand2")
+def button(parent: tk.Misc, text: str, command=None, primary: bool = False, small: bool = False, state: str = "normal", icon: str = "") -> ttk.Button:
+    """``primary``: the main act of the window, one per window. ``small`` is kept for old callers: every button has one height."""
+    b = ttk.Button(parent, text=text, command=command, state=state, style="Accent.TButton" if primary else "TButton")
+    if icon:
+        icons.put(b, icon)
+    return b
 
 
-def checkbox(parent: tk.Misc, checked: bool, auto: bool = False, disabled: bool = False) -> tk.Canvas:
-    bg = parent.cget("bg")
-    c = tk.Canvas(parent, width=16, height=16, bg=bg, highlightthickness=0)
-    if checked:
-        c.create_rectangle(1, 1, 15, 15, fill=C["blue"] if not disabled else "#9CA3AF", outline=C["blue"] if not disabled else "#9CA3AF")
-        c.create_line(4, 8, 7, 11, 12, 4, fill="#FFFFFF", width=2)
-    elif auto:
-        c.create_rectangle(1, 1, 15, 15, fill=C["sel"], outline=C["blue"], dash=(2, 2))
-        c.create_line(4, 8, 7, 11, 12, 4, fill=C["blue"], width=2)
-    else:
-        c.create_rectangle(1, 1, 15, 15, fill=C["hover"] if disabled else C["field"], outline="#9CA3AF")
-    return c
+def entry(parent: tk.Misc, var: tk.Variable, width: int = 10) -> ttk.Entry:
+    return ttk.Entry(parent, textvariable=var, width=width)
+
+
+def tick(parent: tk.Misc, text: str, var: tk.Variable, command=None, wrap: int = 0) -> ttk.Checkbutton:
+    """A tick box with its text. ``wrap``: the width in pixels at which a long text goes on in the next line."""
+    kw = {"command": command} if command else {}
+    if wrap:
+        st, name = ttk.Style(parent), f"W{wrap}.TCheckbutton"
+        for n, ground in ((name, "bg"), ("OnCard." + name, "card")):
+            st.configure(n, wraplength=wrap, background=C[ground])
+        kw["style"] = name
+    return ttk.Checkbutton(parent, text=text, variable=var, **kw)
+
+
+def checkbox(parent: tk.Misc, checked: bool, auto: bool = False, disabled: bool = False) -> tk.Label:
+    """The mark of a tile: the same box as a tick box (``auto``: the program added it)."""
+    from ui import skin
+    name = ("check_off_on" if disabled else "check_on") if checked else ("check_mixed" if auto else ("check_off" if disabled else "check"))
+    pic = skin.picture(parent, name)
+    if pic is None:                                            # pragma: no cover - no Pillow
+        return tk.Label(parent, text="☑" if checked or auto else "☐", bg=parent.cget("bg"), fg=C["text"])
+    return tk.Label(parent, image=pic, bg=parent.cget("bg"), bd=0)
 
 
 def bind_click(widget: tk.Misc, callback) -> None:
@@ -153,7 +161,7 @@ def section(parent: tk.Misc, num: str, title: str) -> tk.Label:
 
 
 def hint(parent: tk.Misc, text: str, color: str | None = None, bg: str | None = None, wrap: int = 520) -> tk.Label:
-    return autowrap(tk.Label(parent, text=text, font=fnt(FONT, 9), fg=color or C["blue"], bg=bg or C["hint_bg"], anchor="w",
+    return autowrap(tk.Label(parent, text=text, font=fnt(FONT, 9), fg=color or C["hint_fg"], bg=bg or C["hint_bg"], anchor="w",
                              justify="left", padx=8, pady=4, wraplength=wrap))
 
 
@@ -268,12 +276,18 @@ class Flow(tk.Frame):
     def add(self, w: tk.Widget) -> tk.Widget:
         self.items.append(w)
         self._last = None
+        for seq in ("<Map>", "<Configure>"):                      # an icon or a longer word made it wider
+            w.bind(seq, lambda _e: self.after_idle(self._again), add="+")
         self.lay()
         return w
 
+    def _again(self) -> None:
+        if self.winfo_exists():
+            self.lay()
+
     def lay(self) -> None:
         width = self.winfo_width()
-        width = width if width > 1 else 10 ** 6
+        width = width - 2 * int(str(self.cget("highlightthickness"))) if width > 1 else 10 ** 6      # the frame's own line
         rows, x = [[]], self.pad
         for w in self.items:
             need = w.winfo_reqwidth()

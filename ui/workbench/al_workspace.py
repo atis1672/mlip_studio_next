@@ -1,9 +1,9 @@
 """The "Active Learning Workspace" tab of MLIP Workbench: the Active Learning window built inside the Workbench.
 
-One place answers "where is Active Learning?": the step strip's "4 Send to Active Learning", Tools → Active Learning
-Studio and Window → Active Learning Workspace all open this tab. The window itself is ``active_learning.gui.App``
+One place answers "where is Active Learning?": the step strip's "4 Send to Active Learning", Active Learning → Active Learning
+Studio and the "4 Active Learning" step all open this tab. The window itself is ``active_learning.gui.App``
 built in this frame (``host=``); it is made the first time the tab is shown, so the Workbench starts as fast as
-before. The separate Active Learning program is still on the Tools menu ("in its own window").
+before. The separate Active Learning program is on the Active Learning menu ("in its own window").
 """
 from __future__ import annotations
 

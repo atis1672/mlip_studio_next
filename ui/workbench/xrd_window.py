@@ -1,4 +1,4 @@
-"""Tools > Powder XRD...: the pattern of a structure, an experimental pattern on top, and the matched peaks (plan
+"""Analysis > Powder XRD...: the pattern of a structure, an experimental pattern on top, and the matched peaks (plan
 stage 31). The numbers come from core.reports.xrd; the pattern itself from pymatgen in a model environment."""
 from __future__ import annotations
 
@@ -92,10 +92,10 @@ class XRDWindow(tk.Toplevel):
 
         btns = FlowFrame(frm, gap=4)
         btns.grid(row=3, column=0, columnspan=3, sticky="ew")
-        self.b_run = btns.add(ttk.Button(btns, text=t("xr_run"), command=self.run))
+        self.b_run = btns.add(ttk.Button(btns, text=t("xr_run"), command=self.run, style="Accent.TButton"))
         self.b_report = btns.add(ttk.Button(btns, text=t("xr_open_report"), command=lambda: self._open("md"), state="disabled"))
         self.b_folder = btns.add(ttk.Button(btns, text=t("xr_open_folder"), command=lambda: self._open("dir"), state="disabled"))
-        btns.add(ttk.Button(btns, text=t("xr_close"), command=self.destroy))
+        btns.add(ttk.Button(btns, text=t("xr_close"), command=self.destroy), push=True)
         stat = ttk.Label(frm, textvariable=self.status, style="Muted.TLabel", justify="left")
         stat.grid(row=4, column=0, columnspan=3, sticky="ew", pady=(4, 2))
         frm.bind("<Configure>", lambda e: stat.configure(wraplength=max(300, e.width - 30)), add="+")

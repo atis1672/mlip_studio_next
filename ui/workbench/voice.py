@@ -1,4 +1,4 @@
-"""Voice commands in the Workbench (plan stage 40): the ◉ Listen button and F9 (hold to talk), the recogniser
+"""Voice commands in the Workbench (plan stage 40): the Listen button and F9 (hold to talk), the recogniser
 running in the background, and Tools > Voice Commands (engine, model download, the list of commands).
 
 What is heard goes through core.voice.commands.match; a command that stops work or closes windows asks first.
@@ -15,6 +15,7 @@ from core.voice import commands as C
 from core.voice import models as M
 from services.i18n import i18n
 from services.i18n.i18n import t
+from ui import icons
 from ui.textsize import fit_table
 
 PTT_KEY = "Ctrl+Space"         # the default; the key is chosen in Tools > Voice Commands (models.PTT_KEYS)
@@ -346,6 +347,7 @@ class VoiceController:
         btn = getattr(self.app, "btn_voice", None)
         if btn is not None and btn.winfo_exists():
             btn.configure(text=t("vc_listening") if self.listening else t("vc_listen"))
+            icons.put(btn, "mic", "err" if self.listening else "ink")
 
     def on_button(self) -> None:
         if self.listening:
@@ -463,8 +465,11 @@ class VoiceWindow(tk.Toplevel):
         for c in C.COMMANDS:
             self.table.insert("", "end", values=(" / ".join(C.phrases(c, self.lang())),
                                                  t(f"vc_do_{c.id}") + (t("vc_asks") if c.confirm else "")))
-        self.lic_lbl = ttk.Label(frm, text="", foreground="")
-        self.lic_lbl.grid(row=7, column=0, sticky="w", pady=(6, 0))
+        end = ttk.Frame(frm)
+        end.grid(row=7, column=0, sticky="ew", pady=(8, 0))
+        ttk.Button(end, text=t("po_close"), command=self.close).pack(side="right")
+        self.lic_lbl = ttk.Label(end, text="", foreground="")
+        self.lic_lbl.pack(side="left")
 
     def refresh(self) -> None:
         eng, size, lang = self.engine.get(), self.size.get(), self.lang()

@@ -395,6 +395,7 @@ class ClaudeLinkWindow(tk.Toplevel):
         self.snippet.configure(state="disabled")
         tools = ttk.Label(frm, text=t("cl_tools"), style="Muted.TLabel", justify="left")
         tools.grid(row=6, column=0, sticky="ew")
+        ttk.Button(frm, text=t("po_close"), command=self.destroy).grid(row=7, column=0, sticky="e", pady=(8, 0))
         frm.bind("<Configure>", lambda e: [w.configure(wraplength=max(300, e.width - 30))
                                            for w in (intro, steps, self.state, tools)],
                  add="+")

@@ -13,7 +13,7 @@ from core.workflow.capability import capability
 from services.i18n import i18n
 from services.i18n.i18n import t
 from ui.workbench.setup_window import force_text, model_name, outputs_text
-from ui.workbench.ui_kit import C, FONT, apply_style, badge, button, card, label, status_colors, status_text, window_header
+from ui.workbench.ui_kit import C, FONT, apply_style, badge, button, card, entry, label, status_colors, status_text, window_header
 from ui.textsize import fit_table, fnt
 
 MATRIX_GROUPS = [
@@ -74,7 +74,7 @@ class CatalogWindow(_Base):
         inner.pack(fill="x", padx=10, pady=8)
         self.q = tk.StringVar()
         label(inner, t("cat_search"), 8, color=C["muted"]).grid(row=0, column=0, sticky="w")
-        tk.Entry(inner, textvariable=self.q, width=18, font=fnt(FONT, 9), relief="solid", bd=1).grid(row=1, column=0, padx=(0, 12), sticky="w")
+        entry(inner, self.q, 18).grid(row=1, column=0, padx=(0, 12), sticky="w")
         self.q.trace_add("write", lambda *_a: self._fill())
         self.filters = {}
         specs = (
@@ -130,8 +130,8 @@ class CatalogWindow(_Base):
         heads = {"data": t("ui_col_data").split(" ·")[0], "level": t("cat_col_level"), "force": t("ui_col_force"),
                  "out": t("cat_col_outputs"), "lic": t("ui_col_license"), "pkg": t("cat_col_package")}
         self.tree.heading("#0", text=t("ui_col_model"))
-        self.tree.column("#0", width=250)
-        for c, w in zip(cols, (140, 105, 85, 200, 80, 125)):
+        self.tree.column("#0", width=260)
+        for c, w in zip(cols, (130, 105, 100, 150, 60, 150)):
             self.tree.heading(c, text=heads[c])
             self.tree.column(c, width=w)
         fit_table(self.tree)

@@ -1,4 +1,4 @@
-"""Tools > Crystal Builder...: a new crystal from its space group, cell and the atoms of the asymmetric unit, with a live 3D
+"""Structure > Crystal Builder...: a new crystal from its space group, cell and the atoms of the asymmetric unit, with a live 3D
 preview. The structure is made by core.structure.crystal and saved as a new CIF in the project's Structures folder."""
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from services.i18n.i18n import t
 from ui import theme
 from ui.edit_actions import EditStrip, History, HistoryProvider, provide, touch
 from ui.viewer.structure_3d_canvas import Structure3DViewer
-from ui.widgets import ScrollFrame, cancel
+from ui.widgets import ScrollFrame, cancel, icon_button
 from ui.textsize import fnt
 
 SIGN = {"a": "a", "b": "b", "c": "c", "alpha": "α", "beta": "β", "gamma": "γ"}
@@ -126,7 +126,7 @@ class CrystalWindow(tk.Toplevel):
         for k, n in enumerate(cr.NAMES):
             r, c = divmod(k, 3)
             ttk.Label(b, text=SIGN[n]).grid(row=r, column=2 * c, sticky="e", padx=(0 if c == 0 else 10, 4), pady=2)
-            e = self.cell_entries[n] = ttk.Entry(b, textvariable=self.cell_vars[n], width=9, style="Crystal.TEntry")
+            e = self.cell_entries[n] = ttk.Entry(b, textvariable=self.cell_vars[n], width=9)
             e.grid(row=r, column=2 * c + 1, sticky="ew", pady=2)
             b.columnconfigure(2 * c + 1, weight=1)
 
@@ -193,17 +193,13 @@ class CrystalWindow(tk.Toplevel):
         f.bind("<Configure>", lambda ev: [w.configure(wraplength=max(160, ev.width - 50)) for w in (self.note, self.src_lab)], add="+")
 
     def _box(self, parent, row: int, key: str) -> ttk.LabelFrame:
-        b = ttk.LabelFrame(parent, text=t(key), padding=(8, 4, 8, 6), style="Crystal.TLabelframe")
+        b = ttk.LabelFrame(parent, text=t(key), padding=(8, 4, 8, 6), style="TLabelframe")
         b.grid(row=row, column=0, sticky="ew", pady=(8, 0))
         return b
 
     def _styles(self, _e=None) -> None:
-        """Boxes without clam's white bevel in the dark theme, low buttons in the atom rows."""
-        p, st = theme.palette(), ttk.Style(self)
-        st.configure("Crystal.TLabelframe", bordercolor=p["line"], lightcolor=p["line"], darkcolor=p["line"])
-        st.configure("Row.TButton", padding=(2, 1))
-        st.map("Crystal.TEntry", lightcolor=[("readonly", p["line"])], darkcolor=[("readonly", p["line"])], bordercolor=[("readonly", p["line"])],
-               fieldbackground=[("readonly", p["bg"])], foreground=[("readonly", p["muted"])])
+        """A length or an angle that the space group fixes is written paler."""
+        ttk.Style(self).map("TEntry", foreground=[("readonly", theme.palette()["muted"])])
 
     # ------------------------------------------------------------------------------------------------ atom rows
     def add_row(self, el: str = "", x: str = "", y: str = "", z: str = "", focus: bool = False) -> dict:
@@ -211,7 +207,7 @@ class CrystalWindow(tk.Toplevel):
         w = [ttk.Label(self.table, style="Muted.TLabel", width=2), ttk.Entry(self.table, textvariable=row["el"], width=7)]
         w += [ttk.Entry(self.table, textvariable=row[k], width=8) for k in "xyz"]
         w += [ttk.Label(self.table, textvariable=row["mult"], style="Muted.TLabel", width=4),
-              ttk.Button(self.table, text="✕", width=2, style="Row.TButton", command=lambda: self.remove_row(row))]
+              icon_button(self.table, "close", lambda: self.remove_row(row), role="muted")]
         row["widgets"] = w
         for k in ("el", "x", "y", "z"):
             row[k].trace_add("write", lambda *_a: self._changed(edited=True))

@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+from ui import icons
 from services.i18n import i18n
 from ui.textsize import fit_table, fnt
 
@@ -73,7 +74,9 @@ def _calc_names(spec: dict) -> list[str]:
     return names
 
 
-STATUS_ICON = {"completed": "✓", "failed": "✗", "running": "▶", "queued": "⏳", "stopped": "■", "interrupted": "⏸"}
+# the mark of a job in the Project Explorer: an icon and its palette colour
+STATUS_ICON = {"completed": ("check", "ok"), "failed": ("close", "err"), "running": ("play", "accent"), "queued": ("queue", "muted"),
+               "stopped": ("stop", "muted"), "interrupted": ("pause", "warn")}
 
 
 def status_text(status: str) -> str:
@@ -86,6 +89,12 @@ def status_text(status: str) -> str:
     key = f"jf_st_{st.split(' ')[0].lower()}"
     txt = t(key)
     return st if txt == key else txt
+
+
+def job_calcs(job: dict) -> str:
+    """The first calculation of a job and how many more: 'Geometry optimisation (+2)'."""
+    calcs = _calc_names(job.get("spec") or {})
+    return (calcs[0] + (f" (+{len(calcs) - 1})" if len(calcs) > 1 else "")) if calcs else ""
 
 
 def job_description(job: dict, short: bool = False) -> str:
@@ -486,7 +495,7 @@ def read_frames(path: str | os.PathLike, limit: int = MAX_FRAMES) -> list:
 class FileWindow:
     """A child window for one file of a job: text (read-only, searchable with Ctrl+F later), picture (fitted to the
     window) or structure (the 3D view). ``toplevel`` is the window; it goes into the Workbench's window list so
-    Window → Cascade / Tile arranges it."""
+    View → Arrange Windows → Cascade / Tile arranges it."""
 
     def __init__(self, app, path: str | os.PathLike) -> None:
         tk, ttk = _tk()
@@ -681,17 +690,18 @@ class FileWindow:
             self._frame_label()
 
     def _frame_bar(self, body, p) -> None:
-        """A trajectory: a slider and ◀ ▶ ⏵ to step through the frames (the view keeps its angle and zoom)."""
+        """A trajectory: a slider and buttons to step through the frames (the view keeps its angle and zoom)."""
         tk, ttk = _tk()
         bar = tk.Frame(body, bg=p["surface"])
         bar.pack(side="bottom", fill="x", padx=6, pady=4)
         n = len(self.frames)
         self.frame_var = tk.IntVar(master=bar, value=n)
         self._playing = False
-        ttk.Button(bar, text="◀", width=3, command=lambda: self.show_frame(self.frame_var.get() - 1)).pack(side="left")
-        self.play_btn = ttk.Button(bar, text="⏵", width=3, command=self.toggle_play)
+        from ui.widgets import icon_button
+        icon_button(bar, "previous", lambda: self.show_frame(self.frame_var.get() - 1), lambda: t("lv_prev_tip")).pack(side="left")
+        self.play_btn = icon_button(bar, "play", self.toggle_play, lambda: t("jf_play_tip"))
         self.play_btn.pack(side="left", padx=2)
-        ttk.Button(bar, text="▶", width=3, command=lambda: self.show_frame(self.frame_var.get() + 1)).pack(side="left")
+        icon_button(bar, "next", lambda: self.show_frame(self.frame_var.get() + 1), lambda: t("lv_next_tip")).pack(side="left")
         # a classic scale coloured from the theme (the themed one stays light in the dark theme)
         self.frame_scale = tk.Scale(bar, from_=1, to=n, orient="horizontal", showvalue=0, resolution=1,
                                     bg=p["accent"], troughcolor=p.get("line", p["surface"]), activebackground=p["accent"],
@@ -722,7 +732,7 @@ class FileWindow:
 
     def toggle_play(self) -> None:
         self._playing = not self._playing
-        self.play_btn.configure(text="⏸" if self._playing else "⏵")
+        icons.put(self.play_btn, "pause" if self._playing else "play")
         if self._playing:
             if self.frame_var.get() >= len(self.frames):
                 self.show_frame(1)

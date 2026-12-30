@@ -1,4 +1,4 @@
-"""Tools > Competing Phases (Materials Project)...: downloads the structures of the stable and nearly stable phases
+"""Analysis > Competing Phases (Materials Project)...: downloads the structures of the stable and nearly stable phases
 of a chemical system into a folder that the "Phase stability (E_hull)" step uses as its references
 (plan stage 33). Optional; needs the user's own Materials Project API key."""
 from __future__ import annotations
@@ -54,9 +54,9 @@ class MPRefsWindow(tk.Toplevel):
         ttk.Entry(box, textvariable=self.eh_var, width=6).pack(side="left", padx=(4, 0))
         btns = FlowFrame(frm, gap=4)
         btns.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(8, 0))
-        self.b_fetch = btns.add(ttk.Button(btns, text=t("mp_fetch"), command=self.fetch))
+        self.b_fetch = btns.add(ttk.Button(btns, text=t("mp_fetch"), command=self.fetch, style="Accent.TButton"))
         self.b_folder = btns.add(ttk.Button(btns, text=t("mp_open_folder"), command=self.open_folder, state="disabled"))
-        btns.add(ttk.Button(btns, text=t("po_close"), command=self.destroy))
+        btns.add(ttk.Button(btns, text=t("po_close"), command=self.destroy), push=True)
         stat = ttk.Label(frm, textvariable=self.status, style="Muted.TLabel", justify="left")
         stat.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(6, 4))
         frm.bind("<Configure>", lambda e: stat.configure(wraplength=max(300, e.width - 30)), add="+")

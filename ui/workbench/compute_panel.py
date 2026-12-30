@@ -12,7 +12,7 @@ from __future__ import annotations
 import copy
 import tkinter as tk
 from pathlib import Path
-from tkinter import scrolledtext, ttk
+from tkinter import ttk
 from typing import Any, Callable
 
 from core.models.model_registry import committee_variants, get_model, models_in_group
@@ -27,6 +27,7 @@ from services.i18n.i18n import t
 from ui.edit_actions import History, touch
 from ui.workbench.ui_kit import C, FONT, Scroll, apply_style, autowrap, button, card, label
 from ui.textsize import fit_table, fnt
+from ui.widgets import ScrolledText
 
 DEFAULT_MODEL = "MACE_MP:medium-mpa-0"
 
@@ -582,15 +583,14 @@ class ComputeSetupPanel(ttk.Frame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
         paned = ttk.PanedWindow(self, orient="vertical")
-        paned.grid(row=0, column=0, sticky="nsew")
+        paned.grid(row=0, column=0, sticky="nsew", padx=8, pady=(6, 0))
         log_f = ttk.Labelframe(paned, text=t("ui_log"), padding=4)
         paned.add(log_f, weight=3)
         sc = Scroll(paned)
         paned.add(sc, weight=2)
         log_f.columnconfigure(0, weight=1)
         log_f.rowconfigure(0, weight=1)
-        self.live_log = scrolledtext.ScrolledText(log_f, height=8, wrap="word", font=fnt("Consolas", 9), bg="#0f172a",
-                                                  fg="#e2e8f0", relief="solid", borderwidth=1)
+        self.live_log = ScrolledText(log_f, height=8, wrap="word", font=fnt("Consolas", 9), bg=C["card"], fg=C["text"], relief="solid", borderwidth=1)
         self.live_log._program_text = True                   # the program writes here: nothing to undo
         self.live_log.grid(row=0, column=0, sticky="nsew")
         if self._log_text:
@@ -606,7 +606,7 @@ class ComputeSetupPanel(ttk.Frame):
         body = sc.inner
         body.columnconfigure(0, weight=1)
         o, b = card(body, t("ui_summary"))
-        o.grid(row=0, column=0, sticky="ew", padx=8, pady=8)
+        o.grid(row=0, column=0, sticky="ew", pady=8)
         self.sum_model = label(b, "", 10, True)
         self.sum_model.pack(fill="x")
         self.sum_lic = tk.Label(b, text="", font=fnt(FONT, 8, "bold"), padx=6, pady=2)

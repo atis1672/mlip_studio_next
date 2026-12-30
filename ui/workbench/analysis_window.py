@@ -1,4 +1,4 @@
-"""Tools > Structure and Trajectory Analysis...: a file or a job's trajectory, a ready set of analyses for the topic, settings, plots,
+"""Analysis > Structure and Trajectory Analysis...: a file or a job's trajectory, a ready set of analyses for the topic, settings, plots,
 tables and a report (stage 48). All numbers come from core.analysis."""
 from __future__ import annotations
 
@@ -12,10 +12,10 @@ from core.analysis.base import Cancelled, set_lang
 from core.analysis.trajectory import load
 from services.i18n import i18n
 from services.i18n.i18n import t
+from ui.skin import row_mark
 from ui.textsize import fit_table, fnt
 
 TYPES = [("Structure / trajectory", "*.extxyz *.xyz *.traj *.cif *.vasp *.pdb XDATCAR* CONTCAR* POSCAR*"), ("All files", "*.*")]
-ON, OFF = "☑", "☐"
 
 
 def _lang() -> str:
@@ -135,7 +135,7 @@ class AnalysisWindow(tk.Toplevel):
         self.tree.grid(row=0, column=0, sticky="nsew")
         ys.grid(row=0, column=1, sticky="ns")
         for k, a in REGISTRY.items():
-            self.tree.insert("", "end", iid=k, text=f"{OFF} {a.title()}")
+            self.tree.insert("", "end", iid=k, text=a.title(), **row_mark(self.tree, False))
         self.tree.bind("<Button-1>", self._click)
         self.tree.bind("<space>", lambda _e: self.toggle(self.current()))
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self.show())
@@ -309,11 +309,11 @@ class AnalysisWindow(tk.Toplevel):
 
     # ------------------------------------------------------------------------------------------------ list and settings
     def _mark(self, k: str) -> None:
-        self.tree.item(k, text=f"{ON if self.on[k] else OFF} {REGISTRY[k].title()}")
+        self.tree.item(k, text=REGISTRY[k].title(), **row_mark(self.tree, self.on[k]))
 
     def _click(self, e):
         k = self.tree.identify_row(e.y)
-        if k and self.tree.identify_column(e.x) == "#0" and e.x < 42:
+        if k and self.tree.identify_column(e.x) == "#0" and str(self.tree.identify("element", e.x, e.y)).endswith("image"):
             self.toggle(k)
 
     def toggle(self, k: str):
