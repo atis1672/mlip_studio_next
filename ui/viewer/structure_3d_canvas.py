@@ -240,7 +240,7 @@ class Structure3DViewer(ttk.Frame):
                "view_tip": "What is drawn and how: axes, cell, distance and angle, labels, bonds, projection. "
                            "Bonds are drawn when two atoms are closer than the chosen factor × the sum of their covalent radii.",
                "fit_tip": "The whole structure in view again",
-               "fl_Axes": "Axes", "fl_Cell": "Cell box", "fl_Selection": "Selected atoms", "fl_Distance": "Distance (2 atoms)",
+               "hd_atoms": "{n} atoms", "hd_rot": "rot", "hd_zoom": "zoom", "fl_Axes": "Axes", "fl_Cell": "Cell box", "fl_Selection": "Selected atoms", "fl_Distance": "Distance (2 atoms)",
                "fl_Angle": "Angle (3 atoms)", "fl_ViewCube": "View cube", "fl_Orientation": "Name and view angles",
                "lbl": "Labels", "lbl_off": "off", "lbl_element": "element", "lbl_index": "element + no.",
                "save": "Save", "save_png": "Save PNG (300 dpi)...", "save_ps": "Save PostScript...", "edit": "Edit Atoms",
@@ -273,7 +273,7 @@ class Structure3DViewer(ttk.Frame):
                "view_tip": "Ne çizilir ve nasıl: eksenler, hücre, uzaklık ve açı, etiketler, bağlar, projeksiyon. İki atom, "
                            "kovalent yarıçapları toplamının seçilen katından yakınsa aralarına bağ çizilir.",
                "fit_tip": "Yapının tamamını yeniden ekrana sığdırır",
-               "fl_Axes": "Eksenler", "fl_Cell": "Hücre kutusu", "fl_Selection": "Seçili atomlar", "fl_Distance": "Uzaklık (2 atom)",
+               "hd_atoms": "{n} atom", "hd_rot": "dönme", "hd_zoom": "yakınlık", "fl_Axes": "Eksenler", "fl_Cell": "Hücre kutusu", "fl_Selection": "Seçili atomlar", "fl_Distance": "Uzaklık (2 atom)",
                "fl_Angle": "Açı (3 atom)", "fl_ViewCube": "Görünüm küpü", "fl_Orientation": "Ad ve bakış açıları",
                "lbl": "Etiketler", "lbl_off": "kapalı", "lbl_element": "element", "lbl_index": "element + no.",
                "save": "Kaydet", "save_png": "PNG kaydet (300 dpi)...", "save_ps": "PostScript kaydet...", "edit": "Atom düzenle",
@@ -778,7 +778,8 @@ class Structure3DViewer(ttk.Frame):
             self.cell_vecs = self.cell_vecs if self.cell_vecs else []
         if not keep_view:
             self.structure_name = name or atoms.get_chemical_formula()
-        self.spacegroup_label = spacegroup or f"{atoms.get_chemical_formula()} ({len(atoms)} atoms)"
+        self.spacegroup_label = spacegroup or f"{atoms.get_chemical_formula()} ({{atoms}})"          # {atoms}: the count, in the language in use when drawn
+        self._title_atoms = len(atoms)
         fit = self._fit
         if not keep_view:
             self.pan = [0.0, 0.0]
@@ -1449,11 +1450,12 @@ class Structure3DViewer(ttk.Frame):
         cx, cy = (w * 0.50 + self.pan[0]) * S, ((h + top) * 0.50 + self.pan[1]) * S
 
         if hud:
-            orient = (f"  |  rot=({int(self.yaw_deg)}°, {int(self.pitch_deg)}°)  zoom={self.zoom:.2f}x  |  "
+            orient = (f"  |  {self._txt('hd_rot')}=({int(self.yaw_deg)}°, {int(self.pitch_deg)}°)  {self._txt('hd_zoom')}={self.zoom:.2f}x  |  "
                       f"{self._txt(self.projection)}") if self.flags.get("Orientation", True) else ""
             rep = "" if self.repeat == (1, 1, 1) else "  |  {}×{}×{}".format(*self.repeat)
             lim = ("  |  " + self._txt("too_many").format(n=MAX_DISPLAY_ATOMS)) if self._limited else ""
-            items.append(("head", 16, 14, f"{self.structure_name} ({self.spacegroup_label}){rep}{lim}{orient}", col["ink"]))
+            label = self.spacegroup_label.replace("{atoms}", self._txt("hd_atoms").format(n=getattr(self, "_title_atoms", 0)))
+            items.append(("head", 16, 14, f"{self.structure_name} ({label}){rep}{lim}{orient}", col["ink"]))
             items.append(("hint", self._txt("hint"), col["muted"]))
 
         # unit cell
