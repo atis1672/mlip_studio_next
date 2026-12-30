@@ -488,12 +488,19 @@ if al is not None:
           and {(int(b.grid_info()["row"]), int(b.grid_info()["column"])) for b in (al.b_fin, al.b_rep, al.b_paper, al.b_wb)}
           == {(0, 0), (0, 1), (1, 0), (1, 1)} and all(b.master is al.out_box for b in (al.b_fin, al.b_rep, al.b_paper, al.b_wb)))
     al._mark(-1); top.update()
-    check("AL steps: with no project open every step looks locked (dimmed, no outline, no tick)",
-          all(l.cget("fg").lower() == al.pal["muted"].lower() and l.cget("highlightbackground") == l.cget("bg") and not l.cget("image") for l in al.step_lbls))
+    pics = lambda: [str(al.nb.tab(x, "image") or "") for x in al.tabs[:5]]
+    check("AL steps: with no project open no tab carries a mark, and the sentence stands once", not any(pics()) and al.state_lbl.cget("text") == ""
+          and al.now_lbl.cget("text") == al.T("nofiles") and al.now_box.cget("text") == al.T("now"))
     al._mark(2); top.update()
-    check("AL steps: done steps carry a tick, the current one is outlined, later ones look locked",
-          icon_of(al.step_lbls[0]) == "check" and al.step_lbls[2].cget("highlightbackground").lower() == al.pal["accent"].lower()
-          and al.step_lbls[4].cget("fg").lower() == al.pal["muted"].lower())
+    p = pics()
+    check("AL steps: a tick on the tabs that are done, an arrow on the present one, none on the later ones; the box names the step",
+          p[0] and p[0] == p[1] and p[2] and p[2] != p[0] and not p[3] and not p[4]
+          and al.T("steps")[2] in al.now_box.cget("text") and "3" in al.now_box.cget("text"), str(p))
+    al._mark(6); top.update()
+    check("AL steps: at the report every tab but the last is ticked", pics()[:4] == [p[0]] * 4 and pics()[4] == p[2], str(pics()))
+    al.nb.select(al.tabs[0]); settle(150)
+    check("AL pool: both ways of adding structures stand on one row", abs(al.b_add.winfo_y() - al.b_var.winfo_y()) < 4 and al.b_var.winfo_ismapped(),
+          f"{al.b_add.winfo_y()} {al.b_var.winfo_y()}")
     al._refresh()
     from ui.widgets import PathEntry, shorten_middle
     import tkinter.font as tkfont
