@@ -12,6 +12,7 @@ except Exception:
     HAS_MPL = False
 
 from services.i18n.i18n import t
+from ui.textsize import fnt
 
 
 class ComparisonChartWorkspace(ttk.Frame):
@@ -56,7 +57,7 @@ class ComparisonChartWorkspace(ttk.Frame):
         ttk.Button(row, text="Compare", command=self._trigger_compare).pack(side="left", padx=(0, 8))
 
         from ui import theme as _th
-        self.summary_lbl = ttk.Label(bar, text="Ready", font=("Segoe UI", 9, "bold"), foreground=_th.palette()["accent"])
+        self.summary_lbl = ttk.Label(bar, text="Ready", font=fnt("Segoe UI", 9, "bold"), foreground=_th.palette()["accent"])
         self.summary_lbl.pack(anchor="w", padx=(2, 0), pady=(2, 0))
 
         self.delta_banner = tk.Label(
@@ -65,7 +66,7 @@ class ComparisonChartWorkspace(ttk.Frame):
             anchor="w",
             bg="#0f172a",
             fg="#e2e8f0",
-            font=("Consolas", 9),
+            font=fnt("Consolas", 9),
             padx=10,
             pady=5,
         )

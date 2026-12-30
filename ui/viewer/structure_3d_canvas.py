@@ -20,6 +20,7 @@ from tkinter import filedialog, ttk
 from typing import Any, Callable
 
 import numpy as np
+from ui.textsize import fnt
 
 try:
     from ase.data import atomic_numbers, covalent_radii
@@ -615,6 +616,15 @@ class Structure3DViewer(ttk.Frame):
         self.redraw()
 
     # ------------------------------------------------------------------------------------------- data
+    def clear_structure(self) -> None:
+        """No structure of the user's any more: the picture the program starts with."""
+        self.editor, self.structure_name, self.spacegroup_label = None, "TiO2_Anatase_12atom", "Tetragonal I41/amd"
+        self.selected_indices = []
+        self.pan, self.zoom, self._fit = [0.0, 0.0], 1.0, None
+        self._seed_default_anatase()
+        self._sync_edit_buttons()
+        self.redraw()
+
     def _seed_default_anatase(self) -> None:
         a, c = 3.785, 9.514
         self.coords = [
@@ -1660,11 +1670,11 @@ class Structure3DViewer(ttk.Frame):
                 cv.create_polygon(*[c for p_ in pts for c in p_], fill=fill, outline=outline, width=1)
             elif kind == "head":
                 _, x, y, txt, c_ = it
-                hid = cv.create_text(x, y, anchor="nw", fill=c_, font=("Segoe UI", 9, "bold"), width=text_w, text=txt)
+                hid = cv.create_text(x, y, anchor="nw", fill=c_, font=fnt("Segoe UI", 9, "bold"), width=text_w, text=txt)
                 head_bottom = (cv.bbox(hid) or (0, 0, 0, 28))[3]
             elif kind == "hint":
                 _, txt, c_ = it
-                cv.create_text(16, head_bottom + 4, anchor="nw", fill=c_, font=("Segoe UI", 8), width=text_w,
+                cv.create_text(16, head_bottom + 4, anchor="nw", fill=c_, font=fnt("Segoe UI", 8), width=text_w,
                                tags=("hint",), text=txt)
         self.last_redraw_s = _time.perf_counter() - t0
         # the hint wraps onto more lines on a narrow view: keep the structure below it (one more drawing when it changed)
