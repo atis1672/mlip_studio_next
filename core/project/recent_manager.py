@@ -23,6 +23,7 @@ class RecentManager:
                         "structures": list(loaded.get("structures", [])),
                         "models": list(loaded.get("models", [])),
                         "jobs": list(loaded.get("jobs", [])),
+                        "commands": list(loaded.get("commands", [])),      # the command palette: what was used last
                     }
             except Exception:
                 pass
