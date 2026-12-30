@@ -606,12 +606,12 @@ class App:
             txt.config(font=base)
             txt.tag_configure("h1", font=head["h1"], spacing1=6, spacing3=6)
             txt.tag_configure("h2", font=head["h2"], spacing1=10, spacing3=4)
-            txt.tag_configure("h3", font=head["h3"], spacing1=14, spacing3=4, foreground="#1a4a7a")
-            txt.tag_configure("warn", background="#fff3cd", foreground="#3b2f00", lmargin1=12, lmargin2=12, rmargin=10, spacing1=2, spacing3=2)
+            txt.tag_configure("h3", font=head["h3"], spacing1=14, spacing3=4, foreground=self.pal["sky_ink"])
+            txt.tag_configure("warn", background=self.pal["amber_bg"], foreground=self.pal["ink"], lmargin1=12, lmargin2=12, rmargin=10, spacing1=2, spacing3=2)
             txt.tag_configure("li", lmargin1=12, lmargin2=28)
             txt.tag_configure("li2", lmargin1=34, lmargin2=50)
             txt.tag_configure("b", font=bold); txt.tag_configure("i", font=ital)
-            txt.tag_configure("code", font=tkfont.nametofont("TkFixedFont"), background="#eeeeee")
+            txt.tag_configure("code", font=tkfont.nametofont("TkFixedFont"), background=self.pal["hover"])
             for text, tags in parse(md):
                 txt.insert("end", text, tags)
             for n in ("b", "i", "code"):
