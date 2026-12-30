@@ -173,7 +173,7 @@ PLAN_STRINGS: dict[str, dict[str, str]] = {
     "p_swap_every": _s("Her kaç adımda bir yer değiştirme denensin", "Try a swap every n steps"),
     "p_rdf": _s("Karelerden g(r) hesapla", "Compute g(r) from the frames"),
     "p_uncertainty_model": _s("Belirsizlik izleme modeli", "Uncertainty check model"),
-    "c_uncertainty_model_auto": _s("otomatik (başka bir MACE-MP boyu)", "automatic (another MACE-MP size)"),
+    "c_uncertainty_model_auto": _s("otomatik (başka bir MACE-MP boyutu)", "automatic (another MACE-MP size)"),
     "c_uncertainty_model_none": _s("izleme yok", "no monitoring"),
     "c_uncertainty_model_custom": _s("elle (aile/sürüm)", "custom (family/variant)"),
     "p_uncertainty_custom": _s("İzleme modeli (ör. MACE_MP/small)", "Check model (e.g. MACE_MP/small)"),
