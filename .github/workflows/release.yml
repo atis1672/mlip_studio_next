@@ -119,6 +119,7 @@ jobs:
           xvfb-run -a python tests/test_basics.py
           xvfb-run -a python tests/test_menus.py
           xvfb-run -a python tests/test_palette.py
+          xvfb-run -a -s "-screen 0 1600x1000x24" python tests/test_every_widget.py
           python tests/test_physics_checks.py
           python tests/test_known_values.py
           python tests/test_qha.py

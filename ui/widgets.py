@@ -385,6 +385,8 @@ def _on_wheel(event):
     except (tk.TclError, KeyError):
         w = None
     w = w or event.widget
+    if isinstance(w, str):                                             # the open list of a combo box: Tk scrolls it, tkinter has no object for it
+        return None
     while w is not None:
         owner = getattr(w, "_scrollframe", None)
         if owner is not None:

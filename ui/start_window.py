@@ -73,7 +73,7 @@ class StartWindow:
         self.recent_rows: list[tk.Frame] = []
         self.settings_win: tk.Toplevel | None = None
         self._build()
-        self.lang_var.trace_add("write", lambda *_: self._set_lang())
+        self.lang_var.trace_add("write", lambda *_: root.after(1, self._set_lang))     # the list that was changed goes with the old window: not in the middle of its own event
         root.bind("<Escape>", lambda e: root.destroy())
 
     # ----------------------------------------------------------------------------------- layout

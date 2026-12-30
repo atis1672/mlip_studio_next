@@ -76,6 +76,7 @@ TXT = {
         "mc_nstart": "Başlangıç yapısı sayısı (havuzun ilk N yapısı)", "mc_model": "Model", "mc_temp": "Sıcaklık (K)", "mc_eq": "Denge adımı (atılır)", "mc_prod": "Üretim adımı",
         "mc_thin": "Her kaç adımda bir kare alınsın", "mc_step": "Başlangıç adım genişliği (Å)", "mc_run": "Monte Carlo'yu çalıştır", "ft_model": "ince ayarlanacak model", "ft_sevenn_note": "SevenNet-0, SevenNet'in kendi ayarlarıyla: yalnız naive, stres ağırlığı kutusu kullanılmaz, öğrenme oranı 0,01 bırakılırsa 0,004", "ft_method": "yöntem", "ft_epochs": "epoch sayısı", "ft_stress": "stres ağırlığı", "ft_lr": "öğrenme oranı", "ft_outputs": "Turun çıktıları",
         "mc_cost": "Enerji hesabı sayısı: başlangıç yapısı × (denge + üretim). Gerçek modelde dakikalar sürebilir; önce küçük sayılarla deneyin.",
+        "no_round": "Açık tur yok. Tur, komite çalıştırılınca başlar.",
         "mc_stage": "Monte Carlo yalnızca bir tur başlamadan önce (komite çalışmadan) kullanılabilir. Turu bitirip yeni tura geçince tekrar açılır.",
         "mc_bad": "Ayarlardan biri geçersiz: sayıları ve sınırları (sıcaklık > 0, üretim adımı ≥ seyreltme) kontrol edin.", "mc_added": "Monte Carlo: {a} aday havuza eklendi, {d} kopya, {r} reddedildi.",
         "np_name": "Proje adı", "np_where": "Konum: {p}", "np_change": "Konum değiştir…", "np_create": "Oluştur", "np_cancel": "Vazgeç",
@@ -124,6 +125,7 @@ TXT = {
         "mc_nstart": "Start structures (first N of the pool)", "mc_model": "Model", "mc_temp": "Temperature (K)", "mc_eq": "Equilibration steps (discarded)", "mc_prod": "Production steps",
         "mc_thin": "Keep one snapshot every N steps", "mc_step": "Starting step width (Å)", "mc_run": "Run Monte Carlo", "ft_model": "model to fine-tune", "ft_sevenn_note": "SevenNet-0 with SevenNet's own settings: naive only, the stress-weight box is not used, a learning rate left at 0.01 becomes 0.004", "ft_method": "method", "ft_epochs": "epochs", "ft_stress": "stress weight", "ft_lr": "learning rate", "ft_outputs": "Results of the round",
         "mc_cost": "Energy evaluations: start structures × (equilibration + production). With a real model this can take minutes; try small numbers first.",
+        "no_round": "No round is open. A round starts when the committee is run.",
         "mc_stage": "Monte Carlo can only be used before a round starts (before the committee has run). It opens again when you close the round and start the next one.",
         "mc_bad": "One of the settings is not valid: check the numbers and limits (temperature > 0, production steps ≥ thinning).", "mc_added": "Monte Carlo: {a} candidates added to the pool, {d} duplicates, {r} rejected.",
         "np_name": "Project name", "np_where": "Location: {p}", "np_change": "Change location…", "np_create": "Create", "np_cancel": "Cancel",
@@ -1279,6 +1281,9 @@ class App:
 
     def finish_round(self):
         if self._need():
+            rec = self.session.project.current()
+            if rec is None or rec["stage"] == "closed":
+                messagebox.showinfo(self.T("title"), self.T("no_round")); return
             self.session.finish_round(); self._refresh()
 
     def write_report(self):

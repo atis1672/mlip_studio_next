@@ -214,7 +214,9 @@ if root is not None:
     tx = texts(root)
     check("start window: the choices are shown", all(STRINGS[f"start_{c}"]["tr"] in tx for c in ("wb", "al", "paper")))
     win.lang_var.set("EN")
-    root.update_idletasks()
+    end_ = __import__("time").monotonic() + 0.3                          # the window is built again a moment after the list's own event
+    while __import__("time").monotonic() < end_:
+        root.update()
     check("start window: language switch rebuilds the texts", STRINGS["start_wb"]["en"] in texts(root))
     pw = show_paper_path(root)
     check("start window: path to a paper lists every step", sum(1 for s in texts(pw) if s.endswith(".") and len(s) <= 3) == len(start_menu.PAPER_STEPS))
