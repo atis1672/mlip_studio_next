@@ -16,7 +16,7 @@ from tkinter import messagebox, ttk
 
 from core import start_menu
 from services.i18n import i18n
-from ui import theme, widgets
+from ui import icons, theme, widgets
 from ui.textsize import fnt
 
 t = i18n.t
@@ -47,9 +47,8 @@ def show_paper_path(parent) -> tk.Toplevel:
     return win
 
 
-# Card look of each choice: icon, tint and the window it opens (badge).
-CARDS = (("wb", "structure", "indigo", "MLIP Workbench"),
-         ("al", "cycle", "sky", "MLIP Active Learning Studio"), ("paper", "flow", "amber", None))
+# Card of each choice: its icon and the window it opens (badge).
+CARDS = (("wb", "structure", "MLIP Workbench"), ("al", "learning", "MLIP Active Learning Studio"), ("paper", "page", None))
 
 
 DESC_WRAP = 470           # card descriptions: two lines at most in both languages (tests/test_start_guide.py)
@@ -100,8 +99,8 @@ class StartWindow:
         self._label(body, t("start_tagline"), wrap=560, fg=p["muted"]).pack(anchor="w", pady=(4, 6))
 
         actions = {"wb": self.open_workbench, "al": self.open_active_learning, "paper": self.paper_path}
-        for key, kind, tint, badge in CARDS:
-            self.cards[key] = self._card(body, key, kind, tint, badge, actions[key])
+        for key, kind, badge in CARDS:
+            self.cards[key] = self._card(body, key, kind, badge, actions[key])
         self.pc_link = tk.Label(body, text=t("start_pc"), bg=p["bg"], fg=p["accent"], font=fnt(theme.FONT, 9), cursor="hand2", anchor="w", takefocus=1)
         self.pc_link.pack(anchor="w", pady=(4, 0))
         self.pc_link.bind("<Button-1>", lambda _e: self.physics_campus())
@@ -119,23 +118,22 @@ class StartWindow:
             self._recent_row(box, "folder", t("start_cont_wb", n=wb["name"]), wb["path"],
                              lambda p_=wb["path"]: self._finish({"action": "workbench", "project": p_}))
         if al:
-            self._recent_row(box, "loop", t("start_cont_al", n=al["name"], r=al.get("round", 0)), al["path"],
+            self._recent_row(box, "learning", t("start_cont_al", n=al["name"], r=al.get("round", 0)), al["path"],
                              lambda p_=al["path"]: self._launch_al(project=p_))
 
         foot = tk.Frame(body, bg=p["bg"])
         foot.pack(fill="x", pady=(8, 0))
-        self.btn_settings = tk.Button(foot, text="⚙ " + t("start_settings"), command=self.open_settings, relief="flat", bd=0,
-                                      bg=p["bg"], fg=p["muted"], activebackground=p["hover"], activeforeground=p["ink"],
-                                      font=fnt(theme.FONT, 9), cursor="hand2")
+        self.btn_settings = ttk.Button(foot, text=t("start_settings"), command=self.open_settings, style="Tool.TButton")
+        icons.put(self.btn_settings, "setup", "muted")
         self.btn_settings.pack(side="left")
         ttk.Button(foot, text=t("start_close"), command=self.root.destroy).pack(side="right")
 
-    def _card(self, parent, key, kind, tint, badge, command) -> tk.Frame:
+    def _card(self, parent, key, kind, badge, command) -> tk.Frame:
         p = self.pal
-        shadow, card = widgets.soft_card(parent, p, tint=tint, pad=8)
-        shadow.pack(fill="x", pady=2)
+        shadow, card = widgets.soft_card(parent, p, pad=8)
+        shadow.pack(fill="x", pady=3)
         bg = card.cget("bg")
-        widgets.icon(card, kind, p[f"{tint}_ink"], bg, 44).pack(side="left", padx=(0, 12))
+        icons.put(tk.Label(card, bg=bg, bd=0), kind, "accent", 28).pack(side="left", padx=(8, 16))
         txt = tk.Frame(card, bg=bg)
         txt.pack(side="left", fill="x", expand=True)
         # title and badge in a grid: the title column takes the spare width (and wraps), the badge column keeps its
@@ -153,7 +151,7 @@ class StartWindow:
         desc = self._label(txt, t(f"start_{key}_d"), 9, fg=p["muted"], wrap=DESC_WRAP)
         desc.pack(anchor="w", pady=(2, 0))
         card._desc = desc
-        line = p[f"{tint}_line"]
+        line = p["line"]
         card.configure(cursor="hand2", takefocus=1)
         card._command = command
 
@@ -177,7 +175,7 @@ class StartWindow:
         row = tk.Frame(parent, bg=p["field"], highlightbackground=p["line"], highlightthickness=1, cursor="hand2",
                        takefocus=1, padx=6, pady=3)
         row.pack(fill="x", pady=2)
-        widgets.icon(row, kind, p["muted"], p["field"], 18).pack(side="left", padx=(0, 6))
+        icons.put(tk.Label(row, bg=p["field"], bd=0), kind, "muted").pack(side="left", padx=(0, 6))
         lbl = self._label(row, text)
         lbl.pack(side="left", fill="x", expand=True)
         row._command = command

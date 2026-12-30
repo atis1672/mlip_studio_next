@@ -38,6 +38,17 @@ def add_button(win) -> bool:
         return False
 
 
+def is_full(win) -> bool:
+    try:
+        if sys.platform.startswith("win"):
+            return win.state() == "zoomed"
+        if str(win.tk.call("tk", "windowingsystem")) == "aqua":
+            return bool(int(win.attributes("-fullscreen")))
+    except Exception:
+        return False
+    return getattr(win, "_before_full", None) is not None
+
+
 def toggle(win) -> bool:
     """Whole screen, or back to the size before. True when the window now fills the screen."""
     if win.overrideredirect() or not _resizable(win):

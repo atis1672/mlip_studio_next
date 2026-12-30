@@ -14,7 +14,7 @@ import time
 import tkinter as tk
 
 from services.i18n.i18n import t
-from ui import clipboard as cb
+from ui import clipboard as cb, icons
 
 FLAG = "::mlip_edit_actions"
 ACTIONS = ("undo", "redo", "cut", "copy", "paste")
@@ -332,62 +332,6 @@ def _look(r) -> None:
         s.look()
 
 
-# ------------------------------------------------------------------------------------------------ pictures
-def _draw(name: str, size: int, colour: str, edge: int = 0):
-    """One icon, drawn large and made small, so its lines are smooth, with ``edge`` empty pixels around it. None without Pillow."""
-    try:
-        from PIL import Image, ImageDraw
-    except ImportError:                                        # pragma: no cover - comes with matplotlib
-        return None
-    k = 8 * size / 24.0
-    big = Image.new("L", (8 * size, 8 * size), 0)
-    d = ImageDraw.Draw(big)
-    w = max(1, round(1.9 * k))
-    r = w / 2
-
-    def line(*p):
-        p = [(x * k, y * k) for x, y in p]
-        d.line(p, fill=255, width=w, joint="curve")
-        for x, y in p:
-            d.ellipse((x - r, y - r, x + r, y + r), fill=255)
-
-    def box(x1, y1, x2, y2, rad=2.0, **kw):
-        d.rounded_rectangle((x1 * k, y1 * k, x2 * k, y2 * k), radius=rad * k, outline=255, width=w, **kw)
-
-    if name in ("undo", "redo"):
-        m = (lambda x: x) if name == "undo" else (lambda x: 24 - x)
-        line((m(8.5), 5), (m(4.5), 9), (m(8.5), 13))
-        line((m(4.5), 9), (m(14.5), 9))
-        import math
-        line(*[(m(14.5 + 5 * math.sin(math.pi * i / 24)), 14 - 5 * math.cos(math.pi * i / 24)) for i in range(25)])
-        line((m(14.5), 19), (m(9), 19))
-    elif name == "cut":
-        for y in (6.5, 17.5):
-            d.ellipse(((6.5 - 3) * k - r, (y - 3) * k - r, (6.5 + 3) * k + r, (y + 3) * k + r), outline=255, width=w)
-        line((8.9, 8.6), (20, 18.5))
-        line((8.9, 15.4), (20, 5.5))
-    elif name == "copy":
-        box(8.5, 8.5, 20.5, 20.5)
-        line((5.2, 15.5), (4.4, 15), (4, 14), (4, 5.6), (4.5, 4.4), (5.6, 4), (14, 4), (15, 4.4), (15.5, 5.2))
-    else:
-        box(4.5, 4.5, 19.5, 21)
-        box(8.5, 2.5, 15.5, 7, 1.2, fill=255)
-        line((8.5, 12), (15.5, 12))
-        line((8.5, 16), (13.5, 16))
-    small = big.resize((size, size), Image.LANCZOS)
-    img = Image.new("RGBA", (size, size), colour)
-    img.putalpha(small)
-    out = Image.new("RGBA", (size + 2 * edge, size + 2 * edge), (0, 0, 0, 0))
-    out.paste(img, (edge, edge))
-    return out
-
-
-def mix(a: str, b: str, f: float) -> str:
-    """Colour a with the share f of colour b."""
-    x, y = (tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in (a, b))
-    return "#" + "".join(f"{round(p + (q - p) * f):02x}" for p, q in zip(x, y))
-
-
 class EditStrip(tk.Frame):
     """The icons. They never take the keyboard, so what they act on keeps it. ``ground``: the palette colour behind them."""
 
@@ -402,8 +346,8 @@ class EditStrip(tk.Frame):
         self._over = ""
         self._pics: dict = {}
         self.buttons: dict[str, tk.Label] = {}
-        size = float(self.tk.call("tk", "scaling")) / 1.3333
-        self.size, self.edge = max(16, round(18 * size)), round(5 * size)
+        size = icons.scale(self)
+        self.edge = round(6 * size)
         theme.keep(self)
         for k, name in enumerate(self.actions):
             b = self.buttons[name] = theme.keep(tk.Label(self, bd=0, highlightthickness=0, padx=0, pady=0, takefocus=0))
@@ -412,7 +356,8 @@ class EditStrip(tk.Frame):
             b.bind("<Leave>", lambda _e: self._hover(""))
             b.bind("<ButtonRelease-1>", lambda e, n=name: self._released(e, n))
             Tooltip(b, lambda n=name: self.tip(n))
-        self.bind("<<ThemeChanged>>", lambda _e: self.after_idle(self.restyle), add="+")
+        for event in ("<<ThemeChanged>>", "<<TextSize>>"):
+            self.bind(event, lambda _e: self.after_idle(self.restyle), add="+")
         self.bind("<Destroy>", self._gone, add="+")
         self.bind("<Map>", lambda _e: self.look(), add="+")
         _strips(self).append(self)
@@ -432,13 +377,8 @@ class EditStrip(tk.Frame):
             self.configure(bg=self._ground)
             self._pics = {}
             for name in self.actions:
-                for on, colour in ((True, p["ink"]), (False, mix(p["ink"], self._ground, 0.72))):
-                    img = _draw(name, self.size, colour, self.edge)
-                    if img is not None:
-                        from PIL import ImageTk
-                        self._pics[name, on] = ImageTk.PhotoImage(img, master=self)
-                    else:
-                        self._pics[name, on] = colour
+                for on, colour in ((True, p["ink"]), (False, icons.mix(p["ink"], self._ground, 0.68))):
+                    self._pics[name, on] = icons.photo(self, name, colour, icons.size_of(self), self.edge) or colour
             self.on = {}
             self.look()
         except tk.TclError:                                    # closed meanwhile
