@@ -5,7 +5,7 @@ structures with single point, cell relaxation and EOS, uncertainty on: one row e
 error bars in "±" columns, a failed step named in the error column; sorting puts rows without a number last; the CSV
 opens in Excel (UTF-8 with BOM); a one-structure job gets no CSV.
 Queue part: the current setup is queued once for all chosen structures as a "Screening" job, or once per model.
-Window part (needs a display): Tools > Batch Screening, a folder, the queue, a finished job's table sorted, CSV saved.
+Window part (needs a display): Calculation > Batch Screening, a folder, the queue, a finished job's table sorted, CSV saved.
 """
 import sys as _sys
 if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
@@ -142,10 +142,10 @@ if root is not None:
     labels = []
     mb = app._menubar
     for j in range(mb.index("end") + 1):
-        if mb.type(j) == "cascade" and mb.entrycget(j, "label") == "Tools":
+        if mb.type(j) == "cascade" and mb.entrycget(j, "label") == "Calculation":
             m = mb.nametowidget(mb.entrycget(j, "menu"))
             labels = [m.entrycget(k, "label") for k in range(m.index("end") + 1) if m.type(k) == "command"]
-    check("Tools menu: Batch Screening...", "Batch Screening..." in labels)
+    check("Calculation menu: Batch Screening...", "Batch Screening..." in labels)
     runs = Path(app.project.project_dir) / "Runs" / "JOB_SCREEN_001"
     runs.mkdir(parents=True, exist_ok=True)
     shutil.copy(out / "results.json", runs / "results.json")

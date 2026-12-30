@@ -1,4 +1,4 @@
-"""Filling pores with molecules (Tools > Fill the Pores with Molecules, stage 63). The packing itself needs no display; the window
+"""Filling pores with molecules (Structure > Fill the Pores with Molecules, stage 63). The packing itself needs no display; the window
 part is skipped without one."""
 import sys as _sys
 if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter

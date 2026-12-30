@@ -93,7 +93,7 @@ def make_app(n_jobs=3, answer=True):
     a.run_status_var = types.SimpleNamespace(set=lambda v: setattr(a, "status_text", v))
     a.status_text = ""
     a.project = types.SimpleNamespace(project_dir=Path(tempfile.mkdtemp()))
-    a.btn_run_top = a.btn_stop_top = a.compute_panel = a.center_tabs = a.job_progress = _Any()
+    a.top_flow = a.btn_run_top = a.btn_stop_top = a.compute_panel = a.center_tabs = a.job_progress = _Any()
     for m in ("_refresh_explorer", "_refresh_overview_tab", "_refresh_job_monitor"):
         setattr(a, m, lambda: None)
     a._confirm_license = lambda fam, var: True
@@ -190,5 +190,5 @@ check("direct start still adds one Running job", len(a.jobs) == 1 and a.jobs[0][
 
 from services.i18n.strings import STRINGS, UI_PAIRS  # noqa: E402
 check("texts exist in both languages", all(STRINGS.get(k, {}).get("tr") and STRINGS[k].get("en") for k in ("rq_title", "rq_empty", "rq_confirm", "mm_done")))
-check("top-bar button translated", ("⏭ Queue", "⏭ Kuyruk") in UI_PAIRS)
+check("top-bar button translated", ("Queue", "Kuyruk") in UI_PAIRS)
 sys.exit(0 if ok else 1)

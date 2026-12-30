@@ -23,6 +23,8 @@ def check(name, cond, extra=""):
 
 # ---- the stored choices, without a window ------------------------------------------------------------------------------
 from ui.workbench import layout
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ui_audit import menu_at
 
 d = Path(tempfile.mkdtemp())
 check("no file: no choices, the size of the window decides", layout.load(d) == {} and [layout.is_open({}, p, 1480, 784) for p in ("left", "right", "jobs")] == [True, False, False]
@@ -188,7 +190,7 @@ wide = app._left_pane.winfo_width()
 app.set_panel("left", False); settle(top)
 check("closing the explorer leaves its strip on the left", app.left_strip.winfo_ismapped() and not app._left_pane.winfo_ismapped())
 app.set_guide_visible(False); settle(top, 200)
-check("the Window menu shows what is open", [app._panel_vars[k].get() for k in ("left", "right", "jobs", "guide")] == [False, True, True, False])
+check("the View menu shows what is open", [app._panel_vars[k].get() for k in ("left", "right", "jobs", "guide")] == [False, True, True, False])
 top.destroy(); root.update()
 top, app = start()
 check("restart: the same panels are open and closed", (app.panel_open("left"), app.panel_open("right"), app.panel_open("jobs")) == (False, True, True)
@@ -196,12 +198,12 @@ check("restart: the same panels are open and closed", (app.panel_open("left"), a
 app.set_panel("left", True); settle(top)
 check("restart: the explorer comes back in the width it had", abs(app._left_pane.winfo_width() - wide) <= 12, (app._left_pane.winfo_width(), wide))
 app._panel_vars["jobs"].set(False); app._panel_from_menu("jobs"); settle(top)
-check("the Window menu closes a panel", not app.jobs_panel.frame.winfo_ismapped() and app.btn_jobs_toggle.cget("text") == "▸")
+check("the View menu closes a panel", not app.jobs_panel.frame.winfo_ismapped() and app.btn_jobs_toggle._icon[0] == "up")
 top.geometry(f"{W - 200}x{H - 40}+0+0"); settle(top)
 check("another window size does not undo a choice", app.panel_open("right") and not app.panel_open("jobs"))
 bar = app._menubar
-m_theme = next(app.root.nametowidget(bar.entrycget(i, "menu")) for i in range(bar.index("end") + 1) if bar.type(i) == "cascade" and bar.entrycget(i, "label") in ("Theme", "Tema"))
-check("the Theme menu is in the menu bar with its three choices, the light theme ticked",
+m_theme = menu_at(bar, ("View", "Görünüm"), ("Theme", "Tema"))
+check("the Theme menu is under View with its three choices, the light theme ticked",
       [m_theme.entrycget(i, "label") for i in range(m_theme.index("end") + 1)] in (["Light", "Dark", "Same as the System"], ["Açık", "Koyu", "Sistemle aynı"])
       and app._theme_choice.get() == "light", app._theme_choice.get())
 m_theme.invoke(1); settle(top)
@@ -212,7 +214,7 @@ check("after a live switch the text of buttons, menu buttons and lists has the d
 check("Theme > Dark changes the window and is stored", theme.get_mode() == "dark" and app._T["surface"] == theme.DARK["surface"])
 sash = theme.DARK["sash"].lower()
 check("dark theme: dividers and strips take its colours", app.main_paned.cget("bg").lower() == sash == app.v_paned.cget("bg").lower()
-      and app.left_strip.cget("bg").lower() == theme.DARK["surface"].lower(), (app.main_paned.cget("bg"), app.left_strip.cget("bg")))
+      and app.left_strip.cget("bg").lower() == theme.DARK["bg"].lower(), (app.main_paned.cget("bg"), app.left_strip.cget("bg")))
 app.set_panel("right", False); settle(top)
 app.show_right(app.right_panel.tab_inspector); settle(top, 200)
 check("a panel the user closed does not open by itself", not app.panel_open("right"))

@@ -66,6 +66,10 @@ top.destroy()
 import json
 
 
+sys.path.insert(0, str(ROOT / "tests"))
+from ui_audit import icon_of, labels_of, menu_at
+
+
 def menu_entry(app, cascade, label):
     bar = app.root.nametowidget(app.root.cget("menu"))
     for i in range(bar.index("end") + 1):
@@ -86,8 +90,8 @@ check("AL workspace: a tab in the middle, not built until it is shown", app.cent
       and app.al_workspace.al is None)
 gp = app.guide_panel
 gp.refresh(); top.update()
-check("guide: one row at the start, also on an empty project, with 'Do it' and the sample at its end", gp.mini.winfo_manager() and not gp.box.winfo_manager()
-      and gp.mini_do.winfo_manager() and gp.mini_sample.winfo_manager())
+check("guide: one row at the start, also on an empty project, with the sample and the bulb at its end", gp.strip.winfo_manager() and not gp.box.winfo_manager()
+      and gp.btn_more.winfo_manager() and gp.btn_sample_top.winfo_manager())
 gp.set_collapsed(False); top.update()
 check("guide: 'What should I do now?' opens the text under it", gp.box.winfo_manager() == "grid")
 gp.set_collapsed(True); top.update()
@@ -96,15 +100,15 @@ gp.go_step("send"); top.update()
 al = app.al_workspace.al
 check("step 4 of the strip opens the Active Learning workspace tab", app.center_tabs.select() == str(app.al_workspace) and al is not None and al.embedded)
 check("AL workspace: built inside the Workbench, the Workbench keeps its title", app.root.title() == title_before and al.root is app.root)
-for cascade, label in (("Tools", "Active Learning Studio"), ("Window", "Active Learning Workspace"), ("Window", "Active Learning Cascade")):
+for cascade, label in (("Active Learning", "Active Learning Studio"), ("Active Learning", "Active Learning Cascade")):
     app.center_tabs.select(app.viewer_3d); top.update()
     m, j = menu_entry(app, cascade, label)
     if m is not None:
         m.invoke(j); top.update()
     check(f"{cascade} → {label} leads to the same Active Learning tab", m is not None and app.center_tabs.select() == str(app.al_workspace)
           and app.al_workspace.al is al)
-m, j = menu_entry(app, "Tools", "Active Learning in Its Own Window...")
-check("Tools: the separate Active Learning program is still offered", m is not None)
+m, j = menu_entry(app, "Active Learning", "Active Learning in Its Own Window...")
+check("Active Learning menu: the separate Active Learning program is still offered", m is not None)
 al.demo_project(); top.update()
 check("AL workspace: the example project runs in the tab, the Workbench title stays", len(al.session.pool()) == 24 and app.root.title() == title_before)
 app.lang_var.set("tr"); top.update()
@@ -114,12 +118,12 @@ app.lang_var.set("en"); top.update()
 app.center_tabs.select(app.viewer_3d)
 app.load_sample_structure(); gp.refresh(); top.update()
 check("guide: with a structure loaded the box collapses into one line on the strip",
-      gp.collapsed and not gp.box.winfo_manager() and gp.mini.winfo_manager() == "pack")
+      gp.collapsed and not gp.box.winfo_manager() and gp.strip.winfo_manager() and not gp.btn_sample_top.winfo_manager())
 gp.set_collapsed(False); top.update()
 check("guide: it can be opened again and the choice is kept",
       gp.box.winfo_manager() == "grid" and json.loads((app.state_dir / "guide_settings.json").read_text(encoding="utf-8"))["collapsed"] is False)
 gp.set_collapsed(True); top.update()
-check("guide: the strip's steps are buttons with a tooltip", all(lbl.cget("cursor") == "hand2" for lbl in gp.step_lbls))
+check("guide: the strip's steps are buttons with a tooltip", len(gp.step_btns) == 4 and all(b.winfo_class() == "TButton" for b in gp.step_btns))
 top.destroy()
 
 # ---- stage 16: hybrid MDI (child windows over a fixed explorer and 3D view), 3D toolbar --------------------------
@@ -130,10 +134,9 @@ top.update()
 app.load_sample_structure(); top.update()
 _bar = app.root.nametowidget(app.root.cget("menu"))
 names = [_bar.entrycget(i, "label") for i in range(_bar.index("end") + 1) if _bar.type(i) == "cascade"]
-check("menu: a Window menu next to Tools", "Window" in names and names.index("Window") == names.index("Tools") + 1)
+check("menus: nine, by subject", names == ["File", "Edit", "Structure", "Calculation", "Analysis", "Active Learning", "Tools", "View", "Help"], names)
 for label in ("Cascade", "Tile Horizontally", "Tile Vertically", "Close All"):
-    m, j = menu_entry(app, "Window", label)
-    check(f"Window menu: {label}", m is not None)
+    check(f"View > Arrange Windows: {label}", label in labels_of(menu_at(_bar, "View", "Arrange Windows")))
 wins = app.child_windows.open_al_cascade(); top.update(); time.sleep(0.1); top.update()
 check("Active Learning Cascade: the workspace tab and four views as child windows",
       app.center_tabs.select() == str(app.al_workspace) and [w.title() for w in wins] ==
@@ -174,7 +177,7 @@ _bond0 = vw.bond_factor
 r1, = vw._rows
 _vm = vw._view_menu
 _labels = [_vm.entrycget(i, "label") for i in range(_vm.index("end") + 1) if _vm.type(i) != "separator"]
-check("3D toolbar: Fit is on the row, what is drawn is in the View menu", vw._fit_btn.winfo_manager() == "place" and vw._view_mb.winfo_manager() == "place"
+check("3D toolbar: Fit is on the row, what is drawn is in the Show menu", vw._fit_btn.winfo_manager() == "place" and vw._view_mb.winfo_manager() == "place"
       and _labels == ["Axes", "Cell box", "Selected atoms", "Distance (2 atoms)", "Angle (3 atoms)", "View cube", "Name and view angles", "Around the cell", vw._txt("lbl"),
                       "Bond length limit", vw._txt("projection")], _labels)
 _vm.invoke(0); top.update()
@@ -187,7 +190,7 @@ check("3D toolbar: the bond length limit is chosen in the menu", abs(vw.bond_fac
 vw.set_bond_factor(_bond0)
 r1.relayout(240); top.update()
 check("3D toolbar: on a narrow view the buttons wrap onto more rows instead of being cut off",
-      r1.rows() > 1 and all(w.winfo_x() + w.winfo_reqwidth() <= 240 for w, _g in r1.items))
+      r1.rows() > 1 and all(w.winfo_x() + w.winfo_reqwidth() <= 240 for w, *_g in r1.items))
 r1.relayout(2000); top.update()
 check("3D toolbar: on a wide view one row", r1.rows() == 1)
 vw.zoom = 2.7; vw.fit_view()
@@ -307,11 +310,11 @@ app.load_sample_structure(); top.update()
 vw = app.viewer_3d
 orig_path = Path(app.structures[app.active_structure_id]["path"])
 orig_text = orig_path.read_text(encoding="utf-8")
-check("editor: the edit bar is hidden until ✎ Edit, Undo / Redo / Save start disabled",
+check("editor: the edit bar is hidden until Edit Atoms, Undo / Redo / Save start disabled",
       not vw.edit_bar.winfo_manager() and str(vw.edit_buttons["undo"].cget("state")) == "disabled"
       and str(vw.edit_buttons["save"].cget("state")) == "disabled")
 vw.toggle_edit_mode(True); top.update()
-check("editor: ✎ Edit shows the bar with element, delete, change, add atom, add water, undo, redo, save",
+check("editor: Edit Atoms shows the bar with element, delete, change, add atom, add water, save; undo and redo are on the top bar",
       vw.edit_bar.winfo_manager() == "pack" and set(vw.edit_buttons) == {"delete", "change", "add", "water", "undo", "redo", "save"})
 vw.selected_indices = []
 check("editor: nothing selected -> nothing happens, a hint says to select", not vw.edit_delete() and "Select" in vw.edit_status.get())
@@ -343,7 +346,7 @@ check("editor: Save as New Structure writes <name>_edit1.cif in the project and 
 check("editor: after saving there is nothing left to undo", vw.editor is None and str(vw.edit_buttons["save"].cget("state")) == "disabled"
       and "edit1" in vw.edit_status.get())
 vw.toggle_edit_mode(False)
-check("editor: ✎ Edit again hides the bar", not vw.edit_bar.winfo_manager())
+check("editor: Edit Atoms again hides the bar", not vw.edit_bar.winfo_manager())
 top.destroy()
 
 # ---- stage 17: inspector empty state, green Run / red Stop, Compute Setup cards --------------------------------------
@@ -368,8 +371,8 @@ app._refresh_inspector_panel(); top.update()
 check("inspector: a selected structure brings the text box back", rp.inspector_text.frame.winfo_manager() == "grid"
       and not rp.empty_card.winfo_manager() and "Formula" in rp.inspector_text.get("1.0", "end"))
 st = ttk.Style(top)
-check("Run is green and Stop is red", st.lookup("Run.TButton", "background").lower() == theme.LIGHT["run_bg"].lower()
-      and st.lookup("Stop.TButton", "background").lower() == theme.LIGHT["stop_bg"].lower())
+check("Run, Stop and undo are icons of one height; Stop is pale while nothing runs", [icon_of(b) for b in (app.btn_run_top, app.btn_stop_top)] == ["play", "stop"]
+      and len({b.winfo_height() for b in (app.btn_run_top, app.btn_stop_top, app.btn_queue_top, app.btn_save)}) == 1 and str(app.btn_stop_top.cget("state")) == "disabled")
 del app.compute_panel.open_setup_window
 sw = app.compute_panel.open_setup_window(); top.update()
 check("Compute Setup: the 'Training data · level' column is wide enough to read", int(sw.tree.column("data", "width")) >= 170)
@@ -377,7 +380,7 @@ cbs = [w for w in sw.d3_cb.master.grid_slaves() if w.winfo_class() == "TCombobox
 check("Compute Setup: Device, Precision and D3 dispersion on one row", len(cbs) == 3 and len({int(w.grid_info()["row"]) for w in cbs}) == 1)
 from ui.workbench.ui_kit import card, C
 o, b = card(sw, "x")
-check("cards: a shadow line under and right of every card (card depth)", o.cget("bg") == C["shadow"] and b.master.master is o)
+check("cards: flat, one thin line around them", int(b.master.cget("highlightthickness")) == 1 and b.master.cget("highlightbackground").lower() == C["line"].lower() and b.master.master is o)
 o.destroy()
 sw.destroy()
 
@@ -475,19 +478,22 @@ if al is not None:
                           last.winfo_y(), last.winfo_height(), int(top_y), t2.canvas.winfo_height()))
     check("Active Learning: every tab scrolls, and the last row of each tab can be brought into view",
           reach and all(r[1] for r in reach), str(reach))
-    check("Active Learning: the progress bar stays in the window at 1024x600", al.prog.winfo_ismapped())
+    al._show_busy(True); settle(200)
+    check("Active Learning: the progress bar is in the window at 1024x600 while something runs, and gone after it", al.prog.winfo_ismapped() and str(al.cancel_btn.cget("state")) == "normal")
+    al._show_busy(False); settle(100)
+    check("Active Learning: nothing runs, no bar and no Cancel", not al.prog.winfo_ismapped() and str(al.cancel_btn.cget("state")) == "disabled")
     # stage 23b: fine-tune actions grouped, steps that are not reached yet look locked, long paths shortened
-    check("Fine-tune: 'Run fine-tuning' is the green main button; the four outputs sit in a two-column group",
+    check("Fine-tune: 'Run fine-tuning' is a main button; the four outputs sit in a two-column group",
           str(al.b_tune.cget("style")) == "Run.TButton"
           and {(int(b.grid_info()["row"]), int(b.grid_info()["column"])) for b in (al.b_fin, al.b_rep, al.b_paper, al.b_wb)}
           == {(0, 0), (0, 1), (1, 0), (1, 1)} and all(b.master is al.out_box for b in (al.b_fin, al.b_rep, al.b_paper, al.b_wb)))
     al._mark(-1); top.update()
-    check("AL steps: with no project open every step looks locked (flat, dimmed, outlined)",
-          all(l.cget("relief") == "flat" and int(l.cget("highlightthickness")) == 1 for l in al.step_lbls))
+    check("AL steps: with no project open every step looks locked (dimmed, no outline, no tick)",
+          all(l.cget("fg").lower() == al.pal["muted"].lower() and l.cget("highlightbackground") == l.cget("bg") and not l.cget("image") for l in al.step_lbls))
     al._mark(2); top.update()
-    check("AL steps: done steps carry a tick, the current one is filled, later ones look locked",
-          al.step_lbls[0].cget("text").startswith("✓") and al.step_lbls[2].cget("relief") == "raised"
-          and al.step_lbls[4].cget("relief") == "flat")
+    check("AL steps: done steps carry a tick, the current one is outlined, later ones look locked",
+          icon_of(al.step_lbls[0]) == "check" and al.step_lbls[2].cget("highlightbackground").lower() == al.pal["accent"].lower()
+          and al.step_lbls[4].cget("fg").lower() == al.pal["muted"].lower())
     al._refresh()
     from ui.widgets import PathEntry, shorten_middle
     import tkinter.font as tkfont
@@ -515,9 +521,9 @@ check("FlowFrame: a button that gets a longer text does not overlap the next one
       b2.winfo_x() >= b1.winfo_x() + b1.winfo_reqwidth() or b2.winfo_y() > b1.winfo_y())
 ff.destroy()
 
-check("Top bar: the project name has no leading slash and is not cut (a framed label, sized to the name)",
+check("Explorer: its title is the project name, no leading slash",
       not app.proj_name_var.get().startswith(("/", "\\")) and app.proj_entry.winfo_class() == "TLabel")
-check("3D toolbar: PNG and PostScript are one Save menu", app.viewer_3d._save_menu.index("end") == 1)
+check("3D toolbar: PNG and PostScript are one picture menu", app.viewer_3d._save_menu.index("end") == 1)
 
 # Help in the dark theme: dark pages, Next with an empty search box goes to the next section, version from core
 from core import version as _ver

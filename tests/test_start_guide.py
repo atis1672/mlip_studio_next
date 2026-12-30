@@ -155,12 +155,12 @@ need += [f"guide_step_{s}" for s in guide.STEPS] + [f"guide_{s}" for s in guide.
 missing = [k for k in need if k not in STRINGS]
 check("texts: every key the screens ask for exists", not missing, ", ".join(missing))
 check("texts: menu entries translate", all(p in UI_PAIRS for p in GUIDE_UI_PAIRS))
-_wb = (ROOT / "ui" / "workbench" / "workbench_window.py").read_text(encoding="utf-8")
+_wb = (ROOT / "ui" / "workbench" / "menus.py").read_text(encoding="utf-8")
 check("Tools menu: one entry points to Physics Campus; the two laboratory entries are gone (stage 52)",
-      'label="Physics Laboratories: Physics Campus..."' in _wb and 'label="Particle Lab..."' not in _wb and 'label="Optics & Laser Lab..."' not in _wb
+      '"Physics Laboratories: Physics Campus..."' in _wb and '"Particle Lab' not in _wb and '"Optics & Laser' not in _wb
       and ("Physics Laboratories: Physics Campus...", "Fizik laboratuvarları: Physics Campus...") in UI_PAIRS)
 check("texts: the Help menu entries the window adds have Turkish pairs",
-      all(f'label="{en}"' in _wb for en, _tr in GUIDE_UI_PAIRS))
+      all(f'"{en}"' in _wb for en, _tr in GUIDE_UI_PAIRS))
 
 # ---- launchers ---------------------------------------------------------------------------------------
 for name in ("MLIP_Start.bat", "MLIP_Start.sh", "MLIP_Start.command"):
@@ -286,7 +286,7 @@ if root is not None:
           and "MLIP Workbench" in tx3 and "MLIP Active Learning Studio" in tx3 and "Particle Lab" not in tx3 and "Optics Lab" not in tx3)
     check("start: a line points to Physics Campus, where the laboratories went", STRINGS["start_pc"]["en"] in tx3)
     check("start window with recent work fits a laptop screen (768 px with title bar and taskbar)", root3.winfo_reqheight() <= 690, root3.winfo_reqheight())
-    check("start cards: each card has its icon", all(any(isinstance(c, tk.Canvas) for c in w3.cards[k].winfo_children()) for k in w3.cards))
+    check("start cards: each card has its icon", all(any(getattr(c, "_icon", None) for c in w3.cards[k].winfo_children()) for k in w3.cards))
     check("recent work: one row per window, with name and round", len(w3.recent_rows) == 2
           and "Workbench: MIL125_Ti" in tx3 and "Active Learning: TiO2 Ovac (round 2)" in tx3)
     check("recent work: the full folder is in the tooltip", str(tmp / "wbproj") in w3.recent_rows[0].tooltip.current_text())

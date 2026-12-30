@@ -114,10 +114,10 @@ if root is not None:
     mb = app._menubar
     menus = {mb.entrycget(i, "label"): mb.nametowidget(mb.entrycget(i, "menu")) for i in range(mb.index("end") + 1)
              if mb.type(i) == "cascade"}
-    m_file, m_tools, m_help = menus.get("File"), menus.get("Tools"), menus.get("Help")
+    m_file, m_calc, m_help = menus.get("File"), menus.get("Calculation"), menus.get("Help")
     check("menus show the keys: Load Structure Ctrl+O, Save Ctrl+S, Run F5, Stop Esc, Help F1, Shortcuts Ctrl+/",
           accel(m_file, ("Load Structure (CIF/XYZ/POSCAR)...",)) == "Ctrl+O" and accel(m_file, ("Save",)) == "Ctrl+S"
-          and accel(m_tools, ("Run Job",)) == "F5" and accel(m_tools, ("Stop Job...",)) == "Esc"
+          and accel(m_calc, ("Run Job",)) == "F5" and accel(m_calc, ("Stop Job...",)) == "Esc"
           and accel(m_help, ("Workbench Help...",)) == "F1" and accel(m_help, ("Keyboard Shortcuts...",)) == "Ctrl+/",
           str(list(menus)))
 

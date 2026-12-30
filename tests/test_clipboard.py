@@ -24,7 +24,11 @@ from services.i18n import i18n
 from ui import clipboard, theme
 
 i18n.set_language("en", persist=False)
-root = tk.Tk()
+try:
+    root = tk.Tk()
+except tk.TclError as exc:
+    print(f"SKIP: no display ({exc})")
+    sys.exit(0)
 late = []
 root.tk.createcommand("bgerror", lambda *a: late.append(" ".join(map(str, a))))      # errors of timers and events that Tk reports in the background
 theme.apply_ttk(root)

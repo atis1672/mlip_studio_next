@@ -7,7 +7,7 @@ the error bars (committee EMT × 1.02 / × 0.98: the spread is 2 % of ΔH_f). A 
 exactly its strain energy and decomposes into the relaxed CuAu. Elements only: a warning says so.
 Program part: the linear-programming hull on a made-up system, settings, capability, methods.txt, the Materials Project
 client against a local server (sub-systems, key header, paging, a refused key without the key in the message, files).
-Window part (needs a display): the results page with the hull plot, Tools menu entry, the download window.
+Window part (needs a display): the results page with the hull plot, Analysis menu entry, the download window.
 """
 import sys as _sys
 if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
@@ -216,10 +216,10 @@ if root is not None:
     labels = []
     mb = app._menubar
     for j in range(mb.index("end") + 1):
-        if mb.type(j) == "cascade" and mb.entrycget(j, "label") == "Tools":
+        if mb.type(j) == "cascade" and mb.entrycget(j, "label") == "Analysis":
             m = mb.nametowidget(mb.entrycget(j, "menu"))
             labels = [m.entrycget(k, "label") for k in range(m.index("end") + 1) if m.type(k) == "command"]
-    check("Tools menu: Competing Phases (Materials Project)...", "Competing Phases (Materials Project)..." in labels)
+    check("Analysis menu: Competing Phases (Materials Project)...", "Competing Phases (Materials Project)..." in labels)
     mw = app.open_mp_refs()
     settle(200)
     check("the download window starts with the elements of the loaded structure", mw.el_var.get() == "Au Cu", mw.el_var.get())

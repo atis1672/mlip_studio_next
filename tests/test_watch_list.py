@@ -146,8 +146,8 @@ for mode in ("light", "dark"):
           f"{pe.winfo_width()} < {pe.winfo_reqwidth()}")
     old_name = app.proj_name_var.get()
     app.proj_name_var.set("MIL125_Ti_updt_OPT_cif_hydrated_long_name"); settle(300)
-    check(f"{M} clipping: a long project name still fits its box", pe.winfo_width() >= pe.winfo_reqwidth() - 1,
-          f"{pe.winfo_width()} < {pe.winfo_reqwidth()}")
+    check(f"{M} clipping: a long project name still fits its box", "…" in pe.cget("text") and tkfont.Font(root=pe, font=pe.cget("font")).measure(pe.cget("text")) + 20 < pe.winfo_width(),
+          f"{pe.cget('text')} in {pe.winfo_width()}")
     app.proj_name_var.set(old_name); settle(100)
     p = audit(vw)
     check(f"{M} clipping: the 3D toolbar and view are not cut off at 1024x640", not p, str(p[:4]))

@@ -156,8 +156,8 @@ if root is not None:
     # the Workbench menu entry exists and is translated
     from services.i18n.strings import UI_PAIRS
     check("menu entry has a Turkish translation", ("Geometry Comparison Report...", "Geometri kıyas raporu...") in UI_PAIRS)
-    src = (Path(__file__).resolve().parents[1] / "ui" / "workbench" / "workbench_window.py").read_text(encoding="utf-8")
-    check("Workbench Tools menu opens the comparison window", "Geometry Comparison Report..." in src and "def open_geometry_compare" in src)
+    src = "".join((Path(__file__).resolve().parents[1] / "ui" / "workbench" / n).read_text(encoding="utf-8") for n in ("workbench_window.py", "menus.py"))
+    check("Workbench Analysis menu opens the comparison window", "Geometry Comparison Report..." in src and "def open_geometry_compare" in src)
     root.destroy()
 
 bad = sum(1 for _, ok in results if not ok)

@@ -72,12 +72,12 @@ app._refresh_explorer()
 app._refresh_job_monitor()
 settle(300)
 
-check("top bar: the job runner says Hazır", app.run_status_var.get() == "Hazır", app.run_status_var.get())
+check("the job runner says Hazır", app.run_status_var.get() == "Hazır", app.run_status_var.get())
 check("status line after loading a structure is Turkish", app.status_var.get().startswith("Yapı yüklendi: Cu.cif"),
       app.status_var.get())
 jm = {k: v.cget("text") for k, v in app._jm_texts.items()}
 check("job monitor: title and counters in Turkish",
-      app._jm_title.cget("text") == "İş izleyici" and jm["run"] == "Boşta" and jm["queued"] == "Kuyrukta: 0"
+      jm["run"] == "Boşta" and jm["queued"] == "Kuyrukta: 0"
       and jm["failed"] == "Başarısız: 0", str(jm))
 check("job monitor: a finished job folder of an earlier session counts as completed", jm["done"] == "Tamamlandı: 1", jm["done"])
 
@@ -94,7 +94,7 @@ check("explorer: the project node is Turkish", tr.item(proj, "text").startswith(
 jobs = next(c for c in tr.get_children(proj) if tr.item(c, "text") == "İşler")
 jlabels = [tr.item(c, "text") for c in tr.get_children(jobs)]
 check("explorer: a job's label is short, with its status as a mark (no English [Completed])",
-      jlabels and jlabels[0].startswith("✓ ") and "[" not in jlabels[0] and "Completed" not in jlabels[0]
+      jlabels and tr.item(tr.get_children(jobs)[0], "image") and "✓" not in jlabels[0] and "[" not in jlabels[0] and "Completed" not in jlabels[0]
       and "(+1)" in jlabels[0], str(jlabels))
 import tkinter.font as tkfont
 from tkinter import ttk as _ttk
@@ -120,7 +120,7 @@ fw = app.open_file_window(str(cif))
 settle(800)
 v = getattr(fw, "viewer", None)
 if v is not None:
-    check("3D file window: Save and Edit in Turkish", v._save_mb.cget("text") == "Kaydet" and v._edit_btn.cget("text") == "✎ Düzenle"
+    check("3D file window: Save and Edit in Turkish", v._save_mb._icon[0] == "image" and v._edit_btn.cget("text").strip() == "Atom düzenle"
           and v._save_menu.entrycget(0, "label").startswith("PNG kaydet"), f"{v._save_mb.cget('text')} {v._edit_btn.cget('text')}")
 
 from ui.workbench.job_files import status_text
@@ -135,10 +135,10 @@ proj = tr.get_children("")[0]
 branches = [tr.item(c, "text") for c in tr.get_children(proj)]
 check("English: branches follow the language", branches[:2] == ["Structures", "Jobs"], str(branches))
 check("English: counters follow the language", app._jm_texts["done"].cget("text") == "Completed: 1" and
-      app._jm_title.cget("text") == "Job Monitor", app._jm_texts["done"].cget("text"))
+      app._jm_texts["run"].cget("text") == "Idle", app._jm_texts["done"].cget("text"))
 if v is not None and v.winfo_exists():
     check("English: the 3D file window's Save and Edit follow the language",
-          v._save_mb.cget("text") == "Save" and v._edit_btn.cget("text") == "✎ Edit")
+          v._save_menu.entrycget(0, "label").startswith("Save PNG") and v._edit_btn.cget("text").strip() == "Edit Atoms")
 
 root.destroy()
 bad = [n for n, ok in results if not ok]

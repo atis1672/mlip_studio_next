@@ -8,7 +8,7 @@ the right atoms, and the host is saved beside the defect with a note that names 
 Worker part (EMT stands in for a model): Cu3Au; the chemical-potential limits follow from the host formation energy
 (Cu-rich: Δμ_Cu = 0, Δμ_Au = ΔH_f / x_Au), each limit is one row, the vacancy energy follows E_f = E_d − E_h + μ, an
 antisite does not depend on μ, a dopant sits at its own element, own μ values work, and the host is found from the note.
-Window part (needs a display): Tools > Slab and Defect Builder, a slab and a defect saved and loaded.
+Window part (needs a display): Structure > Slab and Defect Builder, a slab and a defect saved and loaded.
 """
 import sys as _sys
 if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter

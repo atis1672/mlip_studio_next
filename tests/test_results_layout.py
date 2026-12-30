@@ -214,8 +214,11 @@ for mode in ("light", "dark"):
         i18n.set_language(lang, persist=False)
         app.lang_var.set(lang)
         settle(250)
-        clear = next(b for b in buttons(app._left_pane if hasattr(app, "_left_pane") else root) if b.cget("text") in ("Temizle", "Clear"))
-        check(f"[{mode}, {lang}] project explorer: '{clear.cget('text')}' is not cut", clear.cget("text") == ("Temizle" if lang == "tr" else "Clear") and not short_text(clear), (clear.winfo_width(), clear.cget("text")))
+        app._tree_search_var.set("a")
+        settle(120)
+        clear = app.btn_clear_search
+        check(f"[{mode}, {lang}] project explorer: the button that clears the search is there and not cut", clear.winfo_ismapped() and clear.winfo_width() >= clear.winfo_reqwidth(), clear.winfo_width())
+        app._tree_search_var.set("")
         win = rw.WorkflowResultsWindow(root, DATA, on_load_structure=lambda p: None, on_send_md=lambda p: None, on_paper_project=lambda p: None, on_analyse=lambda p: None)
         out = []
         for size in ("1500x640+10+10", "1180x560+10+10"):
