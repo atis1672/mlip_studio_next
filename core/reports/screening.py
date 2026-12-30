@@ -3,7 +3,7 @@
 The rows come from a finished workflow's results.json: every scalar result of every step becomes a column named
 "<step>.<quantity>" (e.g. "eos.bulk_modulus_gpa", "hull.e_above_hull_ev_atom"), with the committee error bar as
 "<step>.<quantity>±" when uncertainty was on. Lists and long texts stay in the step folders. The CSV is written next
-to results.json when a job with more than one structure finishes, and again from Tools > Batch Screening for any job.
+to results.json when a job with more than one structure finishes, and again from Calculation > Batch Screening for any job.
 """
 from __future__ import annotations
 
