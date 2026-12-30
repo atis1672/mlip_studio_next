@@ -42,6 +42,7 @@ UI_STRINGS: dict[str, dict[str, str]] = {
     "ov_feed_kinds": _s("Tümü|Yapı|Optimizasyon|EOS|MD|RDF|Rapor|Bilgi", "All|Structure|Optimization|EOS|MD|RDF|Report|Knowledge"),
     "ov_feed_none": _s("Henüz etkinlik yok.", "No activity yet."),
     "ov_feed_no_match": _s("Bu türden etkinlik yok: {k}", "No activity of this kind: {k}"),
+    "tb_palette": _s("Komut paleti  ({k})\nBir komutu, hesabı ya da son dosyaları adını yazarak bulur.", "Command palette  ({k})\nFinds a command, a calculation or a recent file by its name."),
     "tb_run": _s("Çalıştır  ({k})\nHesap kurulumunda seçilenleri etkin yapıda çalıştırır; önce denetler ve sorar.", "Run  ({k})\nRuns what is chosen in Compute Setup on the active structure; checks and asks first."),
     "tb_queue": _s("Kuyruk\nSıradaki işleri arka arkaya çalıştırır. İşler sıraya Hesap kurulumundaki “Kuyruğa ekle” ile girer.", "Queue\nRuns the waiting jobs one after another. “Add to queue” in Compute Setup puts them there."),
     "tb_stop": _s("Durdur  ({k}): süren hesabı durdurur\nÖnce sorar; kuyruğun kalanı da bekler. Biten adımlar kalır, iş sonra sürdürülebilir.", "Stop  ({k}): stops the running calculation\nAsks first; the rest of the queue waits too. Finished steps stay and the job can be resumed."),

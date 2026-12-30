@@ -212,7 +212,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "preset_surface": _s("Yüzey ve adsorpsiyon", "Surface and adsorption"),
     "preset_md": _s("MD paketi", "MD package"),
     "preset_reaction": _s("Reaksiyon yolu", "Reaction path"),
-    "ui_clear": _s("Temizle", "Clear"),
+    "ui_clear": _s("Seçimi temizle", "Clear selection"),
     "ui_auto_short": _s("otomatik", "auto"),
     "ui_info_title": _s("Hesap bilgisi", "Calculation info"),
     "ui_info_select": _s("Bir hesabın üstüne tıkla; neden yapılabildiği ya da yapılamadığı burada yazar.", "Click a calculation; why it can or cannot be done appears here."),
