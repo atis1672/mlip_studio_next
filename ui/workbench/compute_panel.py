@@ -9,6 +9,7 @@ through ``add_listener``.
 """
 from __future__ import annotations
 
+import copy
 import tkinter as tk
 from pathlib import Path
 from tkinter import scrolledtext, ttk
@@ -23,6 +24,7 @@ from core.workflow.step_params import RETIRED, defaults_for
 from core.workflow.structure_kind import detect_structure_kind
 from services.i18n import i18n
 from services.i18n.i18n import t
+from ui.edit_actions import History, touch
 from ui.workbench.ui_kit import C, FONT, Scroll, apply_style, autowrap, button, card, label
 
 DEFAULT_MODEL = "MACE_MP:medium-mpa-0"
@@ -40,6 +42,8 @@ MODEL_VARIANTS = {
 
 
 class ComputeSetupPanel(ttk.Frame):
+    _batch = False
+
     def __init__(
         self,
         master: tk.Misc,
@@ -85,10 +89,56 @@ class ComputeSetupPanel(ttk.Frame):
         self.catalog_window = None
         self.matrix_window = None
 
+        self.history: History | None = None
         self._build()
         self.refresh()
+        # what was chosen can be taken back; jobs hold a copy of their settings, so one that runs or waits never changes
+        self.history = History(self._choices, self._restore, typed=("opt:charge", "opt:spin", "opt:custom_path"), quiet=("focus_calc", "group"),
+                               on_change=lambda: touch(self))
         i18n.add_listener(self._on_language)
         self.bind("<Destroy>", self._on_destroy, add="+")
+
+    # -------------------------------------------------------- undo and redo of the settings
+    _SINGLE = ("group", "model_key", "device", "precision", "d3", "kind_choice", "chain", "structures_mode", "on_fail", "focus_calc")
+
+    def _choices(self) -> dict:
+        out = {k: getattr(self, k) for k in self._SINGLE}
+        out["selected"] = list(self.selected)
+        out.update({"opt:" + k: v for k, v in self.model_opts.items()})
+        out.update({"step:" + k: copy.deepcopy(v) for k, v in self.step_params.items()})
+        return out
+
+    def _restore(self, state: dict) -> None:
+        for k in self._SINGLE:
+            setattr(self, k, state[k])
+        self.selected = list(state["selected"])
+        self.model_opts = {k[4:]: v for k, v in state.items() if k.startswith("opt:")}
+        self.step_params = {k[5:]: copy.deepcopy(v) for k, v in state.items() if k.startswith("step:")}
+        self.refresh()
+
+    def change(self, name: str, value) -> None:
+        """Set one of the choices that need no new plan (device, precision, D3, ...); it can be undone."""
+        setattr(self, name, value)
+        self._note()
+
+    def _note(self) -> None:
+        if self.history is not None and not self._batch:
+            self.history.note()
+
+    @staticmethod
+    def choice_name(what: tuple) -> str:
+        """The changed settings in a word or two; the others that changed with a model or a calculation are not listed."""
+        if "model_key" in what:
+            return t("ea_s_model")
+        if "selected" in what:
+            return t("ea_s_selected")
+        steps = [w[5:] for w in what if w.startswith("step:")]
+        if steps:
+            return t("ea_s_step", calc=t(f"calc_{steps[0]}")) if len(steps) == 1 else t("ea_s_several", n=len(steps))
+        if any(w.startswith("opt:") for w in what):
+            return t("ea_s_model_opts")
+        k = what[0] if what else ""
+        return t("ea_s_" + k) if k in ("device", "precision", "d3", "kind_choice") else (t("ea_s_workflow") if k else "")
 
     # ---------------------------------------------------------------- state API
     @property
@@ -128,6 +178,7 @@ class ComputeSetupPanel(ttk.Frame):
             self._listeners.remove(cb)
 
     def refresh(self) -> None:
+        self._note()
         self._plan = self._make_plan()
         self._refresh_summary()
         for cb in list(self._listeners):
@@ -135,6 +186,8 @@ class ComputeSetupPanel(ttk.Frame):
                 cb()
             except tk.TclError:
                 self.remove_listener(cb)
+        if self.history is not None and not self._batch:
+            self.history.absorb()                            # what a window filled in by itself (the first head of a model)
 
     def set_group(self, group: str) -> None:
         self.group = group
@@ -159,6 +212,8 @@ class ComputeSetupPanel(ttk.Frame):
         self.model_opts[key] = value
         if key == "custom_type":
             self.refresh()
+        else:
+            self._note()
 
     def set_kind_choice(self, kind: str) -> None:
         self.kind_choice = kind
@@ -372,6 +427,7 @@ class ComputeSetupPanel(ttk.Frame):
         if self.on_queue_job is None:
             return [], [(k, "no_queue") for k in keys]
         saved = (self.group, self.model_key, self.d3, self.model_opts)
+        self._batch = True                                   # the models tried one after the other are no choice of the user
         done: list[str] = []
         skipped: list[tuple[str, str]] = []
         try:
@@ -395,6 +451,7 @@ class ComputeSetupPanel(ttk.Frame):
                 done.append(key)
         finally:
             self.group, self.model_key, self.d3, self.model_opts = saved
+            self._batch = False
             self._plan = None
             try:
                 self.refresh()
@@ -533,6 +590,7 @@ class ComputeSetupPanel(ttk.Frame):
         log_f.rowconfigure(0, weight=1)
         self.live_log = scrolledtext.ScrolledText(log_f, height=8, wrap="word", font=("Consolas", 9), bg="#0f172a",
                                                   fg="#e2e8f0", relief="solid", borderwidth=1)
+        self.live_log._program_text = True                   # the program writes here: nothing to undo
         self.live_log.grid(row=0, column=0, sticky="nsew")
         if self._log_text:
             self.live_log.insert("1.0", self._log_text)

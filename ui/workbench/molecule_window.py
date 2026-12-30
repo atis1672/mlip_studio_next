@@ -12,6 +12,7 @@ from core.structure.crystal import CrystalError, number
 from core.structure.editor import is_element
 from services.i18n.i18n import t
 from ui import theme
+from ui.edit_actions import NOTHING, provide
 from ui.viewer.sketch_canvas import SUB, SketchCanvas
 from ui.viewer.structure_3d_canvas import Structure3DViewer
 from ui.widgets import ScrollFrame, Tooltip, cancel
@@ -24,6 +25,21 @@ GROUP_TEXT = {"cooh": "COOH", "coo": "COO⁻", "nh2": "NH₂", "oh": "OH", "sh":
 MOL_NAMES = {"bdc": "H2BDC", "nh2bdc": "NH2-H2BDC", "dobdc": "H4DOBDC", "btc": "H3BTC", "bpdc": "H2BPDC", "mim": "2-MeIm", "water": "H2O", "co2": "CO2", "co": "CO", "n2": "N2",
              "h2": "H2", "ch4": "CH4", "nh3": "NH3", "ch3oh": "CH3OH", "c2h5oh": "C2H5OH", "hcooh": "HCOOH", "acetone": "acetone", "catechol": "catechol"}
 PLACES = ("box", "surface", "void")
+
+
+class SketchEdit:
+    """Ctrl+Z / Ctrl+Y anywhere in this window outside a text box: the drawing."""
+
+    def __init__(self, win) -> None:
+        self.win = win
+
+    def owns_text(self, _w) -> bool:
+        return False
+
+    def action(self, name: str) -> tuple:
+        c = self.win.sketch
+        steps = {"undo": c.sketch._undo, "redo": c.sketch._redo}.get(name)
+        return ((c.undo if name == "undo" else c.redo), t("ea_s_drawing"), "") if steps else NOTHING
 
 
 class MoleculeWindow(tk.Toplevel):
@@ -73,6 +89,7 @@ class MoleculeWindow(tk.Toplevel):
         kept = getattr(app, "_last_sketch", None) if app is not None else None
         if kept is not None and self.ready:                   # the drawing from before the window was closed
             self.sketch.sketch, self.sketch.anchor = kept
+        provide(self, SketchEdit(self))
         self.bind("<<ThemeChanged>>", self._styles, add="+")
         self.protocol("WM_DELETE_WINDOW", self.close)
         try:

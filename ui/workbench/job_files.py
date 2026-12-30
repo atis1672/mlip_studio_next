@@ -246,6 +246,12 @@ class JobsPanel:
     """The jobs table at the bottom of the Workbench: one row per job with a right-click menu (stop, open folder,
     run again, show files). ``actions`` maps 'stop', 'open_folder', 'rerun', 'show' to callables taking a job id."""
 
+    def tint(self, pal: dict) -> None:
+        """The colours of the status words, also after a change of theme."""
+        for st, key in (("Completed", "ok"), ("Failed", "err"), ("Running", "accent"), ("Queued", "muted"), ("Stopped", "warn"),
+                        ("Skipped", "warn"), ("Interrupted", "warn")):
+            self.table.tag_configure(f"st_{st}", foreground=pal.get(key, "#000000"))
+
     def __init__(self, master, pal: dict, actions: dict[str, Callable[[str], Any]]) -> None:
         tk, ttk = _tk()
         self.actions = actions
@@ -260,9 +266,7 @@ class JobsPanel:
         self.table.configure(yscrollcommand=ys.set)
         self.table.grid(row=0, column=0, sticky="nsew")
         ys.grid(row=0, column=1, sticky="ns")
-        for st, key in (("Completed", "ok"), ("Failed", "err"), ("Running", "accent"), ("Queued", "muted"), ("Stopped", "warn"),
-                        ("Skipped", "warn"), ("Interrupted", "warn")):
-            self.table.tag_configure(f"st_{st}", foreground=pal.get(key, "#000000"))
+        self.tint(pal)
         self.table.bind("<Button-3>", self._menu)
         self.table.bind("<Button-2>", self._menu)
         self.table.bind("<Double-1>", lambda e: self._act("show", self.table.identify_row(e.y)))

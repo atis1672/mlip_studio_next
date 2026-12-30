@@ -9,6 +9,7 @@ from core.models.model_registry import CUSTOM_TYPES, GROUP_LABELS, GROUP_PACKAGE
 from core.workflow.calc_catalog import CALC_BY_ID, CALCS, CATEGORIES, PRESETS
 from services.i18n import i18n
 from services.i18n.i18n import t
+from ui.edit_actions import EditStrip, HistoryProvider, provide
 from ui.workbench.ui_kit import (C, FONT, Scroll, apply_style, autowrap, badge, bind_click, button, calc_tile, card,
                                  label, window_header)
 
@@ -51,11 +52,13 @@ class SetupWindow(tk.Toplevel):
         self.configure(bg=C["bg"])
         self._last_group = None
         self._last_model = None
+        self._opt_vars = {}
         panel.add_listener(self._on_change)
         i18n.add_listener(self._on_language)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.bind("<Escape>", lambda _e: self.close())
         self._build()
+        provide(self, HistoryProvider(panel.history, panel.choice_name))
 
     def close(self) -> None:
         self.panel.remove_listener(self._on_change)
@@ -79,6 +82,8 @@ class SetupWindow(tk.Toplevel):
         self.header_info = tk.Label(self.header, text="", font=(FONT, 9), bg=C["card"], fg=C["muted"])
         self.header_info.pack(side="left", padx=4)
         button(self.header, t("sw_close"), self.close, small=True).pack(side="right", padx=10)
+        self.edit_strip = EditStrip(self.header, ground="surface")
+        self.edit_strip.pack(side="right", padx=(10, 6))
 
         wrap = tk.Frame(self, bg=C["bg"])
         wrap.pack(fill="both", expand=True)
@@ -129,7 +134,7 @@ class SetupWindow(tk.Toplevel):
             label(opts, txt, 8, color=C["muted"]).grid(row=0, column=col, sticky="w", padx=(0, 10))
             cb = ttk.Combobox(opts, textvariable=var, values=vals, state="readonly", width=w)
             cb.grid(row=1, column=col, sticky="w", padx=(0, 10))
-            var.trace_add("write", lambda *_a, v=var, a=attr: setattr(self.panel, a, v.get()) if v.get() in ("cpu", "cuda", "float64", "float32", "none", "bj", "zero") else None)
+            var.trace_add("write", lambda *_a, v=var, a=attr: self.panel.change(a, v.get()) if v.get() in ("cpu", "cuda", "float64", "float32", "none", "bj", "zero") else None)
             if attr == "d3":
                 self.d3_cb = cb
         self.extra_box = tk.Frame(b, bg=C["card"])
@@ -226,14 +231,14 @@ class SetupWindow(tk.Toplevel):
         self.struct_var = tk.StringVar(value=self._struct_labels[self.panel.structures_mode])
         cb = ttk.Combobox(r2, textvariable=self.struct_var, values=list(self._struct_labels.values()), state="readonly", width=30)
         cb.grid(row=1, column=0, sticky="w")
-        cb.bind("<<ComboboxSelected>>", lambda _e: setattr(self.panel, "structures_mode",
-                                                           next(k for k, v in self._struct_labels.items() if v == self.struct_var.get())))
+        cb.bind("<<ComboboxSelected>>", lambda _e: self.panel.change("structures_mode",
+                                                               next(k for k, v in self._struct_labels.items() if v == self.struct_var.get())))
         label(r2, t("ui_on_fail"), 8, color=C["muted"]).grid(row=2, column=0, sticky="w", pady=(4, 0))
         self.fail_var = tk.StringVar(value=self._fail_labels[self.panel.on_fail])
         cb = ttk.Combobox(r2, textvariable=self.fail_var, values=list(self._fail_labels.values()), state="readonly", width=30)
         cb.grid(row=3, column=0, sticky="w")
-        cb.bind("<<ComboboxSelected>>", lambda _e: setattr(self.panel, "on_fail",
-                                                           next(k for k, v in self._fail_labels.items() if v == self.fail_var.get())))
+        cb.bind("<<ComboboxSelected>>", lambda _e: self.panel.change("on_fail",
+                                                               next(k for k, v in self._fail_labels.items() if v == self.fail_var.get())))
         self._on_change()
 
     # ---------------------------------------------------------------- refresh
@@ -254,12 +259,29 @@ class SetupWindow(tk.Toplevel):
             self._update_d3()
             self._fill_model_card()
             self._last_model = p.model_key
+        self._show_choices()
         labels = self._kind_labels()
         self.kind_cb.configure(values=list(labels.values()))
         self.kind_var.set(labels.get(p.kind_choice, labels["auto"]))
         self._fill_tiles()
         self._fill_info()
         self._fill_steps()
+
+    def _show_choices(self) -> None:
+        """The boxes that keep a value of their own show the panel's (after undo, a voice command, ...)."""
+        p = self.panel
+        for var, value in ((self.device_var, p.device), (self.precision_var, p.precision), (self.chain_var, p.chain),
+                           (self.struct_var, self._struct_labels[p.structures_mode]), (self.fail_var, self._fail_labels[p.on_fail])):
+            if var.get() != value:
+                var.set(value)
+        if p.model.d3 == "optional" and self.d3_var.get() != p.d3:
+            self._update_d3()
+        for key, var in self._opt_vars.items():
+            value = p.model_opts.get(key, "")
+            if key == "custom_type":
+                value = CUSTOM_TYPES.get(value, CUSTOM_TYPES["mace"])[0]
+            if var.get() != value:
+                var.set(value)
 
     def _kind_labels(self) -> dict[str, str]:
         p = self.panel
@@ -320,12 +342,13 @@ class SetupWindow(tk.Toplevel):
     def _fill_extra_opts(self) -> None:
         for ch in self.extra_box.winfo_children():
             ch.destroy()
+        self._opt_vars: dict[str, tk.StringVar] = {}
         p = self.panel
         m = p.model
         col = 0
 
         def _var(key: str) -> tk.StringVar:
-            v = tk.StringVar(value=p.model_opts.get(key, ""))
+            v = self._opt_vars[key] = tk.StringVar(value=p.model_opts.get(key, ""))
             v.trace_add("write", lambda *_a: p.set_opt(key, v.get()))
             return v
 
@@ -342,19 +365,19 @@ class SetupWindow(tk.Toplevel):
         if m.charge_spin:
             for key, txt in (("charge", t("ui_charge")), ("spin", t("ui_spin"))):
                 label(self.extra_box, txt, 8, color=C["muted"]).grid(row=0, column=col, sticky="w", padx=(0, 10))
-                tk.Entry(self.extra_box, textvariable=_var(key), width=6, font=(FONT, 9), relief="solid", bd=1).grid(row=1, column=col, sticky="w", padx=(0, 10))
+                tk.Entry(self.extra_box, textvariable=_var(key), width=6, font=(FONT, 9), bg=C["field"], fg=C["text"], insertbackground=C["text"], relief="solid", bd=1).grid(row=1, column=col, sticky="w", padx=(0, 10))
                 col += 1
         if m.custom:
             labels = {k: v[0] for k, v in CUSTOM_TYPES.items()}
             label(self.extra_box, t("ui_custom_type"), 8, color=C["muted"]).grid(row=0, column=0, sticky="w")
-            tvar = tk.StringVar(value=labels.get(p.model_opts.get("custom_type", "mace"), labels["mace"]))
+            tvar = self._opt_vars["custom_type"] = tk.StringVar(value=labels.get(p.model_opts.get("custom_type", "mace"), labels["mace"]))
             ttk.Combobox(self.extra_box, textvariable=tvar, values=list(labels.values()), state="readonly", width=18).grid(row=1, column=0, sticky="w")
             tvar.trace_add("write", lambda *_a: p.set_opt("custom_type", next((k for k, v in labels.items() if v == tvar.get()), "mace")))
             label(self.extra_box, t("ui_custom_file"), 8, color=C["muted"]).grid(row=2, column=0, sticky="w", pady=(4, 0))
             fvar = _var("custom_path")
             row = tk.Frame(self.extra_box, bg=C["card"])
             row.grid(row=3, column=0, columnspan=4, sticky="ew")
-            tk.Entry(row, textvariable=fvar, width=38, font=(FONT, 9), relief="solid", bd=1).pack(side="left")
+            tk.Entry(row, textvariable=fvar, width=38, font=(FONT, 9), bg=C["field"], fg=C["text"], insertbackground=C["text"], relief="solid", bd=1).pack(side="left")
 
             def _browse() -> None:
                 path = filedialog.askopenfilename(parent=self, filetypes=[("Model", "*.model *.pth *.pt *.ckpt"), ("All", "*.*")])
@@ -386,7 +409,7 @@ class SetupWindow(tk.Toplevel):
                 (t("sw_force_out"), f"{force_text(m)} · {outputs_text(m)}"))
         for r, (k, v) in enumerate(rows):
             tk.Label(grid, text=k, font=(FONT, 8), fg=C["muted"], bg=C["card"], anchor="w").grid(row=r, column=0, sticky="nw", padx=(0, 8))
-            autowrap(tk.Label(grid, text=v, font=(FONT, 8), bg=C["card"], anchor="w", wraplength=230, justify="left"),
+            autowrap(tk.Label(grid, text=v, font=(FONT, 8), fg=C["text"], bg=C["card"], anchor="w", wraplength=230, justify="left"),
                      margin=4, minimum=80).grid(row=r, column=1, sticky="ew")
         note = m.notes_tr if lang == "tr" else m.notes_en
         if note:
@@ -404,7 +427,7 @@ class SetupWindow(tk.Toplevel):
         for i, cat in enumerate(CATEGORIES):
             box = tk.Frame(self.grid_box, bg=C["card"])
             box.grid(row=i // 2, column=i % 2, sticky="nsew", padx=4, pady=(2, 6))
-            tk.Label(box, text=t(f"cat_{cat}"), font=(FONT, 9, "bold"), bg=C["card"], anchor="w").pack(fill="x", pady=(0, 2))
+            tk.Label(box, text=t(f"cat_{cat}"), font=(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="w").pack(fill="x", pady=(0, 2))
             for calc in [c for c in CALCS if c.category == cat]:
                 st = p.capability_of(calc.id).status
                 calc_tile(box, t(f"calc_{calc.id}"), st, checked=calc.id in p.selected, auto=calc.id in auto,
@@ -492,8 +515,8 @@ class SetupWindow(tk.Toplevel):
             if i:
                 tk.Label(self.steps_box, text="↓", bg=C["card"], fg=C["muted"], font=(FONT, 7)).pack()
             warn = s.capability is not None and s.capability.status == "warn"
-            bg = C["hint_bg"] if s.auto else ("#FDF6E3" if warn else "#FAFBFC")
-            row = tk.Frame(self.steps_box, bg=bg, highlightbackground=(C["sel_line"] if s.auto else ("#E8C77A" if warn else C["line"])),
+            bg = C["hint_bg"] if s.auto else (C["warn_bg"] if warn else C["card"])
+            row = tk.Frame(self.steps_box, bg=bg, highlightbackground=(C["sel_line"] if s.auto else (C["warn_fg"] if warn else C["line"])),
                            highlightthickness=1)
             row.pack(fill="x")
             cv = tk.Canvas(row, width=26, height=26, bg=bg, highlightthickness=0)
@@ -501,12 +524,12 @@ class SetupWindow(tk.Toplevel):
             cv.create_text(13, 13, text=str(i + 1), fill="#FFFFFF" if not s.auto else C["blue"], font=(FONT, 9, "bold"))
             cv.pack(side="left", padx=(8, 6), pady=4, anchor="n")
             has_settings = CALC_BY_ID[s.id].has_settings or bool(s.analyses)
-            tk.Button(row, text=t("sw_settings"), font=(FONT, 8), relief="flat", bd=0, highlightthickness=1, highlightbackground=C["line"], bg=C["card"], padx=6, pady=0,
+            tk.Button(row, text=t("sw_settings"), font=(FONT, 8), relief="flat", bd=0, highlightthickness=1, highlightbackground=C["line"], fg=C["text"], bg=C["card"], padx=6, pady=0,
                       state="normal" if has_settings else "disabled",
                       command=lambda cid=s.id: self.panel.open_step_editor(cid, self)).pack(side="right", padx=8, anchor="n", pady=6)
             txt = tk.Frame(row, bg=bg)
             txt.pack(side="left", fill="x", expand=True, pady=3)
-            tk.Label(txt, text=t(f"calc_{s.id}"), font=(FONT, 9, "bold"), bg=bg, anchor="w", wraplength=200, justify="left").pack(fill="x")
+            tk.Label(txt, text=t(f"calc_{s.id}"), font=(FONT, 9, "bold"), fg=C["text"], bg=bg, anchor="w", wraplength=200, justify="left").pack(fill="x")
             tk.Label(txt, text=t("sw_input") + ": " + t(s.input_key, **s.input_kw), font=(FONT, 8), bg=bg, fg=C["muted"],
                      anchor="w", wraplength=200, justify="left").pack(fill="x")
             if s.auto:
@@ -601,7 +624,7 @@ class MultiModelDialog(tk.Toplevel):
                 var = tk.BooleanVar(value=(m.key == panel.model_key))
                 self.vars[m.key] = var
                 txt = m.name + (f"  ·  {m.license}" if m.license != "MIT" else "")
-                tk.Checkbutton(b, text=txt, variable=var, bg=C["card"], activebackground=C["card"], font=(FONT, 9),
+                tk.Checkbutton(b, text=txt, variable=var, fg=C["text"], activeforeground=C["text"], selectcolor=C["field"], bg=C["card"], activebackground=C["card"], font=(FONT, 9),
                                anchor="w").pack(fill="x")
 
         self.protocol("WM_DELETE_WINDOW", self._cancel)

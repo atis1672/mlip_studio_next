@@ -4,6 +4,7 @@ Shortcuts (in the main window):
   Ctrl+O  load a structure            Ctrl+S  save what is not saved yet (an edited structure, notes, project memory)
   F5      run the calculation set up  Esc     stop the running job, after asking (main window only)
   F1      Help                        Ctrl+/  this list
+  Ctrl+Z / Y / X / C / V: undo, redo, cut, copy, paste in every window (ui/edit_actions.py)
 Ctrl+O also works while the cursor is in a text box (Tk's own Ctrl+O there would only insert a line break).
 
 Dropping files: structure files and VASP / Quantum ESPRESSO / CASTEP outputs are loaded as structures (the final
@@ -234,7 +235,7 @@ class ShortcutsWindow(tk.Toplevel):
         except Exception:
             pass
         n_keys = len(self.rows)
-        self.rows += [("F11", t("sc_full")), ("Ctrl+A / Ctrl+C", t("sc_copy"))]
+        self.rows += [("Ctrl+Z / Ctrl+Y", t("sc_undo")), ("Ctrl+X / C / V", t("sc_cut")), ("F11", t("sc_full")), ("Ctrl+A / Ctrl+C", t("sc_copy"))]
         self.rows += [(t(label_key), t(key)) for label_key, key in DROP_ROWS]
         self._wrapping: list[ttk.Label] = []
         ttk.Separator(frm).grid(row=1, column=0, columnspan=2, sticky="ew", pady=(4, 6))
