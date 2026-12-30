@@ -8,13 +8,17 @@ from __future__ import annotations
 import sys
 import tkinter as tk
 from tkinter import ttk
+from ui.textsize import fnt
 
 
 class Tooltip:
     """Text shown under a widget while the mouse rests on it. ``text`` may be a string or a function."""
 
+    _now: "Tooltip | None" = None      # the one waiting or shown: a box and the button in it both hear the mouse, the inner one wins
+
     def __init__(self, widget, text, delay: int = 450) -> None:
         self.widget, self.text, self.delay = widget, text, delay
+        widget._tooltip = self                                      # one explanation for a widget (ui/tips.py)
         self.tip: tk.Toplevel | None = None
         self._job = None
         widget.bind("<Enter>", self._schedule, add="+")
@@ -28,6 +32,9 @@ class Tooltip:
             return ""
 
     def _schedule(self, _e=None) -> None:
+        if Tooltip._now is not None and Tooltip._now is not self:
+            Tooltip._now._hide()
+        Tooltip._now = self
         self._cancel()
         self._job = self.widget.after(self.delay, self.show)
 
@@ -60,7 +67,7 @@ class Tooltip:
             x, y = w.winfo_rootx() + 12, w.winfo_rooty() + w.winfo_height() + 4
             if y + tip_h > y1 - 4:                               # no room under the widget: over it
                 y = w.winfo_rooty() - tip_h - 4
-            tw.wm_geometry(f"+{max(x0 + 2, min(x, x1 - tip_w - 4))}+{max(y0 + 2, y)}")
+            tw.wm_geometry(f"+{max(x0 + 2, min(x, x1 - tip_w - 4))}+{max(y0 + 2, min(y, y1 - tip_h - 4))}")
         except tk.TclError:
             self.tip = None
 
@@ -650,7 +657,7 @@ class EmptyHint:
 
     def __init__(self, tree, text, interval: int = 400) -> None:
         self.tree, self.text, self.interval = tree, text, interval
-        self.label = tk.Label(tree, justify="center", wraplength=420, font=("Segoe UI", 9, "italic"), bd=0)
+        self.label = tk.Label(tree, justify="center", wraplength=420, font=fnt("Segoe UI", 9, "italic"), bd=0)
         self._job = None
         tree.bind("<Destroy>", lambda _e: cancel(tree, self._job), add="+")
         self._tick()

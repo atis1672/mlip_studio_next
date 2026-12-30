@@ -12,6 +12,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 import urllib.error
 import urllib.request
+from ui.textsize import fnt
 
 try:
     from ase.io import read as ase_read
@@ -179,7 +180,7 @@ class MlStudioMainWindow:
             fg="#ffffff",
             activebackground="#155724",
             activeforeground="#ffffff",
-            font=("Segoe UI", 9, "bold"),
+            font=fnt("Segoe UI", 9, "bold"),
             padx=12,
             pady=3,
             command=self._on_start_click,
@@ -193,7 +194,7 @@ class MlStudioMainWindow:
             fg="#ffffff",
             activebackground="#842029",
             activeforeground="#ffffff",
-            font=("Segoe UI", 9, "bold"),
+            font=fnt("Segoe UI", 9, "bold"),
             padx=12,
             pady=3,
             command=self._on_stop_click,
