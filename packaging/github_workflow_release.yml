@@ -117,6 +117,7 @@ jobs:
           xvfb-run -a python tests/test_interface.py
           xvfb-run -a python tests/test_edit_actions.py
           xvfb-run -a python tests/test_basics.py
+          xvfb-run -a python tests/test_menus.py
           python tests/test_physics_checks.py
           python tests/test_known_values.py
           python tests/test_qha.py
