@@ -44,13 +44,23 @@ class Tooltip:
         if not text or self.tip is not None:
             return
         try:
-            x = self.widget.winfo_rootx() + 12
-            y = self.widget.winfo_rooty() + self.widget.winfo_height() + 4
-            self.tip = tw = tk.Toplevel(self.widget)
+            from ui import theme
+            p, w = theme.palette(), self.widget                 # the theme in use now, both colours from it
+            self.tip = tw = theme.keep(tk.Toplevel(w))           # keep: the recolouring of new windows leaves the pair alone
             tw.wm_overrideredirect(True)
-            tw.wm_geometry(f"+{x}+{y}")
-            tk.Label(tw, text=text, justify="left", bg="#FFFBE6", fg="#1B2430", relief="solid", borderwidth=1,
-                     padx=6, pady=3, wraplength=520).pack()
+            tw.wm_geometry("+-3000+-3000")
+            tw.configure(bg=p["tip_line"])
+            x0, y0 = w.winfo_vrootx(), w.winfo_vrooty()
+            x1, y1 = x0 + max(w.winfo_vrootwidth(), w.winfo_screenwidth()), y0 + max(w.winfo_vrootheight(), w.winfo_screenheight())
+            lab = theme.keep(tk.Label(tw, text=text, justify="left", bg=p["tip_bg"], fg=p["tip_ink"], bd=0, padx=7, pady=4,
+                                      wraplength=min(440, x1 - x0 - 30)))
+            lab.pack(padx=1, pady=1)
+            tw.update_idletasks()
+            tip_w, tip_h = tw.winfo_reqwidth(), tw.winfo_reqheight()
+            x, y = w.winfo_rootx() + 12, w.winfo_rooty() + w.winfo_height() + 4
+            if y + tip_h > y1 - 4:                               # no room under the widget: over it
+                y = w.winfo_rooty() - tip_h - 4
+            tw.wm_geometry(f"+{max(x0 + 2, min(x, x1 - tip_w - 4))}+{max(y0 + 2, y)}")
         except tk.TclError:
             self.tip = None
 
@@ -171,8 +181,10 @@ class FlowFrame(tk.Frame):
         self._width = 0
         self.bind("<Configure>", self._on_configure, add="+")
 
-    def add(self, widget, gap: int | None = None):
+    def add(self, widget, gap: int | None = None, middle: bool = False):
+        """``middle``: a low widget stands halfway up its row instead of at the top."""
         self.items.append((widget, self.gap if gap is None else gap))
+        widget._flow_middle = middle
         # a child whose text changes (language switch) changes size: lay the row out again
         widget.bind("<Configure>", lambda _e: self.after_idle(self._relayout_if_needed), add="+")
         self.relayout()
@@ -199,13 +211,17 @@ class FlowFrame(tk.Frame):
         if width <= 1:                       # not mapped yet: one row (the next <Configure> lays it out for real)
             width = 10 ** 6
         x = y = row_h = 0
+        low: list[tuple[tk.Widget, int]] = []
         for w, gap in self.items:
             rw, rh = w.winfo_reqwidth(), w.winfo_reqheight()
             if x and x + rw > width:
                 x, y, row_h = 0, y + row_h + 3, 0
-            w.place(x=x, y=y)
+            w.place(x=x, y=y, height="")
             x += rw + gap
             row_h = max(row_h, rh)
+            low = [(v, vy) for v, vy in low if vy == y] + ([(w, y)] if getattr(w, "_flow_middle", False) else [])
+            for v, vy in low:
+                v.place(y=vy, height=row_h)             # its content is centred in the full row
         total = y + row_h
         if int(self.cget("height") or 0) != total:
             self.configure(height=total)

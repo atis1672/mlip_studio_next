@@ -19,6 +19,7 @@ from typing import Any, Callable
 
 from services.i18n import i18n
 from services.i18n.i18n import t
+from ui.edit_actions import mix
 from ui.workbench.ui_kit import C, FONT, MONO, Flow, Scroll, apply_style, autowrap, badge, button, card, hint, keep_layout, label, stat_card, window_header
 
 try:
@@ -241,7 +242,7 @@ class StepPage(tk.Frame):
         tv.bind("<Configure>", _cols, add="+")
         tv.tag_configure("warn", foreground=C["warn_fg"])
         tv.tag_configure("bad", foreground=RED)
-        tv.tag_configure("best", background="#E3EBFB")
+        tv.tag_configure("best", background=C["sel"])
         for k, r in enumerate(rows):
             tv.insert("", "end", values=[_fmt(x) if isinstance(x, (float, bool)) or x is None else x for x in r],
                       tags=((tags[k],) if tags and tags[k] else ()))
@@ -446,8 +447,8 @@ def render_elastic(p: StepPage, r: dict, step: dict) -> None:
             v = M[i][j]
             v = 0.0 if abs(v) < 0.05 else v
             f = abs(v) / vmax
-            shade = "#BFD0F5" if f > 0.6 else ("#D6E2F9" if f > 0.25 else ("#EBF0FB" if f > 0.05 else "#FFFFFF"))
-            tk.Label(g, text=f"{v:.1f}", font=(MONO, 9), bg=shade, width=7, relief="solid", bd=1).grid(row=i + 1, column=j + 1, padx=1, pady=1)
+            shade = mix(C["card"], C["blue"], 0.29 if f > 0.6 else (0.18 if f > 0.25 else (0.08 if f > 0.05 else 0.0)))
+            tk.Label(g, text=f"{v:.1f}", font=(MONO, 9), bg=shade, fg=C["text"], width=7, relief="solid", bd=1).grid(row=i + 1, column=j + 1, padx=1, pady=1)
     p.tables.append(("cij", [""] + labels, [[labels[i]] + list(M[i]) for i in range(len(M))]))
 
     def _copy() -> None:

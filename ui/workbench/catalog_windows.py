@@ -225,7 +225,7 @@ class CatalogWindow(_Base):
             r = tk.Frame(b, bg=C["card"])
             r.pack(fill="x", pady=1)
             tk.Label(r, text=k, width=14, anchor="w", font=(FONT, 8), fg=C["muted"], bg=C["card"]).pack(side="left")
-            tk.Label(r, text=v, anchor="w", font=(FONT, 8), bg=C["card"], wraplength=190, justify="left").pack(side="left")
+            tk.Label(r, text=v, anchor="w", font=(FONT, 8), fg=C["text"], bg=C["card"], wraplength=190, justify="left").pack(side="left")
         note = m.notes_tr if lang == "tr" else m.notes_en
         if note:
             label(b, note, 8, color=C["muted"], wrap=300).pack(fill="x", pady=(6, 0))
@@ -311,7 +311,7 @@ class MatrixWindow(_Base):
         cv.create_window((10, 8), window=g, anchor="nw")
         g.bind("<Configure>", lambda _e: cv.configure(scrollregion=cv.bbox("all")))
         cols = self._columns()
-        tk.Label(g, text=t("ui_wf_col_calc"), font=(FONT, 9, "bold"), bg=C["card"], anchor="w").grid(row=0, column=0, sticky="w")
+        tk.Label(g, text=t("ui_wf_col_calc"), font=(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="w").grid(row=0, column=0, sticky="w")
         for j, (name, members, key, head) in enumerate(cols):
             h = tk.Label(g, text=head, font=(FONT, 8, "bold"), bg=C["card"], fg=C["blue"], justify="center", cursor="hand2")
             h.grid(row=0, column=j + 1, padx=2, pady=(0, 4), sticky="s")
@@ -322,7 +322,7 @@ class MatrixWindow(_Base):
                 row=r, column=0, columnspan=len(cols) + 1, sticky="ew", pady=(3, 1))
             r += 1
             for calc in [c for c in CALCS if c.category == cat]:
-                tk.Label(g, text=t(f"calc_{calc.id}"), font=(FONT, 9), bg=C["card"], anchor="w").grid(row=r, column=0, sticky="w", padx=(4, 10))
+                tk.Label(g, text=t(f"calc_{calc.id}"), font=(FONT, 9), fg=C["text"], bg=C["card"], anchor="w").grid(row=r, column=0, sticky="w", padx=(4, 10))
                 for j, (name, members, key, _head) in enumerate(cols):
                     caps = [capability(calc.id, m, self.kind) for m in members]
                     sts = {c.status for c in caps}

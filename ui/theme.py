@@ -26,7 +26,7 @@ LIGHT = {
     "sky_bg": "#E8F2FB", "sky_line": "#ADCDEB", "sky_ink": "#2F7CC0",
     "amber_bg": "#FDF3E1", "amber_line": "#EBCB8F", "amber_ink": "#B7791F",
     "badge_bg": "#E3EBFB", "badge_ink": "#1D4AB3", "run_bg": "#1E8E5A", "run_dk": "#176F46",
-    "stop_bg": "#C0392B", "stop_dk": "#9E2E22",
+    "stop_bg": "#C0392B", "stop_dk": "#9E2E22", "tip_bg": "#FFFBE6", "tip_ink": "#1B2430", "tip_line": "#B9AE7C",
 }
 DARK = {
     "bg": "#1E222A", "surface": "#262B35", "ink": "#E6EDF3", "muted": "#9AA4B2", "line": "#3A4150",
@@ -37,7 +37,7 @@ DARK = {
     "sky_bg": "#1F3247", "sky_line": "#2F5A85", "sky_ink": "#6FB0EA",
     "amber_bg": "#3A2F1C", "amber_line": "#7A5E2A", "amber_ink": "#E8B45A",
     "badge_bg": "#2B4C7E", "badge_ink": "#DCE7FF", "run_bg": "#2E9E66", "run_dk": "#257F52",
-    "stop_bg": "#C94A3C", "stop_dk": "#A83C30",
+    "stop_bg": "#C94A3C", "stop_dk": "#A83C30", "tip_bg": "#3A4252", "tip_ink": "#F2F5F9", "tip_line": "#6B778C",
 }
 
 FONT = "Segoe UI" if sys.platform.startswith("win") else "DejaVu Sans"
@@ -262,6 +262,7 @@ def recolor_tree(root, pal: dict | None = None, old: dict | None = None) -> None
 
     p = pal or palette()
     bg_map, fg_map = _swap_maps(old, p) if old else ({}, {})
+    tag_fg = {**{old[k].lower(): p[k] for k in ("accent", "ok", "err", "warn") if k in old}, **fg_map} if old else {}
     stack = [root]
     seen = set()
     while stack:
@@ -290,6 +291,12 @@ def recolor_tree(root, pal: dict | None = None, old: dict | None = None) -> None
                             continue
                         if cur in mp:
                             w.configure(**{opt: mp[cur]})
+                if isinstance(w, tk.Text):                         # headings, links ... inside a text have colours of their own
+                    for tag in w.tag_names():
+                        for opt, mp in (("foreground", tag_fg), ("background", bg_map)):
+                            cur = str(w.tag_cget(tag, opt)).lower()
+                            if tag != "sel" and cur in mp:
+                                w.tag_configure(tag, **{opt: mp[cur]})
                 continue
             if isinstance(w, (tk.Text, tk.Listbox)):
                 w.configure(bg=p["surface"], fg=p["ink"], insertbackground=p["ink"])
@@ -363,12 +370,13 @@ def install_auto_follow(root) -> None:
         if int(root.tk.call("info", "exists", "::mlip_theme_follow")):     # once per Tk interpreter
             return
         root.tk.call("set", "::mlip_theme_follow", 1)
-        from ui import clipboard, maximize
+        from ui import clipboard, edit_actions, maximize
         from ui.widgets import install_pointer_guard, install_timer_sweep
         install_timer_sweep(root)               # no timers left over from closed windows
         root._pointer_guard = install_pointer_guard(root)   # Windows: the resize pointer over dividers only
         maximize.install(root)                  # F11: whole screen
         clipboard.install(root)                 # copy, select all and the right-click menu in every window
+        edit_actions.install(root)              # undo, redo, cut, copy, paste: keys and icons
 
         def _on_map(event):
             w = event.widget

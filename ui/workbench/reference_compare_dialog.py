@@ -88,7 +88,9 @@ class ReferenceCompareDialog(tk.Toplevel):
         ys.grid(row=0, column=1, sticky="ns")
         self.tree.bind("<Button-1>", self._on_click, add="+")
         self.tree.bind("<space>", lambda _e: self._toggle(self.tree.focus()))
-        self.tree.tag_configure("off", foreground="#8A96A8")
+        from ui import theme
+        pal = theme.palette()
+        self.tree.tag_configure("off", foreground=pal["muted"])
         try:
             from ui.widgets import EmptyHint
             self._hint = EmptyHint(self.tree, lambda: t("rc_none"))
@@ -125,8 +127,8 @@ class ReferenceCompareDialog(tk.Toplevel):
             self.sum_tree.heading(c, text=t(f"rc_s_{c}"))
             self.sum_tree.column(c, width=sw[c], stretch=c in ("model", "note"), anchor="w" if c in ("model", "note") else "e")
         self.sum_tree.grid(row=0, column=0, sticky="nsew")
-        self.sum_tree.tag_configure("best", foreground="#0F766E")
-        self.sum_tree.tag_configure("err", foreground="#B91C1C")
+        self.sum_tree.tag_configure("best", foreground=pal["teal_ink"])
+        self.sum_tree.tag_configure("err", foreground=pal["err"])
 
     # --------------------------------------------------------------------------------------------- reference
     def _last_reference(self) -> str:

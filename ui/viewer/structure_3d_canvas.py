@@ -154,6 +154,43 @@ VIEWCUBE_FACES = {"+X": (270.0, -90.0), "-X": (90.0, -90.0), "+Y": (180.0, -90.0
                   "+Z": (0.0, 0.0), "-Z": (0.0, 180.0)}
 
 
+class AtomEdit:
+    """What undo, redo, cut, copy, paste, delete and select all do in a 3D view (see ui/edit_actions.py)."""
+
+    def __init__(self, view) -> None:
+        self.view = view
+
+    def owns_text(self, _w) -> bool:
+        return False                                          # the element box keeps its own typing
+
+    def say(self, text: str) -> None:
+        self.view.edit_status.set(text)
+
+    def action(self, name: str) -> tuple:
+        v = self.view
+        ed, n = v.editor, len(v._selected_atoms())
+        atoms = lambda k: _i18n_t("ea_atoms", n=k)             # noqa: E731
+        if name in ("undo", "redo"):
+            steps = (ed._undo if name == "undo" else ed._redo) if ed else []
+            if not v.edit_mode or not steps:
+                return None, "", v._txt("ed_nothing" if name == "undo" else "ed_nothing_redo")
+            return (v.edit_undo if name == "undo" else v.edit_redo), v._step_name(steps[-1][0]), ""
+        if name == "copy":
+            return (v.edit_copy, atoms(n), "") if n else (None, "", "")
+        if not v.edit_mode:
+            return None, "", v._txt("ed_first_on")
+        if name == "paste":
+            return (v.edit_paste, atoms(len(v.clip)), "") if v.clip is not None else (None, "", v._txt("ed_clip_empty"))
+        if name == "all":
+            return (v.edit_select_all if v.atoms is not None and len(v.atoms) else None), "", ""
+        return ({"cut": v.edit_cut, "delete": v.edit_delete}[name], atoms(n), "") if n else (None, "", "")
+
+
+def _i18n_t(key: str, **kw) -> str:
+    from services.i18n.i18n import t
+    return t(key, **kw)
+
+
 class Structure3DViewer(ttk.Frame):
     """Interactive ball-and-stick viewer for crystals and molecules on a Tkinter Canvas."""
 
@@ -167,6 +204,7 @@ class Structure3DViewer(ttk.Frame):
         "Orientation": True,
     }
 
+    clip = None                 # atoms cut or copied in any 3D view: they can be pasted into another structure
     PERSP_DIST = 3.5            # camera distance for the perspective mode, in units of the structure's span
     PROJECTIONS = ("perspective", "orthographic")
     @property
@@ -185,10 +223,17 @@ class Structure3DViewer(ttk.Frame):
                "ed_deleted": "Deleted {n} atom(s).", "ed_changed": "{n} atom(s) are now {e}.",
                "ed_added": "Added {e}.", "ed_added_between": "Added {e} halfway between the two selected atoms.",
                "ed_water": "Added a water molecule (O–H 0.957 Å, 104.5°).", "ed_undo": "Undone: {a}",
-               "ed_redo": "Redone: {a}", "ed_nothing": "Nothing to undo.", "ed_close": "⚠ Too close: {p}",
+               "ed_redo": "Redone: {a}", "ed_nothing": "Nothing to undo.", "ed_nothing_redo": "Nothing to redo.",
+               "ed_copied": "Copied {n} atom(s).", "ed_cut": "Cut {n} atom(s); Ctrl+V puts them back or beside the atom you select.",
+               "ed_pasted_back": "Pasted {n} atom(s) in their old place.", "ed_pasted_free": "Pasted {n} atom(s) in the nearest free place.",
+               "ed_pasted_beside": "Pasted {n} atom(s) beside the selected atom.", "ed_clip_empty": "No atoms were cut or copied yet.",
+               "ed_first_on": "First switch on ✎ Edit, on the 3D view's toolbar.",
+               "st_delete": "deleting {n} atom(s)", "st_element": "changing atoms to {n}", "st_add": "adding {n}",
+               "st_cut": "cutting {n} atom(s)", "st_paste": "pasting {n} atom(s)", "ed_close": "⚠ Too close: {p}",
                "ed_saved": "Saved as a new structure: {f} (the original file is unchanged).",
                "ed_unsaved": "{n} change(s), not saved yet. The original file is unchanged.",
-               "ed_on": "Edit mode: click atoms to select, then use the buttons. Del deletes, Ctrl+Z undoes.",
+               "ed_on": "Edit mode: click atoms to select (Ctrl+click: more than three), then use the buttons. Del deletes, Ctrl+Z undoes, "
+                        "Ctrl+X / C / V cuts, copies and pastes atoms.",
                "view": "View", "fit": "Fit", "cell_view": "Around the cell", "bond_len": "Bond length limit",
                "view_tip": "What is drawn and how: axes, cell, distance and angle, labels, bonds, projection. "
                            "Bonds are drawn when two atoms are closer than the chosen factor × the sum of their covalent radii.",
@@ -209,10 +254,18 @@ class Structure3DViewer(ttk.Frame):
                "ed_deleted": "{n} atom silindi.", "ed_changed": "{n} atom artık {e}.",
                "ed_added": "{e} eklendi.", "ed_added_between": "{e}, seçili iki atomun tam ortasına eklendi.",
                "ed_water": "Bir su molekülü eklendi (O–H 0,957 Å, 104,5°).", "ed_undo": "Geri alındı: {a}",
-               "ed_redo": "Yinelendi: {a}", "ed_nothing": "Geri alınacak bir şey yok.", "ed_close": "⚠ Çok yakın: {p}",
+               "ed_redo": "İleri alındı: {a}", "ed_nothing": "Geri alınacak bir şey yok.",
+               "ed_nothing_redo": "İleri alınacak bir şey yok.",
+               "ed_copied": "{n} atom kopyalandı.", "ed_cut": "{n} atom kesildi; Ctrl+V eski yerine ya da seçtiğiniz atomun yanına koyar.",
+               "ed_pasted_back": "{n} atom eski yerine yapıştırıldı.", "ed_pasted_free": "{n} atom en yakın boş yere yapıştırıldı.",
+               "ed_pasted_beside": "{n} atom, seçili atomun yanına yapıştırıldı.", "ed_clip_empty": "Henüz kesilmiş ya da kopyalanmış atom yok.",
+               "ed_first_on": "Önce 3B görünümün çubuğundaki ✎ Düzenle'yi açın.",
+               "st_delete": "{n} atomu silme", "st_element": "elementi {n} yapma", "st_add": "{n} ekleme",
+               "st_cut": "{n} atomu kesme", "st_paste": "{n} atomu yapıştırma", "ed_close": "⚠ Çok yakın: {p}",
                "ed_saved": "Yeni yapı olarak kaydedildi: {f} (asıl dosya değişmedi).",
                "ed_unsaved": "{n} değişiklik, henüz kaydedilmedi. Asıl dosya değişmedi.",
-               "ed_on": "Düzenleme: atomlara tıklayıp seçin, sonra düğmeleri kullanın. Del siler, Ctrl+Z geri alır.",
+               "ed_on": "Düzenleme: atomlara tıklayıp seçin (Ctrl+tık: üçten fazla), sonra düğmeleri kullanın. Del siler, Ctrl+Z geri alır, "
+                        "Ctrl+X / C / V atom keser, kopyalar, yapıştırır.",
                "view": "Görünüm", "fit": "Sığdır", "cell_view": "Hücrenin çevresi", "bond_len": "Bağ uzunluğu sınırı",
                "view_tip": "Ne çizilir ve nasıl: eksenler, hücre, uzaklık ve açı, etiketler, bağlar, projeksiyon. İki atom, "
                            "kovalent yarıçapları toplamının seçilen katından yakınsa aralarına bağ çizilir.",
@@ -257,6 +310,8 @@ class Structure3DViewer(ttk.Frame):
         self.repeat: tuple[int, int, int] = (1, 1, 1)
         self._limited = False
         self.last_edit_warning = ""
+        self._clip_sel: set[int] = set()        # what was selected when it was copied or pasted: no target for the next paste
+        self._edit_provider = AtomEdit(self)    # what the undo, cut, copy and paste icons do here (ui/edit_actions.py)
 
         self.structure_name: str = "TiO2_Anatase_12atom"
         self.spacegroup_label: str = "Tetragonal I41/amd"
@@ -439,8 +494,7 @@ class Structure3DViewer(ttk.Frame):
             c.bind(f"<ButtonRelease-{b}>", self._on_right_up)
         c.bind("<Delete>", lambda _e: self.edit_mode and self.edit_delete())
         c.bind("<BackSpace>", lambda _e: self.edit_mode and self.edit_delete())
-        c.bind("<Control-z>", lambda _e: self.edit_mode and self.edit_undo())
-        c.bind("<Control-y>", lambda _e: self.edit_mode and self.edit_redo())
+        # Ctrl+Z / Y / X / C / V / A: ui/edit_actions.py, the same way as the icons
         c.bind("<MouseWheel>", self._on_mouse_wheel)
         c.bind("<Button-4>", self._on_mouse_wheel)  # Linux: wheel up
         c.bind("<Button-5>", self._on_mouse_wheel)  # Linux: wheel down
@@ -503,10 +557,10 @@ class Structure3DViewer(ttk.Frame):
         self._drag_last = None
         if moved or self._drag_mode == "pan":
             return
-        self.click(event.x, event.y)
+        self.click(event.x, event.y, more=bool(isinstance(event.state, int) and event.state & 0x4))
 
-    def click(self, x: float, y: float) -> str:
-        """A plain click: a view-cube face, the cube area, an atom or nothing. Returns what was hit."""
+    def click(self, x: float, y: float, more: bool = False) -> str:
+        """A plain click: a view-cube face, the cube area, an atom or nothing. Returns what was hit. ``more``: with Ctrl."""
         for poly, name in reversed(self._cube_faces):
             if _inside(x, y, poly):
                 self.set_view(*VIEWCUBE_FACES[name])
@@ -520,7 +574,7 @@ class Structure3DViewer(ttk.Frame):
                 if self.on_pick is not None:
                     self.on_pick(self.disp_origin[idx] if idx < len(self.disp_origin) else idx)
                 else:
-                    self.toggle_select(idx)
+                    self.toggle_select(idx, more)
                 return f"atom:{idx}"
         return ""
 
@@ -529,18 +583,21 @@ class Structure3DViewer(ttk.Frame):
         self.marked = {int(i) for i in indices}
         self.redraw()
 
-    def toggle_select(self, idx: int) -> None:
+    def toggle_select(self, idx: int, more: bool = False) -> None:
+        """Up to three atoms (distance, angle); any number with ``more`` while editing, and from then on also without it."""
         if idx in self.selected_indices:
             self.selected_indices.remove(idx)
         else:
-            if len(self.selected_indices) >= 3:
+            if len(self.selected_indices) >= 3 and not (self.edit_mode and (more or len(self.selected_indices) > 3)):
                 self.selected_indices.pop(0)
             self.selected_indices.append(idx)
+        self._touch()
         self.redraw()
 
     def _on_double(self, event) -> None:
         if not any((event.x - sx) ** 2 + (event.y - sy) ** 2 <= r * r for sx, sy, r, _i in self._atom_hits):
             self.selected_indices = []
+            self._touch()
             self.redraw()
 
     def _on_mouse_wheel(self, event) -> None:
@@ -684,6 +741,7 @@ class Structure3DViewer(ttk.Frame):
         if hasattr(self, "edit_status"):
             self.edit_status.set(self._txt("ed_on") if self.edit_mode else "")
         self._show_atoms(name, spacegroup)
+        self._sync_edit_buttons()
 
     def _show_atoms(self, name: str = "", spacegroup: str = "", keep_view: bool = False) -> None:
         atoms = self.atoms
@@ -824,6 +882,7 @@ class Structure3DViewer(ttk.Frame):
         self.atoms = ed.atoms
         self._show_atoms(self.structure_name, keep_view=True)
         self.selected_indices = [i for i in (select or []) if i < len(self.disp_symbols)]
+        self._clip_sel = set()
         warn = ""
         if check:
             pairs = ed.close_contacts(only=check)
@@ -839,12 +898,22 @@ class Structure3DViewer(ttk.Frame):
         self.redraw()
 
     def _sync_edit_buttons(self) -> None:
+        self._touch()
         if not hasattr(self, "edit_buttons"):
             return
         ed = self.editor
         self.edit_buttons["undo"].configure(state="normal" if ed and ed.can_undo() else "disabled")
         self.edit_buttons["redo"].configure(state="normal" if ed and ed.can_redo() else "disabled")
         self.edit_buttons["save"].configure(state="normal" if ed and ed.changed else "disabled")
+
+    def _touch(self) -> None:
+        from ui import edit_actions
+        edit_actions.touch(self)
+
+    def _step_name(self, label: str) -> str:
+        """"delete 2", the editor's own name of a step, in the user's language."""
+        kind, _, n = label.partition(" ")
+        return self._txt("st_" + kind).format(n=n)
 
     def _element(self) -> str | None:
         from core.structure.editor import is_element
@@ -910,21 +979,66 @@ class Structure3DViewer(ttk.Frame):
         self._after_edit(self._txt("ed_water"), select=added, check=added)
         return True
 
+    def edit_copy(self) -> bool:
+        """The selected atoms, for ``edit_paste`` here or in another structure. Works outside the edit mode too."""
+        sel = self._selected_atoms()
+        if not sel or self.atoms is None:
+            return False
+        from core.structure.editor import StructureEditor
+        Structure3DViewer.clip = (self.editor or StructureEditor(self.atoms)).fragment(sel)
+        self._clip_sel = set(self.selected_indices)
+        self.edit_status.set(self._txt("ed_copied").format(n=len(sel)))
+        self._touch()
+        return True
+
+    def edit_cut(self) -> bool:
+        sel = self._selected_atoms()
+        ed = self._ed()
+        if not self.edit_mode or not sel or ed is None:
+            return False
+        Structure3DViewer.clip = ed.cut(sel)
+        self._after_edit(self._txt("ed_cut").format(n=len(sel)))
+        return True
+
+    def edit_paste(self) -> bool:
+        """Beside the atom selected since the copy; without one in the old place when it is free, else the nearest free place."""
+        piece, ed = Structure3DViewer.clip, self._ed()
+        if not self.edit_mode or piece is None or ed is None:
+            return False
+        new = [i for i in self.selected_indices if i not in self._clip_sel and i < len(self.disp_origin)]
+        where = ed.paste(piece, self.disp_origin[new[-1]] if new else None)
+        added = list(ed.last_added)
+        self._after_edit(self._txt("ed_pasted_" + where).format(n=len(added)), select=added, check=added)
+        self._clip_sel = set(self.selected_indices)
+        return True
+
+    def edit_select_all(self) -> bool:
+        if not self.edit_mode or self.atoms is None:
+            return False
+        first = {}
+        for i, o in enumerate(self.disp_origin):
+            first.setdefault(o, i)
+        self.selected_indices = sorted(first.values())
+        self._touch()
+        self.redraw()
+        return True
+
     def edit_undo(self) -> bool:
         ed = self.editor
         lab = ed.undo() if ed else ""
         if not lab:
             self.edit_status.set(self._txt("ed_nothing"))
             return False
-        self._after_edit(self._txt("ed_undo").format(a=lab))
+        self._after_edit(self._txt("ed_undo").format(a=self._step_name(lab)))
         return True
 
     def edit_redo(self) -> bool:
         ed = self.editor
         lab = ed.redo() if ed else ""
         if not lab:
+            self.edit_status.set(self._txt("ed_nothing_redo"))
             return False
-        self._after_edit(self._txt("ed_redo").format(a=lab))
+        self._after_edit(self._txt("ed_redo").format(a=self._step_name(lab)))
         return True
 
     def edit_save(self, path: str | None = None):
@@ -953,9 +1067,11 @@ class Structure3DViewer(ttk.Frame):
 
     # ------------------------------------------------------------------------------------------- measuring
     def measurement(self) -> dict:
-        """Distance between the first two selected atoms and the angle at the second (of three)."""
+        """Distance between the first two selected atoms and the angle at the second (of three); {} for more than three."""
         out: dict = {}
         sel = [i for i in self.selected_indices if i < len(self.disp_pos)]
+        if len(sel) > 3:
+            return out
         p = self.disp_pos
         if len(sel) >= 2:
             out["distance"] = float(np.linalg.norm(p[sel[0]] - p[sel[1]]))

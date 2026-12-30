@@ -474,6 +474,9 @@ STRINGS.update(THERMAL_STRINGS)
 from services.i18n.strings_interface import INTERFACE_STRINGS  # noqa: E402  (interface builder, stage 71)
 
 STRINGS.update(INTERFACE_STRINGS)
+from services.i18n.strings_edit import EDIT_STRINGS  # noqa: E402  (undo, redo, cut, copy, paste, stage 73)
+
+STRINGS.update(EDIT_STRINGS)
 
 UI_PAIRS: list[tuple[str, str]] = [
     # window titles
@@ -704,6 +707,10 @@ SHORTCUT_STRINGS = {
     "sc_stop": _s("Çalışan işi durdur (önce sorar; bitmiş adımlar korunur)",
                   "Stop the running job (asks first; finished steps are kept)"),
     "sc_help": _s("Yardım", "Help"),
+    "sc_undo": _s("Geri al / ileri al: yazı kutusu, hesap ayarları, 3B düzenleme (üst çubuktaki oklar)",
+                  "Undo / redo: a text box, the calculation settings, 3D editing (the arrows on the top bar)"),
+    "sc_cut": _s("Kes / kopyala / yapıştır: yazı; 3B düzenleme açıkken seçili atomlar",
+                 "Cut / copy / paste: text; the selected atoms while editing in 3D"),
     "sc_full": _s("Öndeki pencereyi tam ekran yapar ya da eski boyutuna döndürür", "Fills the whole screen with the front window, or puts it back"),
     "sc_copy": _s("Tümünü seç / kopyala (yazı, tablo, liste); sağ tık menüsünde de var", "Select all / copy (text, table, list); also in the right-click menu"),
     "sc_list": _s("Bu liste", "This list"),
@@ -1294,7 +1301,7 @@ MOLECULE_STRINGS = {
     "mb_move": _s("Taşı", "Move"),
     "mb_erase": _s("Sil", "Erase"),
     "mb_undo": _s("Geri al", "Undo"),
-    "mb_redo": _s("Yinele", "Redo"),
+    "mb_redo": _s("İleri al", "Redo"),
     "mb_tidy": _s("Çizimi düzelt", "Tidy up"),
     "mb_fit": _s("Sığdır", "Fit"),
     "mb_clear": _s("Temizle", "Clear"),

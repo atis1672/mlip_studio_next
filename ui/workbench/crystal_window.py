@@ -10,6 +10,7 @@ from tkinter import ttk
 from core.structure import crystal as cr
 from services.i18n.i18n import t
 from ui import theme
+from ui.edit_actions import EditStrip, History, HistoryProvider, provide, touch
 from ui.viewer.structure_3d_canvas import Structure3DViewer
 from ui.widgets import ScrollFrame, cancel
 
@@ -47,6 +48,7 @@ class CrystalWindow(tk.Toplevel):
         self.saved: Path | None = None
         self._job = None
         self._mute = False
+        self.history: History | None = None
         self._auto_name = ""
         self.sg_var, self.set_var = tk.StringVar(master=self), tk.StringVar(master=self)
         self.ex_var, self.src_var = tk.StringVar(master=self, value=t("cb_example_none")), tk.StringVar(master=self)
@@ -63,6 +65,9 @@ class CrystalWindow(tk.Toplevel):
             v.trace_add("write", lambda *_a: self._changed())
         self.add_row()
         self._message(t("cb_start"))
+        self.history = History(self._typed_in, self._restore, typed=lambda n: n not in ("setting", "kind"), quiet=("example", "source"),
+                               on_change=lambda: touch(self))
+        provide(self, HistoryProvider(self.history, lambda _w: t("ea_s_crystal"), owns=lambda w: w is not self.name_entry))
         self.bind("<Escape>", lambda _e: self.close())
         self.bind("<<ThemeChanged>>", self._styles, add="+")
         self.protocol("WM_DELETE_WINDOW", self.close)
@@ -97,8 +102,10 @@ class CrystalWindow(tk.Toplevel):
         self.ex_cb = ttk.Combobox(top, textvariable=self.ex_var, state="readonly", values=[t("cb_example_none")] + [t("cb_ex_" + e.key) for e in cr.EXAMPLES])
         self.ex_cb.grid(row=0, column=1, sticky="ew", padx=(6, 0))
         self.ex_cb.bind("<<ComboboxSelected>>", lambda _e: self.load_example(self.ex_cb.current() - 1))
+        self.edit_strip = EditStrip(top, ("undo", "redo"))
+        self.edit_strip.grid(row=0, column=2, padx=(6, 0))
         self.src_lab = ttk.Label(top, textvariable=self.src_var, style="Muted.TLabel", justify="left")
-        self.src_lab.grid(row=1, column=0, columnspan=2, sticky="ew")
+        self.src_lab.grid(row=1, column=0, columnspan=3, sticky="ew")
 
         b = self._box(f, 1, "cb_box_sg")
         b.columnconfigure(1, weight=1)
@@ -172,7 +179,8 @@ class CrystalWindow(tk.Toplevel):
         bar.grid(row=4, column=0, sticky="ew", pady=(6, 0))
         bar.columnconfigure(1, weight=1)
         ttk.Label(bar, text=t("cb_name")).grid(row=0, column=0, sticky="w")
-        ttk.Entry(bar, textvariable=self.name_var).grid(row=0, column=1, sticky="ew", padx=6)
+        self.name_entry = ttk.Entry(bar, textvariable=self.name_var)
+        self.name_entry.grid(row=0, column=1, sticky="ew", padx=6)
         self.b_save = ttk.Button(bar, text=t("cb_save"), style="Accent.TButton", command=self.save, state="disabled")
         self.b_save.grid(row=0, column=2, sticky="e")
         ttk.Button(bar, text=t("bd_close"), command=self.close).grid(row=0, column=3, sticky="e", padx=(6, 0))
@@ -251,6 +259,44 @@ class CrystalWindow(tk.Toplevel):
         self.set_rows(old + sites)
         self._changed(edited=True)
 
+    # ------------------------------------------------------------------------------------------------ undo and redo
+    def _typed_in(self) -> dict:
+        s = self.setting()
+        out = {"example": self.ex_cb.current(), "source": self.src_var.get(), "group": self.sg_var.get(), "setting": self.set_cb.current(),
+               "kind": self.kind_var.get()}
+        free = cr.free_parameters(s) if s else cr.NAMES
+        out.update({n: self.cell_vars[n].get() if n in free else "" for n in cr.NAMES})
+        out.update({f"rep{k}": v.get() for k, v in enumerate(self.rep_vars)})
+        out.update({f"{q}{k}": r[q].get() for k, r in enumerate(self.rows) for q in ("el", "x", "y", "z")})
+        return out
+
+    def _restore(self, state: dict) -> None:
+        """Only what differs is written, so the box being typed in stays where it is."""
+        self._mute = True
+        try:
+            if self.sg_var.get() != state["group"]:
+                self.sg_var.set(state["group"])
+                self._groups()
+            self._group_dirty = False
+            if state["setting"] >= 0 and self.set_cb.current() != state["setting"]:
+                self.set_cb.current(state["setting"])
+            self._sync_cell()
+            for k, v in [(n, self.cell_vars[n]) for n in cr.NAMES] + [("kind", self.kind_var), ("source", self.src_var)] + \
+                    [(f"rep{k}", v) for k, v in enumerate(self.rep_vars)]:
+                if v.get() != state[k]:
+                    v.set(state[k])
+            sites = [tuple(state[f"{q}{k}"] for q in ("el", "x", "y", "z")) for k in range(sum(1 for q in state if q.startswith("el")))]
+            if len(sites) != len(self.rows):
+                self.set_rows(sites)
+            for r, s in zip(self.rows, sites):
+                for q, v in zip(("el", "x", "y", "z"), s):
+                    if r[q].get() != v:
+                        r[q].set(v)
+            self.ex_cb.current(state["example"])
+        finally:
+            self._mute = False
+        self.refresh()
+
     # ------------------------------------------------------------------------------------------------ input
     def load_example(self, k: int) -> None:
         self._mute = True
@@ -282,6 +328,7 @@ class CrystalWindow(tk.Toplevel):
             return
         finally:
             self._mute = False
+        self.history.note()
         self.refresh()
 
     def setting(self) -> cr.Setting | None:
@@ -351,11 +398,18 @@ class CrystalWindow(tk.Toplevel):
             self.src_var.set("")
             self.ex_cb.current(0)
         self._group_dirty = getattr(self, "_group_dirty", False) or group
+        if self.history is not None:
+            self.history.note()
         cancel(self, self._job)
         self._job = self.after(DELAY_MS, self.refresh)
 
     def refresh(self) -> None:
         """Build the crystal from what is typed and show it, or say what is missing."""
+        self._refresh()
+        if self.history is not None:
+            self.history.absorb()                            # the setting and the angles that follow from the group
+
+    def _refresh(self) -> None:
         cancel(self, self._job)
         self._job = None
         if getattr(self, "_group_dirty", False):

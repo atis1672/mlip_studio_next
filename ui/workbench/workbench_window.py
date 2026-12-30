@@ -414,6 +414,9 @@ class MaterialsWorkbenchApp:
         m_file.add_separator()
         m_file.add_command(label="Exit", command=self.root.destroy)
 
+        from ui.workbench.main_edit import edit_menu
+        m_edit = edit_menu(self, menubar)
+
         m_tools = tk.Menu(menubar, tearoff=0)
         m_tools.add_command(label="Run Job", command=lambda: self.shortcuts.do_run(), accelerator="F5")
         m_tools.add_command(label="Stop Job...", command=lambda: self.shortcuts.do_stop(), accelerator="Esc")
@@ -502,6 +505,7 @@ class MaterialsWorkbenchApp:
         m_help.add_command(label="About MLIP Workbench", command=self._open_about_dialog)
 
         menubar.add_cascade(label="File", menu=m_file)
+        menubar.add_cascade(label="Edit", menu=m_edit)
         menubar.add_cascade(label="Tools", menu=m_tools)
         menubar.add_cascade(label="Window", menu=m_window)
         menubar.add_cascade(label="Dil / Language", menu=m_lang)
@@ -567,7 +571,10 @@ class MaterialsWorkbenchApp:
         self.proj_tip = Tooltip(self.proj_entry, lambda: str(self.project.project_dir))
         bar.add(ttk.Button(bar, text="+ New", width=-6, command=self.create_new_project))
         bar.add(ttk.Button(bar, text="Open Project", command=self.open_project))
-        bar.add(ttk.Button(bar, text="📂 Load Structure", command=self.browse_structure), gap=14)
+        bar.add(ttk.Button(bar, text="📂 Load Structure", command=self.browse_structure), gap=10)
+        # undo, redo, cut, copy, paste: on what has the keyboard (ui/edit_actions.py, ui/workbench/main_edit.py)
+        from ui.edit_actions import EditStrip
+        self.edit_strip = bar.add(EditStrip(bar), gap=12, middle=True)
         # Setup on the left, then Run and Stop side by side.
         bar.add(ttk.Button(bar, text="⚙ Compute Setup", command=lambda: self.compute_panel.open_setup_window()), gap=8)
         self.btn_run_top = ttk.Button(bar, text="▶ Run", style="Run.TButton", command=self.run_active_compute_job)
@@ -586,6 +593,10 @@ class MaterialsWorkbenchApp:
             pass
         bar.add(ttk.Label(bar, textvariable=self.run_status_var, font=("Segoe UI", 9, "bold")), gap=14)
         # Print (with its format) and Settings are in the File and Tools menus, so the bar stays one row on a laptop
+
+        for w in (*(i[0] for i in bar.items), self.btn_voice):          # buttons as wide as their text: one row also with ◉ Listen
+            if isinstance(w, ttk.Button):
+                w.configure(width=-6)
 
         # 2. The panes: explorer | tabs | Inspector, and the jobs table under them. The side panels and the jobs table can
         # be closed and opened (layout.py); a closed side panel leaves a strip at the window's edge.
@@ -647,9 +658,7 @@ class MaterialsWorkbenchApp:
         self.tree.bind("<<TreeviewClose>>", self._on_tree_close, add="+")
         self.tree.bind("<Double-1>", self._on_tree_double, add="+")
         self._open_job_nodes: set[str] = set()          # job folders the user has opened (kept over refreshes)
-        for _st, _col in (("Completed", self._T["ok"]), ("Failed", self._T["err"]),
-                          ("Running", self._T["accent"]), ("Queued", self._T["muted"])):
-            self.tree.tag_configure(f"st_{_st}", foreground=_col)
+        self._tint_tree()
 
         # Center Pane: 4 Workspace Tabs
         center_pane = ttk.Frame(self.main_paned)
@@ -702,6 +711,10 @@ class MaterialsWorkbenchApp:
         self.al_workspace = ALWorkspace(self.center_tabs, self)
         self.center_tabs.add(self.al_workspace, text=i18n.t("alw_tab"))
         self.center_tabs.bind("<<NotebookTabChanged>>", self._on_center_tab_changed, add="+")
+
+        from ui.edit_actions import provide
+        from ui.workbench.main_edit import MainEdit
+        provide(self.root, MainEdit(self))
 
         # Right Pane: Clean 3-tab Unified Panel (Inspector | Knowledge | AI Assistant)
         right_pane = ttk.Frame(self.main_paned)
@@ -787,6 +800,11 @@ class MaterialsWorkbenchApp:
         self._panel_vars["guide"].set(shown)
         if not shown:
             self.guide_panel.grid_remove()
+
+    def _tint_tree(self) -> None:
+        """The colours of the job marks in the explorer."""
+        for st, col in (("Completed", "ok"), ("Failed", "err"), ("Running", "accent"), ("Queued", "muted")):
+            self.tree.tag_configure(f"st_{st}", foreground=self._T[col])
 
     # ── Panels that open and close ───────────────────────────────────────────
 
@@ -923,7 +941,7 @@ class MaterialsWorkbenchApp:
         kg_box.rowconfigure(0, weight=1)
         self._ov_kg_txt = tk.Text(kg_box, width=16, relief="flat", wrap="word", font=("Segoe UI", 9))
         self._ov_kg_txt.grid(row=0, column=0, sticky="nsew")
-        self._ov_kg_txt.tag_configure("kg_link", foreground="#2563eb", underline=True)
+        self._ov_kg_txt.tag_configure("kg_link", foreground=self._T["sky_ink"], underline=True)
         self._ov_kg_txt.tag_bind("kg_link", "<Button-1>", self._on_kg_click)
 
         feed_box = ttk.Labelframe(mid_box, text="Global Activity Feed", padding=6)
@@ -3217,6 +3235,9 @@ class MaterialsWorkbenchApp:
         try:
             from ui.workbench import ui_kit as _kit
             _kit.refresh_palette()
+            self._tint_tree()
+            self.jobs_panel.tint(new)
+            self.compute_panel.wf_tree.tag_configure("auto", foreground=_kit.C["blue"])
         except Exception:
             pass
         try:

@@ -10,6 +10,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from services.i18n.i18n import t
+from ui.edit_actions import EditStrip, History, HistoryProvider, provide
 from ui.viewer.structure_3d_canvas import Structure3DViewer
 from ui.workbench.ui_kit import C, FONT, apply_style, button
 
@@ -64,6 +65,8 @@ class AtomPickWindow(tk.Toplevel):
         from ui.widgets import FlowFrame
         bar = FlowFrame(self, gap=6, bg=C["bg"])
         bar.pack(side="top", fill="x", padx=10, pady=(8, 4))
+        self.history: History | None = None
+        self.edit_strip = bar.add(EditStrip(bar, ("undo", "redo")), middle=True)
         bar.add(tk.Label(bar, text=t("ap_click"), bg=C["bg"], fg=C["muted"], font=(FONT, 9)))
         self.mode_var = tk.StringVar(master=self, value="atom")
         for m in self.MODES:
@@ -85,6 +88,8 @@ class AtomPickWindow(tk.Toplevel):
         if layered:
             self.viewer.set_view(*side)
         self.set_fixed(self.fixed)
+        self.history = History(lambda: {"fixed": frozenset(self.fixed)}, lambda s: self.set_fixed(s["fixed"]))
+        provide(self, HistoryProvider(self.history, lambda _w: t("ea_s_fixed")))
         self.bind("<Escape>", lambda _e: self.destroy())
         try:
             self.grab_set()
@@ -104,6 +109,8 @@ class AtomPickWindow(tk.Toplevel):
             shown = index_text(self.fixed)
             text += "  ·  " + (shown if len(shown) <= 90 else shown[:88] + "…")
         self.count_lbl.configure(text=text)
+        if self.history is not None:
+            self.history.note()
 
     def _ok(self) -> None:
         self.result = sorted(self.fixed)

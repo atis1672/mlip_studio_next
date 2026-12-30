@@ -17,6 +17,7 @@ import numpy as np
 
 from core.workflow.step_params import coerce, defaults_for, params_for, parse_hkl, parse_supercell, validate_params
 from services.i18n.i18n import get_language, t
+from ui.edit_actions import EditStrip, History, HistoryProvider, provide, touch
 from ui.workbench.step_dialogs import FILE_TYPES, choice_label
 from ui.workbench.ui_kit import C, FONT, Scroll, apply_style, autowrap, button, card, hint, keep_layout, label, section, window_header
 
@@ -257,6 +258,7 @@ class StepScreen(tk.Toplevel):
         self.section_hints: dict[str, tk.Label] = {}
         self.result: dict | None = None
         self._pending = False
+        self.history: History | None = None
         apply_style(self)
         self.configure(bg=C["bg"])
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
@@ -268,11 +270,50 @@ class StepScreen(tk.Toplevel):
         self.build_sections()
         self.build_right()
         self.refresh()
+        self.history = History(self.state, self._restore, typed=self._is_typed, on_change=lambda: touch(self))
+        provide(self, HistoryProvider(self.history, self.step_name))
         self.bind("<Escape>", lambda _e: self.destroy())
         try:
             self.grab_set()
         except tk.TclError:
             pass
+
+    # ------------------------------------------------------- undo and redo in this window (OK is one step of the setup)
+    def state(self) -> dict:
+        """Every setting as it stands. Subclasses add what is not in a box (ticked adsorption sites, analyses)."""
+        out = {k: v.get() for k, v in self.vars.items()}
+        out.update({"=" + k: v for k, v in self.values.items() if k not in self.vars})
+        return out
+
+    def restore(self, state: dict) -> None:
+        for k, v in state.items():
+            if k in self.vars:
+                if self.vars[k].get() != v:
+                    self.vars[k].set(v)
+            elif k.startswith("="):
+                self.values[k[1:]] = v
+
+    def _restore(self, state: dict) -> None:
+        self.restore(state)
+        self.refresh()
+
+    def _is_typed(self, name: str) -> bool:
+        return name in self.pdefs and self.pdefs[name].kind not in ("choice", "bool")
+
+    def step_name(self, what: tuple) -> str:
+        if "#sites" in what:
+            return t("ea_s_sites")
+        if "#analyses" in what:
+            return t("ea_s_analyses")
+        names = [w for w in what if w in self.vars]
+        if "fix" in names or "fix_value" in names:
+            return t("ea_s_fixed") if len(names) <= 2 else t("ea_s_several", n=len(names))
+        if len(names) != 1:
+            return t("ea_s_several", n=len(names)) if names else ""
+        return self.field_name(names[0])
+
+    def field_name(self, name: str) -> str:
+        return t("p_md_steps") if name == "steps" and self.cid in ("nve", "nvt", "npt") else t(f"p_{name}")
 
     def offered_analyses(self) -> list[str]:
         """Analyses whose settings this window holds (the MD screen offers those that are off, too)."""
@@ -283,7 +324,10 @@ class StepScreen(tk.Toplevel):
         pos = self.panel.plan.position(self.cid)
         sub = t("ss_sub", n=(pos + 1) if pos is not None else "–",
                 input=t(self.step.input_key, **self.step.input_kw) if self.step is not None else t("input_loaded"))
-        window_header(self, t("ss_title", calc=t(f"calc_{self.cid}")), sub).pack(fill="x")
+        head = window_header(self, t("ss_title", calc=t(f"calc_{self.cid}")), sub)
+        head.pack(fill="x")
+        self.edit_strip = EditStrip(head, ground="surface")
+        self.edit_strip.pack(side="right", padx=8, before=head.winfo_children()[0])
         foot = tk.Frame(self, bg=C["card"], highlightbackground=C["line"], highlightthickness=1)
         foot.pack(fill="x", side="bottom")
         button(foot, t("ui_defaults"), self._defaults, small=True).pack(side="left", padx=10, pady=8)
@@ -327,7 +371,7 @@ class StepScreen(tk.Toplevel):
         box.grid(row=row, column=col, columnspan=span, sticky="w", padx=(0, 14), pady=3)
         val = self.values.get(name, p.default)
         unit = f" ({p.unit})" if p.unit else ""
-        text = t("p_md_steps") if (name == "steps" and self.cid in ("nve", "nvt", "npt")) else t(f"p_{name}")
+        text = self.field_name(name)
         if p.kind == "bool":
             var = tk.BooleanVar(value=bool(coerce(p, val)))
             tk.Checkbutton(box, text=text, variable=var, bg=C["card"], fg=C["text"], activebackground=C["card"], activeforeground=C["text"], selectcolor=C["field"], font=(FONT, 9),
@@ -343,12 +387,12 @@ class StepScreen(tk.Toplevel):
                 var = tk.StringVar(value=str(val or ""))
                 row_ = tk.Frame(box, bg=C["card"])
                 row_.pack(anchor="w")
-                tk.Entry(row_, textvariable=var, width=52, font=(FONT, 9), relief="solid", bd=1).pack(side="left")
+                tk.Entry(row_, textvariable=var, width=52, font=(FONT, 9), bg=C["field"], fg=C["text"], insertbackground=C["text"], relief="solid", bd=1).pack(side="left")
                 button(row_, t("ui_browse"), lambda v=var, f=name.endswith("_dir"): self._browse(v, f), small=True).pack(side="left", padx=(6, 0))
             else:
                 var = tk.StringVar(value=str(val))
                 w = 10 if p.kind in ("int", "float", "supercell", "grid", "hkl") else 22
-                tk.Entry(box, textvariable=var, width=w, font=(FONT, 9), relief="solid", bd=1).pack(anchor="w")
+                tk.Entry(box, textvariable=var, width=w, font=(FONT, 9), bg=C["field"], fg=C["text"], insertbackground=C["text"], relief="solid", bd=1).pack(anchor="w")
         var.trace_add("write", lambda *_a: self.schedule_refresh())
         self.vars[name] = var
         self.boxes[name] = box
@@ -586,13 +630,15 @@ class StepScreen(tk.Toplevel):
             r = tk.Frame(self.summary_box, bg=C["card"])
             r.pack(fill="x", pady=1)
             tk.Label(r, text=k, font=(FONT, 9), fg=C["muted"], bg=C["card"], anchor="w").pack(side="left")
-            tk.Label(r, text=val, font=(FONT, 9, "bold"), bg=C["card"], anchor="e", wraplength=260, justify="right").pack(side="right")
+            tk.Label(r, text=val, font=(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="e", wraplength=260, justify="right").pack(side="right")
         for ch in self.notes_box.winfo_children():
             ch.destroy()
         for txt in self.notes(v):
             hint(self.notes_box, txt, C["warn_fg"], C["warn_bg"], wrap=400).pack(fill="x", pady=(0, 6))
         if self.PREVIEW:
             self.update_preview(v)
+        if self.history is not None:
+            self.history.note()
 
     # ------------------------------------------------------- per-calc hooks
     def hints(self, v: dict) -> dict[str, tuple[str, str]]:
@@ -954,6 +1000,17 @@ class AdsScreen(StepScreen):
         pre = [s for s in str(self.values.get("selected_sites", "") or "").split(";") if s.strip()]
         self.checked = set(pre)
         self._find_sites(initial=True)
+        self.history.reset()
+
+    def state(self) -> dict:
+        return {**super().state(), "#sites": (self.sites, self.site_slab, frozenset(self.checked))}
+
+    def restore(self, state: dict) -> None:
+        super().restore(state)
+        self.sites, self.site_slab, checked = state["#sites"]
+        self.checked = set(checked)
+        self.site_msg.configure(text=t("ss_ads_found", n=len(self.sites)) if self.site_slab is not None else t("ss_ads_no_slab"))
+        self._fill_sites()
 
     def after_section(self, key: str, body: tk.Frame, grid: tk.Frame) -> None:
         if key == "ss_sec_surface":
@@ -1334,6 +1391,15 @@ class MDScreen(StepScreen):
         if after != before and not self._thermostat_mine and self.raw().get("thermostat") == before:
             self.set_value("thermostat", after)                              # not chosen by hand: the program's choice follows the MSD
         self.schedule_refresh()
+
+    def state(self) -> dict:
+        return {**super().state(), "#analyses": tuple(self.analyses)}
+
+    def restore(self, state: dict) -> None:
+        super().restore(state)
+        self.analyses = list(state["#analyses"])
+        for a, var in getattr(self, "an_vars", {}).items():
+            var.set(a in self.analyses)
 
     def switched_off(self) -> set[str]:
         return {n for n in self.boxes for a in ("msd", "rdf") if n.startswith(a + "_") and a not in self.analyses}

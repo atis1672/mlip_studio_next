@@ -8,6 +8,7 @@ from typing import Any
 from core.workflow.preflight import BLOCK, CONFIRM, INFO, Issue
 from core.workflow.step_params import ParamDef, coerce, defaults_for, params_for, validate_params
 from services.i18n.i18n import t
+from ui.edit_actions import History, HistoryProvider, provide
 
 FILE_TYPES = [("Structure files", "*.cif *.xyz *.extxyz *.vasp *.traj *.pdb POSCAR* CONTCAR* *.json"), ("All files", "*.*")]
 
@@ -27,6 +28,8 @@ def bool_label(value: bool) -> str:
 
 class StepSettingsDialog(tk.Toplevel):
     """Generic settings form for one workflow step."""
+
+    _filling = False
 
     def __init__(self, master: tk.Misc, calc_id: str, analyses: list[str], values: dict, kind: str) -> None:
         super().__init__(master)
@@ -52,14 +55,18 @@ class StepSettingsDialog(tk.Toplevel):
         for r, p in enumerate(self.params):
             self._add_row(r, p)
         self.hint_var = tk.StringVar(value="")
-        self.hint = ttk.Label(body, textvariable=self.hint_var, wraplength=460, justify="left", foreground="#5A6372")
+        self.hint = ttk.Label(body, textvariable=self.hint_var, wraplength=460, justify="left", style="Muted.TLabel")
         self.hint.grid(row=len(self.params), column=0, columnspan=2, sticky="w", pady=(8, 0))
         btns = ttk.Frame(self, padding=(12, 0, 12, 12))
         btns.grid(row=1, column=0, sticky="ew")
         ttk.Button(btns, text=t("ui_defaults"), command=self._defaults).pack(side="left")
         ttk.Button(btns, text=t("ui_cancel"), command=self.destroy).pack(side="right")
         ttk.Button(btns, text=t("ui_ok"), command=self._ok).pack(side="right", padx=(0, 6))
+        self.history: History | None = None
         self._update_visibility()
+        kinds = {p.name: p.kind for p in self.params}
+        self.history = History(lambda: {k: v.get() for k, v in self.vars.items()}, self._restore, typed=lambda n: kinds[n] not in ("choice", "bool"))
+        provide(self, HistoryProvider(self.history, lambda what: t("p_" + what[0]) if len(what) == 1 else t("ea_s_several", n=len(what))))
         self.bind("<Escape>", lambda _e: self.destroy())
         self.update_idletasks()
         try:
@@ -134,7 +141,15 @@ class StepSettingsDialog(tk.Toplevel):
         except (ValueError, ZeroDivisionError):
             self.hint_var.set("")
 
+    def _restore(self, state: dict) -> None:
+        for k, v in state.items():
+            if self.vars[k].get() != v:
+                self.vars[k].set(v)
+        self._update_visibility()
+
     def _update_visibility(self) -> None:
+        if self.history is not None and not self._filling:
+            self.history.note()
         raw = {k: str(v) for k, v in self._raw_values().items()}
         self._update_hint(raw)
         for p in self.params:
@@ -146,6 +161,7 @@ class StepSettingsDialog(tk.Toplevel):
                     w.grid_remove()
 
     def _defaults(self) -> None:
+        self._filling = True                                   # all of them together are one step
         for p in self.params:
             var = self.vars[p.name]
             if p.kind == "choice":
@@ -154,6 +170,7 @@ class StepSettingsDialog(tk.Toplevel):
                 var.set(bool(p.default))
             else:
                 var.set(str(p.default))
+        self._filling = False
         self._update_visibility()
 
     def _ok(self) -> None:
@@ -205,9 +222,11 @@ class PreflightDialog(tk.Toplevel):
         sb = ttk.Scrollbar(self, orient="vertical", command=txt.yview)
         sb.grid(row=0, column=1, sticky="ns")
         txt.configure(yscrollcommand=sb.set)
-        txt.tag_configure("h_block", foreground="#B91C1C", font=("Segoe UI", 11, "bold"), spacing1=6, spacing3=4)
-        txt.tag_configure("h_confirm", foreground="#9A3412", font=("Segoe UI", 11, "bold"), spacing1=6, spacing3=4)
-        txt.tag_configure("h_info", foreground="#1E3A8A", font=("Segoe UI", 11, "bold"), spacing1=6, spacing3=4)
+        from ui import theme
+        pal = theme.palette()                                  # headings readable in both themes
+        txt.tag_configure("h_block", foreground=pal["err"], font=("Segoe UI", 11, "bold"), spacing1=6, spacing3=4)
+        txt.tag_configure("h_confirm", foreground=pal["warn"], font=("Segoe UI", 11, "bold"), spacing1=6, spacing3=4)
+        txt.tag_configure("h_info", foreground=pal["accent"], font=("Segoe UI", 11, "bold"), spacing1=6, spacing3=4)
         txt.tag_configure("item", lmargin1=12, lmargin2=26, spacing3=3)
         groups = ((BLOCK, "pf_blockers", "h_block"), (CONFIRM, "pf_confirms", "h_confirm"), (INFO, "pf_infos", "h_info"))
         any_issue = False
@@ -228,7 +247,7 @@ class PreflightDialog(tk.Toplevel):
         btns.grid(row=1, column=0, columnspan=2, sticky="ew")
         ttk.Button(btns, text=t("ui_cancel"), command=self.destroy).pack(side="right")
         if blockers:
-            ttk.Label(btns, text=t("pf_fix_first"), foreground="#B91C1C").pack(side="left")
+            ttk.Label(btns, text=t("pf_fix_first"), foreground=pal["err"]).pack(side="left")
         else:
             label = t("pf_start") if confirms else t("pf_start_plain")
             self.btn_start = tk.Button(btns, text=label, bg="#15803d", fg="#ffffff", padx=12, pady=3, command=self._start)
