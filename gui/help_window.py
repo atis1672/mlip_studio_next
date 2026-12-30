@@ -8,7 +8,7 @@ and has its own language switch for reading in the other one.
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk, scrolledtext
+from tkinter import ttk
 
 from core import platform_utils as pu
 from core import version as ver
@@ -16,6 +16,7 @@ from gui import docs_content
 from services import updater
 from services.i18n import i18n
 from ui.textsize import fnt
+from ui.widgets import ScrolledText
 
 TABS = ("guide", "physics", "install", "faq", "licenses", "about")
 TAB_LABELS = {
@@ -107,7 +108,7 @@ class HelpWindow:
         self.lang = i18n.get_language() if i18n.get_language() in ("tr", "en") else "en"
         self.mono = pu.mono_font()
         self.ui = pu.ui_font()
-        self._texts: dict[str, scrolledtext.ScrolledText] = {}
+        self._texts: dict[str, ScrolledText] = {}
         self._rendered: dict[str, str] = {}
         self._hits: list[str] = []
         self._hit_i = -1
@@ -190,7 +191,7 @@ class HelpWindow:
             self.frames[key] = fr
             self.nb.add(fr, text=TAB_LABELS[key][_lang_idx(self.lang)])
             if key != "about":
-                st = scrolledtext.ScrolledText(fr, wrap="word", font=fnt(self.mono, 10), padx=12, pady=10, relief="flat", borderwidth=0)
+                st = ScrolledText(fr, wrap="word", font=fnt(self.mono, 10), padx=12, pady=10, relief="flat", borderwidth=0)
                 st.pack(fill="both", expand=True)
                 self._texts[key] = st
         self.style_texts()
@@ -252,7 +253,7 @@ class HelpWindow:
         self.status = tk.StringVar()
         self.lbl_status = ttk.Label(body, textvariable=self.status, font=fnt(self.ui, 10, "bold"))
         self.lbl_status.pack(anchor="w", pady=(0, 4))
-        self.notes = scrolledtext.ScrolledText(body, height=8, wrap="word", font=fnt(self.mono, 9), relief="solid", borderwidth=1)
+        self.notes = ScrolledText(body, height=8, wrap="word", font=fnt(self.mono, 9), relief="solid", borderwidth=1)
         self.notes.pack(fill="x", pady=(0, 8))
         self.notes.configure(state="disabled")
 

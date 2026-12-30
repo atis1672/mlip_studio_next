@@ -15,17 +15,17 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 2. HIZLI BAŞLANGIÇ
 ---------------------------------------------------------------------------------
 1) "MLIP Start" kısayolu başlangıç ekranını açar. "Bir yapıyı hesapla" kartı
-   Workbench'i açar. İlk kez mi? Adım şeridindeki "Örnek yapıyı yükle" düğmesi
+   Workbench'i açar. İlk kez mi? "Örnek yapıyı yükle" düğmesi
    12 atomlu anatazla başlatır.
 2) Dosya > Yapı yükle ile bir yapı açın (CIF, XYZ/extxyz, POSCAR, PDB...). Boş
-   projede adım şeridinin sonundaki "Ne yapmalıyım? ▸ · Yap" yolu gösterir.
-3) Üst çubuktaki "⚙ Hesap kurulumu" düğmesiyle (ya da Araçlar menüsünden) kurulum
+   projede "Şu an ne yapmalıyım?" kutusu yolu gösterir.
+3) Üst çubuktaki "Kurulum" düğmesiyle (ya da Hesap menüsünden) kurulum
    penceresini açın. Pencere üç sütundur: solda model ailesi ve model, ortada
    hesaplar, sağda seçili model, iş akışı ve Başlat.
 4) Bir ya da daha fazla hesabı işaretleyin veya hazır bir iş akışı seçin. Bir
    adımın "Ayarlar…" düğmesi o hesabın kendi giriş ekranını açar.
-5) Yeşil "▶ Çalıştır" düğmesine (ya da kurulumda "İş akışını başlat") basın;
-   kontrol listesini okuyup onaylayın. Çalışan işi kırmızı "⏹ Durdur" durdurur.
+5) "Çalıştır" düğmesine (ya da kurulumda "İş akışını başlat") basın;
+   kontrol listesini okuyup onaylayın. Çalışan işi yanındaki kırmızı kare durdurur.
 6) Bitince sonuç penceresi açılır: her hesap türünün kendi sayfası vardır.
    "Sonucu yorumla" biten hesapları bu bilgisayarda denetler.
 "Hesap günlüğü" sekmesinde çalışan işin günlüğü ve ilerlemesi görünür.
@@ -44,20 +44,28 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 
 4. WORKBENCH EKRANI
 ---------------------------------------------------------------------------------
-* Üst çubuk: projenin klasör adı (tam yol ipucunda), "⚙ Hesap kurulumu", yeşil
-  "▶ Çalıştır", kırmızı "⏹ Durdur" (çalışan iş yokken sönük), "⏭ Kuyruk" (sıradaki
-  işleri art arda çalıştırır) ve sesli komut açıksa "◉ Dinle" (bölüm 16).
-  Ayarlar Araçlar menüsünde, rapor yazdırma ve rapor biçimi Dosya menüsündedir.
+* Üst çubuk, soldan sağa: yeni proje, yapı aç (yanındaki ok: proje aç, son projeler
+  ve yapılar) ve kaydet simgeleri; geri
+  al, ileri al, kes, kopyala, yapıştır; "Kurulum" (Hesap kurulumu penceresi),
+  "Çalıştır", "Kuyruk" (sıradaki işleri art arda çalıştırır) ve durdur simgesi
+  (çalışan iş varken kırmızı ve yanında "Durdur" yazar, yokken sönük). Sesli komut
+  açıksa "Dinle" de buradadır (bölüm 16). Sağda dört adım durur. Bir simgenin üstünde
+  durunca adı, tuşu ve sönükse nedeni yazar. Projenin adı Proje gezgininin
+  başlığındadır (tam yol ipucunda). Çubuk hep tek satırdır: pencere daralınca yazılar
+  sırayla gizlenir (önce "Kuyruk"), simgeler kalır.
+* Menüler konuya göredir: Dosya, Düzen, Yapı, Hesap, Analiz, Aktif Öğrenme, Araçlar,
+  Görünüm, Yardım (bölüm 5).
 * Pencere 3B görünüm içindir; çevresindeki paneller açılıp kapanır. Solda Proje
   gezgini (yapılar, işler, sonuçlar), sağda İnceleyici (Bilgi ve Yapay zekâ
-  sekmeleriyle), altta iş tablosu, üstte rehber. Yan panel ✕ ile kapanır,
-  kenarda kalan dar şeride tıklayınca geri açılır. Hepsinin anahtarı Pencere
-  menüsündedir. Panellerin arasındaki çizgiler sürüklenerek boyları değişir.
-  Açık paneller ve boyları hatırlanır; siz seçene kadar küçük ekranda İnceleyici
+  sekmeleriyle), altta iş tablosu. Yan panel çarpı simgesiyle kapanır,
+  kenarda kalan dar şeride tıklayınca geri açılır. Hepsinin anahtarı Görünüm
+  menüsündedir. Panellerin arasındaki çizgiler sürüklenerek boyutları değişir.
+  Açık paneller ve boyutları hatırlanır; siz seçene kadar küçük ekranda İnceleyici
   ve iş tablosu kapalı başlar.
-* Altta tek satır: İş İzleyici (çalışan işin adı, adımı, ilerlemesi), son yapılan
-  iş ya da uyarı ve iş tablosunu açıp kapatan ▾ / ▸.
-* Geri al, ileri al, kes, kopyala, yapıştır simgeleri "Yapı yükle"nin yanındadır
+* Altta tek satır, İş İzleyici: solda süren hesabın adı, sayaçlar, son yapılan
+  iş ya da uyarı ve iş tablosunu açıp kapatan ok; sağ uçta dili
+  değiştiren TR | EN.
+* Geri al, ileri al, kes, kopyala, yapıştır simgeleri "Kaydet"in yanındadır
   (aynıları Düzen menüsünde). İmleç neredeyse orada çalışırlar; yapılacak bir şey
   yoksa soluk dururlar. Üstünde durunca neyi geri alacağı yazar.
     - Yazı kutusunda: yazdığınız.
@@ -69,22 +77,23 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   Hesap kurulumu ve her hesabın ayar penceresi aynı simgeleri kendi başlığında
   taşır; ayar penceresinde "Tamam" dedikten sonra o pencere tek adım sayılır.
   Kristal kurucu ve 3B'de atom seçme pencerelerinde geri al / ileri al vardır.
-* Adım şeridi: 1 Yapı yükle · 2 Gevşet · 3 Kısa MD · 4 Aktif Öğrenme'ye gönder.
-  Her adım tıklanır ve ilgili yere götürür. Diğer hesaplar (EOS, elastik sabitler,
-  fonon...) "⚙ Hesap kurulumu"ndan seçilir. Şeridin sonundaki "Yap" sıradaki işi
-  yapar; "Ne yapmalıyım? ▸" altına "Şu an ne yapmalıyım?" açıklamasını açar. ✕ ile
-  kapanır; Pencere > Rehber ya da Yardım > Rehberi göster ile geri gelir.
+* Adımlar (üst çubuğun sağında): 1 Yapı yükle · 2 Gevşet · 3 Kısa MD · 4 Aktif
+  Öğrenme. Biten adımda onay işareti vardır, sıradaki renklidir. Her adım tıklanır
+  ve ilgili yere götürür. Diğer hesaplar (EOS, elastik sabitler, fonon...) "Hesap
+  kurulumu"ndan seçilir. Sondaki ampul "Şu an ne yapmalıyım?" kutusunu açar:
+  sıradaki işi anlatır, "Yap" onu yapar. Adımlar kapatılabilir; Görünüm > Rehber
+  ya da Yardım > Rehberi göster ile geri gelir.
 * Ortadaki sekmeler: 3B görünüm, Karşılaştırma, Proje özeti, Hesap günlüğü ve
-  "★ Aktif Öğrenme".
+  "Aktif Öğrenme".
 * İnceleyici: hiçbir şey seçili değilken "Seçili bir şey yok." ve üç adımlı kart
-  (1 yapı yükle, 2 Hesap kurulumunda model ve hesap seç, 3 yeşil Çalıştır'a bas;
+  (1 yapı yükle, 2 Hesap kurulumunda model ve hesap seç, 3 Çalıştır'a bas;
   ilk ikisi tıklanır). Gezginde bir şey seçince ayrıntıları ve özellikleri gelir
   (bölüm 20). Altındaki düğmeler: Sonucu yorumla, Lisans kontrolü, Yapay zekâya sor,
   Bağlamı kopyala.
 * Hesap kurulumunda "Eğitim verisi · düzey" sütunu, Aygıt / Hassasiyet / D3
   dispersiyonu tek satırda, hazır ayar düğmeleri ve her hesap için Var / Dikkat /
   Yok rozetleri vardır. "Birkaç modelle kuyruğa ekle…" aynı hesapları,
-  işaretlenen her model için ayrı bir iş olarak kuyruğa ekler; işler "⏭ Kuyruk"
+  işaretlenen her model için ayrı bir iş olarak kuyruğa ekler; işler "Kuyruk"
   ile sırayla çalışır (çok modelli karşılaştırma için).
 * D3 dispersiyonu PBE verisiyle eğitilmiş tüm modellere eklenebilir: MACE-MP,
   SevenNet, ORB, MatterSim, CHGNet ve özel model. Hepsinde aynı Grimme D3 (PBE
@@ -95,7 +104,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 * Klavye ve fare kısayollarının tamamı bölüm 6'dadır.
 * Açıklama kutuları: fareyi bir simgenin, düğmenin, hesabın ya da ayarın üstünde
   yarım saniye tutun. Ne işe yaradığı, birimi, alışılmış aralığı ve varsa tuşu yazar.
-* Yazı boyutu: Ctrl++ büyütür, Ctrl+- küçültür, Ctrl+0 normale döndürür (Pencere >
+* Yazı boyutu: Ctrl++ büyütür, Ctrl+- küçültür, Ctrl+0 normale döndürür (Görünüm >
   Yazı boyutu). Bütün pencerelerde hemen değişir ve hatırlanır.
 * Kapanırken ya da başka yapıya, projeye geçerken: 3B görünümde kaydedilmemiş atom
   değişikliği varsa program kaydetmeyi sorar. "Evet" yeni bir dosya yazar, "Hayır"
@@ -105,14 +114,15 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   yeniden adlandır (F2), listeden çıkar (dosya kalır), Çöp klasörüne taşı (Del).
   Çöp klasörü projedeki Trash'tir (bölüm 20): hiçbir şey silinmez, önce sorulur.
   Çalışan ya da kuyruktaki işler ve onların kullandığı dosyalar taşınmaz.
-* Pencere son boyunda ve yerinde açılır; o ekran artık yoksa ilk boyunda.
+* Pencere son boyutunda ve yerinde açılır; o ekran artık yoksa ilk
+  boyutunda.
 * Sürükle-bırak: Gezgin'den ana pencereye bırakılan yapı dosyaları ve VASP / QE /
   CASTEP çıktıları yapı olarak yüklenir (çıktının son yapısı), metin ve resimler
   bir pencerede açılır, iş klasörü sonuçlarını açar. Referansla kıyas penceresinde
   referans kutusuna bırakılan dosya referans olur; Aktif Öğrenme penceresine
   bırakılanlar havuza eklenir.
 * Model ağırlıkları: modeller ağırlıklarını ilk kullanımda indirir; bu sırada üst
-  şeritte "Model ağırlığı indiriliyor: 34 / 120 MB" görünür. Araçlar > Model
+  durum satırında "Model ağırlığı indiriliyor: 34 / 120 MB" görünür. Hesap > Model
   ağırlıkları (çevrimdışı kullanım) penceresi hangi modelin dosyalarının diskte
   olduğunu gösterir; seçilenleri ya da hazır olmayanların hepsini önceden indirir
   (ör. internetin olmayacağı bir sunum ya da laboratuvar öncesi) ve "internetsiz
@@ -135,7 +145,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   düğme AMCSD sitesini açar. Yalnız arama sözcükleri gönderilir. Deney dosyalarında
   kısmen dolu ya da üst üste binen yerler olabilir: program yüklerken ve
   çalıştırmadan önce uyarır, çünkü hesap her yeri tam dolu sayar.
-* Yapı ve yörünge analizi (Araçlar > Yapı ve yörünge analizi; sonuç penceresinde
+* Yapı ve yörünge analizi (Analiz > Yapı ve yörünge analizi; sonuç penceresinde
   "Analiz et"): yüklü yapı, bir işin MD yörüngesi ya da kendi dosyanız (extxyz, cif,
   traj, XDATCAR...; pencereye sürüklenebilir). Program yapıya bakıp hazır bir takım
   önerir: genel bakış, sıvı, gözenekli yapı ve konuk molekül, perovskit ve oksit, pil
@@ -152,7 +162,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   bağlıdır). Titreşim tayfı için kareler sık olmalıdır (O–H için en çok 4 fs).
   D'ye güvenmek için durum "yayılıyor", α 1'e yakın ve hata payı küçük olmalıdır.
   Rapor, CSV, grafik ve sayılar Reports/analysis_<tarih>/ klasörüne yazılır.
-* Toz XRD (Araçlar > Toz XRD deseni): yüklü yapının ya da bir işin son yapısının
+* Toz XRD (Analiz > Toz XRD deseni): yüklü yapının ya da bir işin son yapısının
   deseni pymatgen ile hesaplanır (Cu, Mo, Co, Cr, Fe, Ag Kα ya da kendi dalga
   boyunuz). Deney deseni (.xy, .txt, .dat, .csv ya da PANalytical .xrdml; pencereye
   sürüklenebilir) üst üste çizilir ve pikler eşleştirilir. MLIP hücreleri sık sık
@@ -160,7 +170,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   sonra eşleştirir; "hesaplanan hücre deneyden %x büyük" satırı bu farkı söyler.
   Eşleşmeyen deney pikleri başka bir faz ya da safsızlığa işaret edebilir. Rapor,
   CSV ve grafik Reports/xrd_<tarih>/ klasörüne yazılır.
-* Gözenek analizi (Araçlar > Gözenek analizi (MOF)): en büyük boşluk çapı (LCD),
+* Gözenek analizi (Analiz > Gözenek analizi (MOF)): en büyük boşluk çapı (LCD),
   gözenek sınırlayan çap (PLD), kanal boyutu (1B/2B/3B), boşluk oranı (geometrik,
   sondanın dolduracağı, sonda merkezi), kapalı cepler, gözenek hacmi (cm³/g),
   erişilebilir yüzey alanı (m²/g, m²/cm³) ve gözenek boyutu dağılımı. Sonda
@@ -173,10 +183,10 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   elementleri H, N, O, F, Cl kutudaki molekülün yarısı); rakip bileşikleri (ör.
   başka oksitler) bir klasöre koyup "referans klasörü" olarak seçin. Sonuç: ΔH_f,
   zarf üstü enerji, ayrışma enerjisi (negatifse verilen fazlardan kararlı) ve
-  zarf üzerindeki karışım; iki elementte zarf grafiği. Araçlar > Rakip fazlar
+  zarf üzerindeki karışım; iki elementte zarf grafiği. Analiz > Rakip fazlar
   (Materials Project) kendi API anahtarınızla bu klasörü doldurabilir; MP
   enerjileri kullanılmaz (ampirik düzeltme içerirler, MLIP enerjileri içermez).
-* Kristal kurucu (Araçlar): Materials Studio'daki Build Crystal gibi, dosya açmadan
+* Kristal kurucu (Yapı): Materials Studio'daki Build Crystal gibi, dosya açmadan
   kristal kurar. Uzay grubunu yazın (141, I4_1/amd, Pbnm, P2_1/n; ayar seçimi
   "I4_1/amd:1" gibi de yazılabilir), hücreyi ve asimetrik birimdeki atomları girin
   (0,25 · 0.25 · 1/4). Yalnız kristal sisteminin serbest bıraktığı hücre değerleri
@@ -188,7 +198,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   "Panodan yapıştır" bir tablodaki ya da CIF'teki atom satırlarını alır. Kısmi doluluk
   yoktur: hesaplar bütün atom ister. Kaydet ve yükle yeni bir CIF yazar, var olan
   dosyanın üzerine yazmaz. Yedi örnek yayınlanmış değerlerle gelir.
-* Molekül çizici (Araçlar): Materials Studio'daki Sketch gibi, dosya açmadan molekül
+* Molekül çizici (Yapı): Materials Studio'daki Sketch gibi, dosya açmadan molekül
   çizer. Boş yere tıklayınca atom konur; atoma tıklayınca zincir uzar ya da atom
   seçili elemente döner; atomdan sürükleyince bağ çizilir; bağa tıklayınca tek, çift,
   üçlü olur. COOH, NH2 gibi gruplar ve halkalar seçilip bir atoma, boş yere ya da
@@ -210,7 +220,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   yeniden çalıştırın.
 * Materials Studio dosyaları: .xsd ve .car doğrudan açılır; uzay grubuyla kaydedilmiş
   .xsd dosyasında simetri işlemleri uygulanır ve bütün hücre gelir.
-* Yüzey ve kusur kurucu (Araçlar): yüklü kristalden (hkl) yüzeyi; bütün
+* Yüzey ve kusur kurucu (Yapı): yüklü kristalden (hkl) yüzeyi; bütün
   sonlanmalar listelenir, katman ya da en az kalınlık, vakum, düzlemde tekrar,
   alttan sabit katman. Kurucu stokiyometriyi, üst/alt benzerliğini ve polarlığı
   (biçimsel yük dipolü katmanla büyüyorsa, Tasker III) söyler. Miller indisleri
@@ -218,14 +228,14 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   anataz (101)) yeniden kurun: katmanları yanlış dizilmişti. Nokta kusuru: boşluk, yer değiştirme, arayer (en büyük
   boşluğa) ya da antisite, en az 10 Å'lık süper hücrede; kusurlu yapı ve ev
   sahibi Structures klasörüne kaydedilir.
-* Arayüzey kurucu (Araçlar): iki kristalin yüzeylerini ortak bir hücrede birleştirir.
+* Arayüzey kurucu (Yapı): iki kristalin yüzeylerini ortak bir hücrede birleştirir.
   Altlık yüklü yapıdır, filmi dosyadan seçin; her biri için (hkl), birleşen katman ve en az
   kalınlık verilir. "Uyumları bul", kurmadan önce ortak hücreleri listeler: atom sayısı,
   alan, gerinim, açı, paralel yönler. Birini seçip "Kur" deyin. Vakum yazılırsa altlık
   üstünde ince film, 0 yazılırsa periyodik yığın (iki arayüzey) olur. Kayıtta yöntem metni
   de yazılır; istenirse altlık ve film aynı hücrede ayrı kaydedilir (yapışma işi).
   Sonraki adım: hücre sabit, optimizasyon. Ayrıntı: Fizik ve matematik sekmesi, 25.
-* Gözenekleri molekülle doldur (Araçlar): yüklü yapının boşluklarına su, CO₂, CH₄, N₂,
+* Gözenekleri molekülle doldur (Yapı): yüklü yapının boşluklarına su, CO₂, CH₄, N₂,
   H₂, Ar ya da dosyadan bir molekül yerleştirir: sığanın yüzdesi kadar ya da
   verdiğiniz sayıda. En çok kaç molekülün sığdığını kendisi bulur; mmol/g ve
   gözenekteki yoğunluğu yazar. Dışarıya kapalı boşlukları boş bırakır. Yalnız
@@ -239,7 +249,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 * Bir elementin yapıları (Toplu tarama penceresinde düğme): sc, bcc, fcc, hcp ve elmas
   yapılarını kurar; hücre gevşetmeyle toplu çalıştırınca en kararlı olan görünür (Pt için
   fcc). Yapılar arasında birkaç meV/atom varsa DFT ile denetleyin.
-* Toplu tarama (Araçlar): bir klasördeki yapıları (alt klasörler isteğe bağlı)
+* Toplu tarama (Hesap): bir klasördeki yapıları (alt klasörler isteğe bağlı)
   hesap kurulumunda seçili hesaplarla tek bir iş olarak ya da birkaç modelle
   ayrı işler olarak kuyruğa ekler. İş bitince sonuç klasöründe screening.csv
   yazılır: yapı başına bir satır, her hesap sonucu bir sütun ("eos.bulk_modulus_gpa",
@@ -255,7 +265,6 @@ Dosya
   Yeni proje / Proje aç...          : boş bir proje klasörü kurar ya da var olanı açar
                                       (klasör düzeni bölüm 20; yeni: Ctrl+N).
   Son projeler                      : son açılanlar; yerinde olmayan klasör listelenmez.
-  İnternette yapı bul (COD)...     : arama ve CIF indirme (bölüm 4).
   Yapı yükle (CIF/XYZ/POSCAR)...    : yapı dosyası ya da VASP / QE / CASTEP çıktısının
                                       son yapısı (Ctrl+O).
   Son yapılar                       : son yüklenen dosyalar.
@@ -266,71 +275,81 @@ Dosya
                                       json.
   Defter notunu kaydet              : Bilgi sekmesindeki not defterini
                                       Notes/project_notebook.md dosyasına yazar.
-  Rapor yazdır...                   : proje raporunu (proje ve yapı, İnceleyici, bilgi
+  Rapor > Rapor yazdır...           : proje raporunu (proje ve yapı, İnceleyici, bilgi
                                       notları, defter) Reports klasörüne yazar
                                       (Ctrl+P).
-  Rapor biçimi                      : PDF, LaTeX, Markdown ya da JSON.
+  Rapor > biçim                     : PDF, LaTeX, Markdown ya da JSON.
   Çıkış                             : pencerenin X'i ile aynı: kaydedilmemişleri ve
                                       çalışan işi sorar, sonra kapatır (Ctrl+Q).
 Düzen
   Geri al, İleri al, Kes, Kopyala, Yapıştır, Sil, Tümünü seç: üst çubuktaki simgelerle
   aynı (bölüm 4); tuşları yanlarında yazar.
-Araçlar
+Yapı
+  İnternette yapı bul (COD)...      : arama ve CIF indirme (bölüm 4).
+  Kristal kurucu... · Molekül çizici... · Yüzey ve kusur kurucu... ·
+  Arayüzey kurucu... · Gözenekleri molekülle doldur...
+                                    : bölüm 4.
+Hesap
+  Hesap kurulumu...                 : bölüm 4 ve 12.
   İşi çalıştır / İşi durdur...      : F5 / Esc (durdurmadan önce sorar).
+  Toplu tarama...                   : bölüm 4.
+  Kinetik Monte Carlo (NEB bariyerleri)...
+                                    : bölüm 14.
+  Model kataloğu... · Uyumluluk tablosu...
+                                    : bölüm 9.
+  Model ağırlıkları (çevrimdışı kullanım)...
+                                    : bölüm 4.
+Analiz
+  İş akışı sonuçları...             : son iş akışının sonuç penceresi (bölüm 14).
+  MD / EOS / RDF / MSD grafikleri...: Hesap günlüğü sekmesindeki karşılaştırma alanı.
+  Yapı ve yörünge analizi... · Toz XRD deseni... · Gözenek analizi (MOF)... ·
+  Rakip fazlar (Materials Project)...
+                                    : bölüm 4.
+  Geometri kıyas raporu... · Modelleri referansla kıyasla...
+                                    : bölüm 14.
+Aktif Öğrenme
+  Aktif Öğrenme Stüdyosu            : ortadaki Aktif Öğrenme sekmesi (bölüm 7).
+  Aktif Öğrenme (ayrı pencerede)... : aynı program kendi penceresinde (bölüm 22).
+  Yapıları Aktif Öğrenme'ye gönder...
+                                    : yüklü yapıları yeni ya da var olan bir Aktif
+                                      Öğrenme projesinin havuzuna ekler.
+  Aktif Öğrenme görünümleri         : Havuz görünümü, Model görünümü, Belirsizlik
+                                      görünümü, Seçim görünümü, DFT görünümü, İnce
+                                      ayar görünümü, Rapor görünümü, Kayıt görünümü
+                                      (bölüm 7).
+  Aktif Öğrenme pencereleri (basamaklı)
+                                    : bölüm 7.
+Araçlar
+  Simülasyon ve çalışma alanı ayarları...
+                                    : dil, CUDA (ekran kartı) durumu, tema ve
+                                      yapay zekâ ayarları düğmesi.
+  Yapay zekâ ayarları...            : bölüm 8.
+  Sesli komut...                    : bölüm 16.
+  Claude masaüstü bağlantısı...     : bölüm 17.
   Bağlamı panoya kopyala            : İnceleyici özetini ve bilgi notlarını kopyalar
                                       (başka bir programa ya da yapay zekâya
                                       vermek için).
   Obsidian / Markdown ile eşitle    : proje özetini bir Markdown notu olarak
                                       Exports klasörüne (ya da OBSIDIAN_VAULT_DIR'deki
                                       kasaya) yazar.
-  Simülasyon ve çalışma alanı ayarları...
-                                    : dil, CUDA (ekran kartı) durumu, tema ve
-                                      yapay zekâ ayarları düğmesi.
-  Yapay zekâ ayarları...            : bölüm 8.
-  MD / EOS / RDF / MSD grafikleri...: Hesap günlüğü sekmesindeki karşılaştırma alanı.
-  İş akışı sonuçları...             : son iş akışının sonuç penceresi (bölüm 14).
-  Geometri kıyas raporu...          : bölüm 14.
-  Modelleri referansla kıyasla...   : bölüm 14.
-  Yapı ve yörünge analizi...        : bölüm 4.
-  Toz XRD deseni...                 : bölüm 4.
-  Gözenek analizi (MOF)...          : bölüm 4.
-  Rakip fazlar (Materials Project)...
-                                    : bölüm 4 (oluşum enerjisi).
-  Kristal kurucu...                 : bölüm 4.
-  Molekül çizici...                 : bölüm 4.
-  Yüzey ve kusur kurucu...          : bölüm 4.
-  Arayüzey kurucu...                : bölüm 4.
-  Gözenekleri molekülle doldur...   : bölüm 4.
-  Toplu tarama...                   : bölüm 4.
-  Kinetik Monte Carlo (NEB bariyerleri)...
-                                    : bölüm 14.
-  Hesap kurulumu...                 : bölüm 4 ve 12.
-  Model kataloğu...                 : bölüm 9.
-  Model ağırlıkları (çevrimdışı kullanım)...
-                                    : bölüm 4.
-  Sesli komut...                    : bölüm 16.
-  Claude masaüstü bağlantısı...     : bölüm 17.
-  Uyumluluk tablosu...              : bölüm 9.
-  Aktif Öğrenme Stüdyosu            : ortadaki Aktif Öğrenme sekmesi (bölüm 7).
-  Aktif Öğrenme (ayrı pencerede)... : aynı program kendi penceresinde (bölüm 22).
   Fizik laboratuvarları: Physics Campus...
                                     : laboratuvarların yeni yeri (bölüm 23).
-  Yapıları Aktif Öğrenme'ye gönder...
-                                    : yüklü yapıları yeni ya da var olan bir Aktif
-                                      Öğrenme projesinin havuzuna ekler.
-Pencere
+Görünüm
+  Dil / Language                    : Türkçe / English; bütün pencereler hemen
+                                      değişir, seçim saklanır. Alt çubuğun sağ
+                                      ucundaki TR | EN de aynısını yapar.
+  Tema                              : Açık, Koyu, Sistemle aynı (Windows'un açık/koyu
+                                      ayarını izler); seçim saklanır.
+  Yazı boyutu                       : Büyüt, Küçült, Normal boyut (bölüm 4).
+  Tam ekran                         : pencere bütün ekranı kaplar, yeniden seçince eski
+                                      boyutuna döner (F11).
   Proje gezgini, İnceleyici, İş tablosu, Rehber: paneli açar ya da kapatır (✓ açık).
-  Aktif Öğrenme çalışma alanı, Aktif Öğrenme pencereleri (basamaklı), Aktif Öğrenme
-  görünümleri (Havuz, Model, Belirsizlik, Seçim, DFT, İnce ayar, Rapor, Kayıt),
-  Canlı görünüm... (çalışan hesabın atomları),
-  Basamakla, Yatay döşe, Dikey döşe, Tümünü kapat: bölüm 7.
-  Yazı boyutu: daha büyük, daha küçük, normal (bölüm 4).
-Dil / Language
-  Türkçe / English: bütün pencereler hemen değişir; seçim saklanır.
-Tema
-  Açık, Koyu, Sistemle aynı (Windows'un açık/koyu ayarını izler); seçim saklanır.
+  Pencereleri diz                   : Basamakla, Yatay döşe, Dikey döşe, Tümünü kapat
+                                      (bölüm 7).
+  Canlı görünüm...                  : çalışan hesabın atomları (bölüm 7).
 Yardım
-  Bölüm 21.
+  Workbench yardımı, kısayollar, belgeler (Belgeler), rehber, makaleye giden yol,
+  güncelleme, sorun bildirme, hakkında: bölüm 21.
 
 6. KLAVYE VE FARE KISAYOLLARI
 ---------------------------------------------------------------------------------
@@ -372,7 +391,7 @@ Alt pencereler ve tablolar
   F11                     öndeki pencere bütün ekranı kaplar; bir daha: eski boyutu (Windows'ta
                           başlık çubuğundaki □ düğmesi de)
   Ctrl+W                  öndeki alt pencereyi kapat (ana pencereyi kapatmaz)
-  başlığa çift tık        ⤢ Büyüt / ⤡ Geri al
+  başlığa çift tık        Büyüt / Eski boyut
   sütun başlığına tık     o sütuna göre sırala (ikinci tık ters çevirir)
   Proje gezgininde çift tık  iş: sonuç penceresi; dosya: kendi penceresinde açar
   Proje gezgininde sağ tık, F2, Del  menü, yeniden adlandır, Çöp klasörüne taşı
@@ -387,18 +406,18 @@ Sürükle-bırak
 7. AKTİF ÖĞRENME SEKMESİ VE ALT PENCERELER
 ---------------------------------------------------------------------------------
 * Aktif Öğrenme, Workbench'in ortasında bir sekmedir (aynı pencere, ayrı program
-  değil). Adım şeridindeki "4 Aktif Öğrenme'ye gönder", Araçlar > Aktif Öğrenme
-  Stüdyosu ve Pencere > Aktif Öğrenme çalışma alanı hep bu sekmeyi açar;
+  değil). Üst çubuktaki "4 Aktif Öğrenme" ve Aktif Öğrenme > Aktif Öğrenme
+  Stüdyosu hep bu sekmeyi açar;
   Workbench'ten gönderilen yapılar da burada açılır.
 * Sekme ilk gösterildiğinde kurulur; dil ve tema Workbench'ten gelir. Aktif
   Öğrenme işi sürerken proje değiştirilemez.
-* Ayrı pencerede çalışmak için: Araçlar > Aktif Öğrenme (ayrı pencerede).
-* Pencere > Aktif Öğrenme görünümleri: Havuz, Model, Belirsizlik, Seçim, DFT,
+* Ayrı pencerede çalışmak için: Aktif Öğrenme > Aktif Öğrenme (ayrı pencerede).
+* Aktif Öğrenme > Aktif Öğrenme görünümleri: Havuz, Model, Belirsizlik, Seçim, DFT,
   İnce ayar, Rapor ve Kayıt görünümleri ayrı pencerelerde açılır. Salt okunurdur,
   birkaç saniyede bir yenilenir; "Sekmeye git" ilgili sekmeye döner.
-* Pencere > Aktif Öğrenme pencereleri (basamaklı): sekmeyi ve dört ana görünümü
+* Aktif Öğrenme > Aktif Öğrenme pencereleri (basamaklı): sekmeyi ve dört ana görünümü
   Workbench'in üstüne basamaklı açar.
-* Pencere > Canlı görünüm...: hesap sürerken atomların hareketini gösterir (canlı
+* Görünüm > Canlı görünüm...: hesap sürerken atomların hareketini gösterir (canlı
   günlüğün altındaki "Canlı görünüm" düğmesi de açar). Gösterilen her kare hesabın
   gerçekten ulaştığı yapıdır; ara kare üretilmez, hareket büyütülmez. Atomlar
   elemente, hıza (yalnız MD), kuvvete ya da başlangıca göre yer değiştirmeye göre
@@ -409,13 +428,13 @@ Sürükle-bırak
   kuvveti) izler. Kaydırıcı hesap sürerken geri sarar, "Canlıya dön" son kareye
   geçer (son 600 kare tutulur). Bittikten sonra bütün
   kareleri oynatmak için gezginde *_trajectory.extxyz dosyasına çift tıklayın.
-* Pencere > Basamakla, Yatay döşe, Dikey döşe, Tümünü kapat: Workbench'in açık
-  bütün alt pencerelerini (sonuç, ayar, görünüm, açılan dosyalar) düzenler.
-  Pencereler gezginin sağındaki ve İşler panelinin üstündeki çalışma alanında
-  açılır; Basamakla her pencereyi bu alanın yaklaşık %75 × %80'i boyunda dizer.
-  Hiçbir pencere ekran dışına taşmaz; Proje gezgini ve 3B görünüm yerinde kalır.
-  Bir pencereyi alanı dolduracak kadar büyütmek için başlığındaki "⤢ Büyüt"
-  (bölüm 20).
+* Görünüm > Pencereleri diz > Basamakla, Yatay döşe, Dikey döşe, Tümünü kapat:
+  Workbench'in açık bütün alt pencerelerini (sonuç, ayar, görünüm, açılan
+  dosyalar) düzenler. Pencereler gezginin sağındaki ve İşler panelinin üstündeki
+  çalışma alanında açılır; Basamakla her pencereyi bu alanın yaklaşık %75 × %80'i
+  boyutunda dizer. Hiçbir pencere ekran dışına taşmaz; Proje gezgini ve 3B görünüm
+  yerinde kalır. Bir pencereyi alanı dolduracak kadar büyütmek için başlığındaki
+  "Büyüt" (bölüm 20).
 
 8. YAPAY ZEKÂ YARDIMCISI VE SONUCU YORUMLA
 ---------------------------------------------------------------------------------
@@ -465,9 +484,9 @@ Sürükle-bırak
   MACE-POLAR / MACE-OMOL / Orb-v3 OMol için toplam yük ve spin çokluğu.
 * Kendi modeliniz: "Kendi modelim" > model türü ve dosya (.model / .pth);
   ya da Model kataloğu > "Kendi modelini ekle".
-* Model kataloğu (Araçlar > Model kataloğu): 55 modelde arama, aile / lisans /
+* Model kataloğu (Hesap > Model kataloğu): 55 modelde arama, aile / lisans /
   kuvvet türü / sistem süzgeci, ayrıntı kartı, lisans durumu ve "Bu modeli seç".
-* Uyumluluk tablosu (Araçlar > Uyumluluk tablosu): hangi model grubunun hangi
+* Uyumluluk tablosu (Hesap > Uyumluluk tablosu): hangi model grubunun hangi
   hesabı yapabildiği, yapı türüne göre. Başlığa tıklayınca grup modellere açılır;
   hücreye tıklayınca o model ve hesap seçilir.
 * ASL lisanslı modeller yalnızca akademik, ticari olmayan kullanım içindir;
@@ -519,7 +538,7 @@ Fonon            : süper hücre, yer değiştirme, q-ağı| bant yapısı, DOS,
 Isıl genleşme    : hacim aralığı, hacim sayısı,      | V(T), α(T) (hacimce ve eksen başına), C_p, B_T, B_S,
   (QHA)            süper hücre, sıcaklıklar          | γ, G(T), seçilen sıcaklıktaki hücre (CIF)
 Isıl iletkenlik  : süper hücre, q-ağı, çözüm, izotop,| κ tensörü (T), ağ ve kesme yakınsaması, serbest yol,
-  (BTE)            tane boyu, BORN dosyası, süre     | frekansa göre pay, fonon ömürleri
+  (BTE)            tane boyutu, BORN dosyası, süre   | frekansa göre pay, fonon ömürleri
 IR               : atomlar, yer değiştirme, genişlik | IR şiddetleri ve spektrum (MACE-POLAR)
 NEB / CI-NEB     : iki uç yapı, ara yapı, görüntü    | enerji profili, ileri/geri bariyer, ΔE, TS yapısı,
                    sayısı, interpolasyon, k, optimizer| TS'de sanal frekans kontrolü
@@ -610,15 +629,15 @@ GCMC (deneysel)  : 1-4 gaz (su, CO₂, CH₄, N₂, H₂, Ar | gaz başına yük
   fare tekerleğiyle kayar.
 * "Modele özgü çıktılar" sekmesi: manyetik momentler, dipol / yükler, belirsizlik.
 * Düğmeler: yapıyı 3B görünüme yükle, tabloyu CSV kaydet, grafiği PNG / SVG / PDF
-  kaydet, adım klasörünü aç. Araçlar > İş akışı sonuçları ile yeniden açılır.
+  kaydet, adım klasörünü aç. Analiz > İş akışı sonuçları ile yeniden açılır.
 * "Makale paketine ekle": sonucun grafiklerini (PNG 300 dpi, SVG), tablolarını
   (CSV) ve ayarlarını seçtiğiniz Aktif Öğrenme projesinin makale paketine yazar.
 * "MD karelerini Aktif Öğrenme'ye gönder": MD ya da Monte Carlo karelerini Aktif
   Öğrenme havuzuna aday olarak ekler (orada 300 atom sınırı geçerlidir).
-* Araçlar > Geometri kıyas raporu: bir referans yapıyı (ör. VASP'ın CONTCAR,
+* Analiz > Geometri kıyas raporu: bir referans yapıyı (ör. VASP'ın CONTCAR,
   OUTCAR ya da vasprun.xml dosyası) MLIP sonucuyla karşılaştırır: hücre, RMSD ve
   aynı bağların uzunlukları. Rapor Markdown ve CSV olarak kaydedilir.
-* Araçlar > Modelleri referansla kıyasla: bir referansı (VASP: POSCAR,
+* Analiz > Modelleri referansla kıyasla: bir referansı (VASP: POSCAR,
   CONTCAR, OUTCAR, vasprun.xml; Quantum ESPRESSO: pw.x çıktısı .out/.pwo ya da
   XML; ya da herhangi bir yapı dosyası) projedeki bitmiş işlerin son yapılarıyla
   tek raporda karşılaştırır. Çok kareli dosyalarda son yapı (vc-relax'ın sonu)
@@ -628,7 +647,7 @@ GCMC (deneysel)  : 1-4 gaz (su, CO₂, CH₄, N₂, H₂, Ar | gaz başına yük
   tabloları), CSV (model başına bir satır) ve grafik (ΔV ve RMSD) yazılır.
   Atom sırası farklıysa atomlar konumdan eşlenir ve raporda yazılır. Son
   referans hatırlanır.
-* Araçlar > Kinetik Monte Carlo (NEB bariyerleri): sıçramaları (başlangıç ve
+* Hesap > Kinetik Monte Carlo (NEB bariyerleri): sıçramaları (başlangıç ve
   varış yeri, Ea, ν, yer değiştirme) elle yazın ya da bir Workbench çalışmasının
   results.json dosyasındaki NEB adımlarından alın. Sıcaklık başına difüzyon
   katsayısı D (hata çubuğuyla), yerlerde geçen süre oranı ve Arrhenius doğrusu
@@ -637,7 +656,7 @@ GCMC (deneysel)  : 1-4 gaz (su, CO₂, CH₄, N₂, H₂, Ar | gaz başına yük
 
 15. DİL VE TEMA
 ---------------------------------------------------------------------------------
-Üst menüde "Dil / Language" > Türkçe / English ve "Tema" > Açık / Koyu / Sistemle
+Görünüm > Dil / Language: Türkçe / English. Görünüm > Tema: Açık / Koyu / Sistemle
 aynı. Tema, Araçlar > Simülasyon ve çalışma alanı ayarları penceresinden ve
 başlangıç ekranındaki "Ayarlar"dan da seçilir. İkisi de saklanır ve bütün pencerelerde
 (Workbench, Aktif Öğrenme) ortaktır.
@@ -651,7 +670,7 @@ başlangıç ekranındaki "Ayarlar"dan da seçilir. İkisi de saklanır ve büt�
   gösterilir, "Vazgeç" yarım dosya bırakmaz); sonra internetsiz çalışır. Konuşma
   bu bilgisayarda tanınır, ses internete gönderilmez.
 * Kullanım: Ctrl+Space'i basılı tutup komutu söyleyin ya da üst çubuktaki
-  "◉ Dinle"ye tıklayın (sustuğunuzda kendiliğinden, yeniden tıklayınca hemen
+  "Dinle"ye tıklayın (sustuğunuzda kendiliğinden, yeniden tıklayınca hemen
   durur). Basılı tutulacak tuş aynı pencerede seçilir: Ctrl+Space, F8, F9, F10
   ya da F12. Dizüstü bilgisayarlarda F tuşları çoğu zaman ses, parlaklık ya da
   Windows tuşudur (F9 Başlat menüsünü açabilir); öyleyse Ctrl+Space kalsın.
@@ -740,15 +759,17 @@ Claude masaüstü bağlantısı (Araçlar > Claude masaüstü bağlantısı)
 * Ölçüm: bir atoma tıklayınca seçilir (adı ve numarası yazılır); iki atomda mesafe
   (d = … Å), üç atomda ortadaki atomdaki açı (∠ = …°). Boş yere çift tık seçimi
   temizler.
-* Üst satır: "Görünüm" menüsü, "Sığdır" (Fit: yapı görünümü dolduracak biçimde
-  ortalanır, yakınlaştırma sıfırlanır), "↻ 30°", 3D / XY / XZ / YZ hazır görünüşler,
-  "Tekrar" (süper hücreyi yalnız göstermek için a × b × c; yapı değişmez; en çok
-  4000 atom gösterilir), "Kaydet" menüsü: PNG (pencerenin üç katı, 300 dpi;
-  yardım yazıları ve görünüm küpü olmadan, makale için) ya da PostScript.
-* "Görünüm" menüsündeki işaretler: Eksenler (x kırmızı, y yeşil, z mavi), Hücre
-  kutusu, Seçili atomlar, Uzaklık, Açı, Görünüm küpü, Ad ve bakış açıları. Altında
-  Hücrenin çevresi, atom etiketleri, Bağ uzunluğu sınırı (kovalent yarıçapların
-  toplamının kaç katına kadar bağ çizileceği) ve Projeksiyon.
+* Üst satır: "Göster" menüsü, sığdır simgesi (yapı görünümü dolduracak biçimde
+  ortalanır, yakınlaştırma sıfırlanır), 30° döndür simgesi, 3D / XY / XZ / YZ hazır
+  görünüşler, "Tekrar" (süper hücreyi yalnız göstermek için a × b × c; yapı değişmez;
+  en çok 4000 atom gösterilir), resim simgesi: PNG (pencerenin üç katı, 300 dpi;
+  yardım yazıları ve görünüm küpü olmadan, makale için) ya da PostScript, ve "Atom
+  düzenle". Geniş ekranda bu satır sekmelerin yanında durur.
+* 3B görünümün "Göster" menüsündeki işaretler: Eksenler (x kırmızı, y yeşil, z
+  mavi), Hücre kutusu, Seçili atomlar, Uzaklık, Açı, Görünüm küpü, Ad ve bakış
+  açıları. Altında Hücrenin çevresi, atom etiketleri, Bağ uzunluğu sınırı
+  (kovalent yarıçapların toplamının kaç katına kadar bağ çizileceği) ve
+  Projeksiyon.
 * Görünüm küpü (sağ üst) o anki yönü gösterir; bir yüzüne tıklayınca o eksen
   boyunca bakılır.
 * Dar pencerede düğmeler kesilmez, alt satıra geçer; görünümdeki başlık ve ipucu
@@ -757,7 +778,7 @@ Claude masaüstü bağlantısı (Araçlar > Claude masaüstü bağlantısı)
 
 19. YAPIYI ELLE DÜZENLEME
 ---------------------------------------------------------------------------------
-* 3B görünümde "✎ Düzenle" düzenleme çubuğunu açar. Atomlara tıklayıp seçin, sonra:
+* 3B görünümde "Atom düzenle" düzenleme çubuğunu açar. Atomlara tıklayıp seçin, sonra:
     Sil                : seçili atomları siler (klavyede Del de siler).
     Elementi değiştir  : seçili atomları "Element" kutusundaki elemente çevirir
                          (ör. Ti yerine Zr katkısı, O yerine N).
@@ -799,9 +820,10 @@ MLIP_DEMO_DATA=1 ile gösterilir.
 
 İş klasörleri, özellikler ve iş tablosu
 * Proje Gezgini'nde "İşler" altında her iş kendi klasörüyle görünür, örneğin
-  "✓ 001 MACE-MP-0b3 medium · Yapı optimizasyonu (+1)". Baştaki işaret
-  durumu gösterir: ✓ tamamlandı, ⚠ başarısız adımla tamamlandı, ✗ başarısız,
-  ▶ çalışıyor, ⏳ kuyrukta, ■ durduruldu. Gezgin önce Yapılar ve İşler'i
+  "001 MACE-MP-0b3 medium · Yapı optimizasyonu (+1)". Baştaki simge
+  durumu gösterir: onay (yeşil) tamamlandı, ünlem başarısız adımla tamamlandı, çarpı
+  başarısız, üçgen çalışıyor, liste kuyrukta, kare durduruldu, iki çizgi yarıda
+  kaldı. Gezgin önce Yapılar ve İşler'i
   gösterir; Modeller kapalı gelir, Sonuçlar ve Raporlar boşken görünmez.
   İşe tıklayınca adımların sonuçları (her adımın ana sayıları) ve altında işin
   ayarları sağdaki İnceleyici'de görünür. Düğümü açınca
@@ -818,35 +840,35 @@ MLIP_DEMO_DATA=1 ile gösterilir.
   (summary.md) biçimli açılır: başlıklar, maddeler, kalın yazı ve hizalı
   tablolar. CSV dosyaları tablo olarak açılır; sütun başlığına tıklamak o
   sütuna göre sıralar (sayılar sayı olarak), ikinci tık ters çevirir. Çok
-  kareli yörüngelerde (xyz, extxyz, traj) altta kaydırıcı, ◀ ▶ ve ⏵ (oynat)
-  vardır; kareler arasında görünüm açısı ve yakınlık korunur. İşler
+  kareli yörüngelerde (xyz, extxyz, traj) altta kaydırıcı, önceki / sonraki ve oynat
+  düğmeleri vardır; kareler arasında görünüm açısı ve yakınlık korunur. İşler
   panelindeki sonuç klasörü proje içindeki yoluyla (Runs/İŞ) gösterilir; tam
   yol İnceleyici'dedir. Pencereler diğer alt
-  pencerelerle birlikte basamaklanır; Pencere menüsündeki Basamakla / Döşe onları
+  pencerelerle birlikte basamaklanır; Görünüm > Pencereleri diz onları
   da düzenler. "Klasörü aç" dosyanın klasörünü dosya yöneticisinde açar.
 * Alt pencereler (iş dosyaları, sonuçlar) gezginin sağındaki ve İşler panelinin
   üstündeki çalışma alanında açılır; gezgin ve işler görünür kalır.
-  Pencere başlığındaki "⤢ Büyüt" (ya da başlığa çift tık) pencereyi bu alanı
-  dolduracak kadar büyütür, örneğin bir yapının atomlarına bakmak için; "⤡ Geri
-  al" eski boyutuna döndürür. Rapor biçimi (PDF, LaTeX, Markdown, JSON) Dosya >
-  Rapor biçimi menüsünde, ayarlar Araçlar menüsündedir.
+  Pencere başlığındaki "Büyüt" (ya da başlığa çift tık) pencereyi bu alanı
+  dolduracak kadar büyütür, örneğin bir yapının atomlarına bakmak için; "Eski
+  boyut" geri döndürür. Rapor biçimi (PDF, LaTeX, Markdown, JSON) Dosya >
+  Rapor menüsünde, ayarlar Araçlar menüsündedir.
 * İnceleyici seçili düğümün özelliklerini gösterir.
   İş: model, hesaplar, cihaz, D3, fmax, süre, son enerji, başlangıç, klasör.
   Yapı: formül, atom sayısı, hücre, açılar, hacim, yoğunluk. Dosya: tür, boyut,
   tarih. "Süz" kutusu yalnız o sözcüğü içeren satırları bırakır; seçilen yazı
   Ctrl+C ile kopyalanır.
-* İş İzleyici'deki ▾ / ▸ düğmesi alttaki iş tablosunu açar ve kapatır; seçiminiz
+* İş İzleyici'deki ok düğmesi alttaki iş tablosunu açar ve kapatır; seçiminiz
   hatırlanır. Sütunlar: Açıklama,
   İş no, Model, Durum, İlerleme, Başlangıç, Sonuç klasörü. Çift tıklama işin
   dosyalarını gezginde gösterir. Sağ tık menüsü: Dosyalarını göster, Klasörü aç,
   Durdur (çalışan işi durdurur; kuyruktaki işi kuyruktan çıkarır, önce sorar),
-  Yeniden çalıştır (aynı ayarlarla kuyruğa yeni bir iş ekler; ⏭ Kuyruk ile
+  Yeniden çalıştır (aynı ayarlarla kuyruğa yeni bir iş ekler; Kuyruk ile
   çalıştırılır).
 
 Yarıda kalan işleri sürdürme
 * Kuyruktaki ve çalışan işler projede saklanır (Jobs/queue_state.json). Program
   kapanır ya da çökerse, bir dahaki açılışta bir pencere bu işleri listeler:
-  "Şimdi sürdür", "Kuyrukta beklet" (sonra ⏭ Kuyruk ile çalıştırılır) ya da
+  "Şimdi sürdür", "Kuyrukta beklet" (sonra Kuyruk ile çalıştırılır) ya da
   "Bırak".
 * Sürdürülen iş aynı iş numarası ve klasörle çalışır. Bitmiş adımlar korunur,
   yeniden hesaplanmaz. Yarıda kalan geometri ya da hücre gevşetmesi son
@@ -898,8 +920,8 @@ Yöntem metni (methods.txt)
 22. MLIP ACTIVE LEARNING STUDIO (AKTİF ÖĞRENME PROGRAMI)
 ---------------------------------------------------------------------------------
 Potansiyeli en az DFT hesabıyla geliştirmek için hangi yapıların DFT ile
-hesaplanacağını seçer. Workbench'te ortadaki "★ Aktif Öğrenme"
-sekmesinde açılır (bölüm 7); ayrı pencere için Araçlar > Aktif Öğrenme (ayrı
+hesaplanacağını seçer. Workbench'te ortadaki "Aktif Öğrenme"
+sekmesinde açılır (bölüm 7); ayrı pencere için Aktif Öğrenme > Aktif Öğrenme (ayrı
 pencerede) ya da başlangıç ekranındaki "Modeli DFT ile iyileştir" kartı.
 * Akış: havuz -> komite belirsizliği -> seçim (her satırda gerekçe) -> DFT girdileri
   -> DFT hesabı -> çıktıları yükleme -> ince ayar -> yeni tur.
@@ -953,17 +975,17 @@ and your own model file. Calculations run with ASE.
 2. QUICK START
 ---------------------------------------------------------------------------------
 1) The "MLIP Start" shortcut opens the start screen. The "Calculate a structure"
-   card opens the Workbench. First time? "Load the sample structure" on the step
-   strip starts you with 12-atom anatase.
+   card opens the Workbench. First time? "Load the sample structure"
+   starts you with 12-atom anatase.
 2) File > Load Structure (CIF, XYZ/extxyz, POSCAR, PDB...). In an empty project
-   "What should I do now? ▸ · Do it" at the end of the step strip shows the way.
-3) Open the setup window with "⚙ Compute Setup" in the top bar (or from Tools).
-   It has three columns: model family and model on the left, calculations in the
-   middle, selected model, workflow and Start on the right.
+   the "What should I do now?" box shows the way.
+3) Open the setup window with "Setup" in the top bar (or from the
+   Calculation menu). It has three columns: model family and model on the left,
+   calculations in the middle, selected model, workflow and Start on the right.
 4) Tick one or more calculations, or choose a preset workflow. A step's
    "Settings…" button opens that calculation's own input screen.
-5) Press the green "▶ Run" (or "Start workflow" in the setup); read and confirm
-   the pre-run check. The red "⏹ Stop" stops a running job.
+5) Press "Run" (or "Start workflow" in the setup); read and confirm
+   the pre-run check. The red square beside it stops a running job.
 6) A results window opens when done: every calculation type has its own page.
    "Interpret Result" checks the finished calculations on this computer.
 The "Job Log" tab shows the log and the progress of the running job.
@@ -983,21 +1005,27 @@ The "Job Log" tab shows the log and the progress of the running job.
 
 4. THE WORKBENCH WINDOW
 ---------------------------------------------------------------------------------
-* Top bar: the project's folder name (full path in a tooltip), "⚙ Compute Setup",
-  the green "▶ Run", the red "⏹ Stop" (quiet when nothing runs), "⏭ Queue" (runs
-  the queued jobs one after another) and, when voice commands are on, "◉ Listen"
-  (section 16). Settings are in the Tools menu; printing a report and the
-  report format are in the File menu.
+* Top bar, from left to right: the icons new project, open a structure (the arrow beside
+  it: open project, recent projects and structures) and save; undo, redo, cut, copy, paste; "Setup" (the Compute Setup window), "Run", "Queue"
+  (runs the queued jobs one after another) and the stop icon (red and with the word
+  "Stop" while a job runs, pale otherwise). When voice commands are on, "Listen" is
+  here too (section 16). The four steps are on the right. Rest the mouse on an icon to
+  read its name, its key and, when it is pale, why. The project's name is the title of
+  the Project Explorer (full path in a tooltip). The bar is always one row: on a narrow
+  window the words hide one after another ("Queue" first) and the icons stay.
+* The menus are by subject: File, Edit, Structure, Calculation, Analysis, Active
+  Learning, Tools, View, Help (section 5).
 * The window is there for the 3D view; the panels around it open and close. Left:
   the Project Explorer (structures, jobs, results). Right: the Inspector (with the
-  Knowledge and AI tabs). Below: the jobs table. On top: the guide. A side panel is
-  closed with ✕; a click on the narrow strip it leaves at the edge opens it again.
-  The Window menu has a switch for each of them. Drag the lines between the panels
+  Knowledge and AI tabs). Below: the jobs table. A side panel is closed with its
+  cross; a click on the narrow strip it leaves at the edge opens it again.
+  The View menu has a switch for each of them. Drag the lines between the panels
   to change their sizes. What is open and how large is remembered; until you
   choose, the Inspector and the jobs table start closed on a small screen.
-* At the bottom one line: the Job Monitor (the running job's name, step and
-  progress), the last thing done or a warning, and ▾ / ▸ for the jobs table.
-* The icons undo, redo, cut, copy and paste are beside "Load Structure" (the same in
+* At the bottom one line, the Job Monitor: the running calculation at the left end,
+  the counters, the last thing done or a warning, an arrow for the jobs table, and
+  TR | EN at the right end to change the language.
+* The icons undo, redo, cut, copy and paste are beside "Save" (the same in
   the Edit menu). They act where you are; with nothing to do they are pale. Rest the
   mouse on an icon to read what it would undo.
     - In a text box: what you typed.
@@ -1008,23 +1036,24 @@ The "Job Log" tab shows the log and the progress of the running job.
   Compute Setup and the settings window of every calculation have the same icons in
   their header; once you press "OK" there, that window counts as one step. The
   Crystal Builder and the window for choosing atoms in 3D have undo and redo.
-* Step strip: 1 Load structure · 2 Relax · 3 Short MD · 4 Send to Active Learning.
-  Every step can be clicked and takes you to the right place. Other calculations
-  (EOS, elastic constants, phonons...) are chosen in "⚙ Compute Setup". "Do it" at
-  the end of the strip does the next step; "What should I do now? ▸" opens an
-  explanation under it. ✕ closes the guide; Window > Guide or Help > Show Guide
-  brings it back.
+* The steps (right end of the top bar): 1 Load structure · 2 Relax · 3 Short MD ·
+  4 Active Learning. A step that is done has a tick, the next one is tinted. Every
+  step can be clicked and takes you to the right place. Other calculations (EOS,
+  elastic constants, phonons...) are chosen in "Compute Setup". The bulb at the
+  end opens the "What should I do now?" box: it explains the next step and "Do it"
+  does it. The steps can be hidden; View > Guide or Help > Show Guide brings it
+  back.
 * The tabs in the middle: 3D View, Comparison, Project Overview, Job Log and
-  "★ Active Learning".
+  "Active Learning".
 * Inspector: with nothing selected it shows "Nothing selected." and a three-step
   card (1 load a structure, 2 choose a model and calculations in Compute Setup,
-  3 press the green Run; the first two are links). Selecting something in the
+  3 press Run; the first two are links). Selecting something in the
   explorer shows its details and properties (section 20). Buttons below: Interpret
   Result, License Check, Ask AI, Copy Context.
 * Compute Setup has a "Training data · level" column, Device / Precision / D3
   dispersion on one row, preset buttons and Yes / Caution / No badges for every
   calculation. "Queue with several models…" queues the same calculations as one
-  job for every model you tick; the jobs run one after another with "⏭ Queue"
+  job for every model you tick; the jobs run one after another with "Queue"
   (for a multi-model comparison).
 * D3 dispersion can be added to every model trained on PBE data: MACE-MP,
   SevenNet, ORB, MatterSim, CHGNet and a custom model. All use the same Grimme D3
@@ -1035,7 +1064,7 @@ The "Job Log" tab shows the log and the progress of the running job.
 * All keyboard and mouse shortcuts are in section 6.
 * Explanations: rest the mouse for half a second on an icon, a button, a calculation
   or a setting. It says what it does, the unit, the usual range and the key, if any.
-* Text size: Ctrl++ larger, Ctrl+- smaller, Ctrl+0 normal (Window > Text Size). It
+* Text size: Ctrl++ larger, Ctrl+- smaller, Ctrl+0 normal (View > Text Size). It
   changes at once in every window and is remembered.
 * On closing, or on going to another structure or project: when the 3D view holds
   changes of atoms not saved yet, the program asks. "Yes" writes a new file, "No"
@@ -1054,7 +1083,7 @@ The "Job Log" tab shows the log and the progress of the running job.
   In the reference comparison window a file dropped on the reference box becomes
   the reference; files dropped on the Active Learning window go into the pool.
 * Model weights: models download their weights the first time they are used;
-  meanwhile the top bar shows "Downloading model weights: 34 / 120 MB". Tools >
+  meanwhile the top bar shows "Downloading model weights: 34 / 120 MB". Calculation >
   Model Weights (Offline Use) shows which models have their files on disk,
   downloads the selected ones or all that are not ready ahead of time (for
   example before a talk or a lab without internet), and "Do the selected run
@@ -1078,7 +1107,7 @@ The "Job Log" tab shows the log and the progress of the running job.
   entries are in COD too; the button opens the AMCSD website. Only the search words are
   sent. Measured files can hold partly filled or overlapping sites: the program warns
   when it loads them and before a run, because a calculation treats every site as full.
-* Structure and trajectory analysis (Tools > Structure and Trajectory Analysis;
+* Structure and trajectory analysis (Analysis > Structure and Trajectory Analysis;
   "Analyse" in the results window): the loaded structure, the MD trajectory of a job
   or a file of your own (extxyz, cif, traj, XDATCAR...; it can be dropped on the
   window). The program looks at the structure and suggests a ready set: general
@@ -1097,7 +1126,7 @@ The "Job Log" tab shows the log and the progress of the running job.
   depend on it). A vibrational spectrum needs closely spaced frames (4 fs at most for
   O–H). Trust D when the state is "diffuses", α is close to 1 and the error is small.
   Report, CSV, plots and numbers go to Reports/analysis_<date>/.
-* Powder XRD (Tools > Powder XRD): the pattern of the loaded structure or of a
+* Powder XRD (Analysis > Powder XRD): the pattern of the loaded structure or of a
   job's final structure is calculated with pymatgen (Cu, Mo, Co, Cr, Fe, Ag Kα or
   your own wavelength). A measured pattern (.xy, .txt, .dat, .csv or PANalytical
   .xrdml; it can be dropped on the window) is drawn on top and the peaks are
@@ -1106,7 +1135,7 @@ The "Job Log" tab shows the log and the progress of the running job.
   larger than measured" gives that difference. Unmatched measured peaks may
   point to another phase or an impurity. Report, CSV and plot go to
   Reports/xrd_<date>/.
-* Pore analysis (Tools > Pore Analysis (MOF)): largest cavity diameter (LCD),
+* Pore analysis (Analysis > Pore Analysis (MOF)): largest cavity diameter (LCD),
   pore-limiting diameter (PLD), channel dimension (1D/2D/3D), void fraction
   (geometric, probe-occupiable, probe centre), blocked pockets, pore volume
   (cm³/g), accessible surface area (m²/g, m²/cm³) and the pore size
@@ -1122,10 +1151,10 @@ The "Job Log" tab shows the log and the progress of the running job.
   box); put the competing compounds (e.g. other oxides) in a folder and choose
   it as the "reference folder". Result: ΔH_f, energy above hull, decomposition
   energy (negative = more stable than the given phases) and the mixture on the
-  hull; for two elements a hull plot. Tools > Competing Phases (Materials
+  hull; for two elements a hull plot. Analysis > Competing Phases (Materials
   Project) can fill that folder with your own API key; MP energies are not used
   (they include empirical corrections, MLIP energies do not).
-* Crystal Builder (Tools): builds a crystal without a file, like Build Crystal in
+* Crystal Builder (Structure): builds a crystal without a file, like Build Crystal in
   Materials Studio. Type the space group (141, I4_1/amd, Pbnm, P2_1/n; a setting can
   be added as in "I4_1/amd:1"), the cell and the atoms of the asymmetric unit (0.25,
   0,25 or 1/4). Only the cell values that the crystal system leaves free can be typed.
@@ -1138,7 +1167,7 @@ The "Job Log" tab shows the log and the progress of the running job.
   takes atom lines from a table or a CIF file. No partial occupancy: the calculations
   need whole atoms. Save and load writes a new CIF file and never overwrites one.
   Seven examples come with published values.
-* Molecule Sketcher (Tools): draws a molecule without a file, like Sketch in Materials
+* Molecule Sketcher (Structure): draws a molecule without a file, like Sketch in Materials
   Studio. A click on an empty place puts an atom; a click on an atom lets the chain
   grow or changes it to the chosen element; dragging from an atom draws a bond; a click
   on a bond makes it single, double, triple. Groups such as COOH and NH2 and rings are
@@ -1161,7 +1190,7 @@ The "Job Log" tab shows the log and the progress of the running job.
   needs RDKit: if the window says it is missing, run Install.bat again.
 * Materials Studio files: .xsd and .car open directly; for an .xsd saved with a space
   group the symmetry operations are applied, so the whole cell is loaded.
-* Slab and Defect Builder (Tools): an (hkl) surface of the loaded crystal with
+* Slab and Defect Builder (Structure): an (hkl) surface of the loaded crystal with
   every termination listed, layers or a minimum thickness, vacuum, in-plane
   repeat, fixed bottom layers. The builder says whether the slab is
   stoichiometric, whether top and bottom are alike and whether it is polar (the
@@ -1171,7 +1200,7 @@ The "Job Log" tab shows the log and the progress of the running job.
   stacked wrongly. Point defects: vacancy, substitution, interstitial (in the
   largest void) or antisite, in a supercell of at least 10 Å; the defect and its
   host are saved in the Structures folder.
-* Interface Builder (Tools): joins the surfaces of two crystals in a common cell. The
+* Interface Builder (Structure): joins the surfaces of two crystals in a common cell. The
   substrate is the loaded structure, the film is chosen from a file; give (hkl), the layer
   that meets the other side and a minimum thickness for each. "Find matches" lists the
   common cells before anything is built: atoms, area, strain, angle, parallel directions.
@@ -1179,7 +1208,7 @@ The "Job Log" tab shows the log and the progress of the running job.
   with 0 a periodic stack (two interfaces). Saving also writes a methods text and, if you
   like, substrate and film alone in the same cell (work of adhesion). Next step: an
   optimisation at fixed cell. Details: Physics & maths tab, 25.
-* Fill the Pores with Molecules (Tools): puts water, CO₂, CH₄, N₂, H₂, Ar or a
+* Fill the Pores with Molecules (Structure): puts water, CO₂, CH₄, N₂, H₂, Ar or a
   molecule from a file into the free space of the loaded structure: a percentage of
   what fits, or a number. It finds out itself how many fit and gives mmol/g and the
   density in the pores. Pockets closed to the outside stay empty. Geometry only: a
@@ -1193,7 +1222,7 @@ The "Job Log" tab shows the log and the progress of the running job.
 * Structures of an element (button in Batch Screening): builds sc, bcc, fcc, hcp and
   diamond; run them together with a cell relaxation to see the most stable one (fcc for
   Pt). If they differ by a few meV/atom only, check with DFT.
-* Batch Screening (Tools): queues the structures of a folder (optionally with
+* Batch Screening (Calculation): queues the structures of a folder (optionally with
   subfolders) with the calculations chosen in the calculation setup, as one job
   or as one job per model. When the job finishes, screening.csv is written in
   its folder: one row per structure, one column per result
@@ -1211,7 +1240,6 @@ File
                                       (folder layout in section 20; new: Ctrl+N).
   Recent Projects                   : the last ones; a folder that is gone is not
                                       listed.
-  Find a Structure Online (COD)...  : search and CIF download (section 4).
   Load Structure (CIF/XYZ/POSCAR)...: a structure file, or the final structure of a
                                       VASP / QE / CASTEP output (Ctrl+O).
   Recent Structures                 : the files loaded last.
@@ -1222,72 +1250,80 @@ File
                                       pdb, xsd, cell, gen, json.
   Save Notebook Note                : writes the notebook on the Knowledge tab to
                                       Notes/project_notebook.md.
-  Print Report...                   : writes the project report (project and
+  Report > Print Report...          : writes the project report (project and
                                       structure, Inspector, knowledge notes,
                                       notebook) to the Reports folder (Ctrl+P).
-  Report Format                     : PDF, LaTeX, Markdown or JSON.
+  Report > format                   : PDF, LaTeX, Markdown or JSON.
   Exit                              : the same as the X of the window: asks about
                                       unsaved changes and a running job, then closes
                                       (Ctrl+Q).
 Edit
   Undo, Redo, Cut, Copy, Paste, Delete, Select All: the same as the icons on the top
   bar (section 4); the keys are written beside them.
-Tools
+Structure
+  Find a Structure Online (COD)...  : search and CIF download (section 4).
+  Crystal Builder... · Molecule Sketcher... · Slab and Defect Builder... ·
+  Interface Builder... · Fill the Pores with Molecules...
+                                    : section 4.
+Calculation
+  Compute Setup...                  : sections 4 and 12.
   Run Job / Stop Job...             : F5 / Esc (stopping asks first).
-  Copy Context to Clipboard         : copies the Inspector summary and knowledge
-                                      notes (to hand to another program or an AI).
-  Sync to Obsidian / Markdown       : writes a project summary as a Markdown note to
-                                      the Exports folder (or the vault in
-                                      OBSIDIAN_VAULT_DIR).
-  Simulation & Workspace Settings...: language, CUDA (graphics card)
-                                      status, theme and an AI settings button.
-  AI Settings...                    : section 8.
-  MD / EOS / RDF / MSD Plots...     : the comparison area on the Job Log tab.
-  Workflow Results...               : the last workflow's results window (section 14).
-  Geometry Comparison Report...     : section 14.
-  Compare Models with a Reference...: section 14.
-  Structure and Trajectory Analysis... : section 4.
-  Powder XRD...                     : section 4.
-  Pore Analysis (MOF)...            : section 4.
-  Competing Phases (Materials Project)...
-                                    : section 4 (formation energy).
-  Crystal Builder...                : section 4.
-  Molecule Sketcher...              : section 4.
-  Slab and Defect Builder...        : section 4.
-  Interface Builder...              : section 4.
-  Fill the Pores with Molecules...  : section 4.
   Batch Screening...                : section 4.
   Kinetic Monte Carlo (NEB barriers)...
                                     : section 14.
-  Compute Setup...                  : sections 4 and 12.
-  Model Catalogue...                : section 9.
+  Model Catalogue... · Compatibility Table...
+                                    : section 9.
   Model Weights (Offline Use)...    : section 4.
-  Voice Commands...                 : section 16.
-  Claude Desktop Link...            : section 17.
-  Compatibility Table...            : section 9.
+Analysis
+  Workflow Results...               : the last workflow's results window (section 14).
+  MD / EOS / RDF / MSD Plots...     : the comparison area on the Job Log tab.
+  Structure and Trajectory Analysis... · Powder XRD... · Pore Analysis (MOF)... ·
+  Competing Phases (Materials Project)...
+                                    : section 4.
+  Geometry Comparison Report... · Compare Models with a Reference...
+                                    : section 14.
+Active Learning
   Active Learning Studio            : the Active Learning tab in the middle
                                       (section 7).
   Active Learning in Its Own Window...
                                     : the same program in its own window
                                       (section 22).
-  Physics Laboratories: Physics Campus...
-                                    : where the laboratories went (section 23).
   Send Structures to Active Learning...
                                     : adds the loaded structures to the pool of a
                                       new or existing Active Learning project.
-Window
+  Active Learning Views             : Pool View, Models View, Uncertainty View,
+                                      Selection View, DFT View, Fine-tune View,
+                                      Report View, Log View (section 7).
+  Active Learning Cascade           : section 7.
+Tools
+  Simulation & Workspace Settings...: language, CUDA (graphics card)
+                                      status, theme and an AI settings button.
+  AI Settings...                    : section 8.
+  Voice Commands...                 : section 16.
+  Claude Desktop Link...            : section 17.
+  Copy Context to Clipboard         : copies the Inspector summary and knowledge
+                                      notes (to hand to another program or an AI).
+  Sync to Obsidian / Markdown       : writes a project summary as a Markdown note to
+                                      the Exports folder (or the vault in
+                                      OBSIDIAN_VAULT_DIR).
+  Physics Laboratories: Physics Campus...
+                                    : where the laboratories went (section 23).
+View
+  Dil / Language                    : Türkçe / English; every window changes at
+                                      once, the choice is saved. TR | EN at the right
+                                      end of the bottom bar does the same.
+  Theme                             : Light, Dark, Same as the System (follows the
+                                      light/dark setting of Windows); it is saved.
+  Text Size                         : Larger, Smaller, Normal Size (section 4).
+  Full Screen                       : the window fills the whole screen; choose it
+                                      again to go back (F11).
   Project Explorer, Inspector, Jobs Table, Guide: opens or closes the panel (✓ open).
-  Active Learning Workspace, Active Learning Cascade, Active Learning Views (Pool,
-  Models, Uncertainty, Selection, DFT, Fine-tune, Report, Log), Live View... (the atoms of the running job), Cascade, Tile
-  Horizontally, Tile Vertically, Close All: section 7.
-  Text Size: larger, smaller, normal (section 4).
-Dil / Language
-  Türkçe / English: every window changes at once; the choice is saved.
-Theme
-  Light, Dark, Same as the System (follows the light/dark setting of Windows); the
-  choice is saved.
+  Arrange Windows                   : Cascade, Tile Horizontally, Tile Vertically,
+                                      Close All (section 7).
+  Live View...                      : the atoms of the running job (section 7).
 Help
-  Section 21.
+  Workbench help, shortcuts, the documents (Documents), guide, path to a paper,
+  updates, reporting a problem, about: section 21.
 
 6. KEYBOARD AND MOUSE SHORTCUTS
 ---------------------------------------------------------------------------------
@@ -1330,7 +1366,7 @@ Child windows and tables
   F11                     the front window fills the whole screen; again: its old size (on
                           Windows also the □ button of the title bar)
   Ctrl+W                  close the child window in front (never the main window)
-  double-click the header ⤢ Enlarge / ⤡ Restore
+  double-click the header Enlarge / Restore
   click a column header   sort by that column (a second click reverses)
   double-click in the Project Explorer  a job: its results window; a file: opens
                           it in its own window
@@ -1346,18 +1382,18 @@ Drag and drop
 7. THE ACTIVE LEARNING TAB AND CHILD WINDOWS
 ---------------------------------------------------------------------------------
 * Active Learning is a tab in the middle of the Workbench (the same window, not a
-  separate program). "4 Send to Active Learning" on the step strip, Tools > Active
-  Learning Studio and Window > Active Learning Workspace all open this tab;
+  separate program). "4 Active Learning" on the top bar and Active Learning > Active
+  Learning Studio open this tab;
   structures sent from the Workbench open here too.
 * The tab is built when first shown; language and theme come from the Workbench.
   The project cannot be switched while Active Learning is working.
-* To work in a separate window: Tools > Active Learning in Its Own Window.
-* Window > Active Learning Views: the Pool, Models, Uncertainty, Selection, DFT,
+* To work in a separate window: Active Learning > Active Learning in Its Own Window.
+* Active Learning > Active Learning Views: the Pool, Models, Uncertainty, Selection, DFT,
   Fine-tune, Report and Log views open in their own windows. They are read-only,
   refresh every few seconds, and "Go to tab" returns to the matching tab.
-* Window > Active Learning Cascade opens the tab and the four main views cascaded
+* Active Learning > Active Learning Cascade opens the tab and the four main views cascaded
   over the Workbench.
-* Window > Live View... shows the atoms moving while a calculation runs (also the
+* View > Live View... shows the atoms moving while a calculation runs (also the
   "Live view" button under the live log). Every frame is a geometry the calculation
   has really reached: nothing is interpolated or enlarged. Atoms are coloured by
   element, speed (MD only), force or displacement from the start. In Monte Carlo the
@@ -1368,12 +1404,12 @@ Drag and drop
   slider goes back while the calculation runs and "Back to live" returns to the
   newest frame (the last 600 are kept). To play all frames afterwards double-click the
   *_trajectory.extxyz file in the explorer.
-* Window > Cascade, Tile Horizontally, Tile Vertically, Close All arrange every
-  open child window of the Workbench (results, settings, views, opened files).
-  Windows open in the work area right of the explorer and above the Jobs panel;
-  Cascade sizes each window to about 75 % × 80 % of that area. No window goes
-  off the screen; the Project Explorer and the 3D view stay in place. To make a
-  window fill the area use "⤢ Enlarge" in its header (section 20).
+* View > Arrange Windows > Cascade, Tile Horizontally, Tile Vertically, Close All
+  arrange every open child window of the Workbench (results, settings, views,
+  opened files). Windows open in the work area right of the explorer and above the
+  Jobs panel; Cascade sizes each window to about 75 % × 80 % of that area. No
+  window goes off the screen; the Project Explorer and the 3D view stay in place.
+  To make a window fill the area use "Enlarge" in its header (section 20).
 
 8. AI ASSISTANT AND INTERPRET RESULT
 ---------------------------------------------------------------------------------
@@ -1423,9 +1459,9 @@ Drag and drop
   and spin multiplicity for MACE-POLAR / MACE-OMOL / Orb-v3 OMol.
 * Your own model: "Custom model" > model type and file (.model / .pth), or
   Model catalogue > "Add your own model".
-* Model catalogue (Tools > Model Catalogue): search the 55 models, filter by family,
+* Model catalogue (Calculation > Model Catalogue): search the 55 models, filter by family,
   licence, force type and system, see a detail card and licence status, choose.
-* Compatibility table (Tools > Compatibility Table): which model group can do which
+* Compatibility table (Calculation > Compatibility Table): which model group can do which
   calculation, per structure type. Click a header to expand a group into its models;
   click a cell to select that model and calculation.
 * ASL-licensed models are for academic, non-commercial use; acceptance is asked
@@ -1574,17 +1610,17 @@ GCMC             : 1-4 gases (water, CO₂, CH₄, N₂,   | loading and isoster
   temperature / energy / volume, MSD, RDF).
 * "Model-specific outputs" tab: magnetic moments, dipole / charges, uncertainty.
 * Buttons: load the structure into the 3D view, save tables as CSV, save the plot
-  as PNG / SVG / PDF, open the step folder. Reopen from Tools > Workflow Results.
+  as PNG / SVG / PDF, open the step folder. Reopen from Analysis > Workflow Results.
   Three or more warnings fold to two lines; "Show all" opens them. A page that does
   not fit scrolls with the mouse wheel.
 * "Add to paper package": writes the result's plots (PNG 300 dpi, SVG), tables (CSV)
   and settings into the paper package of an Active Learning project you choose.
 * "Send MD frames to Active Learning": adds MD or Monte Carlo frames to the Active
   Learning pool as candidates (the 300-atom limit applies there).
-* Tools > Geometry Comparison Report: compares a reference structure (e.g. a VASP
+* Analysis > Geometry Comparison Report: compares a reference structure (e.g. a VASP
   CONTCAR, OUTCAR or vasprun.xml) with the MLIP result: cell, RMSD and the lengths
   of the same bonds. The report is saved as Markdown and CSV.
-* Tools > Compare Models with a Reference: compares one reference (VASP: POSCAR,
+* Analysis > Compare Models with a Reference: compares one reference (VASP: POSCAR,
   CONTCAR, OUTCAR, vasprun.xml; Quantum ESPRESSO: pw.x output .out/.pwo or XML;
   or any structure file) with the final structures of the project's finished
   jobs in one report. Multi-frame files give their last structure (the end of a
@@ -1594,7 +1630,7 @@ GCMC             : 1-4 gases (water, CO₂, CH₄, N₂,   | loading and isoster
   plot (ΔV and RMSD) into Reports/reference_compare_<date>/. If the atom order
   differs, atoms are paired by position and the report says so. The last
   reference is remembered.
-* Tools > Kinetic Monte Carlo (NEB barriers): type the hops (from and to site, Ea,
+* Calculation > Kinetic Monte Carlo (NEB barriers): type the hops (from and to site, Ea,
   nu, displacement) or take them from the NEB steps in a Workbench run's
   results.json. Gives the diffusion coefficient D per temperature (with an error
   bar), the time fraction per site and the Arrhenius line; CSV, plot and report
@@ -1602,7 +1638,7 @@ GCMC             : 1-4 gases (water, CO₂, CH₄, N₂,   | loading and isoster
 
 15. LANGUAGE AND THEME
 ---------------------------------------------------------------------------------
-Top menu "Dil / Language" > Türkçe / English and "Theme" > Light / Dark / Same as the
+View > Dil / Language: Türkçe / English. View > Theme: Light / Dark / Same as the
 System. The theme can also be chosen in Tools > Simulation & Workspace Settings and
 under "Settings" on the start screen. Both are saved and shared by every window (Workbench, Active Learning).
 
@@ -1614,7 +1650,7 @@ under "Settings" on the start screen. Both are saved and shared by every window 
 * Models do not come with the installer: "Download model" downloads the chosen
   one once (with progress; "Cancel" leaves no half file), then it works without
   the internet. Speech is recognised on this computer; no audio is sent out.
-* Use: hold Ctrl+Space and say the command, or click "◉ Listen" on the top bar
+* Use: hold Ctrl+Space and say the command, or click "Listen" on the top bar
   (it stops by itself when you fall silent, or at once with a second click). The
   hold-to-talk key is chosen in the same window: Ctrl+Space, F8, F9, F10 or F12.
   On laptops the F keys are often volume, brightness or Windows keys (F9 can open
@@ -1707,15 +1743,16 @@ Claude desktop link (Tools > Claude Desktop Link)
 * Measuring: click an atom to select it (its name and number are shown); with two
   atoms the distance (d = … Å), with three the angle at the middle atom (∠ = …°).
   A double click on empty space clears the selection.
-* Top row: the "View" menu, "Fit" (the structure is centred to fill the view and the
-  zoom is reset), "↻ 30°", the 3D / XY / XZ / YZ preset views, "Repeat"
-  (shows the supercell a × b × c for display only; the structure is unchanged; at
-  most 4000 atoms are drawn) and the "Save" menu: PNG (three times the window
-  size, 300 dpi, without help texts and the view cube, for a paper) or PostScript.
-* The ticks in the "View" menu: Axes (x red, y green, z blue), Cell box, Selected
-  atoms, Distance, Angle, View cube, Name and view angles. Below them: Around the
-  cell, atom labels, Bond length limit (bonds are drawn up to this many times the sum
-  of the covalent radii) and Projection.
+* Top row: the "Show" menu, the fit icon (the structure is centred to fill the view
+  and the zoom is reset), the icon that turns it by 30°, the 3D / XY / XZ / YZ preset
+  views, "Repeat" (shows the supercell a × b × c for display only; the structure is
+  unchanged; at most 4000 atoms are drawn), the picture icon: PNG (three times the
+  window size, 300 dpi, without help texts and the view cube, for a paper) or
+  PostScript, and "Edit Atoms". On a wide screen this row is beside the tabs.
+* The ticks in the 3D view's "Show" menu: Axes (x red, y green, z blue), Cell box,
+  Selected atoms, Distance, Angle, View cube, Name and view angles. Below them:
+  Around the cell, atom labels, Bond length limit (bonds are drawn up to this many
+  times the sum of the covalent radii) and Projection.
 * The view cube (top right) shows the current direction; a click on one of its
   faces looks along that axis.
 * In a narrow window the buttons are not cut off but move to a new line; the title
@@ -1724,7 +1761,7 @@ Claude desktop link (Tools > Claude Desktop Link)
 
 19. EDITING THE STRUCTURE BY HAND
 ---------------------------------------------------------------------------------
-* "✎ Edit" in the 3D view opens the edit bar. Click atoms to select them, then:
+* "Edit Atoms" in the 3D view opens the edit bar. Click atoms to select them, then:
     Delete             : removes the selected atoms (the Del key does the same).
     Change Element     : turns the selected atoms into the element in the
                          "Element" box (e.g. a Zr dopant for Ti, N for O).
@@ -1768,9 +1805,10 @@ with MLIP_DEMO_DATA=1.
 
 Job folders, properties and the jobs table
 * In the Project Explorer every job under "Jobs" is shown with its own folder,
-  for example "✓ 001 MACE-MP-0b3 medium · Geometry optimisation (+1)". The mark
-  shows the status: ✓ completed, ⚠ completed with a failed step, ✗ failed,
-  ▶ running, ⏳ queued, ■ stopped. Structures and Jobs come first; Models is
+  for example "001 MACE-MP-0b3 medium · Geometry optimisation (+1)". The icon
+  shows the status: tick (green) completed, exclamation mark completed with a failed
+  step, cross failed, triangle running, list queued, square stopped, two bars
+  interrupted. Structures and Jobs come first; Models is
   folded, Results and Reports appear only when they have something in them.
   Clicking a job shows its results (each step's key numbers) and below them its
   settings in the Inspector on the right.
@@ -1784,36 +1822,37 @@ Job folders, properties and the jobs table
 * Double-clicking a file opens it in its own child window: text files (log, md,
   json, csv) in a read-only text window, plots (png) in a picture window,
   structures (cif, xyz, POSCAR...) in a 3D window. Markdown files (summary.md)
-  open formatted: headings, bullets, bold and lined-up tables. CSV files open as
-  a table; a click on a column heading sorts by it (numbers as numbers), a second
+  open formatted: headings, bullets, bold and lined-up tables. CSV files open as a
+  table; a click on a column heading sorts by it (numbers as numbers), a second
   click reverses. A trajectory with several frames (xyz, extxyz, traj) has a
-  slider, ◀ ▶ and ⏵ (play); the view keeps its angle and zoom between frames. The
-  Jobs panel shows the results folder inside the project (Runs/JOB); the full
-  path is in the Inspector. They cascade with the other
-  child windows, and Window > Cascade / Tile arranges them as well. "Open folder"
-  shows the file's folder in the file manager.
+  slider and buttons for previous, next and play; the view keeps its angle and
+  zoom between frames. The Jobs panel shows the results folder inside the project
+  (Runs/JOB); the full path is in the Inspector. They cascade with the other child
+  windows, and View > Arrange Windows arranges them as well. "Open folder" shows
+  the file's folder in the file manager.
 * Child windows (job files, results) open in the work area right of the Project
   Explorer and above the Jobs panel, so the explorer and the jobs stay
-  in view. "⤢ Enlarge" on a window's header (or a double-click on the header)
-  makes it fill that area, for instance to look at a structure's atoms; "⤡ Restore"
-  puts it back. The report format (PDF, LaTeX, Markdown, JSON) is in File > Report
-  Format, settings in Tools.
-* The Inspector lists the properties of the selected node. Job: model, calculations, device, D3, fmax, duration, final energy,
-  start, folder. Structure: formula, atoms, cell, angles, volume, density. File:
-  kind, size, date. The "Filter" box keeps only the lines with that word;
-  selected text is copied with Ctrl+C.
-* The ▾ / ▸ button in the Job Monitor opens and closes the jobs table at the
+  in view. "Enlarge" on a window's header (or a double-click on the header)
+  makes it fill that area, for instance to look at a structure's atoms; "Restore"
+  puts it back. The report format (PDF, LaTeX, Markdown, JSON) is in File >
+  Report, settings in Tools.
+* The Inspector lists the properties of the selected node. Job: model,
+  calculations, device, D3, fmax, duration, final energy, start, folder.
+  Structure: formula, atoms, cell, angles, volume, density. File: kind, size,
+  date. The "Filter" box keeps only the lines with that word; selected text is
+  copied with Ctrl+C.
+* The arrow in the Job Monitor opens and closes the jobs table at the
   bottom; your choice is remembered. Columns:
   Description, Job id, Model, Status, Progress, Start time, Results folder.
   Double-click shows the job's files in the explorer. Right-click menu: Show its
   files, Open folder, Stop (stops the running job; takes a queued job out of the
   queue; asks first), Run again (adds a new job with the same settings to the
-  queue; run it with ⏭ Queue).
+  queue; run it with Queue).
 
 Resuming jobs that stopped halfway
 * Queued and running jobs are kept in the project (Jobs/queue_state.json). If
   the program is closed or crashes, a window lists them at the next start:
-  "Resume now", "Keep in the queue" (run them later with ⏭ Queue) or "Drop
+  "Resume now", "Keep in the queue" (run them later with Queue) or "Drop
   them".
 * A resumed job runs under the same job id and folder. Finished steps are kept,
   not calculated again. An interrupted geometry or cell relaxation goes on from
@@ -1868,8 +1907,8 @@ Methods text (methods.txt)
 22. MLIP ACTIVE LEARNING STUDIO
 ---------------------------------------------------------------------------------
 Chooses which structures to compute with DFT so the potential improves with as few
-DFT calculations as possible. In the Workbench it opens in the "★ Active Learning"
-tab in the middle (section 7); for a separate window use Tools >
+DFT calculations as possible. In the Workbench it opens in the "Active Learning"
+tab in the middle (section 7); for a separate window use Active Learning >
 Active Learning in Its Own Window or the "Improve a model with DFT" card on the
 start screen.
 * Flow: pool -> committee uncertainty -> selection (with a reason per row) -> DFT

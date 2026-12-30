@@ -11,7 +11,7 @@ import queue
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, scrolledtext, ttk
+from tkinter import filedialog, messagebox, ttk
 from typing import Callable
 
 from core import platform_utils as pu
@@ -19,6 +19,7 @@ from core.version import RELEASES_URL, __version__
 from services import error_report as er
 from services import updater as up
 from ui.textsize import fnt
+from ui.widgets import ScrolledText
 
 
 def _L(lang: str) -> Callable[[str, str], str]:
@@ -149,7 +150,7 @@ class UpdateDialog(tk.Toplevel):
         self.head.pack(anchor="w")
         self.sub = ttk.Label(f, wraplength=580, justify="left")
         self.sub.pack(anchor="w", pady=(4, 6))
-        self.notes = scrolledtext.ScrolledText(f, height=12, wrap="word", relief="solid", borderwidth=1)
+        self.notes = ScrolledText(f, height=12, wrap="word", relief="solid", borderwidth=1)
         self.notes.pack(fill="both", expand=True)
         self.prog = ttk.Progressbar(f, mode="determinate", maximum=100)
         self.prog.pack(fill="x", pady=(8, 2))
@@ -383,7 +384,7 @@ class ReportDialog(tk.Toplevel):
             "The program sends nothing by itself. Read the text below and delete lines you do not want to share; your home "
             "folder, user and computer names and e-mail addresses are already removed. “Open a GitHub issue” opens the form "
             "filled with this text; you press “Submit” there with a GitHub account.")).pack(anchor="w", pady=(0, 6))
-        self.text = scrolledtext.ScrolledText(f, height=8, wrap="word", relief="solid", borderwidth=1, font=fnt(pu.mono_font(), 9))
+        self.text = ScrolledText(f, height=8, wrap="word", relief="solid", borderwidth=1, font=fnt(pu.mono_font(), 9))
         self.text.pack(fill="both", expand=True)
         self.text.insert("1.0", er.build_report(error_text, where, log_text, lang))
         self.status = tk.StringVar(value="")
