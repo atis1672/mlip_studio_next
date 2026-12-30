@@ -1,4 +1,4 @@
-"""Build a crystal from its description: space group, cell and the atoms of the asymmetric unit (Tools > Crystal Builder).
+"""Build a crystal from its description: space group, cell and the atoms of the asymmetric unit (Structure > Crystal Builder).
 
 The symmetry operations of all 230 space groups in their 530 tabulated settings (origin choice, unique axis, hexagonal or
 rhombohedral axes) come from spglib; nothing is typed in by hand here. An atom typed almost on a special position (0.3333
