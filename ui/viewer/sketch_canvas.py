@@ -11,6 +11,7 @@ import tkinter as tk
 from core.structure import molecule as mo
 from services.i18n.i18n import t
 from ui import theme
+from ui.textsize import fnt
 
 SUB = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
 SUP = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
@@ -341,7 +342,7 @@ class SketchCanvas(tk.Canvas):
         labels = [self.label(i) for i in range(len(s.atoms))]
         clear = size * float(self.tk.call("tk", "scaling")) * 0.75
         if not s.atoms:
-            self.create_text(self.winfo_width() / 2, self.winfo_height() / 2, text=t("mb_empty"), fill=p["muted"], font=(theme.FONT, 10), justify="center",
+            self.create_text(self.winfo_width() / 2, self.winfo_height() / 2, text=t("mb_empty"), fill=p["muted"], font=fnt(theme.FONT, 10), justify="center",
                              width=max(120, self.winfo_width() - 40))
         for b in s.bonds:
             (x1, y1), (x2, y2) = xy[b.a], xy[b.b]

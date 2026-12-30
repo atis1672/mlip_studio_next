@@ -15,6 +15,7 @@ import tkinter as tk
 from pathlib import Path
 
 from services.i18n import i18n
+from ui.textsize import fnt
 
 WIDE = 1600        # from this window width on, the Inspector starts open
 TALL = 900         # from this window height on, the jobs table starts open
@@ -31,6 +32,10 @@ def load(state_dir) -> dict:
     if not isinstance(data, dict):
         return {}
     out = {k: data[k] for k in ("left", "right", "jobs") if isinstance(data.get(k), bool)}
+    if isinstance(data.get("window"), str):                    # size and place of the main window (basics.py)
+        out["window"] = data["window"]
+    if isinstance(data.get("zoomed"), bool):
+        out["zoomed"] = data["zoomed"]
     for k, (lo, hi) in LIMITS.items():
         v = data.get(k)
         if isinstance(v, (int, float)) and not isinstance(v, bool):
@@ -76,8 +81,8 @@ class EdgeStrip(tk.Canvas):
     def draw(self) -> None:
         self.delete("all")
         w = max(24, self.winfo_width())
-        self.create_text(w // 2, 14, text=self.arrow, fill=self.pal["accent"], font=("Segoe UI", 10, "bold"))
-        self.create_text(w // 2, 30, text=i18n.t(self.key), angle=90, anchor="e", fill=self.pal["ink"], font=("Segoe UI", 9))
+        self.create_text(w // 2, 14, text=self.arrow, fill=self.pal["accent"], font=fnt("Segoe UI", 10, "bold"))
+        self.create_text(w // 2, 30, text=i18n.t(self.key), angle=90, anchor="e", fill=self.pal["ink"], font=fnt("Segoe UI", 9))
 
     def retint(self) -> None:
         self.configure(bg=self.pal["surface"], highlightbackground=self.pal["line"])

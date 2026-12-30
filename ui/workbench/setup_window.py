@@ -12,6 +12,8 @@ from services.i18n.i18n import t
 from ui.edit_actions import EditStrip, HistoryProvider, provide
 from ui.workbench.ui_kit import (C, FONT, Scroll, apply_style, autowrap, badge, bind_click, button, calc_tile, card,
                                  label, window_header)
+from ui import tips
+from ui.textsize import fnt, px
 
 
 def force_text(m) -> str:
@@ -79,7 +81,7 @@ class SetupWindow(tk.Toplevel):
         self.title(t("sw_title"))
         self.header = window_header(self, t("sw_title"), "")
         self.header.pack(fill="x")
-        self.header_info = tk.Label(self.header, text="", font=(FONT, 9), bg=C["card"], fg=C["muted"])
+        self.header_info = tk.Label(self.header, text="", font=fnt(FONT, 9), bg=C["card"], fg=C["muted"])
         self.header_info.pack(side="left", padx=4)
         button(self.header, t("sw_close"), self.close, small=True).pack(side="right", padx=10)
         self.edit_strip = EditStrip(self.header, ground="surface")
@@ -113,15 +115,19 @@ class SetupWindow(tk.Toplevel):
         self.tree.heading("data", text=t("ui_col_data"))
         self.tree.heading("force", text=t("ui_col_force"))
         self.tree.heading("lic", text=t("ui_col_license"))
-        self.tree.column("#0", width=150, minwidth=120)
-        self.tree.column("data", width=178, minwidth=130)
+        self.tree.column("#0", width=150, minwidth=40, stretch=False)
+        self.tree.column("data", width=178, minwidth=40, stretch=False)
         self.tree.column("force", width=92, minwidth=60, stretch=False)
         self.tree.column("lic", width=46, minwidth=40, stretch=False)
         self.tree.tag_configure("asl", foreground=C["warn_fg"])
         self.tree.grid(row=0, column=0, sticky="nsew")
         vsb = ttk.Scrollbar(tf, orient="vertical", command=self.tree.yview)
         vsb.grid(row=0, column=1, sticky="ns")
-        self.tree.configure(yscrollcommand=vsb.set)
+        self._hsb = ttk.Scrollbar(tf, orient="horizontal", command=self.tree.xview)     # only for a large text
+        self._hsb.grid(row=1, column=0, sticky="ew")
+        self._hsb.grid_remove()
+        self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=self._hsb.set)
+        self.tree.bind("<Configure>", lambda _e: self._fit_models(), add="+")
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._on_tree_select())
         opts = tk.Frame(b, bg=C["card"])
         opts.pack(fill="x", side="bottom", before=tf)          # bottom-anchored: a short window shrinks the table, not these
@@ -204,7 +210,7 @@ class SetupWindow(tk.Toplevel):
         o, b = card(rs.inner)
         o.pack(fill="x", pady=(8, 0))
         self.wf_open = False
-        self.btn_wf = tk.Button(b, text="▸ " + t("ui_workflow"), font=(FONT, 9, "bold"), fg=C["muted"], bg=C["card"], anchor="w",
+        self.btn_wf = tk.Button(b, text="▸ " + t("ui_workflow"), font=fnt(FONT, 9, "bold"), fg=C["muted"], bg=C["card"], anchor="w",
                                 relief="flat", bd=0, highlightthickness=0, activebackground=C["card"], cursor="hand2",
                                 command=self.toggle_workflow)
         self.btn_wf.pack(fill="x", pady=(0, 4))
@@ -220,7 +226,7 @@ class SetupWindow(tk.Toplevel):
         self.chain_var = tk.BooleanVar(value=self.panel.chain)
         tk.Checkbutton(opts, text=t("ui_chain"), variable=self.chain_var, bg=C["card"], activebackground=C["card"],
                        fg=C["text"], activeforeground=C["text"], selectcolor=C["field"],
-                       font=(FONT, 8), anchor="w", justify="left",
+                       font=fnt(FONT, 8), anchor="w", justify="left",
                        command=lambda: self.panel.set_chain(self.chain_var.get())).pack(fill="x")
         autowrap(opts.winfo_children()[-1], margin=30, minimum=100)
         r2 = tk.Frame(opts, bg=C["card"])
@@ -302,11 +308,28 @@ class SetupWindow(tk.Toplevel):
             chip = tk.Frame(self.family_box, bg=C["sel"] if on else C["card"], highlightbackground=C["sel_line"] if on else C["line"],
                             highlightthickness=1, cursor="hand2")
             chip.grid(row=i // 3, column=i % 3, sticky="ew", padx=3, pady=3)
-            tk.Label(chip, text=name, font=(FONT, 9, "bold" if on else "normal"), bg=chip.cget("bg"), fg=C["text"]).pack(anchor="w", padx=8, pady=(4, 0))
-            tk.Label(chip, text=t("ui_n_models", n=n) if n != 1 else t("ui_one_model"), font=(FONT, 8), bg=chip.cget("bg"), fg=C["muted"]).pack(anchor="w", padx=8, pady=(0, 4))
+            tk.Label(chip, text=name, font=fnt(FONT, 9, "bold" if on else "normal"), bg=chip.cget("bg"), fg=C["text"]).pack(anchor="w", padx=8, pady=(4, 0))
+            tk.Label(chip, text=t("ui_n_models", n=n) if n != 1 else t("ui_one_model"), font=fnt(FONT, 8), bg=chip.cget("bg"), fg=C["muted"]).pack(anchor="w", padx=8, pady=(0, 4))
             bind_click(chip, lambda gg=g: self.after_idle(lambda: self.panel.set_group(gg)))
         for c in range(3):
             self.family_box.columnconfigure(c, weight=1, uniform="chip")
+
+    def _fit_models(self) -> None:
+        """The name of a model is never cut: the training data column gives the room, the others hold their own texts."""
+        import tkinter.font as tkfont
+        body, head = (tkfont.Font(root=self, font=fnt(FONT, 9)), tkfont.Font(root=self, font=fnt(FONT, 9, "bold")))
+        room = self.tree.master.winfo_width() - 20
+        rows = self.tree.get_children()
+        if room < 100 or not rows:
+            return
+        need = {c: max([head.measure(self.tree.heading(c, "text")) + 10] + [body.measure(str(self.tree.set(r, c))) + 10 for r in rows])
+                for c in ("force", "lic")}
+        need["#0"] = max(body.measure(self.tree.item(r, "text")) + 26 for r in rows)
+        need["data"] = max(head.measure(self.tree.heading("data", "text")) + 10, px(170), room - sum(need.values()))
+        (self._hsb.grid if sum(need.values()) > room + 2 else self._hsb.grid_remove)()
+        for c, w in need.items():
+            if abs(int(self.tree.column(c, "width")) - w) > 1:
+                self.tree.column(c, width=w, minwidth=40)
 
     def _fill_models(self) -> None:
         self.tree.delete(*self.tree.get_children())
@@ -320,6 +343,7 @@ class SetupWindow(tk.Toplevel):
         if self.tree.exists(self.panel.model_key):
             self.tree.selection_set(self.panel.model_key)
             self.tree.see(self.panel.model_key)
+        self._fit_models()
         self._last_model = None
 
     def _on_tree_select(self) -> None:
@@ -365,7 +389,7 @@ class SetupWindow(tk.Toplevel):
         if m.charge_spin:
             for key, txt in (("charge", t("ui_charge")), ("spin", t("ui_spin"))):
                 label(self.extra_box, txt, 8, color=C["muted"]).grid(row=0, column=col, sticky="w", padx=(0, 10))
-                tk.Entry(self.extra_box, textvariable=_var(key), width=6, font=(FONT, 9), bg=C["field"], fg=C["text"], insertbackground=C["text"], relief="solid", bd=1).grid(row=1, column=col, sticky="w", padx=(0, 10))
+                tk.Entry(self.extra_box, textvariable=_var(key), width=6, font=fnt(FONT, 9), bg=C["field"], fg=C["text"], insertbackground=C["text"], relief="solid", bd=1).grid(row=1, column=col, sticky="w", padx=(0, 10))
                 col += 1
         if m.custom:
             labels = {k: v[0] for k, v in CUSTOM_TYPES.items()}
@@ -377,7 +401,7 @@ class SetupWindow(tk.Toplevel):
             fvar = _var("custom_path")
             row = tk.Frame(self.extra_box, bg=C["card"])
             row.grid(row=3, column=0, columnspan=4, sticky="ew")
-            tk.Entry(row, textvariable=fvar, width=38, font=(FONT, 9), bg=C["field"], fg=C["text"], insertbackground=C["text"], relief="solid", bd=1).pack(side="left")
+            tk.Entry(row, textvariable=fvar, width=38, font=fnt(FONT, 9), bg=C["field"], fg=C["text"], insertbackground=C["text"], relief="solid", bd=1).pack(side="left")
 
             def _browse() -> None:
                 path = filedialog.askopenfilename(parent=self, filetypes=[("Model", "*.model *.pth *.pt *.ckpt"), ("All", "*.*")])
@@ -400,7 +424,7 @@ class SetupWindow(tk.Toplevel):
             txt, bg, fg = t("lic_custom_short"), C["no_bg"], C["no_fg"]
         else:
             txt, bg, fg = f"{m.license} · {t('lic_free_short')}", C["good_bg"], C["good_fg"]
-        autowrap(tk.Label(b, text=txt, bg=bg, fg=fg, font=(FONT, 8, "bold"), padx=6, pady=2, justify="left", anchor="w"),
+        autowrap(tk.Label(b, text=txt, bg=bg, fg=fg, font=fnt(FONT, 8, "bold"), padx=6, pady=2, justify="left", anchor="w"),
                  margin=14, minimum=100).pack(anchor="w", fill="x", pady=(2, 6))
         grid = tk.Frame(b, bg=C["card"])
         grid.pack(fill="x")
@@ -408,8 +432,8 @@ class SetupWindow(tk.Toplevel):
         rows = ((t("sw_data_level"), f"{m.dataset} · {m.level}"), (t("sw_scope"), m.scope(lang)),
                 (t("sw_force_out"), f"{force_text(m)} · {outputs_text(m)}"))
         for r, (k, v) in enumerate(rows):
-            tk.Label(grid, text=k, font=(FONT, 8), fg=C["muted"], bg=C["card"], anchor="w").grid(row=r, column=0, sticky="nw", padx=(0, 8))
-            autowrap(tk.Label(grid, text=v, font=(FONT, 8), fg=C["text"], bg=C["card"], anchor="w", wraplength=230, justify="left"),
+            tk.Label(grid, text=k, font=fnt(FONT, 8), fg=C["muted"], bg=C["card"], anchor="w").grid(row=r, column=0, sticky="nw", padx=(0, 8))
+            autowrap(tk.Label(grid, text=v, font=fnt(FONT, 8), fg=C["text"], bg=C["card"], anchor="w", wraplength=230, justify="left"),
                      margin=4, minimum=80).grid(row=r, column=1, sticky="ew")
         note = m.notes_tr if lang == "tr" else m.notes_en
         if note:
@@ -427,12 +451,15 @@ class SetupWindow(tk.Toplevel):
         for i, cat in enumerate(CATEGORIES):
             box = tk.Frame(self.grid_box, bg=C["card"])
             box.grid(row=i // 2, column=i % 2, sticky="nsew", padx=4, pady=(2, 6))
-            tk.Label(box, text=t(f"cat_{cat}"), font=(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="w").pack(fill="x", pady=(0, 2))
+            tk.Label(box, text=t(f"cat_{cat}"), font=fnt(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="w").pack(fill="x", pady=(0, 2))
             for calc in [c for c in CALCS if c.category == cat]:
                 st = p.capability_of(calc.id).status
-                calc_tile(box, t(f"calc_{calc.id}"), st, checked=calc.id in p.selected, auto=calc.id in auto,
-                          focus=calc.id == p.focus_calc,
-                          on_click=lambda cid=calc.id: self.after_idle(lambda: p.toggle_calc(cid))).pack(fill="x", pady=1)
+                tile = calc_tile(box, t(f"calc_{calc.id}"), st, checked=calc.id in p.selected, auto=calc.id in auto,
+                                 focus=calc.id == p.focus_calc,
+                                 on_click=lambda cid=calc.id: self.after_idle(lambda: p.toggle_calc(cid)))
+                tile.pack(fill="x", pady=1)
+                about = f"about_{calc.id}"
+                tips.give_tree(tile, about if t(about) != about else "")
 
     def _fill_info(self) -> None:
         p = self.panel
@@ -440,7 +467,7 @@ class SetupWindow(tk.Toplevel):
             ch.destroy()
         cid = p.focus_calc
         if not cid:
-            self.info_name.configure(text=t("ui_info_select"), font=(FONT, 9))
+            self.info_name.configure(text=t("ui_info_select"), font=fnt(FONT, 9))
             self.info_reason.configure(text="")
             self.info_where.configure(text="")
             self.info_about.pack_forget()
@@ -459,7 +486,7 @@ class SetupWindow(tk.Toplevel):
             self.btn_info_settings.pack(anchor="w", pady=(6, 0))
         else:
             self.btn_info_settings.pack_forget()
-        self.info_name.configure(text=t(f"calc_{cid}"), font=(FONT, 10, "bold"))
+        self.info_name.configure(text=t(f"calc_{cid}"), font=fnt(FONT, 10, "bold"))
         badge(self.info_badge_box, cap.status).pack()
         self.info_reason.configure(text=t(cap.key, **cap.kw))
         calc = CALC_BY_ID[cid]
@@ -513,7 +540,7 @@ class SetupWindow(tk.Toplevel):
             self.btn_start.configure(text=t("ui_start_none"), state="disabled")
         for i, s in enumerate(plan.steps):
             if i:
-                tk.Label(self.steps_box, text="↓", bg=C["card"], fg=C["muted"], font=(FONT, 7)).pack()
+                tk.Label(self.steps_box, text="↓", bg=C["card"], fg=C["muted"], font=fnt(FONT, 7)).pack()
             warn = s.capability is not None and s.capability.status == "warn"
             bg = C["hint_bg"] if s.auto else (C["warn_bg"] if warn else C["card"])
             row = tk.Frame(self.steps_box, bg=bg, highlightbackground=(C["sel_line"] if s.auto else (C["warn_fg"] if warn else C["line"])),
@@ -521,25 +548,25 @@ class SetupWindow(tk.Toplevel):
             row.pack(fill="x")
             cv = tk.Canvas(row, width=26, height=26, bg=bg, highlightthickness=0)
             cv.create_oval(2, 2, 24, 24, fill=C["blue"] if not s.auto else C["card"], outline=C["blue"])
-            cv.create_text(13, 13, text=str(i + 1), fill="#FFFFFF" if not s.auto else C["blue"], font=(FONT, 9, "bold"))
+            cv.create_text(13, 13, text=str(i + 1), fill="#FFFFFF" if not s.auto else C["blue"], font=fnt(FONT, 9, "bold"))
             cv.pack(side="left", padx=(8, 6), pady=4, anchor="n")
             has_settings = CALC_BY_ID[s.id].has_settings or bool(s.analyses)
-            tk.Button(row, text=t("sw_settings"), font=(FONT, 8), relief="flat", bd=0, highlightthickness=1, highlightbackground=C["line"], fg=C["text"], bg=C["card"], padx=6, pady=0,
+            tk.Button(row, text=t("sw_settings"), font=fnt(FONT, 8), relief="flat", bd=0, highlightthickness=1, highlightbackground=C["line"], fg=C["text"], bg=C["card"], padx=6, pady=0,
                       state="normal" if has_settings else "disabled",
                       command=lambda cid=s.id: self.panel.open_step_editor(cid, self)).pack(side="right", padx=8, anchor="n", pady=6)
             txt = tk.Frame(row, bg=bg)
             txt.pack(side="left", fill="x", expand=True, pady=3)
-            tk.Label(txt, text=t(f"calc_{s.id}"), font=(FONT, 9, "bold"), fg=C["text"], bg=bg, anchor="w", wraplength=200, justify="left").pack(fill="x")
-            tk.Label(txt, text=t("sw_input") + ": " + t(s.input_key, **s.input_kw), font=(FONT, 8), bg=bg, fg=C["muted"],
+            tk.Label(txt, text=t(f"calc_{s.id}"), font=fnt(FONT, 9, "bold"), fg=C["text"], bg=bg, anchor="w", wraplength=200, justify="left").pack(fill="x")
+            tk.Label(txt, text=t("sw_input") + ": " + t(s.input_key, **s.input_kw), font=fnt(FONT, 8), bg=bg, fg=C["muted"],
                      anchor="w", wraplength=200, justify="left").pack(fill="x")
             if s.auto:
-                tk.Label(txt, text=t("ui_wf_note_auto", why=t(s.why_key)), font=(FONT, 8), bg=bg, fg=C["blue"], anchor="w",
+                tk.Label(txt, text=t("ui_wf_note_auto", why=t(s.why_key)), font=fnt(FONT, 8), bg=bg, fg=C["blue"], anchor="w",
                          wraplength=200, justify="left").pack(fill="x")
             if s.analyses:
-                tk.Label(txt, text=t("ui_wf_note_analyses", names=", ".join(t(f"calc_{a}") for a in s.analyses)), font=(FONT, 8),
+                tk.Label(txt, text=t("ui_wf_note_analyses", names=", ".join(t(f"calc_{a}") for a in s.analyses)), font=fnt(FONT, 8),
                          bg=bg, fg=C["blue"], anchor="w", wraplength=200, justify="left").pack(fill="x")
             if warn:
-                tk.Label(txt, text="⚠ " + t("st_warn"), font=(FONT, 8, "bold"), bg=bg, fg=C["warn_fg"], anchor="w").pack(fill="x")
+                tk.Label(txt, text="⚠ " + t("st_warn"), font=fnt(FONT, 8, "bold"), bg=bg, fg=C["warn_fg"], anchor="w").pack(fill="x")
         notes = []
         if plan.extras:
             notes.append(t("ui_wf_extras", names=", ".join(t(f"calc_{c}") for c in plan.extras)))
@@ -624,7 +651,7 @@ class MultiModelDialog(tk.Toplevel):
                 var = tk.BooleanVar(value=(m.key == panel.model_key))
                 self.vars[m.key] = var
                 txt = m.name + (f"  ·  {m.license}" if m.license != "MIT" else "")
-                tk.Checkbutton(b, text=txt, variable=var, fg=C["text"], activeforeground=C["text"], selectcolor=C["field"], bg=C["card"], activebackground=C["card"], font=(FONT, 9),
+                tk.Checkbutton(b, text=txt, variable=var, fg=C["text"], activeforeground=C["text"], selectcolor=C["field"], bg=C["card"], activebackground=C["card"], font=fnt(FONT, 9),
                                anchor="w").pack(fill="x")
 
         self.protocol("WM_DELETE_WINDOW", self._cancel)

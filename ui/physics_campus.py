@@ -8,6 +8,7 @@ import webbrowser
 from tkinter import ttk
 
 from services.i18n import i18n
+from ui.textsize import fnt
 
 t = i18n.t
 PAGE = "https://github.com/atis1672/physics-campus"
@@ -29,7 +30,7 @@ def show_physics_campus(parent) -> tk.Toplevel:
     win.resizable(False, False)
     frm = ttk.Frame(win, padding=14)
     frm.pack(fill="both", expand=True)
-    ttk.Label(frm, text=t("pc_title"), font=("TkDefaultFont", 13, "bold")).pack(anchor="w")
+    ttk.Label(frm, text=t("pc_title"), font=fnt("TkDefaultFont", 13, "bold")).pack(anchor="w")
     ttk.Label(frm, text=t("pc_text"), wraplength=500, justify="left").pack(anchor="w", pady=(6, 4))
     try:
         from ui import theme

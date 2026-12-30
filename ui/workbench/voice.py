@@ -15,6 +15,7 @@ from core.voice import commands as C
 from core.voice import models as M
 from services.i18n import i18n
 from services.i18n.i18n import t
+from ui.textsize import fit_table
 
 PTT_KEY = "Ctrl+Space"         # the default; the key is chosen in Tools > Voice Commands (models.PTT_KEYS)
 
@@ -454,6 +455,7 @@ class VoiceWindow(tk.Toplevel):
         self.table.heading("does", text=t("vc_col_does"))
         self.table.column("say", width=380)
         self.table.column("does", width=360)
+        fit_table(self.table)
         ys = ttk.Scrollbar(lst, orient="vertical", command=self.table.yview)
         self.table.configure(yscrollcommand=ys.set)
         ys.pack(side="right", fill="y")

@@ -93,6 +93,19 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   modellerde (ORB d3 ve omol, CHGNet r2scan, SevenNet'in molekül kanalları) D3
   eklenmez; nedeni iş günlüğüne ve methods.txt dosyasına yazılır.
 * Klavye ve fare kısayollarının tamamı bölüm 6'dadır.
+* Açıklama kutuları: fareyi bir simgenin, düğmenin, hesabın ya da ayarın üstünde
+  yarım saniye tutun. Ne işe yaradığı, birimi, alışılmış aralığı ve varsa tuşu yazar.
+* Yazı boyutu: Ctrl++ büyütür, Ctrl+- küçültür, Ctrl+0 normale döndürür (Pencere >
+  Yazı boyutu). Bütün pencerelerde hemen değişir ve hatırlanır.
+* Kapanırken ya da başka yapıya, projeye geçerken: 3B görünümde kaydedilmemiş atom
+  değişikliği varsa program kaydetmeyi sorar. "Evet" yeni bir dosya yazar, "Hayır"
+  değişiklikleri bırakır, "İptal" sizi yerinizde tutar. Not defteri kendiliğinden
+  kaydedilir. Biten bir iş, düzenlemekte olduğunuz yapının yerine geçmez.
+* Proje gezgininde sağ tık: yapıyı farklı kaydet, klasörünü aç, yolunu kopyala,
+  yeniden adlandır (F2), listeden çıkar (dosya kalır), Çöp klasörüne taşı (Del).
+  Çöp klasörü projedeki Trash'tir (bölüm 20): hiçbir şey silinmez, önce sorulur.
+  Çalışan ya da kuyruktaki işler ve onların kullandığı dosyalar taşınmaz.
+* Pencere son boyunda ve yerinde açılır; o ekran artık yoksa ilk boyunda.
 * Sürükle-bırak: Gezgin'den ana pencereye bırakılan yapı dosyaları ve VASP / QE /
   CASTEP çıktıları yapı olarak yüklenir (çıktının son yapısı), metin ve resimler
   bir pencerede açılır, iş klasörü sonuçlarını açar. Referansla kıyas penceresinde
@@ -240,17 +253,25 @@ anlatıldıkları bölüm verilir.
 
 Dosya
   Yeni proje / Proje aç...          : boş bir proje klasörü kurar ya da var olanı açar
-                                      (klasör düzeni bölüm 20).
+                                      (klasör düzeni bölüm 20; yeni: Ctrl+N).
+  Son projeler                      : son açılanlar; yerinde olmayan klasör listelenmez.
   İnternette yapı bul (COD)...     : arama ve CIF indirme (bölüm 4).
   Yapı yükle (CIF/XYZ/POSCAR)...    : yapı dosyası ya da VASP / QE / CASTEP çıktısının
                                       son yapısı (Ctrl+O).
+  Son yapılar                       : son yüklenen dosyalar.
   Kaydet                            : kaydedilmemiş her şeyi kaydeder (Ctrl+S).
+  Yapıyı farklı kaydet...           : ekrandaki yapıyı, düzenlemeleriyle, seçtiğiniz
+                                      ada yazar (Ctrl+Shift+S). Biçimi uzantı
+                                      belirler: cif, xyz, vasp, pdb, xsd, cell, gen,
+                                      json.
   Defter notunu kaydet              : Bilgi sekmesindeki not defterini
                                       Notes/project_notebook.md dosyasına yazar.
   Rapor yazdır...                   : proje raporunu (proje ve yapı, İnceleyici, bilgi
-                                      notları, defter) Reports klasörüne yazar.
+                                      notları, defter) Reports klasörüne yazar
+                                      (Ctrl+P).
   Rapor biçimi                      : PDF, LaTeX, Markdown ya da JSON.
-  Çıkış                             : programı kapatır.
+  Çıkış                             : pencerenin X'i ile aynı: kaydedilmemişleri ve
+                                      çalışan işi sorar, sonra kapatır (Ctrl+Q).
 Düzen
   Geri al, İleri al, Kes, Kopyala, Yapıştır, Sil, Tümünü seç: üst çubuktaki simgelerle
   aynı (bölüm 4); tuşları yanlarında yazar.
@@ -303,6 +324,7 @@ Pencere
   görünümleri (Havuz, Model, Belirsizlik, Seçim, DFT, İnce ayar, Rapor, Kayıt),
   Canlı görünüm... (çalışan hesabın atomları),
   Basamakla, Yatay döşe, Dikey döşe, Tümünü kapat: bölüm 7.
+  Yazı boyutu: daha büyük, daha küçük, normal (bölüm 4).
 Dil / Language
   Türkçe / English: bütün pencereler hemen değişir; seçim saklanır.
 Tema
@@ -316,6 +338,12 @@ Ana pencere
   Ctrl+O        yapı yükle
   Ctrl+S        kaydedilmemişleri kaydet (3B'de düzenlenen yapı yeni dosya olarak,
                 proje notu, proje belleği)
+  Ctrl+Shift+S  yapıyı farklı kaydet
+  Ctrl+N        yeni proje
+  Ctrl+P        rapor yazdır
+  Ctrl+F        Proje gezgininde ara (Yardım penceresinde: kılavuzda ara)
+  Ctrl+Q        çıkış
+  Ctrl++ / Ctrl+- / Ctrl+0   yazı boyutu: büyüt / küçült / normal (her pencerede)
   F5            kurulan hesabı çalıştır
   Esc           çalışan işi durdur (önce sorar, bitmiş adımlar korunur)
   F1            Yardım (bu kılavuz)
@@ -325,8 +353,7 @@ Ana pencere
                 (bu beşi her pencerede, üst çubuktaki simgelerle aynı; bölüm 4)
   Ctrl+Space    basılı tutup konuşun: sesli komut (açıksa; tuş F8, F9, F10 ya
                 da F12 de seçilebilir; bölüm 16)
-  Bir yazı kutusunun içindeyken Ctrl+O ve Ctrl+S o kutuya aittir; kısayollar
-  çalışmaz.
+  Bu tuşlar imleç bir yazı kutusundayken de çalışır.
 3B görünüm
   sürükle                 döndür
   Shift+sürükle / sağ tuşla sürükle   kaydır
@@ -344,9 +371,11 @@ Kopyalama (bütün pencerelerde)
 Alt pencereler ve tablolar
   F11                     öndeki pencere bütün ekranı kaplar; bir daha: eski boyutu (Windows'ta
                           başlık çubuğundaki □ düğmesi de)
+  Ctrl+W                  öndeki alt pencereyi kapat (ana pencereyi kapatmaz)
   başlığa çift tık        ⤢ Büyüt / ⤡ Geri al
   sütun başlığına tık     o sütuna göre sırala (ikinci tık ters çevirir)
   Proje gezgininde çift tık  iş: sonuç penceresi; dosya: kendi penceresinde açar
+  Proje gezgininde sağ tık, F2, Del  menü, yeniden adlandır, Çöp klasörüne taşı
 Yardım penceresi
   Enter / F3              sonraki eşleşme (arama boşken sonraki bölüm)
 Başlangıç ekranı
@@ -761,6 +790,7 @@ Claude masaüstü bağlantısı (Araçlar > Claude masaüstü bağlantısı)
 Bir proje klasörü şunları içerir: Structures (yapılar), Jobs (iş kayıtları), Runs
 (her hesabın çıktısı: summary.md, results.json, yapı ve yörünge dosyaları), Results,
 Reports (PDF / TeX / Markdown raporlar), Models, Notes (not defteri), Exports,
+Trash (gezginden atılanlar; geri almak için dosyayı eski klasörüne taşıyın),
 project.json, project_memory.json ve workbench_memory.json. Dil ve ayarlar
 ~/.mlip_studio/settings.json, lisans onayları accepted_licenses.json, yapay zekâ
 ayarları ai_settings.json, rehber tercihi guide_settings.json dosyasındadır.
@@ -1003,6 +1033,21 @@ The "Job Log" tab shows the log and the progress of the running job.
   (ORB d3 and omol, CHGNet r2scan, SevenNet's molecular fidelities) get no D3; the
   reason is written to the job log and to methods.txt.
 * All keyboard and mouse shortcuts are in section 6.
+* Explanations: rest the mouse for half a second on an icon, a button, a calculation
+  or a setting. It says what it does, the unit, the usual range and the key, if any.
+* Text size: Ctrl++ larger, Ctrl+- smaller, Ctrl+0 normal (Window > Text Size). It
+  changes at once in every window and is remembered.
+* On closing, or on going to another structure or project: when the 3D view holds
+  changes of atoms not saved yet, the program asks. "Yes" writes a new file, "No"
+  drops the changes, "Cancel" keeps you where you are. The notebook is saved by
+  itself. A job that finishes does not replace a structure you are editing.
+* Right-click in the Project Explorer: save the structure as, open its folder, copy
+  its path, rename (F2), remove from the list (the file stays), move to the Trash
+  folder (Del). That folder is Trash in the project (section 20): nothing is
+  deleted, and the program asks first. Running and queued jobs, and files they use,
+  are not moved.
+* The window opens at its last size and place, or at its first size if that screen
+  is gone.
 * Drag and drop: structure files and VASP / QE / CASTEP outputs dropped from
   Explorer onto the main window load as structures (the output's final
   structure), text and pictures open in a window, a job folder opens its results.
@@ -1163,18 +1208,27 @@ what they do and the section that describes them.
 
 File
   New Project / Open Project...     : sets up an empty project folder or opens one
-                                      (folder layout in section 20).
+                                      (folder layout in section 20; new: Ctrl+N).
+  Recent Projects                   : the last ones; a folder that is gone is not
+                                      listed.
   Find a Structure Online (COD)...  : search and CIF download (section 4).
   Load Structure (CIF/XYZ/POSCAR)...: a structure file, or the final structure of a
                                       VASP / QE / CASTEP output (Ctrl+O).
+  Recent Structures                 : the files loaded last.
   Save                              : saves everything not saved yet (Ctrl+S).
+  Save Structure As...              : writes the structure on the screen, with its
+                                      edits, under a name you choose (Ctrl+Shift+S).
+                                      The extension sets the format: cif, xyz, vasp,
+                                      pdb, xsd, cell, gen, json.
   Save Notebook Note                : writes the notebook on the Knowledge tab to
                                       Notes/project_notebook.md.
   Print Report...                   : writes the project report (project and
                                       structure, Inspector, knowledge notes,
-                                      notebook) to the Reports folder.
+                                      notebook) to the Reports folder (Ctrl+P).
   Report Format                     : PDF, LaTeX, Markdown or JSON.
-  Exit                              : closes the program.
+  Exit                              : the same as the X of the window: asks about
+                                      unsaved changes and a running job, then closes
+                                      (Ctrl+Q).
 Edit
   Undo, Redo, Cut, Copy, Paste, Delete, Select All: the same as the icons on the top
   bar (section 4); the keys are written beside them.
@@ -1226,6 +1280,7 @@ Window
   Active Learning Workspace, Active Learning Cascade, Active Learning Views (Pool,
   Models, Uncertainty, Selection, DFT, Fine-tune, Report, Log), Live View... (the atoms of the running job), Cascade, Tile
   Horizontally, Tile Vertically, Close All: section 7.
+  Text Size: larger, smaller, normal (section 4).
 Dil / Language
   Türkçe / English: every window changes at once; the choice is saved.
 Theme
@@ -1240,6 +1295,12 @@ Main window
   Ctrl+O        load a structure
   Ctrl+S        save what is not saved yet (the structure edited in 3D as a new
                 file, the project note, the project memory)
+  Ctrl+Shift+S  save the structure as
+  Ctrl+N        new project
+  Ctrl+P        print the report
+  Ctrl+F        search in the Project Explorer (in the Help window: in the guide)
+  Ctrl+Q        exit
+  Ctrl++ / Ctrl+- / Ctrl+0   text size: larger / smaller / normal (in every window)
   F5            run the calculation set up
   Esc           stop the running job (asks first, finished steps are kept)
   F1            Help (this guide)
@@ -1250,8 +1311,7 @@ Main window
                 section 4)
   Ctrl+Space    hold and speak: a voice command (when on; F8, F9, F10 or F12
                 can be chosen instead; section 16)
-  Inside a text box Ctrl+O and Ctrl+S belong to that box; the shortcuts do not
-  run there.
+  These keys also work while the cursor is in a text box.
 3D view
   drag                    rotate
   Shift+drag / right-drag pan
@@ -1269,10 +1329,12 @@ Copying (in every window)
 Child windows and tables
   F11                     the front window fills the whole screen; again: its old size (on
                           Windows also the □ button of the title bar)
+  Ctrl+W                  close the child window in front (never the main window)
   double-click the header ⤢ Enlarge / ⤡ Restore
   click a column header   sort by that column (a second click reverses)
   double-click in the Project Explorer  a job: its results window; a file: opens
                           it in its own window
+  right-click, F2, Del in the Project Explorer  menu, rename, move to the Trash folder
 Help window
   Enter / F3              next match (with an empty search: next section)
 Start screen
@@ -1696,7 +1758,8 @@ Claude desktop link (Tools > Claude Desktop Link)
 ---------------------------------------------------------------------------------
 A project folder contains: Structures, Jobs (job records), Runs (output of every
 calculation: summary.md, results.json, structure and trajectory files), Results,
-Reports (PDF / TeX / Markdown), Models, Notes (notebook), Exports, project.json,
+Reports (PDF / TeX / Markdown), Models, Notes (notebook), Exports, Trash (what you
+threw away in the explorer; move a file back to its folder to restore it), project.json,
 project_memory.json and workbench_memory.json. Language and settings are in
 ~/.mlip_studio/settings.json, licence acceptances in accepted_licenses.json, AI
 settings in ai_settings.json, the guide's open/closed choice in guide_settings.json.

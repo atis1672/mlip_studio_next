@@ -35,6 +35,7 @@ from active_learning.report import conservation_lines, statistics_lines, symmetr
 from active_learning.selection import SelectionParams, suggest_thresholds
 import json
 import time
+from ui.textsize import fnt
 
 TXT = {
     "tr": {
@@ -211,7 +212,7 @@ class App:
             l = tk.Label(self.stepper, padx=10, pady=4, relief="groove", cursor="hand2"); l.pack(side="left", padx=2); self.step_lbls.append(l)
             l.bind("<Button-1>", lambda e, k=len(self.step_lbls) - 1: self._goto_step(k))
         box = ttk.LabelFrame(r, padding=8); box.pack(fill="x", padx=8, pady=4); self.now_box = box
-        self.now_lbl = ttk.Label(box, wraplength=900, font=("TkDefaultFont", 11, "bold")); self.now_lbl.pack(side="left", fill="x", expand=True)
+        self.now_lbl = ttk.Label(box, wraplength=900, font=fnt("TkDefaultFont", 11, "bold")); self.now_lbl.pack(side="left", fill="x", expand=True)
         box.bind("<Configure>", lambda e: self.now_lbl.config(wraplength=max(200, e.width - 260)))
         self.go_btn = ttk.Button(box, command=self.do_next); self.go_btn.pack(side="right")
         self.cancel_btn = ttk.Button(box, command=self.cancel.set); self.cancel_btn.pack(side="right", padx=6)
@@ -277,7 +278,7 @@ class App:
         self.b_mc = ttk.Button(f, command=self.run_mc); self.b_mc.pack(anchor="w", pady=6)
         self.mc_cost = ttk.Label(f, justify="left"); self.mc_cost.pack(anchor="w")
         self._autowrap(self.mc_cost, f)
-        self.mc_total = ttk.Label(f, justify="left", font=("TkDefaultFont", 10, "bold")); self.mc_total.pack(anchor="w", pady=(2, 0))
+        self.mc_total = ttk.Label(f, justify="left", font=fnt("TkDefaultFont", 10, "bold")); self.mc_total.pack(anchor="w", pady=(2, 0))
         self.mc_res = ttk.Label(f, justify="left"); self.mc_res.pack(anchor="w", pady=8)
         self._autowrap(self.mc_res, f)
 
@@ -977,7 +978,7 @@ class App:
         win.title(self.T("rej_title"))
         win.transient(self.root)
         if details:
-            ttk.Label(win, text=self.T("rej_head").format(r=len(details)), font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=14, pady=(12, 4))
+            ttk.Label(win, text=self.T("rej_head").format(r=len(details)), font=fnt("Segoe UI", 10, "bold")).pack(anchor="w", padx=14, pady=(12, 4))
         box = tk.Text(win, wrap="word", width=86, height=min(18, 3 + len(lines) + 2), relief="flat")
         box.insert("1.0", "\n".join(lines))
         box.configure(state="disabled")

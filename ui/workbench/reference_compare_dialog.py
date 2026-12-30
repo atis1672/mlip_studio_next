@@ -15,6 +15,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from services.i18n import i18n
 from services.i18n.i18n import t
+from ui.textsize import fit_table
 
 REF_TYPES = [("VASP / Quantum ESPRESSO / structure",
               "OUTCAR* CONTCAR* POSCAR* vasprun*.xml *.xml *.out *.pwo *.cif *.vasp *.xyz *.extxyz *.traj"),
@@ -82,6 +83,7 @@ class ReferenceCompareDialog(tk.Toplevel):
         for c in cols:
             self.tree.heading(c, text=t(f"rc_col_{c}"))
             self.tree.column(c, width=widths[c], stretch=c in ("model", "structure"), anchor="center" if c in ("use", "atoms") else "w")
+        fit_table(self.tree)
         ys = ttk.Scrollbar(box, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=ys.set)
         self.tree.grid(row=0, column=0, sticky="nsew")
@@ -126,6 +128,7 @@ class ReferenceCompareDialog(tk.Toplevel):
         for c in scol:
             self.sum_tree.heading(c, text=t(f"rc_s_{c}"))
             self.sum_tree.column(c, width=sw[c], stretch=c in ("model", "note"), anchor="w" if c in ("model", "note") else "e")
+        fit_table(self.sum_tree)
         self.sum_tree.grid(row=0, column=0, sticky="nsew")
         self.sum_tree.tag_configure("best", foreground=pal["teal_ink"])
         self.sum_tree.tag_configure("err", foreground=pal["err"])

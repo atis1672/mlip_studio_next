@@ -14,6 +14,7 @@ from services.i18n import i18n
 from services.i18n.i18n import t
 from ui.workbench.setup_window import force_text, model_name, outputs_text
 from ui.workbench.ui_kit import C, FONT, apply_style, badge, button, card, label, status_colors, status_text, window_header
+from ui.textsize import fit_table, fnt
 
 MATRIX_GROUPS = [
     ("mx_mace_mp", lambda m: m.family == "MACE_MP"),
@@ -73,7 +74,7 @@ class CatalogWindow(_Base):
         inner.pack(fill="x", padx=10, pady=8)
         self.q = tk.StringVar()
         label(inner, t("cat_search"), 8, color=C["muted"]).grid(row=0, column=0, sticky="w")
-        tk.Entry(inner, textvariable=self.q, width=18, font=(FONT, 9), relief="solid", bd=1).grid(row=1, column=0, padx=(0, 12), sticky="w")
+        tk.Entry(inner, textvariable=self.q, width=18, font=fnt(FONT, 9), relief="solid", bd=1).grid(row=1, column=0, padx=(0, 12), sticky="w")
         self.q.trace_add("write", lambda *_a: self._fill())
         self.filters = {}
         specs = (
@@ -133,8 +134,9 @@ class CatalogWindow(_Base):
         for c, w in zip(cols, (140, 105, 85, 200, 80, 125)):
             self.tree.heading(c, text=heads[c])
             self.tree.column(c, width=w)
+        fit_table(self.tree)
         self.tree.tag_configure("asl", foreground=C["warn_fg"])
-        self.tree.tag_configure("grp", font=(FONT, 9, "bold"))
+        self.tree.tag_configure("grp", font=fnt(FONT, 9, "bold"))
         self.tree.grid(row=0, column=0, sticky="nsew")
         sb = ttk.Scrollbar(mid, orient="vertical", command=self.tree.yview)
         sb.grid(row=0, column=1, sticky="ns")
@@ -212,7 +214,7 @@ class CatalogWindow(_Base):
             txt, bg, fg = t("lic_custom_short"), C["no_bg"], C["no_fg"]
         else:
             txt, bg, fg = f"{m.license} · {t('lic_free_short')}", C["good_bg"], C["good_fg"]
-        tk.Label(b, text=txt, bg=bg, fg=fg, font=(FONT, 8, "bold"), padx=6, pady=2, wraplength=300).pack(anchor="w", pady=(4, 8))
+        tk.Label(b, text=txt, bg=bg, fg=fg, font=fnt(FONT, 8, "bold"), padx=6, pady=2, wraplength=300).pack(anchor="w", pady=(4, 8))
         state = "—"
         if lic is not None and lic.requires_acceptance:
             state = t("cat_lic_accepted") if self.hub.is_accepted(lic.key) else t("cat_lic_not_accepted")
@@ -224,8 +226,8 @@ class CatalogWindow(_Base):
         for k, v in rows:
             r = tk.Frame(b, bg=C["card"])
             r.pack(fill="x", pady=1)
-            tk.Label(r, text=k, width=14, anchor="w", font=(FONT, 8), fg=C["muted"], bg=C["card"]).pack(side="left")
-            tk.Label(r, text=v, anchor="w", font=(FONT, 8), fg=C["text"], bg=C["card"], wraplength=190, justify="left").pack(side="left")
+            tk.Label(r, text=k, width=14, anchor="w", font=fnt(FONT, 8), fg=C["muted"], bg=C["card"]).pack(side="left")
+            tk.Label(r, text=v, anchor="w", font=fnt(FONT, 8), fg=C["text"], bg=C["card"], wraplength=190, justify="left").pack(side="left")
         note = m.notes_tr if lang == "tr" else m.notes_en
         if note:
             label(b, note, 8, color=C["muted"], wrap=300).pack(fill="x", pady=(6, 0))
@@ -287,7 +289,7 @@ class MatrixWindow(_Base):
         label(inner, t("ui_structure_kind") + ":", 9).pack(side="left")
         for k in ("bulk", "slab", "molecule"):
             on = k == self.kind
-            b = tk.Label(inner, text=t(f"kind_{k}"), bg=C["sel"] if on else C["card"], fg=C["text"], font=(FONT, 9, "bold" if on else "normal"),
+            b = tk.Label(inner, text=t(f"kind_{k}"), bg=C["sel"] if on else C["card"], fg=C["text"], font=fnt(FONT, 9, "bold" if on else "normal"),
                          highlightbackground=C["sel_line"] if on else C["line"], highlightthickness=1, padx=10, pady=2, cursor="hand2")
             b.pack(side="left", padx=3)
             b.bind("<Button-1>", lambda _e, kk=k: self._set_kind(kk))
@@ -311,24 +313,24 @@ class MatrixWindow(_Base):
         cv.create_window((10, 8), window=g, anchor="nw")
         g.bind("<Configure>", lambda _e: cv.configure(scrollregion=cv.bbox("all")))
         cols = self._columns()
-        tk.Label(g, text=t("ui_wf_col_calc"), font=(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="w").grid(row=0, column=0, sticky="w")
+        tk.Label(g, text=t("ui_wf_col_calc"), font=fnt(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="w").grid(row=0, column=0, sticky="w")
         for j, (name, members, key, head) in enumerate(cols):
-            h = tk.Label(g, text=head, font=(FONT, 8, "bold"), bg=C["card"], fg=C["blue"], justify="center", cursor="hand2")
+            h = tk.Label(g, text=head, font=fnt(FONT, 8, "bold"), bg=C["card"], fg=C["blue"], justify="center", cursor="hand2")
             h.grid(row=0, column=j + 1, padx=2, pady=(0, 4), sticky="s")
             h.bind("<Button-1>", lambda _e, kk=key: self._toggle(kk))
         r = 1
         for cat in CATEGORIES:
-            tk.Label(g, text=t(f"cat_{cat}"), font=(FONT, 8, "bold"), bg=C["bg"], fg=C["muted"], anchor="w").grid(
+            tk.Label(g, text=t(f"cat_{cat}"), font=fnt(FONT, 8, "bold"), bg=C["bg"], fg=C["muted"], anchor="w").grid(
                 row=r, column=0, columnspan=len(cols) + 1, sticky="ew", pady=(3, 1))
             r += 1
             for calc in [c for c in CALCS if c.category == cat]:
-                tk.Label(g, text=t(f"calc_{calc.id}"), font=(FONT, 9), fg=C["text"], bg=C["card"], anchor="w").grid(row=r, column=0, sticky="w", padx=(4, 10))
+                tk.Label(g, text=t(f"calc_{calc.id}"), font=fnt(FONT, 9), fg=C["text"], bg=C["card"], anchor="w").grid(row=r, column=0, sticky="w", padx=(4, 10))
                 for j, (name, members, key, _head) in enumerate(cols):
                     caps = [capability(calc.id, m, self.kind) for m in members]
                     sts = {c.status for c in caps}
                     st = sts.pop() if len(sts) == 1 else "part"
                     bg, fg = status_colors(st)
-                    cell = tk.Label(g, text=status_text(st), bg=bg, fg=fg, font=(FONT, 8, "bold"), width=9, cursor="hand2")
+                    cell = tk.Label(g, text=status_text(st), bg=bg, fg=fg, font=fnt(FONT, 8, "bold"), width=9, cursor="hand2")
                     cell.grid(row=r, column=j + 1, padx=2, pady=1)
                     reason = t(caps[0].key, **caps[0].kw) if len({c.key for c in caps}) == 1 else t("mx_mixed")
                     cell.bind("<Enter>", lambda _e, n=name, c=calc.id, rs=reason: self.status.configure(text=f"{n} · {t('calc_' + c)}: {rs}"))

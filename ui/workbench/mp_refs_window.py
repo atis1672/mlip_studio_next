@@ -11,6 +11,7 @@ from tkinter import messagebox, ttk
 
 from core.reports import mp_refs
 from services.i18n.i18n import t
+from ui.textsize import fit_table
 
 
 class MPRefsWindow(tk.Toplevel):
@@ -64,6 +65,7 @@ class MPRefsWindow(tk.Toplevel):
         for c, w, anchor in (("file", 300, "w"), ("id", 130, "w"), ("eh", 150, "e"), ("ef", 150, "e")):
             self.tree.heading(c, text=t("mp_col_" + c))
             self.tree.column(c, width=w, minwidth=60, anchor=anchor, stretch=(c == "file"))
+        fit_table(self.tree)
         ys = ttk.Scrollbar(frm, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=ys.set)
         self.tree.grid(row=5, column=0, columnspan=2, sticky="nsew")

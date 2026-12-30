@@ -11,6 +11,7 @@ from tkinter import scrolledtext, ttk
 
 from services.ai import assistant
 from services.i18n import i18n
+from ui.textsize import fnt
 
 
 def _t(key: str) -> str:
@@ -38,8 +39,8 @@ def _header(win: tk.Toplevel, title: str, sub: str) -> tk.Frame:
     p = _pal()
     head = tk.Frame(win, bg=p["bg"])
     head.pack(fill="x", padx=14, pady=(12, 6))
-    tk.Label(head, text=title, font=("Segoe UI", 12, "bold"), bg=p["bg"], fg=p["ink"], anchor="w").pack(fill="x")
-    sl = tk.Label(head, text=sub, font=("Segoe UI", 9), bg=p["bg"], fg=p["muted"], anchor="w", justify="left")
+    tk.Label(head, text=title, font=fnt("Segoe UI", 12, "bold"), bg=p["bg"], fg=p["ink"], anchor="w").pack(fill="x")
+    sl = tk.Label(head, text=sub, font=fnt("Segoe UI", 9), bg=p["bg"], fg=p["muted"], anchor="w", justify="left")
     sl.pack(fill="x")
     head.bind("<Configure>", lambda e: sl.configure(wraplength=max(200, e.width - 4)), add="+")
     return head
@@ -163,7 +164,7 @@ class SendPreview(tk.Toplevel):
         _header(self, _t("ai_preview_title"), sub)
         bar = ttk.Frame(self, padding=(14, 8, 14, 12))
         bar.pack(fill="x", side="bottom")
-        self.text = scrolledtext.ScrolledText(self, wrap="word", font=("Consolas", 9), relief="solid", borderwidth=1,
+        self.text = scrolledtext.ScrolledText(self, wrap="word", font=fnt("Consolas", 9), relief="solid", borderwidth=1,
                                               bg=p["field"], fg=p["ink"], insertbackground=p["ink"])
         self.text.pack(fill="both", expand=True, padx=14)
         self.text.insert("1.0", assistant.preview_text(req))
@@ -242,7 +243,7 @@ class InterpretWindow(tk.Toplevel):
         _header(self, _t("ai_interp_title"), _t("ai_interp_sub"))
         bar = ttk.Frame(self, padding=(14, 8, 14, 12))
         bar.pack(fill="x", side="bottom")
-        self.text = scrolledtext.ScrolledText(self, wrap="word", font=("Segoe UI", 9), relief="solid", borderwidth=1,
+        self.text = scrolledtext.ScrolledText(self, wrap="word", font=fnt("Segoe UI", 9), relief="solid", borderwidth=1,
                                               bg=p["field"], fg=p["ink"])
         self.text.pack(fill="both", expand=True, padx=14)
         for tag, col in (("ok", p["ok"]), ("warn", p["warn"]), ("err", p["err"])):

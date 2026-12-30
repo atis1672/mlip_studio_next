@@ -6,6 +6,7 @@ from tkinter import scrolledtext, ttk
 from typing import Any, Callable
 
 from services.ai import assistant
+from ui.textsize import fnt
 
 
 def _redact_secrets(text: str, secret: str = "") -> str:
@@ -76,7 +77,7 @@ class UnifiedRightPanel(ttk.Frame):
         """✕ at the end of the tab row: closes the whole panel (the strip at the window's edge opens it again)."""
         from ui.widgets import Tooltip
         # a narrow one: with a wide button the last tab ("Yapay zekâ") would lie under it
-        ttk.Style(self).configure("Close.TButton", padding=(1, 2), font=("Segoe UI", 8))
+        ttk.Style(self).configure("Close.TButton", padding=(1, 2), font=fnt("Segoe UI", 8))
         self.btn_close = ttk.Button(self, text="✕", width=2, style="Close.TButton", command=command)
         self.btn_close.place(relx=1.0, y=0, anchor="ne")
         self.btn_close.lift()
@@ -89,7 +90,7 @@ class UnifiedRightPanel(ttk.Frame):
         self.inspector_title_lbl = ttk.Label(
             self.tab_inspector,
             text="Context Inspector",
-            style="Title.TLabel", font=("Segoe UI", 10, "bold"), justify="left",
+            style="Title.TLabel", font=fnt("Segoe UI", 10, "bold"), justify="left",
         )
         self.inspector_title_lbl.grid(row=0, column=0, sticky="ew", pady=(0, 4))       # a long name goes on in a second line
         self.inspector_title_lbl.bind("<Configure>", lambda e: self.inspector_title_lbl.configure(wraplength=max(120, e.width - 4)), add="+")
@@ -106,7 +107,7 @@ class UnifiedRightPanel(ttk.Frame):
         self.btn_step_last = ttk.Button(steps, text=">|", width=3, command=lambda: self._select_step_index(len(self._opt_steps) - 1))
         for b in (self.btn_step_first, self.btn_step_prev, self.btn_step_next, self.btn_step_last):
             steps.add(b)
-        self.opt_step_lbl = ttk.Label(self.opt_step_bar, text="Opt Steps: -", font=("Consolas", 8))
+        self.opt_step_lbl = ttk.Label(self.opt_step_bar, text="Opt Steps: -", font=fnt("Consolas", 8))
         self.opt_step_lbl.pack(anchor="w", pady=(2, 0))                     # own line: never squeezed out
         self._set_step_controls_enabled(False)
 
@@ -114,7 +115,7 @@ class UnifiedRightPanel(ttk.Frame):
             self.tab_inspector,
             height=15,
             wrap="word",
-            font=("Consolas", 9),
+            font=fnt("Consolas", 9),
             relief="solid",
             borderwidth=1,
             bg="#ffffff",
@@ -160,15 +161,15 @@ class UnifiedRightPanel(ttk.Frame):
         ent.pack(side="left", fill="x", expand=True, padx=(0, 4))
         ent.bind("<Return>", lambda _e: self._submit_knowledge())
 
-        ttk.Label(self.tab_knowledge, text="Knowledge Entries:", font=("Segoe UI", 9, "bold")).grid(row=1, column=0, sticky="w")
+        ttk.Label(self.tab_knowledge, text="Knowledge Entries:", font=fnt("Segoe UI", 9, "bold")).grid(row=1, column=0, sticky="w")
         self.ke_list_txt = scrolledtext.ScrolledText(
-            self.tab_knowledge, height=8, wrap="word", font=("Consolas", 8), relief="solid", borderwidth=1
+            self.tab_knowledge, height=8, wrap="word", font=fnt("Consolas", 8), relief="solid", borderwidth=1
         )
         self.ke_list_txt.grid(row=2, column=0, sticky="nsew", pady=(2, 6))
 
-        ttk.Label(self.tab_knowledge, text="Scientific Notebook:", font=("Segoe UI", 9, "bold")).grid(row=3, column=0, sticky="w")
+        ttk.Label(self.tab_knowledge, text="Scientific Notebook:", font=fnt("Segoe UI", 9, "bold")).grid(row=3, column=0, sticky="w")
         self.notebook_text = scrolledtext.ScrolledText(
-            self.tab_knowledge, height=7, wrap="word", font=("Consolas", 9), relief="solid", borderwidth=1
+            self.tab_knowledge, height=7, wrap="word", font=fnt("Consolas", 9), relief="solid", borderwidth=1
         )
         self.notebook_text.grid(row=4, column=0, sticky="nsew", pady=(2, 4))
 
@@ -203,19 +204,19 @@ class UnifiedRightPanel(ttk.Frame):
         from ui import theme
         p = theme.palette()
         self.ai_chat = scrolledtext.ScrolledText(
-            self.tab_ai, height=12, wrap="word", font=("Segoe UI", 9), state="disabled", bg=p["field"], fg=p["ink"],
+            self.tab_ai, height=12, wrap="word", font=fnt("Segoe UI", 9), state="disabled", bg=p["field"], fg=p["ink"],
             relief="solid", borderwidth=1
         )
         self.ai_chat.grid(row=3, column=0, sticky="nsew", pady=(0, 4))
-        self.ai_chat.tag_config("user", foreground=p["accent"], font=("Segoe UI", 9, "bold"))
-        self.ai_chat.tag_config("ai", foreground=p["ok"], font=("Segoe UI", 9, "bold"))
-        self.ai_chat.tag_config("sys", foreground=p["muted"], font=("Segoe UI", 8, "italic"))
+        self.ai_chat.tag_config("user", foreground=p["accent"], font=fnt("Segoe UI", 9, "bold"))
+        self.ai_chat.tag_config("ai", foreground=p["ok"], font=fnt("Segoe UI", 9, "bold"))
+        self.ai_chat.tag_config("sys", foreground=p["muted"], font=fnt("Segoe UI", 8, "italic"))
         self._append_chat("", assistant_intro(), "sys")
 
         inp_f = ttk.Frame(self.tab_ai)
         inp_f.grid(row=4, column=0, sticky="ew")
         inp_f.columnconfigure(0, weight=1)
-        self.ai_input = tk.Text(inp_f, height=3, wrap="word", font=("Segoe UI", 9), relief="solid", borderwidth=1)
+        self.ai_input = tk.Text(inp_f, height=3, wrap="word", font=fnt("Segoe UI", 9), relief="solid", borderwidth=1)
         self.ai_input.grid(row=0, column=0, sticky="ew", padx=(0, 4))
         self.ai_input.bind("<Return>", self._on_enter)
         self.btn_ai_send = ttk.Button(inp_f, text="Send", width=-7, command=self.send_message)
@@ -288,8 +289,8 @@ class UnifiedRightPanel(ttk.Frame):
         if self.empty_card is not None:
             self.empty_card.destroy()
         self.empty_card = box = tk.Frame(self.tab_inspector, bg=p["bg"])
-        tk.Label(box, text=head, font=("Segoe UI", 11, "bold"), bg=p["bg"], fg=p["ink"], anchor="w").pack(fill="x", pady=(4, 2))
-        hl = tk.Label(box, text=hint, font=("Segoe UI", 9), bg=p["bg"], fg=p["muted"], anchor="w", justify="left")
+        tk.Label(box, text=head, font=fnt("Segoe UI", 11, "bold"), bg=p["bg"], fg=p["ink"], anchor="w").pack(fill="x", pady=(4, 2))
+        hl = tk.Label(box, text=hint, font=fnt("Segoe UI", 9), bg=p["bg"], fg=p["muted"], anchor="w", justify="left")
         hl.pack(fill="x", pady=(0, 8))
         shadow, card = soft_card(box, p, tint="sky", pad=10)
         shadow.pack(fill="x")
@@ -299,9 +300,9 @@ class UnifiedRightPanel(ttk.Frame):
             row.pack(fill="x", pady=3)
             num = tk.Canvas(row, width=22, height=22, bg=card.cget("bg"), highlightthickness=0)
             num.create_oval(2, 2, 20, 20, fill=p["accent"], outline=p["accent"])
-            num.create_text(11, 11, text=str(i), fill="#FFFFFF", font=("Segoe UI", 8, "bold"))
+            num.create_text(11, 11, text=str(i), fill="#FFFFFF", font=fnt("Segoe UI", 8, "bold"))
             num.pack(side="left", anchor="n", padx=(0, 8))
-            lbl = tk.Label(row, text=text, font=("Segoe UI", 9, "underline" if cb else "normal"), bg=card.cget("bg"),
+            lbl = tk.Label(row, text=text, font=fnt("Segoe UI", 9, "underline" if cb else "normal"), bg=card.cget("bg"),
                            fg=p["sky_ink"] if cb else p["ink"], anchor="w", justify="left", cursor="hand2" if cb else "")
             lbl.pack(side="left", fill="x", expand=True)
             lbl.bind("<Configure>", lambda e, w=lbl: w.configure(wraplength=max(120, e.width - 4)), add="+")

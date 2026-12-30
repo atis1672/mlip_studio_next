@@ -21,6 +21,7 @@ from services.i18n import i18n
 from services.i18n.i18n import t
 from ui.edit_actions import mix
 from ui.workbench.ui_kit import C, FONT, MONO, Flow, Scroll, apply_style, autowrap, badge, button, card, hint, keep_layout, label, stat_card, window_header
+from ui.textsize import fnt
 
 try:
     from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
@@ -220,7 +221,7 @@ class StepPage(tk.Frame):
         ids = [f"c{i}" for i in range(len(cols))]
         shown = min(height, max(1, len(rows)))
         tv = ttk.Treeview(fr, columns=ids, show="headings", height=shown if _own_height(parent) else min(shown, ROWS_MIN), style="Kit.Treeview")
-        head = tkfont.Font(root=self, family=FONT, size=9, weight="bold")
+        head = tkfont.Font(root=self, font=fnt(FONT, 9, "bold"))
         asked = []
         for i, c in enumerate(cols):
             asked.append(max(widths[i] if widths and i < len(widths) else 100, head.measure(c) + 14))
@@ -264,8 +265,8 @@ class StepPage(tk.Frame):
         for k, v in rows:
             r = tk.Frame(parent, bg=C["card"])
             r.pack(fill="x", pady=1)
-            tk.Label(r, text=k, font=(FONT, 9), fg=C["muted"], bg=C["card"], anchor="w").pack(side="left")
-            tk.Label(r, text=v, font=(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="e", wraplength=420, justify="right").pack(side="right")
+            tk.Label(r, text=k, font=fnt(FONT, 9), fg=C["muted"], bg=C["card"], anchor="w").pack(side="left")
+            tk.Label(r, text=v, font=fnt(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="e", wraplength=420, justify="right").pack(side="right")
 
     def note(self, parent: tk.Misc, text: str, warn: bool = False) -> None:
         hint(parent, text, C["warn_fg"] if warn else C["muted"], C["warn_bg"] if warn else C["bg"], wrap=760).pack(fill="x", pady=(6, 0))
@@ -283,13 +284,14 @@ class StepPage(tk.Frame):
         box.pack(fill="x", pady=(6, 0))
         head = tk.Frame(box, bg=C["warn_bg"])
         head.pack(fill="x")
-        tk.Label(head, text="⚠ " + t("r_warnings_n", n=len(items)), font=(FONT, 9, "bold"), fg=C["warn_fg"], bg=C["warn_bg"], padx=8, pady=3).pack(side="left")
-        more = tk.Button(head, font=(FONT, 9, "underline"), fg=C["warn_fg"], bg=C["warn_bg"], activebackground=C["warn_bg"], activeforeground=C["warn_fg"], relief="flat",
+        tk.Label(head, text="⚠ " + t("r_warnings_n", n=len(items)), font=fnt(FONT, 9, "bold"), fg=C["warn_fg"], bg=C["warn_bg"], padx=8, pady=3).pack(side="left")
+        more = tk.Button(head, font=fnt(FONT, 9, "underline"), fg=C["warn_fg"], bg=C["warn_bg"], activebackground=C["warn_bg"], activeforeground=C["warn_fg"], relief="flat",
                          bd=0, highlightthickness=0, cursor="hand2", padx=6, pady=1)
         more.pack(side="left", padx=(6, 0))
         body = tk.Frame(box, bg=C["warn_bg"])
         body.pack(fill="x", pady=(0, 4))
-        font = tkfont.Font(root=self, family=FONT, size=9)
+        font = fnt(FONT, 9)
+        meter = tkfont.Font(root=self, font=font)
         lines: list[tk.Label] = []
 
         def fit(_e=None):
@@ -298,11 +300,11 @@ class StepPage(tk.Frame):
             room = body.winfo_width() - 34
             for lab, w in zip(lines, items):
                 text = "• " + w
-                if room > 80 and font.measure(text) > room:
+                if room > 80 and meter.measure(text) > room:
                     lo, hi = 0, len(text)
                     while lo < hi:                               # the longest beginning that fits with "…"
                         mid = (lo + hi + 1) // 2
-                        lo, hi = (mid, hi) if font.measure(text[:mid].rstrip() + "…") <= room else (lo, mid - 1)
+                        lo, hi = (mid, hi) if meter.measure(text[:mid].rstrip() + "…") <= room else (lo, mid - 1)
                     text = text[:lo].rstrip() + "…"
                 if lab.cget("text") != text:
                     lab.configure(text=text)
@@ -440,15 +442,15 @@ def render_elastic(p: StepPage, r: dict, step: dict) -> None:
     g.pack(anchor="w")
     vmax = max(abs(x) for row in M for x in row) or 1.0
     for j, lb in enumerate(labels):
-        tk.Label(g, text=lb, font=(FONT, 9, "bold"), bg=C["card"], fg=C["muted"], width=7).grid(row=0, column=j + 1)
-        tk.Label(g, text=lb, font=(FONT, 9, "bold"), bg=C["card"], fg=C["muted"], width=4).grid(row=j + 1, column=0)
+        tk.Label(g, text=lb, font=fnt(FONT, 9, "bold"), bg=C["card"], fg=C["muted"], width=7).grid(row=0, column=j + 1)
+        tk.Label(g, text=lb, font=fnt(FONT, 9, "bold"), bg=C["card"], fg=C["muted"], width=4).grid(row=j + 1, column=0)
     for i in range(len(M)):
         for j in range(len(M)):
             v = M[i][j]
             v = 0.0 if abs(v) < 0.05 else v
             f = abs(v) / vmax
             shade = mix(C["card"], C["blue"], 0.29 if f > 0.6 else (0.18 if f > 0.25 else (0.08 if f > 0.05 else 0.0)))
-            tk.Label(g, text=f"{v:.1f}", font=(MONO, 9), bg=shade, fg=C["text"], width=7, relief="solid", bd=1).grid(row=i + 1, column=j + 1, padx=1, pady=1)
+            tk.Label(g, text=f"{v:.1f}", font=fnt(MONO, 9), bg=shade, fg=C["text"], width=7, relief="solid", bd=1).grid(row=i + 1, column=j + 1, padx=1, pady=1)
     p.tables.append(("cij", [""] + labels, [[labels[i]] + list(M[i]) for i in range(len(M))]))
 
     def _copy() -> None:
@@ -1578,7 +1580,7 @@ class WorkflowResultsWindow(tk.Toplevel):
         self.fill_button = add_fill_button(self, head, lambda: self.fill_area(),
                                            make_button=lambda h, txt, cmd: button(h, txt, cmd, small=True))
         self.fill_button.pack(side="right")
-        self.msg = tk.Label(head, text="", font=(FONT, 9), bg=C["card"], fg=OK_FG)
+        self.msg = tk.Label(head, text="", font=fnt(FONT, 9), bg=C["card"], fg=OK_FG)
         self.msg.pack(side="right", padx=6)
         body = tk.Frame(self, bg=C["bg"])
         body.pack(fill="both", expand=True)
@@ -1591,7 +1593,7 @@ class WorkflowResultsWindow(tk.Toplevel):
         self.tree.heading("#0", text=t("r_col_step"))
         self.tree.heading("status", text=t("r_col_status"))
         self.tree.heading("time", text=t("r_col_time"))
-        bold = tkfont.Font(root=self, family=FONT, size=9, weight="bold")
+        bold = tkfont.Font(root=self, font=fnt(FONT, 9, "bold"))
         names = [f"{s.get('name')} ({s.get('formula')})" for s in d.get("structures", [])]
         steps = [f"{k + 1}. {t('calc_' + x['id'])}" + (f" · {t('ui_auto_short')}" if x.get("auto") else "") for s in d.get("structures", [])
                  for k, x in enumerate(s.get("steps", []))]
@@ -1602,7 +1604,7 @@ class WorkflowResultsWindow(tk.Toplevel):
             self.tree.column(key, width=max(w0, max(bold.measure(x) for x in texts) + 14), stretch=False, anchor="e" if key == "time" else "w")
         self.tree.tag_configure("failed", foreground=RED)
         self.tree.tag_configure("skipped", foreground=GREY)
-        self.tree.tag_configure("struct", font=(FONT, 9, "bold"))
+        self.tree.tag_configure("struct", font=fnt(FONT, 9, "bold"))
         self.tree.pack(fill="both", expand=True, padx=4, pady=4)
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._show())
         first = None
@@ -1859,7 +1861,7 @@ class WorkflowResultsWindow(tk.Toplevel):
         if r.get("headline"):
             line = label(self.page_head, _headline(r), 9, bg=C["bg"])
             if self.page_head.winfo_width() > 1 and sum(w.winfo_reqwidth() for w in self.page_head.winfo_children()[:-1]) + 24 > self.page_head.winfo_width():
-                name.configure(font=(FONT, 10, "bold"))          # a long name in a narrow window leaves room for the time beside it
+                name.configure(font=fnt(FONT, 10, "bold"))          # a long name in a narrow window leaves room for the time beside it
             used = sum(w.winfo_reqwidth() for w in self.page_head.winfo_children()[:-1]) + 28
 
             def put(_e=None, head=self.page_head):               # beside the name when it fits, otherwise on a line of its own

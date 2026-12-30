@@ -20,6 +20,7 @@ from tkinter import messagebox, ttk
 
 from core.workflow import guide
 from services.i18n import i18n
+from ui.textsize import fnt
 
 t = i18n.t
 
@@ -40,7 +41,7 @@ class GuidePanel(ttk.Frame):
         self.step_lbls: list[tk.Label] = []
         from ui.widgets import Tooltip
         for i, key in enumerate(guide.STEPS):
-            lbl = tk.Label(self.strip, padx=10, pady=3, relief="groove", borderwidth=1, font=("TkDefaultFont", 9), cursor="hand2")
+            lbl = tk.Label(self.strip, padx=10, pady=3, relief="groove", borderwidth=1, font=fnt("TkDefaultFont", 9), cursor="hand2")
             lbl.pack(side="left", padx=(0, 4))
             lbl.bind("<Button-1>", lambda _e, k=key: self.go_step(k))
             Tooltip(lbl, lambda: t("guide_step_tip"))
@@ -60,7 +61,7 @@ class GuidePanel(ttk.Frame):
         self.box = ttk.LabelFrame(self, padding=(8, 4))
         self.box.grid(row=1, column=0, sticky="ew")
         self.box.columnconfigure(0, weight=1)
-        self.text_lbl = ttk.Label(self.box, justify="left", wraplength=900, font=("TkDefaultFont", 10, "bold"))
+        self.text_lbl = ttk.Label(self.box, justify="left", wraplength=900, font=fnt("TkDefaultFont", 10, "bold"))
         self.text_lbl.grid(row=0, column=0, sticky="w")
         btns = ttk.Frame(self.box)
         btns.grid(row=0, column=1, sticky="e", padx=(8, 0))

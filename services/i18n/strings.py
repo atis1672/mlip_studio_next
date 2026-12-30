@@ -477,6 +477,13 @@ STRINGS.update(INTERFACE_STRINGS)
 from services.i18n.strings_edit import EDIT_STRINGS  # noqa: E402  (undo, redo, cut, copy, paste, stage 73)
 
 STRINGS.update(EDIT_STRINGS)
+from services.i18n.strings_basics import BASIC_STRINGS, BASIC_UI_PAIRS  # noqa: E402  (unsaved changes, recent files, text size, stage 74)
+
+STRINGS.update(BASIC_STRINGS)
+from services.i18n.strings_tips import ABOUT_STRINGS, TIP_STRINGS  # noqa: E402  (explanations under the mouse, stage 74)
+
+STRINGS.update(TIP_STRINGS)
+STRINGS.update(ABOUT_STRINGS)
 
 UI_PAIRS: list[tuple[str, str]] = [
     # window titles
@@ -559,6 +566,7 @@ UI_PAIRS: list[tuple[str, str]] = [
 UI_PAIRS += GUIDE_UI_PAIRS
 UI_PAIRS += PLAN_UI_PAIRS
 UI_PAIRS += UI_UI_PAIRS
+UI_PAIRS += BASIC_UI_PAIRS
 
 # Job folders and the jobs table (plan stage 24)
 JOB_FILE_STRINGS = {

@@ -15,6 +15,7 @@ from tkinter import ttk
 from active_learning import views
 from services.i18n import i18n
 from ui import window_layout
+from ui.textsize import fnt
 
 t = i18n.t
 MONO = ("Consolas", 9) if sys.platform.startswith("win") else ("DejaVu Sans Mono", 9)
@@ -36,7 +37,7 @@ class ALViewWindow(tk.Toplevel):
         self.minsize(320, 200)
         head = tk.Frame(self, bg=p["surface"], highlightbackground=p["line"], highlightthickness=1, padx=10, pady=6)
         head.pack(fill="x", padx=8, pady=(8, 4))
-        self.title_lbl = tk.Label(head, font=("TkDefaultFont", 10, "bold"), bg=p["surface"], fg=p["ink"], anchor="w")
+        self.title_lbl = tk.Label(head, font=fnt("TkDefaultFont", 10, "bold"), bg=p["surface"], fg=p["ink"], anchor="w")
         self.title_lbl.pack(side="left")
         self.btn_tab = ttk.Button(head, command=self.go_to_tab)
         self.btn_tab.pack(side="right")
@@ -44,7 +45,7 @@ class ALViewWindow(tk.Toplevel):
         self.btn_refresh.pack(side="right", padx=(0, 4))
         body = tk.Frame(self, bg=p["surface"], highlightbackground=p["line"], highlightthickness=1)
         body.pack(fill="both", expand=True, padx=(8, 10), pady=(0, 10))       # a little more on the right: card depth
-        self.text = tk.Text(body, wrap="none", font=MONO, relief="flat", bg=p["surface"], fg=p["ink"], padx=8, pady=6,
+        self.text = tk.Text(body, wrap="none", font=fnt(*MONO), relief="flat", bg=p["surface"], fg=p["ink"], padx=8, pady=6,
                             insertbackground=p["ink"], height=16, width=72)
         ys = ttk.Scrollbar(body, orient="vertical", command=self.text.yview)
         xs = ttk.Scrollbar(body, orient="horizontal", command=self.text.xview)

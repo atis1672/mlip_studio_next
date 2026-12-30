@@ -9,6 +9,8 @@ from core.workflow.preflight import BLOCK, CONFIRM, INFO, Issue
 from core.workflow.step_params import ParamDef, coerce, defaults_for, params_for, validate_params
 from services.i18n.i18n import t
 from ui.edit_actions import History, HistoryProvider, provide
+from ui import tips
+from ui.textsize import fnt
 
 FILE_TYPES = [("Structure files", "*.cif *.xyz *.extxyz *.vasp *.traj *.pdb POSCAR* CONTCAR* *.json"), ("All files", "*.*")]
 
@@ -106,6 +108,8 @@ class StepSettingsDialog(tk.Toplevel):
         widgets.append(w)
         self.vars[p.name] = var
         self.rows[p.name] = widgets
+        for w_ in widgets:
+            tips.give_tree(w_, tips.setting(self.calc_id, p.name))
 
     def _browse(self, var: tk.StringVar, folder: bool = False) -> None:
         path = filedialog.askdirectory(parent=self) if folder else filedialog.askopenfilename(parent=self, filetypes=FILE_TYPES)
@@ -217,16 +221,16 @@ class PreflightDialog(tk.Toplevel):
         self.geometry("720x460")
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
-        txt = tk.Text(self, wrap="word", relief="flat", padx=14, pady=12, font=("Segoe UI", 10))
+        txt = tk.Text(self, wrap="word", relief="flat", padx=14, pady=12, font=fnt("Segoe UI", 10))
         txt.grid(row=0, column=0, sticky="nsew")
         sb = ttk.Scrollbar(self, orient="vertical", command=txt.yview)
         sb.grid(row=0, column=1, sticky="ns")
         txt.configure(yscrollcommand=sb.set)
         from ui import theme
         pal = theme.palette()                                  # headings readable in both themes
-        txt.tag_configure("h_block", foreground=pal["err"], font=("Segoe UI", 11, "bold"), spacing1=6, spacing3=4)
-        txt.tag_configure("h_confirm", foreground=pal["warn"], font=("Segoe UI", 11, "bold"), spacing1=6, spacing3=4)
-        txt.tag_configure("h_info", foreground=pal["accent"], font=("Segoe UI", 11, "bold"), spacing1=6, spacing3=4)
+        txt.tag_configure("h_block", foreground=pal["err"], font=fnt("Segoe UI", 11, "bold"), spacing1=6, spacing3=4)
+        txt.tag_configure("h_confirm", foreground=pal["warn"], font=fnt("Segoe UI", 11, "bold"), spacing1=6, spacing3=4)
+        txt.tag_configure("h_info", foreground=pal["accent"], font=fnt("Segoe UI", 11, "bold"), spacing1=6, spacing3=4)
         txt.tag_configure("item", lmargin1=12, lmargin2=26, spacing3=3)
         groups = ((BLOCK, "pf_blockers", "h_block"), (CONFIRM, "pf_confirms", "h_confirm"), (INFO, "pf_infos", "h_info"))
         any_issue = False

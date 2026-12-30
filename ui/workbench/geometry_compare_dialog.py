@@ -12,6 +12,7 @@ from tkinter import filedialog, messagebox, scrolledtext, ttk
 
 from services.i18n import i18n
 from services.i18n.i18n import t
+from ui.textsize import fnt
 
 FILE_TYPES = [("Structure / VASP files", "*.cif *.xyz *.extxyz *.vasp *.traj *.xml OUTCAR* CONTCAR* POSCAR* *.json"),
               ("All files", "*.*")]
@@ -55,7 +56,7 @@ class GeometryCompareDialog(tk.Toplevel):
         self.btn_save.pack(side="left", padx=6)
         ttk.Button(btns, text=t("gc_close"), command=self.destroy).pack(side="left")
         ttk.Label(btns, textvariable=self.status_var).pack(side="left", padx=10)
-        self.txt = scrolledtext.ScrolledText(frm, wrap="none", font=("Consolas", 9), height=20)
+        self.txt = scrolledtext.ScrolledText(frm, wrap="none", font=fnt("Consolas", 9), height=20)
         self.txt.grid(row=5, column=0, columnspan=3, sticky="nsew")
         frm.rowconfigure(5, weight=1)
 

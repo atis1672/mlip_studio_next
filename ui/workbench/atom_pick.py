@@ -13,6 +13,7 @@ from services.i18n.i18n import t
 from ui.edit_actions import EditStrip, History, HistoryProvider, provide
 from ui.viewer.structure_3d_canvas import Structure3DViewer
 from ui.workbench.ui_kit import C, FONT, apply_style, button
+from ui.textsize import fnt
 
 
 def index_text(indices) -> str:
@@ -58,7 +59,7 @@ class AtomPickWindow(tk.Toplevel):
         foot.pack(side="bottom", fill="x")
         button(foot, t("ui_ok"), self._ok, primary=True, small=True).pack(side="right", padx=10, pady=8)
         button(foot, t("ui_cancel"), self.destroy, small=True).pack(side="right")
-        self.count_lbl = tk.Label(foot, bg=C["card"], fg=C["text"], font=(FONT, 9, "bold"), anchor="w", justify="left")
+        self.count_lbl = tk.Label(foot, bg=C["card"], fg=C["text"], font=fnt(FONT, 9, "bold"), anchor="w", justify="left")
         self.count_lbl.pack(side="left", fill="x", expand=True, padx=10)
         self.count_lbl.bind("<Configure>", lambda e: self.count_lbl.configure(wraplength=max(120, e.width - 6)), add="+")
 
@@ -67,11 +68,11 @@ class AtomPickWindow(tk.Toplevel):
         bar.pack(side="top", fill="x", padx=10, pady=(8, 4))
         self.history: History | None = None
         self.edit_strip = bar.add(EditStrip(bar, ("undo", "redo")), middle=True)
-        bar.add(tk.Label(bar, text=t("ap_click"), bg=C["bg"], fg=C["muted"], font=(FONT, 9)))
+        bar.add(tk.Label(bar, text=t("ap_click"), bg=C["bg"], fg=C["muted"], font=fnt(FONT, 9)))
         self.mode_var = tk.StringVar(master=self, value="atom")
         for m in self.MODES:
             bar.add(tk.Radiobutton(bar, text=t("ap_" + m), value=m, variable=self.mode_var, bg=C["bg"], fg=C["text"], activebackground=C["bg"],
-                                   activeforeground=C["text"], selectcolor=C["field"], font=(FONT, 9)))
+                                   activeforeground=C["text"], selectcolor=C["field"], font=fnt(FONT, 9)))
         bar.add(button(bar, t("ap_clear"), lambda: self.set_fixed(()), small=True))
         bar.add(button(bar, t("ap_invert"), lambda: self.set_fixed(set(range(len(self.atoms))) - self.fixed), small=True))
         self.viewer = Structure3DViewer(self)

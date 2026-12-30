@@ -17,6 +17,7 @@ from tkinter import messagebox, ttk
 from core import start_menu
 from services.i18n import i18n
 from ui import theme, widgets
+from ui.textsize import fnt
 
 t = i18n.t
 
@@ -29,12 +30,12 @@ def show_paper_path(parent) -> tk.Toplevel:
     win.transient(parent)
     frm = ttk.Frame(win, padding=14)
     frm.pack(fill="both", expand=True)
-    ttk.Label(frm, text=t("start_paper"), font=("TkDefaultFont", 13, "bold")).pack(anchor="w")
+    ttk.Label(frm, text=t("start_paper"), font=fnt("TkDefaultFont", 13, "bold")).pack(anchor="w")
     ttk.Label(frm, text=t("start_paper_intro"), wraplength=560, justify="left").pack(anchor="w", pady=(4, 10))
     for i, key in enumerate(start_menu.PAPER_STEPS, 1):
         row = ttk.Frame(frm)
         row.pack(fill="x", pady=3)
-        ttk.Label(row, text=f"{i}.", width=3, font=("TkDefaultFont", 10, "bold")).pack(side="left", anchor="n")
+        ttk.Label(row, text=f"{i}.", width=3, font=fnt("TkDefaultFont", 10, "bold")).pack(side="left", anchor="n")
         ttk.Label(row, text=t(f"start_paper_{key}"), wraplength=520, justify="left").pack(side="left", fill="x")
     ttk.Button(frm, text=t("start_close"), command=win.destroy).pack(anchor="e", pady=(12, 0))
     win.bind("<Escape>", lambda e: win.destroy())
@@ -78,7 +79,7 @@ class StartWindow:
 
     # ----------------------------------------------------------------------------------- layout
     def _label(self, parent, text, size=9, bold=False, fg=None, wrap=0):
-        return tk.Label(parent, text=text, font=(theme.FONT, size, "bold" if bold else "normal"), fg=fg or self.pal["ink"],
+        return tk.Label(parent, text=text, font=fnt(theme.FONT, size, "bold" if bold else "normal"), fg=fg or self.pal["ink"],
                         bg=parent.cget("bg"), anchor="w", justify="left", wraplength=wrap)
 
     def _build(self) -> None:
@@ -101,7 +102,7 @@ class StartWindow:
         actions = {"wb": self.open_workbench, "al": self.open_active_learning, "paper": self.paper_path}
         for key, kind, tint, badge in CARDS:
             self.cards[key] = self._card(body, key, kind, tint, badge, actions[key])
-        self.pc_link = tk.Label(body, text=t("start_pc"), bg=p["bg"], fg=p["accent"], font=(theme.FONT, 9), cursor="hand2", anchor="w", takefocus=1)
+        self.pc_link = tk.Label(body, text=t("start_pc"), bg=p["bg"], fg=p["accent"], font=fnt(theme.FONT, 9), cursor="hand2", anchor="w", takefocus=1)
         self.pc_link.pack(anchor="w", pady=(4, 0))
         self.pc_link.bind("<Button-1>", lambda _e: self.physics_campus())
         self.pc_link.bind("<Return>", lambda _e: self.physics_campus())
@@ -125,7 +126,7 @@ class StartWindow:
         foot.pack(fill="x", pady=(8, 0))
         self.btn_settings = tk.Button(foot, text="⚙ " + t("start_settings"), command=self.open_settings, relief="flat", bd=0,
                                       bg=p["bg"], fg=p["muted"], activebackground=p["hover"], activeforeground=p["ink"],
-                                      font=(theme.FONT, 9), cursor="hand2")
+                                      font=fnt(theme.FONT, 9), cursor="hand2")
         self.btn_settings.pack(side="left")
         ttk.Button(foot, text=t("start_close"), command=self.root.destroy).pack(side="right")
 
@@ -146,7 +147,7 @@ class StartWindow:
         title = self._label(row, t(f"start_{key}"), 12, True)
         title.grid(row=0, column=0, sticky="w")
         if badge:
-            b = theme.keep(tk.Label(row, text=badge, bg=p["badge_bg"], fg=p["badge_ink"], font=(theme.FONT, 8, "bold"), padx=6, pady=1))
+            b = theme.keep(tk.Label(row, text=badge, bg=p["badge_bg"], fg=p["badge_ink"], font=fnt(theme.FONT, 8, "bold"), padx=6, pady=1))
             b.grid(row=0, column=1, sticky="ne", padx=(8, 0))
             row.bind("<Configure>", lambda e, tl=title, bl=b: tl.configure(wraplength=max(120, e.width - bl.winfo_reqwidth() - 12)), add="+")
         desc = self._label(txt, t(f"start_{key}_d"), 9, fg=p["muted"], wrap=DESC_WRAP)

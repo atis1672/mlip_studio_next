@@ -15,6 +15,7 @@ from core import version as ver
 from gui import docs_content
 from services import updater
 from services.i18n import i18n
+from ui.textsize import fnt
 
 TABS = ("guide", "physics", "install", "faq", "licenses", "about")
 TAB_LABELS = {
@@ -146,7 +147,7 @@ class HelpWindow:
         win = self.win
         bar = ttk.Frame(win, padding=(8, 8, 8, 4))
         bar.pack(fill="x", side="top")
-        self.lbl_search = ttk.Label(bar, font=(self.ui, 9, "bold"))
+        self.lbl_search = ttk.Label(bar, font=fnt(self.ui, 9, "bold"))
         self.lbl_search.pack(side="left", padx=(0, 6))
         self.q = tk.StringVar()
         self.entry = ttk.Entry(bar, textvariable=self.q, width=18)
@@ -189,7 +190,7 @@ class HelpWindow:
             self.frames[key] = fr
             self.nb.add(fr, text=TAB_LABELS[key][_lang_idx(self.lang)])
             if key != "about":
-                st = scrolledtext.ScrolledText(fr, wrap="word", font=(self.mono, 10), padx=12, pady=10, relief="flat", borderwidth=0)
+                st = scrolledtext.ScrolledText(fr, wrap="word", font=fnt(self.mono, 10), padx=12, pady=10, relief="flat", borderwidth=0)
                 st.pack(fill="both", expand=True)
                 self._texts[key] = st
         self.style_texts()
@@ -199,6 +200,8 @@ class HelpWindow:
         self.q.trace_add("write", lambda *_: self._search())
         self.entry.bind("<Return>", lambda _e: self._next_hit())
         self.win.bind("<F3>", lambda _e: self._next_hit())
+        for seq in ("<Control-f>", "<Control-F>"):
+            self.win.bind(seq, self._to_search)
         self._apply_labels()
         self.entry.focus_set()
 
@@ -215,17 +218,17 @@ class HelpWindow:
                          selectforeground=p["ink"])
             st.tag_configure("hit", background=p["amber_bg"] if dark else "#FBEFD2", foreground=p["ink"])
             st.tag_configure("cur", background="#F5C542", foreground="#000000")
-            st.tag_configure("h1", font=(self.mono, 11, "bold"), foreground=p["accent"] if dark else p["accent_dk"])
-            st.tag_configure("h2", font=(self.mono, 10, "bold"), foreground=p["ink"])
+            st.tag_configure("h1", font=fnt(self.mono, 11, "bold"), foreground=p["accent"] if dark else p["accent_dk"])
+            st.tag_configure("h2", font=fnt(self.mono, 10, "bold"), foreground=p["ink"])
             st.tag_configure("code", background=p["hover"])
             st.tag_raise("cur")
 
     def _build_about(self, fr: ttk.Frame) -> None:
         body = ttk.Frame(fr, padding=14)
         body.pack(fill="both", expand=True)
-        ttk.Label(body, text=ver.APP_NAME, font=(self.ui, 18, "bold")).pack(anchor="w")
-        ttk.Label(body, text=ver.APP_SUBTITLE, font=(self.ui, 10)).pack(anchor="w", pady=(0, 6))
-        self.lbl_ver = ttk.Label(body, font=(self.ui, 10, "bold"))
+        ttk.Label(body, text=ver.APP_NAME, font=fnt(self.ui, 18, "bold")).pack(anchor="w")
+        ttk.Label(body, text=ver.APP_SUBTITLE, font=fnt(self.ui, 10)).pack(anchor="w", pady=(0, 6))
+        self.lbl_ver = ttk.Label(body, font=fnt(self.ui, 10, "bold"))
         self.lbl_ver.pack(anchor="w")
         self.lbl_meta = ttk.Label(body, justify="left")
         self.lbl_meta.pack(anchor="w", pady=(2, 8))
@@ -247,15 +250,15 @@ class HelpWindow:
                                         command=lambda: (updater.set_auto_check(self.auto_var.get()), updater.set_asked(True)))
         self.chk_auto.pack(anchor="w", pady=(2, 4))
         self.status = tk.StringVar()
-        self.lbl_status = ttk.Label(body, textvariable=self.status, font=(self.ui, 10, "bold"))
+        self.lbl_status = ttk.Label(body, textvariable=self.status, font=fnt(self.ui, 10, "bold"))
         self.lbl_status.pack(anchor="w", pady=(0, 4))
-        self.notes = scrolledtext.ScrolledText(body, height=8, wrap="word", font=(self.mono, 9), relief="solid", borderwidth=1)
+        self.notes = scrolledtext.ScrolledText(body, height=8, wrap="word", font=fnt(self.mono, 9), relief="solid", borderwidth=1)
         self.notes.pack(fill="x", pady=(0, 8))
         self.notes.configure(state="disabled")
 
-        self.lbl_sys = ttk.Label(body, font=(self.ui, 9, "bold"))
+        self.lbl_sys = ttk.Label(body, font=fnt(self.ui, 9, "bold"))
         self.lbl_sys.pack(anchor="w")
-        self.sys_txt = tk.Text(body, height=9, wrap="none", font=(self.mono, 9), relief="solid", borderwidth=1)
+        self.sys_txt = tk.Text(body, height=9, wrap="none", font=fnt(self.mono, 9), relief="solid", borderwidth=1)
         self.sys_txt.pack(fill="both", expand=True, pady=(2, 6))
         row2 = ttk.Frame(body)
         row2.pack(fill="x")
@@ -383,6 +386,11 @@ class HelpWindow:
         st.see(pos)
         st.yview(pos)
         self.hit_lbl.set("")                # the list itself shows where we are
+
+    def _to_search(self, _event=None) -> str:
+        self.entry.focus_set()
+        self.entry.selection_range(0, "end")
+        return "break"
 
     def show(self, tab: str, check_updates: bool = False) -> None:
         if tab in TABS:

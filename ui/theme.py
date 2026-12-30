@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import sys
+from ui.textsize import fnt, install as textsize_install, install_keys as textsize_keys, row_height
 
 MODES = ("light", "dark", "system")
 
@@ -113,6 +114,7 @@ def apply_ttk(root, pal: dict | None = None) -> None:
     import tkinter as tk
     from tkinter import ttk
 
+    textsize_install(root)                      # the named fonts first: the styles below use them
     install_auto_follow(root)
 
     p = pal or palette()
@@ -125,12 +127,12 @@ def apply_ttk(root, pal: dict | None = None) -> None:
         root.configure(bg=p["bg"])
     except tk.TclError:
         pass
-    st.configure(".", font=(FONT, 9), background=p["bg"], foreground=p["ink"], fieldbackground=p["field"])
+    st.configure(".", font=fnt(FONT, 9), background=p["bg"], foreground=p["ink"], fieldbackground=p["field"])
     for name in ("TFrame", "TPanedwindow"):
         st.configure(name, background=p["bg"])
     st.configure("TLabel", background=p["bg"], foreground=p["ink"])
     st.configure("Muted.TLabel", background=p["bg"], foreground=p["muted"])
-    st.configure("Title.TLabel", background=p["bg"], foreground=p["accent"], font=(FONT, 10, "bold"))
+    st.configure("Title.TLabel", background=p["bg"], foreground=p["accent"], font=fnt(FONT, 10, "bold"))
     for name in ("TMenubutton", "Tool.TMenubutton"):                # the frame and the arrow of a menu button in the theme's colours
         st.configure(name, background=p["surface"], foreground=p["ink"], arrowcolor=p["ink"], bordercolor=p["line"],
                      lightcolor=p["surface"], darkcolor=p["surface"])
@@ -139,24 +141,24 @@ def apply_ttk(root, pal: dict | None = None) -> None:
     st.configure("TRadiobutton", background=p["bg"], foreground=p["ink"])
     st.map("TRadiobutton", background=[("active", p["bg"])])
     st.configure("TLabelframe", background=p["bg"], bordercolor=p["line"])
-    st.configure("TLabelframe.Label", background=p["bg"], foreground=p["muted"], font=(FONT, 9, "bold"))
+    st.configure("TLabelframe.Label", background=p["bg"], foreground=p["muted"], font=fnt(FONT, 9, "bold"))
     st.configure("TNotebook", background=p["bg"], bordercolor=p["line"])
-    st.configure("TNotebook.Tab", padding=(12, 6), font=(FONT, 9), background=p["bg"], foreground=p["muted"])
+    st.configure("TNotebook.Tab", padding=(12, 6), font=fnt(FONT, 9), background=p["bg"], foreground=p["muted"])
     st.map("TNotebook.Tab", background=[("selected", p["surface"])], foreground=[("selected", p["ink"])])
     st.configure("TButton", padding=(10, 5), background=p["surface"], foreground=p["ink"], bordercolor=p["line"], relief="flat")
     st.map("TButton", background=[("active", p["hover"]), ("disabled", p["bg"])], foreground=[("disabled", p["muted"])],
                   relief=[("disabled", "solid")], bordercolor=[("disabled", p["line"])])   # disabled: framed, not a bare label
     st.configure("Accent.TButton", padding=(12, 5), background=p["accent"], foreground="#FFFFFF", bordercolor=p["accent"],
-                 font=(FONT, 9, "bold"))
+                 font=fnt(FONT, 9, "bold"))
     st.map("Accent.TButton", background=[("active", p["accent_dk"]), ("disabled", p["bg"])], foreground=[("disabled", p["muted"])])
     st.configure("Run.TButton", padding=(12, 5), background=p["run_bg"], foreground="#FFFFFF", bordercolor=p["run_bg"],
-                 font=(FONT, 9, "bold"))
+                 font=fnt(FONT, 9, "bold"))
     st.map("Run.TButton", background=[("disabled", p["bg"]), ("active", p["run_dk"])], foreground=[("disabled", p["muted"])],
            relief=[("disabled", "solid")], bordercolor=[("disabled", p["line"])])
-    st.configure("Treeview", font=(FONT, 9), rowheight=26, background=p["surface"], foreground=p["ink"],
+    st.configure("Treeview", font=fnt(FONT, 9), rowheight=row_height(), background=p["surface"], foreground=p["ink"],
                  fieldbackground=p["surface"], bordercolor=p["line"], lightcolor=p["line"], darkcolor=p["line"])
     st.map("Treeview", background=[("selected", p["sel"])], foreground=[("selected", p["ink"])])
-    st.configure("Treeview.Heading", background=p["bg"], foreground=p["ink"], font=(FONT, 9, "bold"),
+    st.configure("Treeview.Heading", background=p["bg"], foreground=p["ink"], font=fnt(FONT, 9, "bold"),
                  bordercolor=p["line"], lightcolor=p["bg"], darkcolor=p["line"])      # no light frame around headings
     st.configure("Horizontal.TProgressbar", troughcolor=p["line"], background=p["accent"], bordercolor=p["line"],
                  lightcolor=p["accent"], darkcolor=p["accent"])
@@ -370,12 +372,13 @@ def install_auto_follow(root) -> None:
         if int(root.tk.call("info", "exists", "::mlip_theme_follow")):     # once per Tk interpreter
             return
         root.tk.call("set", "::mlip_theme_follow", 1)
-        from ui import clipboard, edit_actions, maximize
+        from ui import clipboard, edit_actions, maximize, tips
         from ui.widgets import install_pointer_guard, install_timer_sweep
         install_timer_sweep(root)               # no timers left over from closed windows
         root._pointer_guard = install_pointer_guard(root)   # Windows: the resize pointer over dividers only
         maximize.install(root)                  # F11: whole screen
         clipboard.install(root)                 # copy, select all and the right-click menu in every window
+        textsize_keys(root)                     # Ctrl++ / Ctrl+- / Ctrl+0: larger, smaller, normal text
         edit_actions.install(root)              # undo, redo, cut, copy, paste: keys and icons
 
         def _on_map(event):
@@ -390,6 +393,7 @@ def install_auto_follow(root) -> None:
                 follow(w)
                 w.after(150, lambda: follow(w))
                 w.after(200, lambda: w.winfo_exists() and maximize.add_button(w))
+                w.after(250, lambda: w.winfo_exists() and tips.explain(w))     # what a button or a box is for
             except Exception:
                 pass
 

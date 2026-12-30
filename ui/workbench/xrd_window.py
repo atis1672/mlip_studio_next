@@ -12,6 +12,7 @@ import numpy as np
 from core.reports import xrd
 from services.i18n import i18n
 from services.i18n.i18n import t
+from ui.textsize import fit_table
 
 EXP_TYPES = [("XRD", "*.xy *.xye *.txt *.dat *.csv *.xrdml"), ("All files", "*.*")]
 STRUCT_TYPES = [("Structure", "*.cif *.vasp *.xyz *.extxyz *.traj *.xsd *.car CONTCAR* POSCAR*"), ("All files", "*.*")]
@@ -115,6 +116,7 @@ class XRDWindow(tk.Toplevel):
         for c, w, anchor in (("hkl", 220, "w"), ("tc", 110, "e"), ("te", 110, "e"), ("d", 90, "e"), ("ic", 90, "e"), ("ie", 90, "e")):
             self.tree.heading(c, text=t("xr_col_" + c))
             self.tree.column(c, width=w, minwidth=60, anchor=anchor, stretch=(c == "hkl"))
+        fit_table(self.tree)
         ys = ttk.Scrollbar(low, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=ys.set)
         self.tree.grid(row=1, column=0, sticky="nsew")
