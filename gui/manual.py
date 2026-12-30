@@ -57,6 +57,18 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   ve iş tablosu kapalı başlar.
 * Altta tek satır: İş İzleyici (çalışan işin adı, adımı, ilerlemesi), son yapılan
   iş ya da uyarı ve iş tablosunu açıp kapatan ▾ / ▸.
+* Geri al, ileri al, kes, kopyala, yapıştır simgeleri "Yapı yükle"nin yanındadır
+  (aynıları Düzen menüsünde). İmleç neredeyse orada çalışırlar; yapılacak bir şey
+  yoksa soluk dururlar. Üstünde durunca neyi geri alacağı yazar.
+    - Yazı kutusunda: yazdığınız.
+    - 3B görünümde düzenleme açıkken: atom düzenlemeleri (bölüm 19).
+    - Başka yerde: hesap kurulumundaki son seçim (model, hesaplar, aygıt, D3, bir
+      adımın ayarları...). Değişen ayara bağlı değerler de birlikte eski haline
+      döner. Çalışan ve kuyruktaki işler kendi ayarlarıyla kalır; geri alma hiçbir
+      dosyayı ya da sonucu silmez.
+  Hesap kurulumu ve her hesabın ayar penceresi aynı simgeleri kendi başlığında
+  taşır; ayar penceresinde "Tamam" dedikten sonra o pencere tek adım sayılır.
+  Kristal kurucu ve 3B'de atom seçme pencerelerinde geri al / ileri al vardır.
 * Adım şeridi: 1 Yapı yükle · 2 Gevşet · 3 Kısa MD · 4 Aktif Öğrenme'ye gönder.
   Her adım tıklanır ve ilgili yere götürür. Diğer hesaplar (EOS, elastik sabitler,
   fonon...) "⚙ Hesap kurulumu"ndan seçilir. Şeridin sonundaki "Yap" sıradaki işi
@@ -239,6 +251,9 @@ Dosya
                                       notları, defter) Reports klasörüne yazar.
   Rapor biçimi                      : PDF, LaTeX, Markdown ya da JSON.
   Çıkış                             : programı kapatır.
+Düzen
+  Geri al, İleri al, Kes, Kopyala, Yapıştır, Sil, Tümünü seç: üst çubuktaki simgelerle
+  aynı (bölüm 4); tuşları yanlarında yazar.
 Araçlar
   İşi çalıştır / İşi durdur...      : F5 / Esc (durdurmadan önce sorar).
   Bağlamı panoya kopyala            : İnceleyici özetini ve bilgi notlarını kopyalar
@@ -305,6 +320,9 @@ Ana pencere
   Esc           çalışan işi durdur (önce sorar, bitmiş adımlar korunur)
   F1            Yardım (bu kılavuz)
   Ctrl+/        kısayol listesi (Yardım > Klavye kısayolları)
+  Ctrl+Z / Ctrl+Y          geri al / ileri al
+  Ctrl+X / Ctrl+C / Ctrl+V kes / kopyala / yapıştır
+                (bu beşi her pencerede, üst çubuktaki simgelerle aynı; bölüm 4)
   Ctrl+Space    basılı tutup konuşun: sesli komut (açıksa; tuş F8, F9, F10 ya
                 da F12 de seçilebilir; bölüm 16)
   Bir yazı kutusunun içindeyken Ctrl+O ve Ctrl+S o kutuya aittir; kısayollar
@@ -316,7 +334,8 @@ Ana pencere
   atoma tık               seç (iki atomda mesafe, üçte açı)
   boş yere çift tık       seçimi temizle
   sağ tık                 Projeksiyon ve yarım bağ menüsü ("Görünüm" menüsünde de var)
-  Düzenleme açıkken: Del sil, Ctrl+Z geri al, Ctrl+Y yinele (bölüm 19)
+  Düzenleme açıkken: Ctrl+tık üçten fazla atom seçer, Ctrl+A hepsini; Del sil,
+  Ctrl+X / C / V kes, kopyala, yapıştır, Ctrl+Z geri al, Ctrl+Y ileri al (bölüm 19)
 Kopyalama (bütün pencerelerde)
   sağ tık                 Kes, Kopyala, Yapıştır, Tümünü seç; tabloda hücreyi, seçili
                           satırları ya da bütün tabloyu kopyala; yazı ve iletilerde Kopyala
@@ -718,7 +737,16 @@ Claude masaüstü bağlantısı (Araçlar > Claude masaüstü bağlantısı)
                          iki atom seçiliyse ikisinin tam ortasına konur.
     Su ekle            : seçili atomdan 2,6 Å uzağa, komşulardan uzak yöne bir su
                          molekülü (O–H 0,957 Å, H–O–H 104,5°).
-    Geri al / Yinele   : Ctrl+Z / Ctrl+Y.
+    Geri al / İleri al : Ctrl+Z / Ctrl+Y.
+* Atom kesip yapıştırma: atomları seçin (Ctrl+tık ile üçten fazla, Ctrl+A ile
+  hepsi), Ctrl+X ya da Ctrl+C'ye, sonra Ctrl+V'ye basın; üst çubuktaki simgeler de
+  aynı işi yapar. Yapıştırılan parça:
+    - kopyaladıktan sonra bir atom seçtiyseniz onun yanına, bağ uzunluğunda konur;
+      parçanın ilk seçtiğiniz atomu bağlanır,
+    - seçmediyseniz ve eski yeri boşsa tam eski yerine döner,
+    - eski yeri doluysa hiçbir atoma bağlanmayacağı en yakın boş yere konur.
+  Her kesme ve her yapıştırma tek adımda geri alınır. Kopyalanan atomlar başka bir
+  yapıya da yapıştırılabilir.
 * Kristalde hücre ve periyodiklik korunur; yeni konumlar hücrenin içine sarılır.
   Hücre kenarındaki bir görüntüye tıklamak o atomun kendisini seçer.
 * Bir atom öbürüne çok yaklaşırsa (kovalent yarıçaplar toplamının 0,6 katından
@@ -939,6 +967,17 @@ The "Job Log" tab shows the log and the progress of the running job.
   choose, the Inspector and the jobs table start closed on a small screen.
 * At the bottom one line: the Job Monitor (the running job's name, step and
   progress), the last thing done or a warning, and ▾ / ▸ for the jobs table.
+* The icons undo, redo, cut, copy and paste are beside "Load Structure" (the same in
+  the Edit menu). They act where you are; with nothing to do they are pale. Rest the
+  mouse on an icon to read what it would undo.
+    - In a text box: what you typed.
+    - In the 3D view while editing: the edits of the atoms (section 19).
+    - Elsewhere: the last choice in Compute Setup (model, calculations, device, D3,
+      the settings of a step...). Values that depend on it come back with it. Running
+      and queued jobs keep their own settings; undo never deletes a file or a result.
+  Compute Setup and the settings window of every calculation have the same icons in
+  their header; once you press "OK" there, that window counts as one step. The
+  Crystal Builder and the window for choosing atoms in 3D have undo and redo.
 * Step strip: 1 Load structure · 2 Relax · 3 Short MD · 4 Send to Active Learning.
   Every step can be clicked and takes you to the right place. Other calculations
   (EOS, elastic constants, phonons...) are chosen in "⚙ Compute Setup". "Do it" at
@@ -1136,6 +1175,9 @@ File
                                       notebook) to the Reports folder.
   Report Format                     : PDF, LaTeX, Markdown or JSON.
   Exit                              : closes the program.
+Edit
+  Undo, Redo, Cut, Copy, Paste, Delete, Select All: the same as the icons on the top
+  bar (section 4); the keys are written beside them.
 Tools
   Run Job / Stop Job...             : F5 / Esc (stopping asks first).
   Copy Context to Clipboard         : copies the Inspector summary and knowledge
@@ -1202,6 +1244,10 @@ Main window
   Esc           stop the running job (asks first, finished steps are kept)
   F1            Help (this guide)
   Ctrl+/        the list of shortcuts (Help > Keyboard Shortcuts)
+  Ctrl+Z / Ctrl+Y          undo / redo
+  Ctrl+X / Ctrl+C / Ctrl+V cut / copy / paste
+                (these five in every window, the same as the icons on the top bar;
+                section 4)
   Ctrl+Space    hold and speak: a voice command (when on; F8, F9, F10 or F12
                 can be chosen instead; section 16)
   Inside a text box Ctrl+O and Ctrl+S belong to that box; the shortcuts do not
@@ -1213,7 +1259,8 @@ Main window
   click an atom           select (two atoms: distance, three: angle)
   double-click empty space clear the selection
   right-click             Projection and half-bond menu (also in the "View" menu)
-  While editing: Del delete, Ctrl+Z undo, Ctrl+Y redo (section 19)
+  While editing: Ctrl+click selects more than three atoms, Ctrl+A all; Del delete,
+  Ctrl+X / C / V cut, copy, paste, Ctrl+Z undo, Ctrl+Y redo (section 19)
 Copying (in every window)
   right click             Cut, Copy, Paste, Select all; in a table copy the cell, the
                           selected rows or the whole table; Copy on texts and messages
@@ -1625,6 +1672,15 @@ Claude desktop link (Tools > Claude Desktop Link)
     Add Water          : a water molecule (O–H 0.957 Å, H–O–H 104.5°) 2.6 Å from the
                          selected atom, away from its neighbours.
     Undo / Redo        : Ctrl+Z / Ctrl+Y.
+* Cutting and pasting atoms: select them (Ctrl+click for more than three, Ctrl+A for
+  all), press Ctrl+X or Ctrl+C, then Ctrl+V; the icons on the top bar do the same.
+  The pasted piece
+    - goes beside the atom you selected after copying, at bond length; the atom
+      of the piece that you selected first makes the bond,
+    - returns to its old place when you selected none and that place is free,
+    - otherwise goes to the nearest place where it is bonded to nothing.
+  Every cut and every paste is one step to undo. Copied atoms can be pasted into
+  another structure too.
 * In a crystal the cell and periodicity are kept; new positions are wrapped into
   the cell. Clicking an image on the cell edge selects that atom itself.
 * When an atom comes too close to another (closer than 0.6 × the sum of covalent
