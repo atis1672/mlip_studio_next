@@ -205,6 +205,69 @@ for w in (win, app.open_analysis()):
     settle(0.2)
     w.destroy()
 settle(0.8)
+# the open list of a combo box is a widget of Tk alone: an event over it brings its name as a text, not a widget (stage 77)
+from ui.widgets import ScrollFrame
+box_top = tk.Toplevel(root)
+ScrollFrame(box_top).pack()                                            # binds the wheel for the whole program
+box = ttk.Combobox(box_top, values=[str(k) for k in range(60)], state="readonly")
+box.pack()
+settle(0.3)
+raised, keep = [], root.report_callback_exception
+root.report_callback_exception = lambda *a: raised.append(f"{a[0].__name__}: {a[1]}")
+root.tk.call("ttk::combobox::Post", box)
+settle(0.3)
+lst = f"{box.tk.call('ttk::combobox::PopdownWindow', box)}.f.l"
+for seq_ in ("<MouseWheel>", "<Button-4>", "<Button-5>", "<Motion>", "<Button-3>", "<Control-a>", "<Control-c>", "<Control-z>", "<Control-k>", "<Control-w>"):
+    root.tk.call("focus", "-force", lst)
+    root.tk.call("event", "generate", lst, seq_)
+    settle(0.05)
+root.tk.call("ttk::combobox::Unpost", box)
+check("wheel and keys over the open list of a combo box report no error", not raised, raised[:4])
+root.report_callback_exception = keep
+box_top.destroy()
+settle(0.3)
+# two kinds of scrolling panel share one wheel handler: passing over one, or closing its window, leaves the other scrolling (stage 77)
+from ui.workbench.ui_kit import Scroll
+w_top, k_top = tk.Toplevel(root), tk.Toplevel(root)
+w_top.geometry("240x160+10+10")
+k_top.geometry("240x160+300+10")
+one, two = ScrollFrame(w_top), Scroll(k_top)
+one.pack(fill="both", expand=True)
+two.pack(fill="both", expand=True)
+rows = [tk.Label(p_, text=f"row {k}") for p_ in (one.body, two.inner) for k in range(60)]
+for r_ in rows:
+    r_.pack()
+settle(0.6)
+
+
+def wheel_over(panel) -> bool:
+    before, c_ = panel.canvas.yview()[0], panel.canvas
+    x_, y_ = c_.winfo_rootx() + c_.winfo_width() // 2, c_.winfo_rooty() + c_.winfo_height() // 2
+    row = root.winfo_containing(x_, y_)
+    for seq_ in ("<Enter>", "<Button-5>", "<Leave>"):
+        row.event_generate(seq_, x=5, y=5, rootx=x_, rooty=y_)
+        settle(0.05)
+    return panel.canvas.yview()[0] > before
+
+
+moved = [wheel_over(one), wheel_over(two), wheel_over(one)]
+k_top.destroy()
+settle(0.1)
+moved.append(wheel_over(one))
+check("the wheel scrolls both kinds of panel, also after the other was used and closed", all(moved) and not late, (moved, late[:2]))
+w_top.destroy()
+from ase.build import bulk
+from ui.viewer.structure_3d_canvas import Structure3DViewer
+v_top = tk.Toplevel(root)
+v3 = Structure3DViewer(v_top)
+v3.set_atoms(bulk("MgO", "rocksalt", a=4.21), "x")
+titles = []
+for lang_ in ("tr", "en"):
+    i18n.set_language(lang_, persist=False)
+    titles.append(next(it[3] for it in v3._build_scene(600, 400)[0] if it[0] == "head"))
+check("3D title: the count and the words follow the language", "(MgO (2 atom))" in titles[0] and "dönme" in titles[0] and "(MgO (2 atoms))" in titles[1] and "rot=" in titles[1], titles)
+v_top.destroy()
+settle(0.3)
 check("closed windows leave no timers that report errors", not late, late[:4])
 root.destroy()
 bad = [n_ for n_, ok in results if not ok]
