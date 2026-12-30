@@ -1,4 +1,5 @@
-"""Hand editing of a structure: delete atoms, change their element, add an atom or a water molecule, undo / redo.
+"""Hand editing of a structure: delete, cut, copy and paste atoms, change their element, add an atom or a water molecule,
+undo / redo.
 
 Works on a copy of an ASE ``Atoms``; the original file is never changed (the Workbench saves the result as a new
 structure). The cell and periodicity are kept, new positions are wrapped into the cell along periodic axes, and
@@ -22,6 +23,8 @@ WATER_OH = 0.9572           # Å, TIP3P geometry
 WATER_HOH = 104.52          # degrees
 CONTACT_FACTOR = 0.6        # "too close": below 0.6 × the sum of covalent radii
 CONTACT_MIN = 0.5           # ... and never closer than 0.5 Å
+ROOM_BACK = 0.8             # a pasted piece goes back to its old place while nothing is nearer than this x the covalent radii
+ROOM_FREE = 1.3             # ... and otherwise to the nearest place where it is not bonded to anything
 
 
 class EditError(ValueError):
@@ -215,6 +218,96 @@ class StructureEditor:
         self.last_added = [n - 3, n - 2, n - 1]
         return self.last_added
 
+    # ------------------------------------------------------------------ cut, copy, paste
+    def fragment(self, indices):
+        """A copy of these atoms as an ``Atoms`` without a cell. A piece that lies across the cell's edge is put together.
+        The order stays: the first one makes the bond when the piece is pasted beside an atom."""
+        self._check(indices)
+        idx = list(dict.fromkeys(int(i) for i in indices))
+        p = self.atoms.get_positions()
+        pos, left, done = {idx[0]: p[idx[0]]}, idx[1:], [idx[0]]
+        while left:                                        # each atom beside its nearest one that has a place already
+            best = min(((float(np.linalg.norm(d)), i, j, d) for i in left for j in done for d in (self.mic(p[i] - p[j]),)), key=lambda x: x[:3]) \
+                if len(idx) <= 60 else (0.0, left[0], idx[0], self.mic(p[left[0]] - p[idx[0]]))
+            _d, i, j, vec = best
+            pos[i] = pos[j] + vec
+            done.append(i)
+            left.remove(i)
+        piece = self.atoms[idx]
+        piece.set_constraint()
+        piece.set_positions([pos[i] for i in idx])
+        piece.set_cell(None)
+        piece.set_pbc(False)
+        piece.calc = None
+        piece.info = {}
+        return piece
+
+    def cut(self, indices):
+        """Take these atoms out (one step of the history); returns them for ``paste``."""
+        piece = self.fragment(indices)
+        self._push(f"cut {len(piece)}")
+        del self.atoms[self._check(indices)]
+        self.last_added = []
+        return piece
+
+    def _room(self, symbols, places: np.ndarray) -> np.ndarray:
+        """For each trial placing (k x atoms x 3) the smallest distance to the structure over the sum of covalent radii."""
+        n = len(self.atoms)
+        if not n:
+            return np.full(len(places), np.inf)
+        from scipy.spatial import cKDTree
+        host, cell, pbc = self.atoms.get_positions(), self.atoms.cell.array, self.atoms.get_pbc()
+        flat = places.reshape(-1, 3)
+        if self.atoms.cell.volume > 1e-9 and any(pbc):
+            host, flat = self._wrap(host), self._wrap(flat)
+            steps = [(-1, 0, 1) if per else (0,) for per in pbc]
+            host = np.concatenate([host + np.array([a, b, c]) @ cell for a in steps[0] for b in steps[1] for c in steps[2]])
+        r_host = np.resize([rcov(s) for s in self.atoms.get_chemical_symbols()], len(host))
+        k = min(6, len(host))
+        d, j = cKDTree(host).query(flat, k=k)
+        r = np.tile([rcov(s) for s in symbols], len(places))
+        ratio = np.asarray(d).reshape(len(flat), k) / (r[:, None] + r_host[np.asarray(j).reshape(len(flat), k)])
+        return ratio.min(axis=1).reshape(places.shape[:2]).min(axis=1)
+
+    def place(self, piece, anchor: int | None = None) -> tuple[np.ndarray, str]:
+        """(positions, where) for a piece: "beside" the atom ``anchor`` at bond length, its first atom towards it; "back" where
+        it came from when that place is free; "free": the nearest place where it touches nothing (or the roomiest one)."""
+        pos, syms = piece.get_positions(), piece.get_chemical_symbols()
+        if anchor is not None:
+            self._check([anchor])
+            way = self.free_direction(anchor)
+            at = self.position_near(anchor, syms[0])
+            out = pos - pos[0] + at
+            if len(pos) > 1 and self._room(syms[1:], out[None, 1:])[0] < ROOM_BACK:      # it would point into the structure: turn it away
+                v = pos.mean(axis=0) - pos[0]
+                if np.linalg.norm(v) > 1e-6:
+                    out = (pos - pos[0]) @ _turn(v / np.linalg.norm(v), way).T + at
+            return out, "beside"
+        if self._room(syms, pos[None])[0] >= ROOM_BACK:
+            return pos, "back"
+        ways = np.array([(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if (x, y, z) != (0, 0, 0)], dtype=float)
+        ways /= np.linalg.norm(ways, axis=1)[:, None]
+        reach = np.arange(1.0, 10.01, 0.5) if len(pos) <= 200 else np.arange(2.0, 10.01, 2.0)
+        shifts = (reach[:, None, None] * ways).reshape(-1, 3)
+        room = self._room(syms, pos[None] + shifts[:, None, :])
+        good = np.flatnonzero(room >= ROOM_FREE)
+        return pos + shifts[good[0] if len(good) else int(np.argmax(room))], "free"
+
+    def paste(self, piece, anchor: int | None = None) -> str:
+        """Add a piece taken with ``cut`` or ``fragment`` (one step of the history); returns where it went (see ``place``)."""
+        if piece is None or not len(piece):
+            raise EditError("nothing to paste")
+        pos, where = self.place(piece, anchor)
+        self._push(f"paste {len(piece)}")
+        n = len(self.atoms)
+        new = Atoms(piece.get_chemical_symbols(), positions=self._wrap(pos))
+        for name in ("tags", "initial_magmoms", "initial_charges"):       # only what this structure has too
+            if name in self.atoms.arrays and name in piece.arrays:
+                new.set_array(name, piece.arrays[name])
+        self.atoms.extend(new)
+        self.last_added = list(range(n, len(self.atoms)))
+        return where
+
     # ------------------------------------------------------------------ checks and saving
     def close_contacts(self, only: list[int] | None = None) -> list[tuple[int, int, float]]:
         """Pairs closer than 0.6 × the sum of covalent radii (at least 0.5 Å), minimum-image distances.
@@ -235,6 +328,17 @@ class StructureEditor:
                     seen.add((min(i, j), max(i, j)))
                     out.append((min(i, j), max(i, j), d))
         return sorted(out)
+
+
+def _turn(u: np.ndarray, v: np.ndarray) -> np.ndarray:
+    """The rotation that takes the unit vector u to v."""
+    w, c = np.cross(u, v), float(np.dot(u, v))
+    if c < -1 + 1e-9:                                       # opposite: half a turn about any axis across
+        a = np.cross(u, [1.0, 0.0, 0.0] if abs(u[0]) < 0.9 else [0.0, 1.0, 0.0])
+        a /= np.linalg.norm(a)
+        return 2 * np.outer(a, a) - np.eye(3)
+    k = np.array([[0, -w[2], w[1]], [w[2], 0, -w[0]], [-w[1], w[0], 0]])
+    return np.eye(3) + k + k @ k / (1 + c)
 
 
 def new_structure_path(folder, stem: str, ext: str = ".cif") -> Path:
