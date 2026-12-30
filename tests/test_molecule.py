@@ -4,7 +4,7 @@ Drawing: atoms, bonds, groups and rings put together by clicks give the same mol
 atom; charges, radicals, stereo centres and cis/trans bonds come out as drawn. Geometry: bond lengths against the G2 set of ASE
 (MP2/6-31G*), including the small molecules RDKit's MMFF94 gets wrong without saying so (CO2, N2). Placing: vacuum, height, the atom
 over the site, shortest distances, a void that is too small. Without RDKit: the program opens, the window says what to do.
-Window part (needs a display): Tools > Molecule Sketcher, mouse and keys, placing, saving, both themes and languages.
+Window part (needs a display): Structure > Molecule Sketcher, mouse and keys, placing, saving, both themes and languages.
 """
 import sys as _sys
 if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
@@ -311,7 +311,7 @@ before = view_file.read_text(encoding="utf-8") if view_file.exists() else None
 win = app.open_molecule()
 settle(300)
 s = win.sketch
-check("Tools > Molecule Sketcher opens once; empty: a hint and nothing to save", app.open_molecule() is win and str(win.b_save["state"]) == "disabled" and "SMILES" in win.msg["text"], win.msg["text"])
+check("Structure > Molecule Sketcher opens once; empty: a hint and nothing to save", app.open_molecule() is win and str(win.b_save["state"]) == "disabled" and "SMILES" in win.msg["text"], win.msg["text"])
 
 
 def at(i):

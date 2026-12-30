@@ -91,26 +91,26 @@ for i in range(menubar.index("end") + 1):
 fmt = None
 if m_file is not None:
     for i in range(m_file.index("end") + 1):
-        if m_file.type(i) == "cascade" and m_file.entrycget(i, "label") in ("Report Format", "Rapor biçimi"):
+        if m_file.type(i) == "cascade" and m_file.entrycget(i, "label") in ("Report", "Rapor"):
             fmt = root.nametowidget(m_file.entrycget(i, "menu"))
-check("File menu: Report Format with PDF, LaTeX, Markdown, JSON",
-      fmt is not None and [fmt.entrycget(i, "label") for i in range(fmt.index("end") + 1)] == ["PDF", "LaTeX", "Markdown", "JSON"])
+check("File menu: Report with printing and the formats PDF, LaTeX, Markdown, JSON",
+      fmt is not None and [fmt.entrycget(i, "label") for i in range(2, fmt.index("end") + 1)] == ["PDF", "LaTeX", "Markdown", "JSON"])
 if fmt is not None:
-    fmt.invoke(2)
+    fmt.invoke(4)
 check("… choosing one sets the report format", app.print_format_var.get() == "Markdown")
 check("laptop: the jobs table and the Inspector start closed, the 3D view has the room", not app.jobs_panel.frame.winfo_ismapped() and not app._right_pane.winfo_ismapped()
       and app.right_strip.winfo_ismapped() and app._left_pane.winfo_ismapped(), SCR)
 app.set_panel("jobs", True); settle(300)
 check("the jobs table opens with at least 3 rows", app.jobs_panel.table.winfo_height() >= 3 * 20 and app.jobs_panel.frame.winfo_ismapped(), f"{app.jobs_panel.table.winfo_height()} px; {SCR}")
 check("the job monitor is one line (counters next to its title)",
-      app._jm_title.winfo_rooty() == app._jm_texts["queued"].winfo_rooty() or
-      abs(app._jm_title.winfo_rooty() - app._jm_texts["queued"].winfo_rooty()) < 6)
+      app._jm_texts["run"].winfo_rooty() == app._jm_texts["queued"].winfo_rooty() or
+      abs(app._jm_texts["run"].winfo_rooty() - app._jm_texts["queued"].winfo_rooty()) < 6)
 
 # child windows in the work area (a window manager's frame may shift a window by a few pixels)
 T = 10
 area = app.child_windows.area()
 tree_right = app.tree.winfo_rootx() + app.tree.winfo_width()
-jobs_top = app.jobs_panel.frame.winfo_rooty() if app.jobs_panel.frame.winfo_ismapped() else app._jm_title.winfo_rooty()
+jobs_top = app.jobs_panel.frame.winfo_rooty() if app.jobs_panel.frame.winfo_ismapped() else app._jm_texts["run"].winfo_rooty()
 check("work area: right of the Project Explorer and above the Jobs panel",
       area[0] >= tree_right and area[1] + area[3] <= jobs_top + 2, f"{area} tree_right={tree_right} jobs_top={jobs_top}")
 fw = app.open_file_window(str(run / "job.log"))
@@ -147,14 +147,14 @@ w2 = fw2.toplevel
 before = (w2.winfo_x(), w2.winfo_y(), w2.winfo_width(), w2.winfo_height())
 fw2.fill_button.invoke()
 settle(400)
-check("⤢ Enlarge: the file window fills the work area",
+check("Enlarge: the file window fills the work area",
       abs(w2.winfo_x() - area[0]) <= T and abs(w2.winfo_y() - area[1]) <= T and w2.winfo_width() >= area[2] - 20
       and w2.winfo_height() >= area[3] - 40, f"{(w2.winfo_x(), w2.winfo_y(), w2.winfo_width(), w2.winfo_height())} {area}")
-check("… and the button now reads Restore", fw2.fill_button.cget("text") in ("⤡ Restore", "⤡ Geri al"))
+check("… and the button now reads Restore", fw2.fill_button.cget("text") in ("Restore", "Eski boyut"))
 fw2.fill_button.invoke()
 settle(400)
 after = (w2.winfo_x(), w2.winfo_y(), w2.winfo_width(), w2.winfo_height())
-check("⤡ Restore: the window goes back to its size and place", all(abs(a - b) <= T for a, b in zip(before, after)),
+check("Restore: the window goes back to its size and place", all(abs(a - b) <= T for a, b in zip(before, after)),
       f"{before} -> {after}")
 if res:
     res[0].fill_button.invoke()

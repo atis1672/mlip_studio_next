@@ -294,7 +294,7 @@ for lang in ("tr", "en"):
 check("KMC: temperature list with ';', spaces and decimal commas", parse_temps("300; 400,5 500") == [300.0, 400.5, 500.0])
 _mb.showerror, _mb.showinfo = _old
 from services.i18n.i18n import translate_text as _tt
-check("KMC: Tools menu entry translated", _tt("Kinetic Monte Carlo (NEB barriers)...", "tr") == "Kinetik Monte Carlo (NEB bariyerleri)...")
+check("KMC: menu entry translated", _tt("Kinetic Monte Carlo (NEB barriers)...", "tr") == "Kinetik Monte Carlo (NEB bariyerleri)...")
 
 top.destroy()
 root.destroy()

@@ -36,9 +36,12 @@ def flat(text: str) -> str:
 
 
 # ---- every menu item is in the manual, in both languages ---------------------------------------------------------
-src = (ROOT / "ui" / "workbench" / "workbench_window.py").read_text(encoding="utf-8")
-menu_src = src[src.index("m_file = tk.Menu("):src.index("self.root.configure(menu=menubar)")]
-labels = [l for l in re.findall(r'label="([^"]+)"', menu_src) if l not in ("Türkçe", "English")]
+menu_src = (ROOT / "ui" / "workbench" / "menus.py").read_text(encoding="utf-8")
+menu_src = menu_src[menu_src.index("# ---- File"):menu_src.index("def commands(")]
+_known = {en for en, _tr in UI_PAIRS}
+labels = [l for l in dict.fromkeys(re.findall(r'"([^"\n]{3,})"', menu_src)) if l in _known]
+_names = re.findall(r'\(\s*"([^"]+)", (?:app|panel|key|helps|basics|windows|lambda|m_|size|views)', menu_src)
+check("Menus: every entry has a Turkish pair", len(_names) > 40 and not [l for l in _names if l not in _known and l != "Dil / Language"], [l for l in _names if l not in _known])
 tr_of_extra = {"Dil / Language": "Dil / Language"}      # the language menu has one name in both languages
 tr_of = {**dict(UI_PAIRS), **tr_of_extra}
 man_tr, man_en = flat(MANUAL["tr"]), flat(MANUAL["en"])
@@ -67,11 +70,11 @@ for lg, menus, keys, voice in (("tr", "MENÜLER", "KLAVYE VE FARE KISAYOLLARI", 
 k_tr = MANUAL["tr"][MANUAL["tr"].index("KLAVYE VE FARE KISAYOLLARI\n-"):]
 check("Manual: the shortcut section lists all main-window keys and the 3D, table and Help keys",
       all(k in k_tr for k in ("Ctrl+O", "Ctrl+S", "F5", "Esc", "F1", "Ctrl+/", "F9", "Ctrl+Z", "Ctrl+Y", "Del", "F3",
-                              "Ctrl+C", "⤢ Büyüt")))
-top_tr = man_tr[man_tr.index("* Üst çubuk:"):man_tr.index("* Adım şeridi")]
-top_en = man_en[man_en.index("* Top bar:"):man_en.index("* Step strip")]
-check("Manual: the top bar as it is now (no Settings button, ◉ Listen when voice is on, the Job Monitor)",
-      "⚙ Ayarlar" not in top_tr and "⚙ Settings" not in top_en and "◉ Dinle" in top_tr and "◉ Listen" in top_en
+                              "Ctrl+C", "Büyüt")))
+top_tr = man_tr[man_tr.index("* Üst çubuk,"):man_tr.index("* Pencere 3B görünüm")]
+top_en = man_en[man_en.index("* Top bar,"):man_en.index("* The window is there")]
+check("Manual: the top bar as it is now (icons, Listen when voice is on, the Job Monitor)",
+      "Hesap kurulumu" in top_tr and "Compute Setup" in top_en and '"Dinle"' in top_tr and '"Listen"' in top_en
       and "İş İzleyici" in man_tr and "Job Monitor" in man_en)
 check("Manual: several-model queue, report printing and the Help window's Section list are described",
       "Birkaç modelle kuyruğa ekle" in man_tr and "Queue with several models" in man_en and "Rapor yazdır" in man_tr

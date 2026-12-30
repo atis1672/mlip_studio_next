@@ -213,3 +213,26 @@ def low_contrast(win, minimum: float = 0.35) -> list[str]:
         if w.winfo_width() > 4 and w.winfo_height() > 4 and abs(_lum(w, fg) - _lum(w, bg)) < minimum:
             out.append(f"{_name(w)}: text {fg} on {bg} is hard to read")
     return sorted(set(out))
+
+
+# ---- menus and icons (stage 75) ---------------------------------------------------------------------------------------
+def menu_at(bar, *path):
+    """The menu under the names of ``path`` (any of the names in a tuple), from the menu bar on; None when there is none."""
+    m = bar
+    for name in path:
+        names = name if isinstance(name, tuple) else (name,)
+        end = m.index("end")
+        m = next((m.nametowidget(m.entrycget(i, "menu")) for i in range(0 if end is None else end + 1)
+                  if m.type(i) == "cascade" and m.entrycget(i, "label") in names), None)
+        if m is None:
+            return None
+    return m
+
+
+def labels_of(menu) -> list[str]:
+    end = menu.index("end")
+    return [str(menu.entrycget(i, "label")) for i in range(0 if end is None else end + 1) if menu.type(i) != "separator"]
+
+
+def icon_of(w) -> str:
+    return (getattr(w, "_icon", None) or ("",))[0]

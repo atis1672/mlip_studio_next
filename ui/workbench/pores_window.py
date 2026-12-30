@@ -1,4 +1,4 @@
-"""Tools > Pore Analysis...: largest cavity, pore-limiting diameter, void fraction, accessible surface area and the
+"""Analysis > Pore Analysis...: largest cavity, pore-limiting diameter, void fraction, accessible surface area and the
 pore size distribution of a framework such as a MOF (plan stage 32). The numbers come from core.reports.pores."""
 from __future__ import annotations
 
@@ -69,10 +69,10 @@ class PoresWindow(tk.Toplevel):
 
         btns = FlowFrame(frm, gap=4)
         btns.grid(row=2, column=0, columnspan=3, sticky="ew")
-        self.b_run = btns.add(ttk.Button(btns, text=t("po_run"), command=self.run))
+        self.b_run = btns.add(ttk.Button(btns, text=t("po_run"), command=self.run, style="Accent.TButton"))
         self.b_report = btns.add(ttk.Button(btns, text=t("po_open_report"), command=lambda: self._open("md"), state="disabled"))
         self.b_folder = btns.add(ttk.Button(btns, text=t("po_open_folder"), command=lambda: self._open("dir"), state="disabled"))
-        btns.add(ttk.Button(btns, text=t("po_close"), command=self.destroy))
+        btns.add(ttk.Button(btns, text=t("po_close"), command=self.destroy), push=True)
         stat = ttk.Label(frm, textvariable=self.status, style="Muted.TLabel", justify="left")
         stat.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(4, 2))
         frm.bind("<Configure>", lambda e: stat.configure(wraplength=max(300, e.width - 30)), add="+")

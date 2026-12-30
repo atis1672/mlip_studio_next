@@ -28,7 +28,7 @@ SCREEN_STRINGS: dict[str, dict[str, str]] = {
     "sw_force_out": _s("Kuvvet · çıktılar", "Forces · outputs"),
     "sw_input": _s("Girdi", "Input"),
     "sw_settings": _s("Ayarlar…", "Settings…"),
-    "sw_settings_of": _s("⚙ Ayarlar: {name}…", "⚙ Settings: {name}…"),
+    "sw_settings_of": _s("Ayarlar: {name}…", "Settings: {name}…"),
     # --- catalogue (2A) -------------------------------------------------------------------------
     "cat_title": _s("Model kataloğu", "Model catalogue"),
     "cat_sub": _s("{n} model · ara, süz, ayrıntıya bak ve seç", "{n} models · search, filter, inspect and choose"),

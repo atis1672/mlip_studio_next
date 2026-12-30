@@ -4,7 +4,7 @@ Worker part: a test model family "downloads" a 3 MB weight file from a local web
 download as [DOWNLOAD] done/total lines (total from the server's Content-Length), the offline check (network blocked)
 fails with "needs a download" before it and passes after it, and the job runner turns the lines into download
 messages instead of log lines. Program part: the record of weight files per model, the status rules, the background
-runner. Window part (needs a display): Tools > Model Weights, a download from the window, and the top-bar text while
+runner. Window part (needs a display): Calculation > Model Weights, a download from the window, and the top-bar text while
 a job downloads.
 """
 import sys as _sys
@@ -218,10 +218,10 @@ if root is not None:
     labels = []
     mb = app._menubar
     for i in range(mb.index("end") + 1):
-        if mb.type(i) == "cascade" and mb.entrycget(i, "label") == "Tools":
+        if mb.type(i) == "cascade" and mb.entrycget(i, "label") == "Calculation":
             m = mb.nametowidget(mb.entrycget(i, "menu"))
             labels = [m.entrycget(j, "label") for j in range(m.index("end") + 1) if m.type(j) == "command"]
-    check("Tools menu: Model Weights (Offline Use)...", "Model Weights (Offline Use)..." in labels)
+    check("Calculation menu: Model Weights (Offline Use)...", "Model Weights (Offline Use)..." in labels)
     w2 = app.open_weights_window()
     settle(200)
     check("the window opens from the Workbench (once)", app.open_weights_window() is w2)

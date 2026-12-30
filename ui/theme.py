@@ -21,7 +21,7 @@ MODES = ("light", "dark", "system")
 LIGHT = {
     "bg": "#F4F5F7", "surface": "#FFFFFF", "ink": "#1B2430", "muted": "#5A6575", "line": "#D9DEE5",
     "accent": "#2459D6", "accent_dk": "#1D4AB3", "ok": "#1E8E5A", "err": "#C0392B", "sel": "#E3EBFB",
-    "hover": "#EEF1F5", "sash": "#B7C1CE", "shadow": "#DCE1E8", "warn": "#B7791F", "hint": "#EEF3FD", "field": "#FFFFFF",
+    "hover": "#EEF1F5", "sash": "#DCE1E8", "shadow": "#DCE1E8", "warn": "#B7791F", "hint": "#EEF3FD", "hint_ink": "#1F4CB6", "field": "#FFFFFF",
     "teal_bg": "#E7F5F1", "teal_line": "#A7D8CB", "teal_ink": "#2A8C7A",
     "indigo_bg": "#ECEEF8", "indigo_line": "#B9C0E3", "indigo_ink": "#4A55A2",
     "sky_bg": "#E8F2FB", "sky_line": "#ADCDEB", "sky_ink": "#2F7CC0",
@@ -32,7 +32,7 @@ LIGHT = {
 DARK = {
     "bg": "#1E222A", "surface": "#262B35", "ink": "#E6EDF3", "muted": "#9AA4B2", "line": "#3A4150",
     "accent": "#4C7DF0", "accent_dk": "#3B6AD8", "ok": "#3FB97A", "err": "#E06C5F", "sel": "#2B4C7E",
-    "hover": "#303746", "sash": "#566073", "shadow": "#15181E", "warn": "#E8B45A", "hint": "#24304A", "field": "#2C323D",
+    "hover": "#303746", "sash": "#3A414E", "shadow": "#15181E", "warn": "#E8B45A", "hint": "#24304A", "hint_ink": "#A9C1FA", "field": "#2C323D",
     "teal_bg": "#1F3833", "teal_line": "#2F6B5E", "teal_ink": "#5CC8B2",
     "indigo_bg": "#272B45", "indigo_line": "#4A5290", "indigo_ink": "#9AA3E8",
     "sky_bg": "#1F3247", "sky_line": "#2F5A85", "sky_ink": "#6FB0EA",
@@ -181,6 +181,11 @@ def apply_ttk(root, pal: dict | None = None) -> None:
     st.configure("TSpinbox", fieldbackground=p["field"], foreground=p["ink"], bordercolor=p["line"], arrowcolor=p["muted"])
     for name in ("TEntry", "TCombobox", "TSpinbox"):      # clam's inner bevel is white: use the theme's line colour
         st.configure(name, lightcolor=p["line"], darkcolor=p["line"])
+    from ui import skin
+    skin.apply(root, p)                         # rounded buttons, boxes, tabs, tick boxes and scrollbars
+    for k, v in (("background", "surface"), ("foreground", "ink"), ("activeBackground", "sel"), ("activeForeground", "ink"), ("selectColor", "ink"),
+                 ("borderWidth", None), ("activeBorderWidth", None), ("relief", None)):      # menus of Tk's own drawing (Windows draws its bar itself)
+        root.option_add(f"*Menu.{k}", p[v] if v else ("flat" if k == "relief" else 0), "startupFile")
     combobox_lists(root, p)
 
 
@@ -227,7 +232,7 @@ def keep(widget):
 
 _BG_KEYS = ("bg", "surface", "line", "sel", "hover", "hint", "field", "shadow", "badge_bg",
             "teal_bg", "teal_line", "indigo_bg", "indigo_line", "sky_bg", "sky_line", "amber_bg", "amber_line")
-_FG_KEYS = ("ink", "muted", "teal_ink", "indigo_ink", "sky_ink", "amber_ink", "badge_ink")
+_FG_KEYS = ("ink", "muted", "teal_ink", "indigo_ink", "sky_ink", "amber_ink", "badge_ink", "hint_ink")
 # Tk / Windows default colours and plain whites and blacks of the older windows, read as light-theme colours.
 _LEGACY_BG = {"#ffffff": "surface", "white": "surface", "#f4f6f9": "bg", "#f0f0f0": "bg", "#d9d9d9": "bg",
               "systembuttonface": "bg", "systemwindow": "surface", "#fafbfc": "surface", "#f4f4f4": "surface",
@@ -365,6 +370,22 @@ def update_titlebars(root) -> None:
             pass
 
 
+def _roomy(w) -> None:
+    """A window given its size in pixels grows to what its content asks for (a wide font, 125 % scaling), at most to the screen."""
+    try:
+        if not w.winfo_exists() or w.overrideredirect() or getattr(w, "_enlarged", False):
+            return
+        sw, sh = w.winfo_screenwidth() - 24, w.winfo_screenheight() - 72
+        cur = (w.winfo_width(), w.winfo_height())
+        wide = w.winfo_reqwidth()                     # a large window keeps its place (beside the explorer); a small one may move
+        new = (max(cur[0], min(wide, sw if wide < 0.6 * sw else sw - w.winfo_x())), max(cur[1], min(w.winfo_reqheight(), sh)))
+        if new != cur and cur[0] > 1 and str(w.state()) == "normal":
+            x, y = (min(p, max(0, s - n)) for p, s, n in ((w.winfo_x(), sw, new[0]), (w.winfo_y(), sh, new[1])))
+            w.geometry(f"{new[0]}x{new[1]}+{max(0, x)}+{max(0, y)}")
+    except Exception:
+        pass
+
+
 def install_auto_follow(root) -> None:
     """Every child window (Help, Interpret, reports, ...) follows the theme when it first appears, and once more a
     moment later for content its builder adds after the window is shown. Safe to call more than once."""
@@ -392,6 +413,7 @@ def install_auto_follow(root) -> None:
                     return
                 follow(w)
                 w.after(150, lambda: follow(w))
+                w.after(60, lambda: _roomy(w))
                 w.after(200, lambda: w.winfo_exists() and maximize.add_button(w))
                 w.after(250, lambda: w.winfo_exists() and tips.explain(w))     # what a button or a box is for
             except Exception:

@@ -15,6 +15,7 @@ from tkinter import ttk
 
 import numpy as np
 
+from ui import icons
 from services.i18n import i18n
 from ui.viewer.structure_3d_canvas import Structure3DViewer
 from ui.textsize import fnt
@@ -124,6 +125,7 @@ class LiveWindow(tk.Toplevel):
         bar = tk.Frame(self, bg=p["bg"])
         bar.pack(side="bottom", fill="x", padx=8)
         self.btn_pause = ttk.Button(bar, text=t("lv_pause"), command=self.toggle_pause)
+        icons.put(self.btn_pause, "pause")
         self.btn_pause.pack(side="left")
         self.slider = tk.Scale(bar, from_=1, to=1, orient="horizontal", showvalue=0, bg=p["accent"], troughcolor=p["line"], activebackground=p["accent"],
                                highlightthickness=0, bd=0, sliderrelief="flat", sliderlength=18, width=12, command=self._on_slider)
@@ -170,6 +172,7 @@ class LiveWindow(tk.Toplevel):
         """Freeze the picture (frames are still collected) or go back to the newest frame."""
         self.paused = not self.paused
         self.btn_pause.configure(text=t("lv_resume" if self.paused else "lv_pause"))
+        icons.put(self.btn_pause, "play" if self.paused else "pause")
         if not self.paused and self.frames:
             self.show_index(len(self.frames) - 1)
         self._status()

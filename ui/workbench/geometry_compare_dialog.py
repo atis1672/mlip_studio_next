@@ -8,11 +8,12 @@ from __future__ import annotations
 import time
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, scrolledtext, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from services.i18n import i18n
 from services.i18n.i18n import t
 from ui.textsize import fnt
+from ui.widgets import ScrolledText
 
 FILE_TYPES = [("Structure / VASP files", "*.cif *.xyz *.extxyz *.vasp *.traj *.xml OUTCAR* CONTCAR* POSCAR* *.json"),
               ("All files", "*.*")]
@@ -49,14 +50,14 @@ class GeometryCompareDialog(tk.Toplevel):
         ttk.Label(opts, text="   " + t("gc_cutoff")).pack(side="left")
         ttk.Entry(opts, textvariable=self.cutoff_var, width=6).pack(side="left", padx=4)
         btns = ttk.Frame(frm)
-        btns.grid(row=4, column=0, columnspan=3, sticky="w", pady=(2, 8))
+        btns.grid(row=4, column=0, columnspan=3, sticky="ew", pady=(2, 8))
         self.btn_run = ttk.Button(btns, text=t("gc_run"), style="Run.TButton", command=self.run)
         self.btn_run.pack(side="left")
         self.btn_save = ttk.Button(btns, text=t("gc_save"), command=self.save, state="disabled")
         self.btn_save.pack(side="left", padx=6)
-        ttk.Button(btns, text=t("gc_close"), command=self.destroy).pack(side="left")
+        ttk.Button(btns, text=t("gc_close"), command=self.destroy).pack(side="right")
         ttk.Label(btns, textvariable=self.status_var).pack(side="left", padx=10)
-        self.txt = scrolledtext.ScrolledText(frm, wrap="none", font=fnt("Consolas", 9), height=20)
+        self.txt = ScrolledText(frm, wrap="none", font=fnt("Consolas", 9), height=20)
         self.txt.grid(row=5, column=0, columnspan=3, sticky="nsew")
         frm.rowconfigure(5, weight=1)
 

@@ -1,4 +1,4 @@
-"""Tools > Slab and Defect Builder...: surfaces with every termination and point defects in a supercell
+"""Structure > Slab and Defect Builder...: surfaces with every termination and point defects in a supercell
 (plan stage 34). The structures are made by core.structure.builders and saved into the project's Structures folder."""
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ class BuilderWindow(tk.Toplevel):
         self.term_cb = self._row(f, 6, t("bd_termination"), ttk.Combobox(f, textvariable=self.term_var, state="readonly", width=40))
         btns = ttk.Frame(f)
         btns.grid(row=7, column=0, columnspan=3, sticky="w", pady=(8, 0))
-        ttk.Button(btns, text=t("bd_build"), command=self.build_slab).pack(side="left")
+        ttk.Button(btns, text=t("bd_build"), command=self.build_slab, style="Accent.TButton").pack(side="left")
         self.b_save_slab = ttk.Button(btns, text=t("bd_save"), command=self.save_slab, state="disabled")
         self.b_save_slab.pack(side="left", padx=(6, 0))
         note = ttk.Label(f, text=t("bd_hkl_note"), style="Muted.TLabel", justify="left")
@@ -100,7 +100,7 @@ class BuilderWindow(tk.Toplevel):
         self._row(f, 3, t("bd_min_len"), ttk.Entry(f, textvariable=self.minlen_var, width=6))
         btns = ttk.Frame(f)
         btns.grid(row=4, column=0, columnspan=3, sticky="w", pady=(8, 0))
-        ttk.Button(btns, text=t("bd_build"), command=self.build_defect).pack(side="left")
+        ttk.Button(btns, text=t("bd_build"), command=self.build_defect, style="Accent.TButton").pack(side="left")
         self.b_save_def = ttk.Button(btns, text=t("bd_save"), command=self.save_defect, state="disabled")
         self.b_save_def.pack(side="left", padx=(6, 0))
         self._wrap(f, self.defect_info, 5)

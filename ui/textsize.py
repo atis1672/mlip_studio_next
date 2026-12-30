@@ -1,4 +1,4 @@
-"""One text size for every window: smaller, normal, larger, largest (Window > Text Size, Ctrl++ / Ctrl+- / Ctrl+0).
+"""One text size for every window: smaller, normal, larger, largest (View > Text Size, Ctrl++ / Ctrl+- / Ctrl+0).
 
 Every text of the windows is written in a *named* Tk font made here: ``font=fnt("Segoe UI", 9, "bold")`` in place of the
 bare tuple. A named font can be changed while it is in use, so one call makes the text of every open window larger, in
@@ -161,7 +161,7 @@ def _widen(tree) -> None:
         from tkinter import ttk
         name = ttk.Style(tree).lookup((tree.cget("style") or "Treeview") + ".Heading", "font") or "TkHeadingFont"
         font = tkfont.Font(root=tree, font=name)
-        need = {c: font.measure(str(tree.heading(c, "text"))) + 12 for c in shown}
+        need = {c: font.measure(str(tree.heading(c, "text"))) + 20 for c in shown}
         for c in shown:
             for giver in sorted(shown, key=lambda g: need[g] - width[g]):
                 lack, spare = need[c] - width[c], width[giver] - need[giver]

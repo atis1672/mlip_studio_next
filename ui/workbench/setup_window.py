@@ -11,8 +11,8 @@ from services.i18n import i18n
 from services.i18n.i18n import t
 from ui.edit_actions import EditStrip, HistoryProvider, provide
 from ui.workbench.ui_kit import (C, FONT, Scroll, apply_style, autowrap, badge, bind_click, button, calc_tile, card,
-                                 label, window_header)
-from ui import tips
+                                 label, window_header, entry, tick)
+from ui import icons, tips
 from ui.textsize import fnt, px
 
 
@@ -111,10 +111,10 @@ class SetupWindow(tk.Toplevel):
         tf.rowconfigure(0, weight=1)
         cols = ("data", "force", "lic")
         self.tree = ttk.Treeview(tf, columns=cols, show="tree headings", selectmode="browse", style="Kit.Treeview", height=6)
-        self.tree.heading("#0", text=t("ui_col_model"))
-        self.tree.heading("data", text=t("ui_col_data"))
-        self.tree.heading("force", text=t("ui_col_force"))
-        self.tree.heading("lic", text=t("ui_col_license"))
+        self.tree.heading("#0", text=t("ui_col_model"), anchor="w")
+        self.tree.heading("data", text=t("ui_col_data"), anchor="w")
+        self.tree.heading("force", text=t("ui_col_force"), anchor="w")
+        self.tree.heading("lic", text=t("ui_col_license"), anchor="w")
         self.tree.column("#0", width=150, minwidth=40, stretch=False)
         self.tree.column("data", width=178, minwidth=40, stretch=False)
         self.tree.column("force", width=92, minwidth=60, stretch=False)
@@ -210,9 +210,7 @@ class SetupWindow(tk.Toplevel):
         o, b = card(rs.inner)
         o.pack(fill="x", pady=(8, 0))
         self.wf_open = False
-        self.btn_wf = tk.Button(b, text="▸ " + t("ui_workflow"), font=fnt(FONT, 9, "bold"), fg=C["muted"], bg=C["card"], anchor="w",
-                                relief="flat", bd=0, highlightthickness=0, activebackground=C["card"], cursor="hand2",
-                                command=self.toggle_workflow)
+        self.btn_wf = icons.put(ttk.Button(b, text=t("ui_workflow"), style="Fold.Tool.TButton", cursor="hand2", command=self.toggle_workflow), "next")
         self.btn_wf.pack(fill="x", pady=(0, 4))
         self.wf_summary = autowrap(label(b, "", 8, color=C["muted"], wrap=300), margin=6)
         self.wf_summary.pack(fill="x", pady=(0, 6))
@@ -224,11 +222,7 @@ class SetupWindow(tk.Toplevel):
         opts = tk.Frame(self.wf_body, bg=C["card"])
         opts.pack(fill="x", pady=(8, 0))
         self.chain_var = tk.BooleanVar(value=self.panel.chain)
-        tk.Checkbutton(opts, text=t("ui_chain"), variable=self.chain_var, bg=C["card"], activebackground=C["card"],
-                       fg=C["text"], activeforeground=C["text"], selectcolor=C["field"],
-                       font=fnt(FONT, 8), anchor="w", justify="left",
-                       command=lambda: self.panel.set_chain(self.chain_var.get())).pack(fill="x")
-        autowrap(opts.winfo_children()[-1], margin=30, minimum=100)
+        tick(opts, t("ui_chain"), self.chain_var, lambda: self.panel.set_chain(self.chain_var.get()), wrap=px(230)).pack(fill="x")
         r2 = tk.Frame(opts, bg=C["card"])
         r2.pack(fill="x", pady=(4, 0))
         self._struct_labels = {"current": t("ui_structures_current"), "all": t("ui_structures_all")}
@@ -325,6 +319,12 @@ class SetupWindow(tk.Toplevel):
         need = {c: max([head.measure(self.tree.heading(c, "text")) + 10] + [body.measure(str(self.tree.set(r, c))) + 10 for r in rows])
                 for c in ("force", "lic")}
         need["#0"] = max(body.measure(self.tree.item(r, "text")) + 26 for r in rows)
+        short = need["#0"] + need["lic"] + need["force"] + px(170) > room         # no room: the forces are on the model's card at the right
+        if short:
+            need.pop("force")
+        show = ("data", "lic") if short else ("data", "force", "lic")
+        if tuple(self.tree.cget("displaycolumns")) != show:
+            self.tree.configure(displaycolumns=show)
         need["data"] = max(head.measure(self.tree.heading("data", "text")) + 10, px(170), room - sum(need.values()))
         (self._hsb.grid if sum(need.values()) > room + 2 else self._hsb.grid_remove)()
         for c, w in need.items():
@@ -389,7 +389,7 @@ class SetupWindow(tk.Toplevel):
         if m.charge_spin:
             for key, txt in (("charge", t("ui_charge")), ("spin", t("ui_spin"))):
                 label(self.extra_box, txt, 8, color=C["muted"]).grid(row=0, column=col, sticky="w", padx=(0, 10))
-                tk.Entry(self.extra_box, textvariable=_var(key), width=6, font=fnt(FONT, 9), bg=C["field"], fg=C["text"], insertbackground=C["text"], relief="solid", bd=1).grid(row=1, column=col, sticky="w", padx=(0, 10))
+                entry(self.extra_box, _var(key), 6).grid(row=1, column=col, sticky="w", padx=(0, 10))
                 col += 1
         if m.custom:
             labels = {k: v[0] for k, v in CUSTOM_TYPES.items()}
@@ -401,7 +401,7 @@ class SetupWindow(tk.Toplevel):
             fvar = _var("custom_path")
             row = tk.Frame(self.extra_box, bg=C["card"])
             row.grid(row=3, column=0, columnspan=4, sticky="ew")
-            tk.Entry(row, textvariable=fvar, width=38, font=fnt(FONT, 9), bg=C["field"], fg=C["text"], insertbackground=C["text"], relief="solid", bd=1).pack(side="left")
+            entry(row, fvar, 38).pack(side="left")
 
             def _browse() -> None:
                 path = filedialog.askopenfilename(parent=self, filetypes=[("Model", "*.model *.pth *.pt *.ckpt"), ("All", "*.*")])
@@ -519,7 +519,7 @@ class SetupWindow(tk.Toplevel):
     def toggle_workflow(self) -> None:
         """Open or fold the workflow box: the order of the steps, their own settings, several structures, on error."""
         self.wf_open = not self.wf_open
-        self.btn_wf.configure(text=("▾ " if self.wf_open else "▸ ") + t("ui_workflow"))
+        icons.put(self.btn_wf, "down" if self.wf_open else "next")
         if self.wf_open:
             self.wf_body.pack(fill="x", pady=(0, 6), after=self.wf_summary)
         else:
@@ -540,7 +540,7 @@ class SetupWindow(tk.Toplevel):
             self.btn_start.configure(text=t("ui_start_none"), state="disabled")
         for i, s in enumerate(plan.steps):
             if i:
-                tk.Label(self.steps_box, text="↓", bg=C["card"], fg=C["muted"], font=fnt(FONT, 7)).pack()
+                tk.Frame(self.steps_box, bg=C["line"], width=1, height=px(8)).pack()              # the line from step to step
             warn = s.capability is not None and s.capability.status == "warn"
             bg = C["hint_bg"] if s.auto else (C["warn_bg"] if warn else C["card"])
             row = tk.Frame(self.steps_box, bg=bg, highlightbackground=(C["sel_line"] if s.auto else (C["warn_fg"] if warn else C["line"])),
@@ -551,9 +551,8 @@ class SetupWindow(tk.Toplevel):
             cv.create_text(13, 13, text=str(i + 1), fill="#FFFFFF" if not s.auto else C["blue"], font=fnt(FONT, 9, "bold"))
             cv.pack(side="left", padx=(8, 6), pady=4, anchor="n")
             has_settings = CALC_BY_ID[s.id].has_settings or bool(s.analyses)
-            tk.Button(row, text=t("sw_settings"), font=fnt(FONT, 8), relief="flat", bd=0, highlightthickness=1, highlightbackground=C["line"], fg=C["text"], bg=C["card"], padx=6, pady=0,
-                      state="normal" if has_settings else "disabled",
-                      command=lambda cid=s.id: self.panel.open_step_editor(cid, self)).pack(side="right", padx=8, anchor="n", pady=6)
+            button(row, t("sw_settings"), lambda cid=s.id: self.panel.open_step_editor(cid, self), state="normal" if has_settings else "disabled"
+                   ).pack(side="right", padx=8, anchor="n", pady=6)
             txt = tk.Frame(row, bg=bg)
             txt.pack(side="left", fill="x", expand=True, pady=3)
             tk.Label(txt, text=t(f"calc_{s.id}"), font=fnt(FONT, 9, "bold"), fg=C["text"], bg=bg, anchor="w", wraplength=200, justify="left").pack(fill="x")
@@ -651,8 +650,7 @@ class MultiModelDialog(tk.Toplevel):
                 var = tk.BooleanVar(value=(m.key == panel.model_key))
                 self.vars[m.key] = var
                 txt = m.name + (f"  ·  {m.license}" if m.license != "MIT" else "")
-                tk.Checkbutton(b, text=txt, variable=var, fg=C["text"], activeforeground=C["text"], selectcolor=C["field"], bg=C["card"], activebackground=C["card"], font=fnt(FONT, 9),
-                               anchor="w").pack(fill="x")
+                tick(b, txt, var).pack(fill="x")
 
         self.protocol("WM_DELETE_WINDOW", self._cancel)
         self.bind("<Escape>", lambda _e: self._cancel())

@@ -6,7 +6,7 @@ wurtzite, corundum) have the atom counts, bond lengths and densities that follow
 ase.spacegroup.crystal builds; the anatase origin trap, special positions, primitive cells, symbols, numbers and messages.
 .xsd: files written here in the layout of Materials Studio (families, picture copies, face centring) give the whole cell, and the
 copy of the reader in the worker is the same.
-Window part (needs a display): Tools > Crystal Builder, typing, an example, warnings, saving twice.
+Window part (needs a display): Structure > Crystal Builder, typing, an example, warnings, saving twice.
 """
 import sys as _sys
 if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
@@ -274,7 +274,7 @@ view_file = app.viewer_3d._SETTINGS_FILE
 before = view_file.read_text(encoding="utf-8") if view_file.exists() else None
 win = app.open_crystal()
 settle(300)
-check("Tools > Crystal Builder opens once; empty: nothing to save, a hint what to do", app.open_crystal() is win and str(win.b_save["state"]) == "disabled" and "örnek" in win.msg["text"], win.msg["text"])
+check("Structure > Crystal Builder opens once; empty: nothing to save, a hint what to do", app.open_crystal() is win and str(win.b_save["state"]) == "disabled" and "örnek" in win.msg["text"], win.msg["text"])
 win.sg_var.set("I41/amd")
 settle(400)
 check("the group typed: its settings are listed, only a and c can be typed", len(win.settings) == 2 and win.setting().choice == "2"

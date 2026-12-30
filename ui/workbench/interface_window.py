@@ -1,4 +1,4 @@
-"""Tools > Interface Builder...: two surfaces joined on a common cell, a film on a substrate or a periodic stack (stage 71). The search and the
+"""Structure > Interface Builder...: two surfaces joined on a common cell, a film on a substrate or a periodic stack (stage 71). The search and the
 structure are made by core.structure.interface; the result goes into the project's Structures folder."""
 from __future__ import annotations
 

@@ -9,7 +9,7 @@ import tkinter as tk
 import traceback
 from datetime import datetime
 from pathlib import Path
-from tkinter import filedialog, messagebox, scrolledtext, ttk
+from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
 from core.memory.project_memory import (
@@ -39,8 +39,8 @@ from ui.viewer.structure_3d_canvas import Structure3DViewer
 from ui.workbench.compute_panel import ComputeSetupPanel
 from ui.workbench.guide_panel import GuidePanel, guide_visible, save_guide_visible
 from ui.workbench.results_window import WorkflowResultsWindow, load_results
-from ui import textsize, tips
-from ui.textsize import fnt, row_height
+from ui import icons, textsize, tips
+from ui.textsize import fnt, px as _px, row_height
 from ui.workbench import basics
 
 try:
@@ -107,6 +107,11 @@ def _ins_kind(kind: Any) -> str:
     key = "calc_" + str(kind).lower()
     label = i18n.t(key)
     return str(kind) if label == key else label
+
+
+FEED_KINDS = ("All", "Structure", "Optimization", "EOS", "MD", "RDF", "Report", "Knowledge")
+FEED_WORDS = (("Edited structure saved", "Düzenlenen yapı kaydedildi"), ("Structure Loaded", "Yapı yüklendi"), ("Stopped (queue)", "durduruldu (kuyruk)"), ("Queued", "kuyruğa eklendi"),
+              ("Skipped:", "atlandı:"), ("Completed", "tamamlandı"), ("Workflow ", "İş akışı "), (" ok, ", " tamam, "), (" failed", " başarısız"), ("Knowledge [", "Bilgi ["), ("] Added", "] eklendi"))
 
 
 class MaterialsWorkbenchApp:
@@ -337,197 +342,13 @@ class MaterialsWorkbenchApp:
 
     def _apply_ttk_theme(self) -> None:
         t = self._T
-        ff = "Segoe UI"
-        _theme.apply_ttk(self.root, t)           # the shared styles first: a live switch must change the button and list text too
+        _theme.apply_ttk(self.root, t)           # one look for every window (ui/theme.py, ui/skin.py)
         _theme.install_auto_follow(self.root)    # child windows (Help, Interpret, reports...) follow the dark theme
-        style = ttk.Style(self.root)
-        try:
-            style.theme_use("clam")
-        except tk.TclError:
-            pass
-        self.root.configure(bg=t["bg"])
-        style.configure(".", font=fnt(ff, 9), background=t["bg"], foreground=t["ink"])
-        style.configure("TFrame", background=t["bg"])
-        style.configure("TLabel", background=t["bg"], foreground=t["ink"])
-        style.configure("Muted.TLabel", background=t["bg"], foreground=t["muted"])
-        style.configure("TLabelframe", background=t["bg"], bordercolor=t["line"])
-        style.configure("TLabelframe.Label", background=t["bg"], foreground=t["muted"], font=fnt(ff, 9, "bold"))
-        style.configure("TNotebook", background=t["bg"], bordercolor=t["line"])
-        style.configure("TNotebook.Tab", padding=(14, 7), font=fnt(ff, 9), background=t["bg"], foreground=t["muted"])
-        style.map("TNotebook.Tab", background=[("selected", t["surface"])], foreground=[("selected", t["ink"])])
-        style.configure("TButton", padding=(10, 5), background=t["surface"], bordercolor=t["line"], relief="flat")
-        style.map("TButton", background=[("active", t["hover"]), ("disabled", t["bg"])], foreground=[("disabled", t["muted"])],
-                  relief=[("disabled", "solid")], bordercolor=[("disabled", t["line"])])   # disabled: framed, not a bare label
-        # Run is green, Stop is red (filled while a job runs, quiet when there is nothing to stop)
-        run_bg, run_dk = t.get("run_bg", "#1E8E5A"), t.get("run_dk", "#176F46")
-        stop_bg, stop_dk = t.get("stop_bg", "#C0392B"), t.get("stop_dk", "#9E2E22")
-        style.configure("Run.TButton", padding=(12, 5), background=run_bg, foreground="#FFFFFF",
-                        bordercolor=run_bg, font=fnt(ff, 9, "bold"))
-        style.map("Run.TButton", background=[("disabled", t["bg"]), ("active", run_dk)],
-                  foreground=[("disabled", t["muted"])], bordercolor=[("disabled", t["line"])])
-        style.configure("Stop.TButton", padding=(12, 5), background=stop_bg, foreground="#FFFFFF",
-                        bordercolor=stop_bg, font=fnt(ff, 9, "bold"))
-        style.map("Stop.TButton", background=[("disabled", t["bg"]), ("active", stop_dk)],
-                  foreground=[("disabled", t["muted"])], bordercolor=[("disabled", t["line"])])
-        # primary blue (Send, Save in the AI windows), same as the start screen
-        style.configure("Accent.TButton", padding=(12, 5), background=t["accent"], foreground="#FFFFFF",
-                        bordercolor=t["accent"], font=fnt(ff, 9, "bold"))
-        style.map("Accent.TButton", background=[("disabled", t["bg"]), ("active", t.get("accent_dk", t["accent"]))],
-                  foreground=[("disabled", t["muted"])])
-        style.configure("Treeview", font=fnt(ff, 9), rowheight=row_height(), background=t["surface"],
-                        fieldbackground=t["surface"], bordercolor=t["line"])
-        style.map("Treeview", background=[("selected", t["sel"])], foreground=[("selected", t["ink"])])
-        style.configure("Horizontal.TProgressbar", troughcolor=t["line"], background=t["accent"], bordercolor=t["line"],
-                        lightcolor=t["accent"], darkcolor=t["accent"])
-        dark = _theme.effective() == "dark"
-        thumb, thumb_on = (t["line"], t["hover"]) if dark else ("#C3CBD6", "#A9B4C3")
-        style.configure("TScrollbar", background=thumb, troughcolor=t["bg"], bordercolor=t["line"], arrowcolor=t["muted"],
-                        lightcolor=thumb, darkcolor=thumb)
-        style.map("TScrollbar", background=[("disabled", t["bg"]), ("active", thumb_on)],
-                  lightcolor=[("disabled", t["bg"])], darkcolor=[("disabled", t["bg"])], arrowcolor=[("disabled", t["line"])])
-        for name in ("TEntry", "TCombobox", "TSpinbox"):      # clam's inner bevel is white: use the theme's line colour
-            style.configure(name, lightcolor=t["line"], darkcolor=t["line"])
-        style.configure("TCheckbutton", indicatorbackground=t["surface"], indicatorforeground=t["ink"])
-        style.configure("TRadiobutton", indicatorbackground=t["surface"], indicatorforeground=t["ink"])
-        style.configure("TCombobox", fieldbackground=t["surface"], background=t["surface"], foreground=t["ink"],
-                        arrowcolor=t["muted"], bordercolor=t["line"])
-        style.map("TCombobox", fieldbackground=[("readonly", t["surface"])], foreground=[("readonly", t["ink"])],
-                  selectbackground=[("readonly", t["surface"])], selectforeground=[("readonly", t["ink"])])
-        style.configure("TEntry", fieldbackground=t["surface"], foreground=t["ink"], bordercolor=t["line"], insertcolor=t["ink"])
-        style.map("TEntry", fieldbackground=[("readonly", t["bg"])], foreground=[("readonly", t["ink"])])
-        style.configure("TSpinbox", fieldbackground=t["surface"], foreground=t["ink"], bordercolor=t["line"],
-                        arrowcolor=t["muted"], insertcolor=t["ink"])
-        _theme.combobox_lists(self.root)          # the drop-down lists of comboboxes follow the theme too
 
     def _build_menu(self) -> None:
-        menubar = tk.Menu(self.root)
-
-        m_file = tk.Menu(menubar, tearoff=0)
-        m_file.add_command(label="New Project", command=self.create_new_project, accelerator="Ctrl+N")
-        m_file.add_command(label="Open Project...", command=self.open_project)
-        m_file.add_cascade(label="Recent Projects", menu=basics.recent_menu(self, m_file, "projects"))
-        m_file.add_separator()
-        m_file.add_command(label="Load Structure (CIF/XYZ/POSCAR)...", command=self.browse_structure, accelerator="Ctrl+O")
-        m_file.add_cascade(label="Recent Structures", menu=basics.recent_menu(self, m_file, "structures"))
-        m_file.add_command(label="Find a Structure Online (COD)...", command=self.open_online)
-        m_file.add_command(label="Save", command=lambda: self.shortcuts.do_save(), accelerator="Ctrl+S")
-        m_file.add_command(label="Save Structure As...", command=lambda: self.shortcuts.do_saveas(), accelerator="Ctrl+Shift+S")
-        m_file.add_separator()
-        m_file.add_command(label="Save Notebook Note", command=self.save_notebook_note)
-        m_file.add_command(label="Print Report...", command=self.generate_project_report_pdf, accelerator="Ctrl+P")
-        # the report format lives here (it was a box on the top bar, which then needed a second row on a laptop)
-        self.print_format_var = tk.StringVar(value="PDF")
-        m_fmt = tk.Menu(m_file, tearoff=0)
-        for _f in ("PDF", "LaTeX", "Markdown", "JSON"):
-            m_fmt.add_radiobutton(label=_f, value=_f, variable=self.print_format_var)
-        m_file.add_cascade(label="Report Format", menu=m_fmt)
-        m_file.add_separator()
-        m_file.add_command(label="Exit", command=self._on_close, accelerator="Ctrl+Q")
-
-        from ui.workbench.main_edit import edit_menu
-        m_edit = edit_menu(self, menubar)
-
-        m_tools = tk.Menu(menubar, tearoff=0)
-        m_tools.add_command(label="Run Job", command=lambda: self.shortcuts.do_run(), accelerator="F5")
-        m_tools.add_command(label="Stop Job...", command=lambda: self.shortcuts.do_stop(), accelerator="Esc")
-        m_tools.add_separator()
-        m_tools.add_command(label="Copy Context to Clipboard", command=self.copy_inspector_to_clipboard)
-        m_tools.add_command(label="Sync to Obsidian / Markdown", command=self.sync_to_obsidian)
-        m_tools.add_separator()
-        m_tools.add_command(label="Simulation & Workspace Settings...", command=self.open_simulation_settings_window)
-        m_tools.add_command(label="AI Settings...", command=self.open_ai_settings)
-        m_tools.add_command(label="MD / EOS / RDF / MSD Plots...", command=lambda: self.open_plots_window("EOS"))
-        m_tools.add_command(label="Workflow Results...", command=self.open_last_workflow_results)
-        m_tools.add_command(label="Geometry Comparison Report...", command=self.open_geometry_compare)
-        m_tools.add_command(label="Compare Models with a Reference...", command=self.open_reference_compare)
-        m_tools.add_command(label="Structure and Trajectory Analysis...", command=self.open_analysis)
-        m_tools.add_command(label="Powder XRD...", command=self.open_xrd)
-        m_tools.add_command(label="Pore Analysis (MOF)...", command=self.open_pores)
-        m_tools.add_command(label="Competing Phases (Materials Project)...", command=self.open_mp_refs)
-        m_tools.add_command(label="Crystal Builder...", command=self.open_crystal)
-        m_tools.add_command(label="Molecule Sketcher...", command=self.open_molecule)
-        m_tools.add_command(label="Slab and Defect Builder...", command=self.open_builder)
-        m_tools.add_command(label="Interface Builder...", command=self.open_interface)
-        m_tools.add_command(label="Fill the Pores with Molecules...", command=self.open_fill)
-        m_tools.add_command(label="Batch Screening...", command=self.open_screening)
-        m_tools.add_command(label="Kinetic Monte Carlo (NEB barriers)...", command=self.open_kmc)
-        m_tools.add_separator()
-        m_tools.add_command(label="Compute Setup...", command=lambda: self.compute_panel.open_setup_window())
-        m_tools.add_command(label="Model Catalogue...", command=lambda: self.compute_panel.open_catalog())
-        m_tools.add_command(label="Model Weights (Offline Use)...", command=self.open_weights_window)
-        m_tools.add_command(label="Voice Commands...", command=self.open_voice_window)
-        m_tools.add_command(label="Claude Desktop Link...", command=self.open_claude_link)
-        m_tools.add_command(label="Compatibility Table...", command=lambda: self.compute_panel.open_matrix())
-        m_tools.add_separator()
-        m_tools.add_command(label="Active Learning Studio", command=self.open_al_workspace)
-        m_tools.add_command(label="Active Learning in Its Own Window...", command=self.open_active_learning_program)
-        m_tools.add_command(label="Send Structures to Active Learning...", command=self.send_to_active_learning)
-        m_tools.add_separator()
-        m_tools.add_command(label="Physics Laboratories: Physics Campus...", command=self.open_physics_campus)
-
-        # Window: the same Active Learning place as Tools and step 4 of the strip, its views as child windows,
-        # and arranging every child window (hybrid MDI: the explorer and the 3D view stay fixed).
-        from ui.workbench.child_windows import ChildWindows
-        self.child_windows = ChildWindows(self)
-        m_window = tk.Menu(menubar, tearoff=0)
-        m_window.add_command(label="Active Learning Workspace", command=self.open_al_workspace)
-        m_window.add_command(label="Active Learning Cascade", command=self.open_al_cascade)
-        m_views = tk.Menu(m_window, tearoff=0)
-        for _key, _label in (("pool", "Pool View"), ("models", "Models View"), ("uncertainty", "Uncertainty View"),
-                             ("selection", "Selection View"), ("dft", "DFT View"), ("finetune", "Fine-tune View"),
-                             ("report", "Report View"), ("log", "Log View")):
-            m_views.add_command(label=_label, command=lambda k=_key: self.child_windows.open_view(k))
-        m_window.add_cascade(label="Active Learning Views", menu=m_views)
-        m_window.add_separator()
-        m_window.add_command(label="Live View...", command=self.open_live_view)
-        m_window.add_separator()
-        m_window.add_command(label="Cascade", command=lambda: self.child_windows.cascade())
-        m_window.add_command(label="Tile Horizontally", command=lambda: self.child_windows.tile("horizontal"))
-        m_window.add_command(label="Tile Vertically", command=lambda: self.child_windows.tile("vertical"))
-        m_window.add_command(label="Close All", command=lambda: self.child_windows.close_all())
-        self.menu_window = m_window
-        m_size = tk.Menu(m_window, tearoff=0)
-        for _label, _what, _key in (("Larger", "larger", "Ctrl++"), ("Smaller", "smaller", "Ctrl+-"), ("Normal Size", "normal", "Ctrl+0")):
-            m_size.add_command(label=_label, command=lambda w=_what: textsize.change(self.root, w), accelerator=_key)
-        m_window.add_separator()
-        m_window.add_cascade(label="Text Size", menu=m_size)
-
-        # Language: the variable's trace applies the change (no command, to avoid doing it twice).
-        m_lang = tk.Menu(menubar, tearoff=0)
-        m_lang.add_radiobutton(label="Türkçe", variable=self.lang_var, value="tr")
-        m_lang.add_radiobutton(label="English", variable=self.lang_var, value="en")
-
-        # Theme: in sight, next to the language (it was only in a settings window under Tools)
-        self._theme_choice = tk.StringVar(master=self.root, value=_theme.get_mode())
-        m_theme = tk.Menu(menubar, tearoff=0)
-        m_theme.add_radiobutton(label="Light", variable=self._theme_choice, value="light", command=lambda: self.set_theme("light"))
-        m_theme.add_radiobutton(label="Dark", variable=self._theme_choice, value="dark", command=lambda: self.set_theme("dark"))
-        m_theme.add_radiobutton(label="Same as the System", variable=self._theme_choice, value="system", command=lambda: self.set_theme("system"))
-
-        m_help = tk.Menu(menubar, tearoff=0)
-        m_help.add_command(label="Show Guide", command=self.show_guide)
-        m_help.add_command(label="Path to a Paper...", command=self.open_paper_path)
-        m_help.add_separator()
-        m_help.add_command(label="Workbench Help...", command=self.open_help_window, accelerator="F1")
-        m_help.add_command(label="Keyboard Shortcuts...", command=lambda: self.shortcuts.do_list(), accelerator="Ctrl+/")
-        m_help.add_command(label="Physics & Mathematics Background...", command=lambda: self.open_help_window("physics"))
-        m_help.add_command(label="Installation Guide...", command=lambda: self.open_help_window("install"))
-        m_help.add_command(label="FAQ / Troubleshooting...", command=lambda: self.open_help_window("faq"))
-        m_help.add_command(label="Licences...", command=lambda: self.open_help_window("licenses"))
-        m_help.add_separator()
-        m_help.add_command(label="Check for Updates...", command=self.open_update_window)
-        m_help.add_command(label="Report a Problem...", command=self.open_report_window)
-        m_help.add_command(label="About MLIP Workbench", command=self._open_about_dialog)
-
-        menubar.add_cascade(label="File", menu=m_file)
-        menubar.add_cascade(label="Edit", menu=m_edit)
-        menubar.add_cascade(label="Tools", menu=m_tools)
-        menubar.add_cascade(label="Window", menu=m_window)
-        menubar.add_cascade(label="Dil / Language", menu=m_lang)
-        menubar.add_cascade(label="Theme", menu=m_theme)
-        menubar.add_cascade(label="Help", menu=m_help)
-        self.root.configure(menu=menubar)
-        self._menubar = menubar
+        from ui.workbench import menus
+        self._menubar = menus.build(self)
+        self.root.configure(menu=self._menubar)
         self._themed_menubar = None
 
     def _use_themed_menubar(self) -> bool:
@@ -571,47 +392,38 @@ class MaterialsWorkbenchApp:
         top_bar.grid(row=0, column=0, sticky="ew")
         self._top_bar = top_bar
 
-        # The top bar wraps onto a second line on a narrow screen instead of pushing buttons out of the window.
-        from ui.widgets import FlowFrame, Tooltip
-        _bg = ttk.Style(self.root).lookup("TFrame", "background") or self._T["bg"]
-        bar = FlowFrame(top_bar, gap=4, bg=_bg)
+        # One row of icons in groups: project and files | undo to paste | setup, run, stop, queue | the state of the job | the guide.
+        # It wraps onto a second line on a narrow screen instead of pushing buttons out of the window.
+        from ui.edit_actions import EditStrip
+        from ui.widgets import FlowFrame, Tooltip, auto_hide, icon_button
+        bar = FlowFrame(top_bar, gap=2, bg=self._T["bg"])
         bar.pack(fill="x")
         self.top_flow = bar
-        bar.add(ttk.Label(bar, text="Project:", font=fnt("Segoe UI", 9, "bold")))
-        # The project folder's name (not its whole path); the full path is in the tooltip.
         self.proj_name_var.set(self._project_label())
-        # a framed label sized to the name, so the name is never cut at either end (a read-only entry scrolled it)
-        self.proj_entry = ttk.Label(bar, textvariable=self.proj_name_var, relief="solid", borderwidth=1, padding=(6, 2))
-        bar.add(self.proj_entry)
-        self.proj_tip = Tooltip(self.proj_entry, lambda: str(self.project.project_dir))
-        bar.add(ttk.Button(bar, text="+ New", width=-6, command=self.create_new_project))
-        bar.add(ttk.Button(bar, text="Open Project", command=self.open_project))
-        bar.add(ttk.Button(bar, text="📂 Load Structure", command=self.browse_structure), gap=10)
+        from ui.workbench.menus import open_menu
+        from ui.workbench.shortcuts import ACCEL
+        named = lambda key, action: (lambda: i18n.t(key, k=ACCEL[action]))          # the key in an explanation is the key that is bound
+        self.btn_new = bar.add(icon_button(bar, "new", self.create_new_project, named("tb_new", "new")), gap=0)
+        self.btn_open = bar.add(icon_button(bar, "open", self.browse_structure, named("tb_load", "open")), gap=0)
+        # the arrow: projects, and what was opened last
+        self.btn_open_more = bar.add(ttk.Menubutton(bar, style="Arrow.Tool.TMenubutton", direction="below", text=""), gap=0)
+        self.btn_open_more.configure(menu=open_menu(self, self.btn_open_more))
+        Tooltip(self.btn_open_more, lambda: i18n.t("tb_open"))
+        self.btn_save = bar.add(icon_button(bar, "save", lambda: self.shortcuts.do_save(), named("tb_save", "save")), gap=6)
+        bar.add_line(gap=6)
         # undo, redo, cut, copy, paste: on what has the keyboard (ui/edit_actions.py, ui/workbench/main_edit.py)
-        from ui.edit_actions import EditStrip
-        self.edit_strip = bar.add(EditStrip(bar), gap=12, middle=True)
-        # Setup on the left, then Run and Stop side by side.
-        bar.add(ttk.Button(bar, text="⚙ Compute Setup", command=lambda: self.compute_panel.open_setup_window()), gap=8)
-        self.btn_run_top = ttk.Button(bar, text="▶ Run", style="Run.TButton", command=self.run_active_compute_job)
-        bar.add(self.btn_run_top)
-        self.btn_stop_top = ttk.Button(bar, text="⏹ Stop", style="Stop.TButton", command=self.stop_active_compute_job, state="disabled")
-        bar.add(self.btn_stop_top)
+        self.edit_strip = bar.add(EditStrip(bar), gap=6)
+        bar.add_line(gap=6)
+        self.btn_setup_top = bar.add(icon_button(bar, "setup", lambda: self.compute_panel.open_setup_window(), lambda: i18n.t("tb_setup"), text="Setup"))
+        self.btn_run_top = bar.add(icon_button(bar, "play", self.run_active_compute_job, named("tb_run", "run"), text="Run", role="ok"))
         # Runs the jobs added with "Add to queue", one after another.
-        self.btn_queue_top = ttk.Button(bar, text="⏭ Queue", command=self.run_queued_jobs)
-        bar.add(self.btn_queue_top, gap=8)
-        # ◉ Listen: voice commands (stage 40); on the bar only while a recogniser is chosen in Tools > Voice Commands
-        self.btn_voice = ttk.Button(bar, text=i18n.t("vc_listen"), command=lambda: self.voice.on_button())
-        try:
-            from ui.widgets import Tooltip as _Tip
-            _Tip(self.btn_voice, lambda: i18n.t("vc_listen_tip", k=self.voice.key_name()))
-        except Exception:
-            pass
-        bar.add(ttk.Label(bar, textvariable=self.run_status_var, font=fnt("Segoe UI", 9, "bold")), gap=14)
-        # Print (with its format) and Settings are in the File and Tools menus, so the bar stays one row on a laptop
-
-        for w in (*(i[0] for i in bar.items), self.btn_voice):          # buttons as wide as their text: one row also with ◉ Listen
-            if isinstance(w, ttk.Button):
-                w.configure(width=-6)
+        self.btn_queue_top = bar.add(icon_button(bar, "queue", self.run_queued_jobs, lambda: i18n.t("tb_queue"), text="Queue"))
+        # Listen: voice commands (stage 40); on the bar only while a recogniser is chosen in Tools > Voice Commands
+        self.btn_voice = icon_button(bar, "mic", lambda: self.voice.on_button(), lambda: i18n.t("vc_listen") + ": " + i18n.t("vc_listen_tip", k=self.voice.key_name()), text=i18n.t("vc_listen"))
+        # Stop: an icon with nothing to stop; red and with its word while a job runs. It stands last, so no other button moves then
+        self.btn_stop_top = bar.add(icon_button(bar, "stop", self.stop_active_compute_job, lambda: i18n.t("tb_stop" if self._stop_on() else "tb_stop_idle", k=ACCEL["stop"]), text="Stop", role="err",
+                                                state="disabled"), gap=8)
+        self.btn_stop_top._flow_shows = self._stop_on
 
         # 2. The panes: explorer | tabs | Inspector, and the jobs table under them. The side panels and the jobs table can
         # be closed and opened (layout.py); a closed side panel leaves a strip at the window's edge.
@@ -621,8 +433,8 @@ class MaterialsWorkbenchApp:
         self.body.grid(row=2, column=0, sticky="nsew", padx=6, pady=2)
         self.body.columnconfigure(1, weight=1)
         self.body.rowconfigure(0, weight=1)
-        self.left_strip = _layout.EdgeStrip(self.body, "lo_left", "▸", self._T, lambda: self.set_panel("left", True))
-        self.right_strip = _layout.EdgeStrip(self.body, "lo_right", "◂", self._T, lambda: self.set_panel("right", True))
+        self.left_strip = _layout.EdgeStrip(self.body, "lo_left", "next", self._T, lambda: self.set_panel("left", True))
+        self.right_strip = _layout.EdgeStrip(self.body, "lo_right", "previous", self._T, lambda: self.set_panel("right", True))
         self.v_paned = tk.PanedWindow(self.body, orient="vertical", bg=self._T["sash"])
         self.v_paned.grid(row=0, column=1, sticky="nsew")
         self.main_paned = tk.PanedWindow(self.v_paned, orient="horizontal", bg=self._T["sash"])
@@ -636,40 +448,43 @@ class MaterialsWorkbenchApp:
         self._left_pane = left_pane
         left_pane.columnconfigure(0, weight=1)
         left_pane.rowconfigure(0, weight=1)
-        exp_box = ttk.Labelframe(left_pane, text="Project Explorer", padding=6)
+        exp_box = ttk.Frame(left_pane, padding=(0, 0, 4, 0))
         exp_box.grid(row=0, column=0, sticky="nsew")
         exp_box.columnconfigure(0, weight=1)
-        exp_box.rowconfigure(1, weight=1)
+        exp_box.rowconfigure(2, weight=1)
+        head = ttk.Frame(exp_box)
+        head.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 2))
+        head.columnconfigure(0, weight=1)
+        # the open project's name (not its whole path); the full path is in the tooltip
+        self.proj_entry = ttk.Label(head, font=fnt("Segoe UI", 9, "bold"), padding=(4, 0), width=1)
+        self.proj_entry.grid(row=0, column=0, sticky="ew")
+        self.proj_name_var.trace_add("write", lambda *_a: self._fit_project_name())
+        self.proj_entry.bind("<Configure>", lambda _e: self._fit_project_name(), add="+")
+        icons.put(self.proj_entry, "folder", "muted")
+        self.proj_tip = Tooltip(self.proj_entry, lambda: str(self.project.project_dir))
+        self.btn_close_left = icon_button(head, "close", lambda: self.set_panel("left", False), lambda: i18n.t("lo_close_tip"), role="muted")
+        self.btn_close_left.grid(row=0, column=1)
 
         search_bar = ttk.Frame(exp_box)
-        search_bar.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 4))
-        search_bar.columnconfigure(0, weight=1)
-
+        search_bar.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 6))
+        search_bar.columnconfigure(1, weight=1)
         self._tree_search_var = tk.StringVar()
-        self._tree_search_var.trace_add("write", lambda *_: self._refresh_explorer())
-        search_entry = ttk.Entry(search_bar, textvariable=self._tree_search_var)
-        search_entry.grid(row=0, column=0, sticky="ew", padx=(0, 4))
+        self._tree_search_var.trace_add("write", lambda *_: self._on_explorer_search())
+        icons.put(ttk.Label(search_bar, padding=(4, 0, 6, 0)), "search", "muted").grid(row=0, column=0)
+        search_entry = ttk.Entry(search_bar, textvariable=self._tree_search_var, width=8)
+        search_entry.grid(row=0, column=1, sticky="ew")
         self.search_entry = search_entry                 # Ctrl+F
         Tooltip(search_entry, lambda: i18n.t("ba_search_tip"))
-
-        clear_btn = ttk.Button(
-            search_bar,
-            text="Clear",
-            width=-6,                                   # at least 6 letters: "Temizle" is longer and was cut
-            command=lambda: self._tree_search_var.set(""),
-        )
-        clear_btn.grid(row=0, column=1, sticky="e")
-        self.btn_close_left = ttk.Button(search_bar, text="✕", width=-2, style="Tool.TButton", command=lambda: self.set_panel("left", False))
-        self.btn_close_left.grid(row=0, column=2, padx=(4, 0))
-        Tooltip(self.btn_close_left, lambda: i18n.t("lo_close_tip"))
+        # shown only while there is something to clear
+        self.btn_clear_search = icon_button(search_bar, "close", lambda: self._tree_search_var.set(""), lambda: i18n.t("tb_clear"), role="muted")
 
         self.tree = ttk.Treeview(exp_box, show="tree")
-        ysb = ttk.Scrollbar(exp_box, orient="vertical", command=self.tree.yview)
-        xsb = ttk.Scrollbar(exp_box, orient="horizontal", command=self.tree.xview)
+        ysb = auto_hide(ttk.Scrollbar(exp_box, orient="vertical", command=self.tree.yview))
+        xsb = auto_hide(ttk.Scrollbar(exp_box, orient="horizontal", command=self.tree.xview))
         self.tree.configure(yscrollcommand=ysb.set, xscrollcommand=xsb.set)
-        self.tree.grid(row=1, column=0, sticky="nsew")
-        ysb.grid(row=1, column=1, sticky="ns")
-        xsb.grid(row=2, column=0, sticky="ew")
+        self.tree.grid(row=2, column=0, sticky="nsew")
+        ysb.grid(row=2, column=1, sticky="ns")
+        xsb.grid(row=3, column=0, sticky="ew")
         self.tree.bind("<<TreeviewSelect>>", self._on_tree_select)
         self.tree.bind("<<TreeviewOpen>>", self._on_tree_open, add="+")
         self.tree.bind("<<TreeviewClose>>", self._on_tree_close, add="+")
@@ -692,7 +507,7 @@ class MaterialsWorkbenchApp:
             self.center_tabs,
             on_flags_changed=self._on_viewer_flags_changed,
             on_save_structure=self._save_edited_structure,
-            padding=4,
+            tools_home=center_pane, undo_here=False, padding=4,
         )
         self.canvas_3d = self.viewer_3d.canvas
         self.center_tabs.add(self.viewer_3d, text="3D View")
@@ -729,6 +544,9 @@ class MaterialsWorkbenchApp:
         self.al_workspace = ALWorkspace(self.center_tabs, self)
         self.center_tabs.add(self.al_workspace, text=i18n.t("alw_tab"))
         self.center_tabs.bind("<<NotebookTabChanged>>", self._on_center_tab_changed, add="+")
+        for w in (center_pane, self.viewer_3d._rows[0]):        # the 3D tools stand beside the tabs while there is room
+            w.bind("<Configure>", lambda _e: self._place_3d_tools(), add="+")
+        self.center_tabs.bind("<<NotebookTabChanged>>", lambda _e: self._place_3d_tools(), add="+")
 
         from ui.edit_actions import provide
         from ui.workbench.main_edit import MainEdit
@@ -771,11 +589,9 @@ class MaterialsWorkbenchApp:
         self.main_paned.add(center_pane, minsize=420, stretch="always")   # the side panels are added by _apply_layout
 
         # 3. Bottom Job Monitor Bar (no prototype Step Progress button)
-        # one line: the title, the counters, the ▾ button and the progress bar (a framed box took a line more)
+        # one line: what runs now, the counters, the last thing done; at the right end the progress bar, the arrow of the jobs table and TR | EN
         job_mon = ttk.Frame(self.root, padding=(8, 2))
         job_mon.grid(row=3, column=0, sticky="ew", padx=6, pady=(2, 0))
-        self._jm_title = ttk.Label(job_mon, text="Job Monitor", font=fnt("Segoe UI", 9, "bold"))
-        self._jm_title.pack(side="left", padx=(0, 14))
         self._jm_dots: dict[str, ttk.Label] = {}
         self._jm_texts: dict[str, ttk.Label] = {}
         for _key in ("run", "queued", "done", "failed"):
@@ -783,14 +599,16 @@ class MaterialsWorkbenchApp:
             _cell.pack(side="left", padx=(0, 16))
             _dot = ttk.Label(_cell, text="\u25cf", foreground=self._T["muted"])
             _dot.pack(side="left", padx=(0, 5))
-            _txt = ttk.Label(_cell, text="")
+            _txt = ttk.Label(_cell, text="", **({"font": fnt("Segoe UI", 9, "bold")} if _key == "run" else {}))
             _txt.pack(side="left")
             self._jm_dots[_key], self._jm_texts[_key] = _dot, _txt
+        Tooltip(self._jm_texts["run"], lambda: i18n.t("jm_title") + ": " + self.run_status_var.get())
+        self.run_status_var.trace_add("write", lambda *_a: self._show_run_line())
         self.job_progress = ttk.Progressbar(job_mon, length=150, mode="determinate", value=0)
-        self.job_progress.pack(side="right", padx=(8, 0))
         # the jobs table (folded away on short screens; the arrow opens and closes it)
         from ui.workbench.job_files import JobsPanel
-        self.btn_jobs_toggle = ttk.Button(job_mon, width=3, command=self.toggle_jobs_panel)
+        self._build_lang_switch(job_mon).pack(side="right", padx=(8, 0))
+        self.btn_jobs_toggle = icon_button(job_mon, "up", self.toggle_jobs_panel, lambda: i18n.t("tb_jobs"))
         self.btn_jobs_toggle.pack(side="right", padx=(8, 0))
         self.jobs_panel = JobsPanel(self.v_paned, self._T, {
             "stop": self._jobs_stop, "open_folder": self._jobs_open_folder, "rerun": self._jobs_rerun, "show": self._jobs_show,
@@ -802,22 +620,42 @@ class MaterialsWorkbenchApp:
         Tooltip(self.status_lbl, lambda: self.status_var.get())
         self._session_open: dict[str, bool] = {}
         self._panel_open = {"left": False, "right": False, "jobs": False}
-        self._panel_vars = {k: tk.BooleanVar(master=self.root, value=False) for k in ("left", "right", "jobs", "guide")}
         self._apply_layout()
         self.root.bind("<Configure>", lambda e: self._on_window_size() if e.widget is self.root else None, add="+")
-        m = self.menu_window
-        m.insert_separator(0)
-        for _i, (_k, _label) in enumerate((("left", "Project Explorer"), ("right", "Inspector"), ("jobs", "Jobs Table"), ("guide", "Guide"))):
-            m.insert_checkbutton(_i, label=_label, variable=self._panel_vars[_k],
-                                 command=lambda k=_k: self._panel_from_menu(k))
-
         # 5. Guide for new users (row 1, between the top bar and the panes): step strip + "What should I do now? / Do it".
-        self.guide_panel = GuidePanel(self.root, self, self._T, padding=(8, 0, 8, 4))
+        self.guide_panel = GuidePanel(self.root, self, self._T, bar=self.top_flow, padding=(8, 0, 8, 4))
+        self.top_flow.one_row((self.btn_queue_top, self.btn_setup_top, self.btn_voice, self.btn_run_top, *self.guide_panel.folds, self.btn_stop_top))
         self.guide_panel.grid(row=1, column=0, sticky="ew", padx=6)
         shown = guide_visible(self.state_dir)
         self._panel_vars["guide"].set(shown)
-        if not shown:
-            self.guide_panel.grid_remove()
+        self.guide_panel.show(shown)
+
+    def _place_3d_tools(self) -> None:
+        if not getattr(self, "_tools_job", None):
+            self._tools_job = self.root.after_idle(self._place_3d_tools_now)
+
+    def _place_3d_tools_now(self) -> None:
+        self._tools_job = None
+        nb = self.center_tabs
+        try:
+            w = nb.winfo_width()
+            if w <= 1:
+                return
+            lo, hi = 0, w                                     # where the last tab ends
+            while hi - lo > 1:
+                mid = (lo + hi) // 2
+                lo, hi = (mid, hi) if str(nb.tk.call(str(nb), "identify", "tab", mid, 8)) != "" else (lo, mid)
+            top = min(c.winfo_y() for c in (self.viewer_3d, *(nb.nametowidget(t) for t in nb.tabs())) if c.winfo_ismapped())
+            self.viewer_3d.place_tools(self._center_pane, hi + 12, 0, max(20, top - 2), nb.select() == str(self.viewer_3d))
+        except (tk.TclError, ValueError):
+            pass
+
+    def _on_explorer_search(self) -> None:
+        if self._tree_search_var.get():
+            self.btn_clear_search.grid(row=0, column=2, padx=(2, 0))
+        else:
+            self.btn_clear_search.grid_remove()
+        self._refresh_explorer()
 
     def _tint_tree(self) -> None:
         """The colours of the job marks in the explorer."""
@@ -877,7 +715,7 @@ class MaterialsWorkbenchApp:
         self._panel_open[part] = on
         size = {k: self._layout.get(k, v) for k, v in layout.DEFAULTS.items()}
         if part == "jobs":
-            self.btn_jobs_toggle.configure(text="▾" if on else "▸")
+            icons.put(self.btn_jobs_toggle, "down" if on else "up")
             if on:
                 self.v_paned.add(self.jobs_panel.frame, minsize=80, height=size["jobs_h"], stretch="never")
                 self._fill_jobs_panel()
@@ -970,12 +808,14 @@ class MaterialsWorkbenchApp:
         flt_cb = ttk.Combobox(
             feed_box,
             textvariable=self._feed_filter_var,
-            values=["All", "Structure", "Optimization", "EOS", "MD", "RDF", "Report", "Knowledge"],
+            values=self._feed_kinds(),
             state="readonly",
             width=14,
         )
         flt_cb.grid(row=0, column=0, sticky="w", pady=(0, 4))
         flt_cb.bind("<<ComboboxSelected>>", lambda _e: self._refresh_activity_feed())
+        self._feed_filter_var.set(self._feed_kinds()[0])
+        self._feed_filter_box = flt_cb
         self._ov_feed_txt = tk.Text(feed_box, width=14, relief="flat", wrap="word", font=fnt("Consolas", 8))
         self._ov_feed_txt.grid(row=1, column=0, sticky="nsew")
 
@@ -1026,6 +866,24 @@ class MaterialsWorkbenchApp:
                 _walk(ch)
         _walk(root)
 
+    def _build_lang_switch(self, master) -> ttk.Frame:
+        """TR | EN at the right end of the bottom line: always in view, so the way back is found in a language one does not read."""
+        from ui.widgets import Tooltip
+        box = ttk.Frame(master)
+        self.lang_btns = {}
+        for lang in ("tr", "en"):
+            b = self.lang_btns[lang] = ttk.Button(box, text=lang.upper(), width=0, style="Tool.TButton", command=lambda v=lang: self.lang_var.set(v))
+            b.pack(side="left")
+            Tooltip(b, lambda v=lang: i18n.t("lang_switch_tip", v) + "\n" + i18n.t("lang_switch_tip", "en" if v == "tr" else "tr"))
+
+        def show(*_a) -> None:
+            for v, b in self.lang_btns.items():
+                if b.winfo_exists():
+                    b.state(["selected" if self.lang_var.get() == v else "!selected"])
+        self.lang_var.trace_add("write", show)
+        show()
+        return box
+
     def _on_lang_change(self) -> None:
         loc = self.lang_var.get()
         if loc not in ("tr", "en"):
@@ -1052,6 +910,7 @@ class MaterialsWorkbenchApp:
             self.right_strip.draw()
             self.jobs_panel.retranslate()
             self._refresh_explorer()
+            self._refresh_overview_tab()
             self.jobs_panel.fill([], self._run_dir)       # status words are translated: rebuild the rows
             self._fill_jobs_panel()
         except Exception:
@@ -1086,7 +945,7 @@ class MaterialsWorkbenchApp:
             for sid, sinfo in self.structures.items():
                 lbl = f"{sid} ({sinfo.get('formula', '')}, N={sinfo.get('atoms', '?')})"
                 if _match(lbl, str(sid)):
-                    self.tree.insert(s_node, "end", text=lbl, values=("Structure", sid))
+                    self.tree.insert(s_node, "end", text=" " + lbl, values=("Structure", sid), **icons.row(self.tree, "structure"))
         elif self._demo:
             if _match("TiO2_Anatase_12atom (O8Ti4, N=12)", "TiO2_Anatase_12atom"):
                 self.tree.insert(s_node, "end", text="TiO2_Anatase_12atom (O8Ti4, N=12)", values=("Structure", "TiO2_Anatase_12atom"))
@@ -1097,10 +956,10 @@ class MaterialsWorkbenchApp:
             st = str(job.get("status", ""))
             key = st.split(" ")[0].lower()
             # a short label: the status is its mark and colour (the full status is in the Inspector and the jobs table)
-            icon = STATUS_ICON.get(key, "·") if "with failures" not in st else "⚠"
-            j_lbl = f"{icon} {job_description(job, short=True)}"
+            icon = STATUS_ICON.get(key) if "with failures" not in st else ("warning", "warn")
+            j_lbl = job_description(job, short=True)
             if _match(j_lbl, str(job.get("id", "")), st, status_text(st), job_description(job)):
-                node = self.tree.insert(j_node, "end", text=j_lbl, values=("Job", job["id"]),
+                node = self.tree.insert(j_node, "end", text=" " + j_lbl, values=("Job", job["id"]), **(icons.row(self.tree, *icon) if icon else {}),
                                         tags=(f"st_{st.split(' ')[0]}",), open=False)
                 if self._run_dir(str(job["id"])).is_dir():          # its folder: files appear when the node is opened
                     if str(job["id"]) in getattr(self, "_open_job_nodes", set()):
@@ -1112,7 +971,7 @@ class MaterialsWorkbenchApp:
         m_node = self.tree.insert(p_node, "end", text=i18n.t("ex_models"), open=bool(query))
         for mid in self.models:
             if _match(str(mid)):
-                self.tree.insert(m_node, "end", text=mid, values=("Model", mid))
+                self.tree.insert(m_node, "end", text=f" {mid}", values=("Model", mid), **icons.row(self.tree, "cube"))
 
         res_ids = [rid for rid in self.results if _match(str(rid))]
         if res_ids:
@@ -1190,11 +1049,11 @@ class MaterialsWorkbenchApp:
 
     def _fill_dir_node(self, node: str, folder: Path) -> None:
         from ui.workbench.job_files import file_kind, list_dir
-        icons = {"folder": "■ ", "structure": "◆ ", "image": "▣ ", "text": "≡ ", "other": "· "}
+        kinds = {"folder": "folder", "structure": "structure", "image": "image", "text": "page"}
         self.tree.delete(*self.tree.get_children(node))
         for entry in list_dir(folder):
             kind = file_kind(entry)
-            child = self.tree.insert(node, "end", text=icons.get(kind, "") + entry.name,
+            child = self.tree.insert(node, "end", text=" " + entry.name, **icons.row(self.tree, kinds.get(kind, "page")),
                                      values=("JobDir" if kind == "folder" else "JobFile", str(entry)))
             if kind == "folder" and any(True for _ in list_dir(entry)):
                 self.tree.insert(child, "end", text="…", values=("Placeholder", ""))
@@ -1246,7 +1105,7 @@ class MaterialsWorkbenchApp:
             return False
 
     def open_live_view(self):
-        """The atoms of the running calculation as they move (Window → Live View, or the button under the live log)."""
+        """The atoms of the running calculation as they move (View → Live View, or the button under the live log)."""
         from ui.workbench.live_window import LiveWindow
         old = self._popup_windows.get("live")
         if old is not None and old.winfo_exists():
@@ -1606,19 +1465,19 @@ class MaterialsWorkbenchApp:
         r_cnt = len(self.results)
         rep_cnt = max(1 if self._demo else 0, len(self.project_memory.reports))
         self._ov_cards_lbl.configure(
-            text=f"Structures: {s_cnt}   |   Models: {m_cnt}   |   Jobs: {j_cnt}   |   Results: {r_cnt}   |   Reports: {rep_cnt}"
+            text="      ".join(f"{i18n.t(k)}  {n}" for k, n in (("ex_structures", s_cnt), ("ex_models", m_cnt), ("ex_jobs", j_cnt), ("ex_results", r_cnt), ("ex_reports", rep_cnt)))
         )
 
         tl = self.project_memory.timeline
-        tl_str = " → ".join(ev.stage for ev in tl[-4:]) if tl else ("Structure Imported → Optimization → EOS → Report Generated" if self._demo else "no events yet")
-        self._ov_tl_lbl.configure(text=f"Timeline: {tl_str}")
+        tl_str = " → ".join(ev.stage for ev in tl[-4:]) if tl else ("Structure Imported → Optimization → EOS → Report Generated" if self._demo else i18n.t("ov_no_events"))
+        self._ov_tl_lbl.configure(text=i18n.t("ov_timeline", s=tl_str))
 
         self._ov_reports_txt.delete("1.0", "end")
         recent_r = ", ".join(list(self.results.keys())[-4:]) or "-"
         rep_ids_txt = ", ".join(self.project_memory.reports.keys()) or "-"
         self._ov_reports_txt.insert(
             "1.0",
-            f"Reports: {rep_ids_txt}\nRecent Results:\n  {recent_r}\nModels:\n  {', '.join(self.models.keys())}\n",
+            f"{i18n.t('ex_reports')}: {rep_ids_txt}\n{i18n.t('ov_recent')}: {recent_r}\n{i18n.t('ex_models')}: {', '.join(self.models.keys())}\n",
         )
 
         self._ov_kg_txt.delete("1.0", "end")
@@ -1635,13 +1494,10 @@ class MaterialsWorkbenchApp:
         _job_ids = ", ".join(str(j["id"]) for j in self.jobs) or "-"
         _res_ids = ", ".join(list(self.results.keys())[-6:]) or "-"
         kg_body = _kg_demo if self._demo else (
-            f"Structure ({self.active_structure_id})\n"
-            "  ↓ (produces)\n"
-            f"Jobs: {_job_ids}\n"
-            "  ↓ (results)\n"
-            f"Results: {_res_ids}\n"
-            "  ↓ (reported in)\n"
-            f"Reports: {rep_ids_txt}\n"
+            f"{i18n.t('ex_structures')}: {self.active_structure_id}\n   ↓\n"
+            f"{i18n.t('ex_jobs')}: {_job_ids}\n   ↓\n"
+            f"{i18n.t('ex_results')}: {_res_ids}\n   ↓\n"
+            f"{i18n.t('ex_reports')}: {rep_ids_txt}\n"
         )
         self._ov_kg_txt.insert("1.0", kg_body)
         for tok in ("FND_001", "ISS_001", "DEC_001", "EOS_001", "EOS_002", "Report_001"):
@@ -1659,13 +1515,26 @@ class MaterialsWorkbenchApp:
             self._ov_cmp_txt.delete("1.0", "end")
             self._ov_cmp_txt.insert("1.0", f"{l_id} vs {r_id}  |  {d_str}")
 
+    @staticmethod
+    def _feed_kinds(lang: str | None = None) -> list[str]:
+        return i18n.t("ov_feed_kinds", lang).split("|")
+
     def _refresh_activity_feed(self) -> None:
         if not hasattr(self, "_ov_feed_txt") or not self._ov_feed_txt.winfo_exists():
             return
-        flt = self._feed_filter_var.get() if hasattr(self, "_feed_filter_var") else "All"
-        items = self._activity_items if flt in ("", "All") else [x for x in self._activity_items if flt.lower() in x.lower()]
+        names = self._feed_kinds()
+        try:
+            k = max(self._feed_kinds(g).index(self._feed_filter_var.get()) for g in ("tr", "en") if self._feed_filter_var.get() in self._feed_kinds(g))
+        except ValueError:
+            k = 0
+        self._feed_filter_box.configure(values=names)
+        self._feed_filter_var.set(names[k])
+        items = [x for x in self._activity_items if k == 0 or FEED_KINDS[k].lower() in x.lower()]        # kept in English in the project
+        if i18n.get_language() == "tr":
+            for en, tr in FEED_WORDS:
+                items = [x.replace(en, tr) for x in items]
         self._ov_feed_txt.delete("1.0", "end")
-        self._ov_feed_txt.insert("1.0", "\n".join(items) if items else ("No activity yet." if flt in ("", "All") else f"No activity matching '{flt}'"))
+        self._ov_feed_txt.insert("1.0", "\n".join(items) if items else i18n.t("ov_feed_none") if k == 0 else i18n.t("ov_feed_no_match", k=names[k]))
 
     def _run_workbench_search(self) -> None:
         q = self._search_var.get().strip().lower() if hasattr(self, "_search_var") else ""
@@ -1769,12 +1638,14 @@ class MaterialsWorkbenchApp:
         self._job_start_ts = time.time()
         self.btn_run_top.configure(state="disabled")
         self.btn_stop_top.configure(state="normal")
+        self.top_flow.relayout()                             # Stop shows its word
         self.compute_panel.set_running(True)
         try:
             self.compute_panel.set_progress(0, 1)
         except Exception:
             pass
         self.run_status_var.set(i18n.t("rs_running", j=jid))
+        self.job_progress.pack(side="right", padx=(8, 0))                 # only while a job runs
         self.job_progress.configure(mode="indeterminate")
         self.job_progress.start(12)
         self.center_tabs.select(self.compute_panel)
@@ -1852,8 +1723,10 @@ class MaterialsWorkbenchApp:
         self._job_start_ts = None
         self.job_progress.stop()
         self.job_progress.configure(mode="determinate", value=(100 if final_status == "Completed" else 0))
+        self.job_progress.pack_forget()
         self.btn_run_top.configure(state="normal")
         self.btn_stop_top.configure(state="disabled")
+        self.top_flow.relayout()
         self.compute_panel.set_running(False)
         from ui.workbench.job_files import status_text
         self.run_status_var.set(i18n.t("rs_final", s=status_text(final_status), j=job_id))
@@ -2258,6 +2131,30 @@ class MaterialsWorkbenchApp:
         except Exception:
             pass
 
+    def _fit_project_name(self) -> None:
+        """The project's name over the explorer, its middle left out when it is longer than the explorer is wide (whole in the explanation)."""
+        from ui.widgets import shorten_middle
+        w = getattr(self, "proj_entry", None)
+        if w is not None and w.winfo_exists():
+            import tkinter.font as tkfont
+            room = w.winfo_width() - _px(34)                       # the folder icon and the padding
+            w.configure(text=shorten_middle(self.proj_name_var.get(), tkfont.Font(root=w, font=w.cget("font")), room) if room > 20 else self.proj_name_var.get(), compound="left")
+
+    def _show_run_line(self) -> None:
+        """The left end of the bottom line: the running calculation by its name, or that nothing runs."""
+        label = getattr(self, "_jm_texts", {}).get("run")
+        if label is None or not label.winfo_exists():
+            return
+        from ui.workbench.job_files import job_calcs
+        job, said = next((j for j in self.jobs if j["status"] == "Running"), None), self.run_status_var.get()
+        if job is None:
+            text = i18n.t("jm_idle")
+        elif said in (i18n.t("rs_ready"), i18n.t("rs_running", j=job["id"])):
+            text = i18n.t("jm_runs", what=job_calcs(job) or job["id"], t=job.get("elapsed", "00:00:00"))
+        else:                                              # a model is downloaded, or the job is being stopped
+            text = said
+        label.configure(text=text)
+
     def _refresh_job_monitor(self) -> None:
         self._save_job_state()
         running = next((j for j in self.jobs if j["status"] == "Running"), None)
@@ -2277,9 +2174,7 @@ class MaterialsWorkbenchApp:
         self._fill_jobs_panel()
         try:
             T = self._T
-            self._jm_title.configure(text=i18n.t("jm_title"))
-            self._jm_texts["run"].configure(text=(i18n.t("jm_running", j=running['id'], t=running.get('elapsed', '00:00:00'))
-                                                  if running else i18n.t("jm_idle")))
+            self._show_run_line()
             self._jm_dots["run"].configure(foreground=(T["accent"] if running else T["muted"]))
             self._jm_texts["queued"].configure(text=i18n.t("jm_queued", n=queued_cnt))
             self._jm_dots["queued"].configure(foreground=T["muted"])
@@ -2586,11 +2481,9 @@ class MaterialsWorkbenchApp:
     def set_guide_visible(self, visible: bool) -> None:
         save_guide_visible(self.state_dir, visible)
         self._panel_vars["guide"].set(bool(visible))
+        self.guide_panel.show(bool(visible))
         if visible:
-            self.guide_panel.grid()
             self._refresh_guide()
-        else:
-            self.guide_panel.grid_remove()
 
     def open_analysis(self, path: str = ""):
         """Bonds, coordination, g(r), hydrogen bonds, diffusion, defects... with ready sets for common topics (stage 48)."""
@@ -2770,23 +2663,24 @@ class MaterialsWorkbenchApp:
         return win
 
     def _sync_voice_button(self) -> None:
-        """The ◉ Listen button is on the top bar only while a recogniser is chosen (so the bar stays short)."""
+        """The Listen button is on the top bar only while a recogniser is chosen (so the bar stays short)."""
         from core.voice import models as _vm
         btn, bar = getattr(self, "btn_voice", None), getattr(self, "top_flow", None)
         if btn is None or bar is None:
             return
         on = _vm.load_settings()["engine"] != "off"
         present = any(w is btn for w, _g in bar.items)
-        if on and not present:
-            # just before the job runner's status, after ⏭ Queue
-            idx = next((i for i, (w, _g) in enumerate(bar.items) if w is getattr(self, "btn_queue_top", None)), len(bar.items) - 1)
-            bar.items.insert(idx + 1, (btn, 8))
-            bar.relayout()
-        elif not on and present:
-            bar.items = [(w, g) for w, g in bar.items if w is not btn]
-            btn.place_forget()
-            bar.relayout()
         btn.configure(text=i18n.t("vc_listen"))
+        if on and not present:
+            # after Queue, before Stop
+            idx = next((i for i, (w, _g) in enumerate(bar.items) if w is getattr(self, "btn_queue_top", None)), len(bar.items) - 1)
+            bar.add(btn, at=idx + 1)
+        elif not on and present:
+            bar.drop(btn)
+
+    def _stop_on(self) -> bool:
+        b = getattr(self, "btn_stop_top", None)
+        return b is not None and "disabled" not in b.state()
 
     def open_reference_compare(self, ref_path: str = ""):
         """One reference (VASP / Quantum ESPRESSO / any structure) against several models' results, in one report."""
@@ -3262,6 +3156,22 @@ class MaterialsWorkbenchApp:
 
         return win, True
 
+    @staticmethod
+    def _theme_labels() -> dict:
+        tr = i18n.get_language() == "tr"
+        return {"dark": "Koyu" if tr else "Dark Mode", "system": "Sistem" if tr else "System", "light": "Açık" if tr else "Light Mode"}
+
+    def _sync_settings(self) -> None:
+        """The settings window shows a language or theme that was chosen somewhere else."""
+        box = getattr(self, "_settings_boxes", {})
+        if not box or not box["lang"].winfo_exists():
+            return
+        box["lang_var"].set({"tr": "Türkçe", "en": "English"}.get(self.lang_var.get(), "English"))
+        labels = self._theme_labels()
+        if "theme" in box:
+            box["theme"].configure(values=[labels["dark"], labels["system"], labels["light"]])
+            self.theme_var.set(labels[_theme.get_mode()])
+
     def open_simulation_settings_window(self) -> None:
         win, created = self._focus_or_create_popup("settings", "Simulation & Workspace Settings", "480x370")
         if not created:
@@ -3274,12 +3184,13 @@ class MaterialsWorkbenchApp:
         lang = ttk.Combobox(frm, textvariable=shown, values=list(names.values()), state="readonly", width=20)
         lang.grid(row=0, column=1, sticky="w", pady=6)
         lang.bind("<<ComboboxSelected>>", lambda _e: self.lang_var.set(next(k for k, v in names.items() if v == shown.get())))
+        self._settings_boxes = {"lang": lang, "lang_var": shown}
+        follow = self.lang_var.trace_add("write", lambda *_a: self.root.after_idle(self._sync_settings))      # the switch at the bottom, the menu, the voice
+        win.bind("<Destroy>", lambda e: self.lang_var.trace_remove("write", follow) if e.widget is win else None, add="+")
         ttk.Label(frm, text="Active CUDA:").grid(row=2, column=0, sticky="w", pady=6)
         ttk.Label(frm, text="Available" if HAS_CUDA else "Not available (using CPU)").grid(row=2, column=1, sticky="w", pady=6)
 
-        tr = i18n.get_language() == "tr"
-        labels = {"dark": "Koyu" if tr else "Dark Mode", "system": "Sistem" if tr else "System",
-                  "light": "A\u00e7\u0131k" if tr else "Light Mode"}
+        labels = self._theme_labels()
         self.theme_var = tk.StringVar(master=self.root, value=labels[_theme.get_mode()])
 
         def _apply_theme_mode(*_args) -> None:
@@ -3295,6 +3206,7 @@ class MaterialsWorkbenchApp:
         )
         _theme_cb.grid(row=3, column=1, sticky="w", pady=6)
         _theme_cb.bind("<<ComboboxSelected>>", _apply_theme_mode)
+        self._settings_boxes["theme"] = _theme_cb
         ttk.Label(frm, text="AI Assistant:").grid(row=4, column=0, sticky="w", pady=6)
         ttk.Button(frm, text="AI Settings...", command=self.open_ai_settings).grid(row=4, column=1, sticky="w", pady=6)
         ttk.Button(frm, text="Close", command=win.destroy).grid(row=5, column=1, sticky="e", pady=(18, 0))
@@ -3314,7 +3226,8 @@ class MaterialsWorkbenchApp:
         """Light / dark / system for this window and its open child windows; stored for all windows."""
         old = dict(self._T)
         _theme.set_mode(mode)
-        self._theme_choice.set(_theme.get_mode())                # the tick in the Theme menu, also after a voice command
+        self._theme_choice.set(_theme.get_mode())                # the tick in View > Theme, also after a voice command
+        self._sync_settings()
         new = _theme.palette()
         self._T.update(new)
         self._apply_ttk_theme()
@@ -3369,8 +3282,8 @@ class MaterialsWorkbenchApp:
             pass
 
     def open_al_workspace(self, project=None) -> None:
-        """The one place for Active Learning: the "Active Learning Workspace" tab (step 4 of the strip, Tools → Active
-        Learning Studio, Window → Active Learning Workspace). With ``project`` that Active Learning project is opened."""
+        """The one place for Active Learning: the "Active Learning Workspace" tab (step 4 of the strip, Active Learning → Active
+        Learning Studio, Active Learning → Active Learning Workspace). With ``project`` that Active Learning project is opened."""
         self.center_tabs.select(self.al_workspace)
         self.al_workspace.ensure()
         if project:
@@ -3381,7 +3294,7 @@ class MaterialsWorkbenchApp:
             pass
 
     def open_al_cascade(self) -> None:
-        """Window → Active Learning Cascade: the Active Learning workspace tab plus its Pool, Models, Uncertainty and
+        """Active Learning → Active Learning Cascade: the Active Learning workspace tab plus its Pool, Models, Uncertainty and
         Selection views as child windows, cascaded over the Workbench."""
         self.child_windows.open_al_cascade()
 

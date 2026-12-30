@@ -228,21 +228,22 @@ class Structure3DViewer(ttk.Frame):
                "ed_copied": "Copied {n} atom(s).", "ed_cut": "Cut {n} atom(s); Ctrl+V puts them back or beside the atom you select.",
                "ed_pasted_back": "Pasted {n} atom(s) in their old place.", "ed_pasted_free": "Pasted {n} atom(s) in the nearest free place.",
                "ed_pasted_beside": "Pasted {n} atom(s) beside the selected atom.", "ed_clip_empty": "No atoms were cut or copied yet.",
-               "ed_first_on": "First switch on ✎ Edit, on the 3D view's toolbar.",
+               "ed_first_on": "First switch on Edit Atoms, on the 3D view's toolbar.",
                "st_delete": "deleting {n} atom(s)", "st_element": "changing atoms to {n}", "st_add": "adding {n}",
                "st_cut": "cutting {n} atom(s)", "st_paste": "pasting {n} atom(s)", "ed_close": "⚠ Too close: {p}",
                "ed_saved": "Saved as a new structure: {f} (the original file is unchanged).",
                "ed_unsaved": "{n} change(s), not saved yet. The original file is unchanged.",
                "ed_on": "Edit mode: click atoms to select (Ctrl+click: more than three), then use the buttons. Del deletes, Ctrl+Z undoes, "
                         "Ctrl+X / C / V cuts, copies and pastes atoms.",
-               "view": "View", "fit": "Fit", "cell_view": "Around the cell", "bond_len": "Bond length limit",
+               "view": "Show", "turn_tip": "Turns the structure by 30°", "save_tip": "Saves the picture, at 300 dpi or as PostScript",
+               "edit_tip": "Delete, add, change, cut and paste atoms. The file stays as it is; the result becomes a new structure.", "cell_view": "Around the cell", "bond_len": "Bond length limit",
                "view_tip": "What is drawn and how: axes, cell, distance and angle, labels, bonds, projection. "
                            "Bonds are drawn when two atoms are closer than the chosen factor × the sum of their covalent radii.",
                "fit_tip": "The whole structure in view again",
                "fl_Axes": "Axes", "fl_Cell": "Cell box", "fl_Selection": "Selected atoms", "fl_Distance": "Distance (2 atoms)",
                "fl_Angle": "Angle (3 atoms)", "fl_ViewCube": "View cube", "fl_Orientation": "Name and view angles",
                "lbl": "Labels", "lbl_off": "off", "lbl_element": "element", "lbl_index": "element + no.",
-               "save": "Save", "save_png": "Save PNG (300 dpi)...", "save_ps": "Save PostScript...", "edit": "✎ Edit",
+               "save": "Save", "save_png": "Save PNG (300 dpi)...", "save_ps": "Save PostScript...", "edit": "Edit Atoms",
                "cm_cell": "Cell only (with copies on faces and corners)", "cm_images": "With the faded neighbours outside",
                "cm_file": "Only the atoms of the file",
                "half_bonds": "Bonds leaving the cell as half bonds (cell only)"},
@@ -260,29 +261,34 @@ class Structure3DViewer(ttk.Frame):
                "ed_copied": "{n} atom kopyalandı.", "ed_cut": "{n} atom kesildi; Ctrl+V eski yerine ya da seçtiğiniz atomun yanına koyar.",
                "ed_pasted_back": "{n} atom eski yerine yapıştırıldı.", "ed_pasted_free": "{n} atom en yakın boş yere yapıştırıldı.",
                "ed_pasted_beside": "{n} atom, seçili atomun yanına yapıştırıldı.", "ed_clip_empty": "Henüz kesilmiş ya da kopyalanmış atom yok.",
-               "ed_first_on": "Önce 3B görünümün çubuğundaki ✎ Düzenle'yi açın.",
+               "ed_first_on": "Önce 3B görünümün çubuğundaki Atom düzenle'yi açın.",
                "st_delete": "{n} atomu silme", "st_element": "elementi {n} yapma", "st_add": "{n} ekleme",
                "st_cut": "{n} atomu kesme", "st_paste": "{n} atomu yapıştırma", "ed_close": "⚠ Çok yakın: {p}",
                "ed_saved": "Yeni yapı olarak kaydedildi: {f} (asıl dosya değişmedi).",
                "ed_unsaved": "{n} değişiklik, henüz kaydedilmedi. Asıl dosya değişmedi.",
                "ed_on": "Düzenleme: atomlara tıklayıp seçin (Ctrl+tık: üçten fazla), sonra düğmeleri kullanın. Del siler, Ctrl+Z geri alır, "
                         "Ctrl+X / C / V atom keser, kopyalar, yapıştırır.",
-               "view": "Görünüm", "fit": "Sığdır", "cell_view": "Hücrenin çevresi", "bond_len": "Bağ uzunluğu sınırı",
+               "view": "Göster", "turn_tip": "Yapıyı 30° döndürür", "save_tip": "Resmi kaydeder: 300 dpi PNG ya da PostScript",
+               "edit_tip": "Atom silme, ekleme, element değiştirme, kesip yapıştırma. Asıl dosya değişmez, sonuç yeni bir yapı olur.", "cell_view": "Hücrenin çevresi", "bond_len": "Bağ uzunluğu sınırı",
                "view_tip": "Ne çizilir ve nasıl: eksenler, hücre, uzaklık ve açı, etiketler, bağlar, projeksiyon. İki atom, "
                            "kovalent yarıçapları toplamının seçilen katından yakınsa aralarına bağ çizilir.",
                "fit_tip": "Yapının tamamını yeniden ekrana sığdırır",
                "fl_Axes": "Eksenler", "fl_Cell": "Hücre kutusu", "fl_Selection": "Seçili atomlar", "fl_Distance": "Uzaklık (2 atom)",
                "fl_Angle": "Açı (3 atom)", "fl_ViewCube": "Görünüm küpü", "fl_Orientation": "Ad ve bakış açıları",
                "lbl": "Etiketler", "lbl_off": "kapalı", "lbl_element": "element", "lbl_index": "element + no.",
-               "save": "Kaydet", "save_png": "PNG kaydet (300 dpi)...", "save_ps": "PostScript kaydet...", "edit": "✎ Düzenle",
+               "save": "Kaydet", "save_png": "PNG kaydet (300 dpi)...", "save_ps": "PostScript kaydet...", "edit": "Atom düzenle",
                "cm_cell": "Yalnız hücre (yüz ve köşe kopyalarıyla)", "cm_images": "Dışarıdaki soluk komşularla",
                "cm_file": "Yalnız dosyadaki atomlar",
                "half_bonds": "Hücreden çıkan bağları yarım bağ olarak çiz (yalnız hücre)"},
     }
 
     def __init__(self, master: tk.Misc, on_flags_changed: Callable[[dict[str, bool]], None] | None = None,
-                 on_save_structure: Callable[[Any, str], Any] | None = None, **kwargs: Any) -> None:
+                 on_save_structure: Callable[[Any, str], Any] | None = None, tools_home: tk.Misc | None = None, undo_here: bool = True,
+                 **kwargs: Any) -> None:
+        """``tools_home``: the frame around a notebook that holds this view; the tool row then stands beside the notebook's tabs
+        while there is room (``place_tools``). ``undo_here``: undo and redo on the edit row (not where the window has these icons)."""
         super().__init__(master, **kwargs)
+        self._tools_home, self._undo_here = tools_home, undo_here
         self.on_flags_changed = on_flags_changed
         self.on_save_structure = on_save_structure      # (atoms, name) -> path of the new structure file
         self.atoms = None                               # the shown structure as ASE Atoms (for editing)
@@ -356,20 +362,21 @@ class Structure3DViewer(ttk.Frame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
 
-        bar = ttk.Frame(self, padding=(2, 2))
-        bar.grid(row=0, column=0, sticky="ew", pady=(0, 4))
-        # One row: what is shown and how (axes, cell, labels, bonds, projection ...) is in the View menu, so the picture
+        # One row: what is shown and how (axes, cell, labels, bonds, projection ...) is in the Show menu, so the picture
         # gets the room. The row still wraps onto a second line on a narrow window: no button is cut off.
-        from ui.widgets import FlowFrame, Tooltip
+        from ui import icons
+        from ui.widgets import FlowFrame, Tooltip, icon_button
         bg = ttk.Style(self).lookup("TFrame", "background") or "#F4F5F7"
-        row1 = FlowFrame(bar, bg=bg)
+        self._top = ttk.Frame(self)                               # the tool row (when it is not beside the tabs) and the edit row
+        self._top.grid(row=0, column=0, sticky="ew", pady=(0, 4))
+        self._tools = ttk.Frame(self._tools_home or self)
+        row1 = FlowFrame(self._tools, gap=2, bg=bg)
         row1.pack(fill="x")
+        self._tools.pack(in_=self._top, fill="x")
         self._rows = (row1,)
-        ttk.Style(self).configure("Tool.TButton", padding=(8, 3))
-        ttk.Style(self).configure("Tool.TMenubutton", padding=(8, 3))
 
         self._view_opts_load()           # cell mode, labels, bond length factor (kept in ~/.mlip_studio/viewer.json)
-        self._view_mb = ttk.Menubutton(row1, width=-6, style="Tool.TMenubutton")
+        self._view_mb = icons.put(ttk.Menubutton(row1, style="Tool.TMenubutton"), "eye")
         self._view_menu = tk.Menu(self._view_mb, tearoff=0, postcommand=self._sync_view_menu)
         self._view_mb.configure(menu=self._view_menu)
         self._flag_vars = {k: tk.BooleanVar(master=self, value=v) for k, v in self.flags.items()}
@@ -378,46 +385,44 @@ class Structure3DViewer(ttk.Frame):
         self._lbl_var = tk.StringVar(master=self, value=self.labels)
         self._bond_var = tk.StringVar(master=self, value=f"{self.bond_factor:.2f}")
         self._half_var = tk.BooleanVar(master=self, value=self.half_bonds)
-        row1.add(self._view_mb, gap=6)
-        self._fit_btn = ttk.Button(row1, width=-3, style="Tool.TButton", command=self.fit_view)
-        row1.add(self._fit_btn, gap=8)
-        row1.add(ttk.Button(row1, text="↻ 30°", width=-5, style="Tool.TButton", command=self.rotate_step), gap=2)
+        row1.add(self._view_mb)
+        self._fit_btn = row1.add(icon_button(row1, "fit", self.fit_view, lambda: self._txt("fit_tip")))
+        self._turn_btn = row1.add(icon_button(row1, "rotate", self.rotate_step, lambda: self._txt("turn_tip")), gap=6)
         for preset, (y, p) in (("3D", (240.0, 22.0)), ("XY", (0.0, 0.0)), ("XZ", (0.0, -90.0)), ("YZ", (270.0, -90.0))):
-            row1.add(ttk.Button(row1, text=preset, width=-3, style="Tool.TButton",
-                                command=lambda yy=y, pp=p: self.set_view(yy, pp)), gap=2 if preset != "YZ" else 8)
+            row1.add(ttk.Button(row1, text=preset, width=3, style="Tool.TButton",
+                                command=lambda yy=y, pp=p: self.set_view(yy, pp)), gap=0 if preset != "YZ" else 6)
         # supercell repeat (display only)
         rep = ttk.Frame(row1)
         self._rep_lbl = ttk.Label(rep, text="")
-        self._rep_lbl.pack(side="left", padx=(0, 3))
+        self._rep_lbl.pack(side="left", padx=(0, 4))
         self._rep_vars = []
         for k in range(3):
             v = tk.StringVar(master=self, value="1")
-            sb = ttk.Spinbox(rep, from_=1, to=6, width=2, textvariable=v, command=self._on_repeat_box)
+            sb = ttk.Spinbox(rep, from_=1, to=6, width=1, textvariable=v, command=self._on_repeat_box)
             sb.bind("<Return>", lambda _e: self._on_repeat_box())
             sb.bind("<FocusOut>", lambda _e: self._on_repeat_box())
             sb.pack(side="left")
             if k < 2:
-                ttk.Label(rep, text="×").pack(side="left")
+                ttk.Label(rep, text="×", style="Muted.TLabel").pack(side="left", padx=2)
             self._rep_vars.append(v)
-        row1.add(rep, gap=8)
-        # one "Save" menu instead of two buttons keeps the row short
-        self._save_mb = ttk.Menubutton(row1, text="Save", width=-5, style="Tool.TMenubutton")
+        row1.add(rep, gap=6)
+        # one menu instead of two buttons keeps the row short
+        self._save_mb = icons.put(ttk.Menubutton(row1, style="Tool.TMenubutton"), "image")
         self._save_menu = tk.Menu(self._save_mb, tearoff=0)
         self._save_menu.add_command(label="Save PNG (300 dpi)...", command=self.save_png_dialog)
         self._save_menu.add_command(label="Save PostScript...", command=self.save_postscript_or_info)
         self._save_mb.configure(menu=self._save_menu)
-        row1.add(self._save_mb, gap=2)
-        self._edit_btn = ttk.Button(row1, text="✎ Edit", width=-6, style="Tool.TButton", command=self.toggle_edit_mode)
-        row1.add(self._edit_btn)
+        row1.add(self._save_mb)
+        self._edit_btn = row1.add(icon_button(row1, "edit", self.toggle_edit_mode, lambda: self._txt("edit_tip")))
         Tooltip(self._view_mb, lambda: self._txt("view_tip"))
-        Tooltip(self._fit_btn, lambda: self._txt("fit_tip"))
+        Tooltip(self._save_mb, lambda: self._txt("save_tip"))
 
         # edit bar (shown in edit mode): element, delete, change, add atom / water, undo, redo, save as new
-        self.edit_bar = ttk.Frame(bar)
-        row3 = FlowFrame(self.edit_bar, bg=bg)
+        self.edit_bar = ttk.Frame(self._top)
+        row3 = FlowFrame(self.edit_bar, gap=2, bg=bg)
         row3.pack(fill="x", pady=(4, 0))
         self._edit_row = row3
-        row3.add(ttk.Label(row3, text="Element:"), gap=3)
+        row3.add(ttk.Label(row3, text="Element:"), gap=6)
         self.edit_elem = tk.StringVar(master=self, value="O")
         self.edit_elem_cb = ttk.Combobox(row3, textvariable=self.edit_elem, width=5,
                                          values=["H", "C", "N", "O", "F", "Na", "Mg", "Al", "Si", "P", "S", "Cl", "K",
@@ -425,19 +430,21 @@ class Structure3DViewer(ttk.Frame):
                                                  "Mo", "Ag", "Sn", "Ba", "La", "Hf", "Ta", "W", "Pt", "Au", "Pb"])
         row3.add(self.edit_elem_cb, gap=8)
         self.edit_buttons = {}
-        for key, label, cmd in (("delete", "Delete", self.edit_delete), ("change", "Change Element", self.edit_change),
-                                ("add", "Add Atom", self.edit_add), ("water", "Add Water", self.edit_water),
-                                ("undo", "Undo", self.edit_undo), ("redo", "Redo", self.edit_redo),
-                                ("save", "Save as New Structure...", self.edit_save)):
-            b = ttk.Button(row3, text=label, style="Accent.TButton" if key == "save" else "Tool.TButton", command=cmd)
-            row3.add(b, gap=8 if key in ("water", "redo") else 3)
+        for key, label, cmd, icon in (("change", "Change Element", self.edit_change, "learning"),
+                                      ("add", "Add Atom", self.edit_add, "plus"), ("water", "Add Water", self.edit_water, "water"),
+                                      ("delete", "Delete", self.edit_delete, "delete"),
+                                      ("undo", "Undo", self.edit_undo, "undo"), ("redo", "Redo", self.edit_redo, "redo"),
+                                      ("save", "Save as New Structure...", self.edit_save, "save")):
+            b = icons.put(ttk.Button(row3, text=label, style="Accent.TButton" if key == "save" else "Tool.TButton", command=cmd), icon)
             self.edit_buttons[key] = b
+            if key not in ("undo", "redo") or self._undo_here:
+                row3.add(b, gap=8 if key in ("delete", "redo") else 2)
         self.edit_status = tk.StringVar(master=self, value="")
         self.edit_status_lbl = ttk.Label(self.edit_bar, textvariable=self.edit_status, wraplength=700, justify="left")
         self.edit_status_lbl.pack(fill="x", pady=(3, 0))
         self.edit_bar.bind("<Configure>", lambda e: self.edit_status_lbl.configure(wraplength=max(200, e.width - 8)), add="+")
 
-        self.canvas = tk.Canvas(self, bg="#FFFFFF", highlightthickness=1, highlightbackground="#D5DCE5")
+        self.canvas = tk.Canvas(self, bg="#FFFFFF", highlightthickness=0)
         self.canvas.grid(row=1, column=0, sticky="nsew")
         self._sync_projection_button()
 
@@ -812,8 +819,34 @@ class Structure3DViewer(ttk.Frame):
 
     def show_tools(self, on: bool) -> None:
         """Show or hide the tool rows above the picture."""
-        bar = self._rows[0].master
-        bar.grid() if on else bar.grid_remove()
+        self._top.grid() if on else self._top.grid_remove()
+
+    def place_tools(self, home, x_free: int, y: int, height: int, shown: bool) -> bool:
+        """The tool row beside the tabs of the notebook in ``home`` (from ``x_free`` on), or above the picture where it does not fit.
+        True: beside the tabs. ``shown``: this view is the tab in front."""
+        need = sum(w.winfo_reqwidth() + g for w, g in self._rows[0].items) + 4
+        beside = home.winfo_width() - x_free >= need
+        if beside:
+            if self._tools.winfo_manager() == "pack":
+                self._tools.pack_forget()
+            if shown:
+                self._tools.place(in_=home, x=home.winfo_width() - need, y=y, width=need, height=height)
+                self._tools.lift()
+            else:
+                self._tools.place_forget()
+        elif self._tools.winfo_manager() != "pack":
+            self._tools.place_forget()
+            self._tools.pack(in_=self._top, fill="x", **({"before": self.edit_bar} if self.edit_bar.winfo_manager() else {}))
+            self._tools.lift()
+        self._fold_top()
+        return beside
+
+    def _fold_top(self) -> None:
+        """No empty line above the picture when neither row stands there."""
+        if self._tools.winfo_manager() == "pack" or self.edit_bar.winfo_manager():
+            self._top.grid()
+        else:
+            self._top.grid_remove()
 
     def set_repeat(self, na: int, nb: int, nc: int) -> None:
         """Show the cell repeated na × nb × nc times (display only; the structure is unchanged)."""
@@ -869,6 +902,8 @@ class Structure3DViewer(ttk.Frame):
             self.edit_status.set(self._txt("ed_unsaved").format(n=n) if n else self._txt("ed_on"))
         else:
             self.edit_bar.pack_forget()
+        self._edit_btn.state(["selected" if self.edit_mode else "!selected"])
+        self._fold_top()
         self._sync_edit_buttons()
 
     def _ed(self):
@@ -1203,11 +1238,9 @@ class Structure3DViewer(ttk.Frame):
             lbl.configure(text=self._txt("repeat") + ":")
         if getattr(self, "_view_mb", None) is not None:
             self._view_mb.configure(text=self._txt("view"))
-            self._fit_btn.configure(text=self._txt("fit"))
             self._build_view_menu()
         # Save / Edit follow the language in every 3D view (a 3D file window was left in English)
         if getattr(self, "_save_mb", None) is not None:
-            self._save_mb.configure(text=self._txt("save"))
             self._save_menu.entryconfigure(0, label=self._txt("save_png"))
             self._save_menu.entryconfigure(1, label=self._txt("save_ps"))
         if getattr(self, "_edit_btn", None) is not None:

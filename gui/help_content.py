@@ -44,7 +44,7 @@ HELP_SECTIONS = {
     ),
     "windows": (
         "Pencereler",
-        "Hesap kurulumu ayrı bir penceredir (üst çubukta '⚙ Hesap kurulumu' ya da Araçlar menüsü): solda model ailesi "
+        "Hesap kurulumu ayrı bir penceredir (üst çubukta 'Kurulum' ya da Hesap menüsü): solda model ailesi "
         "ve model, ortada hesaplar ve hesap bilgisi, sağda seçili model, iş akışı ve Başlat. Model kataloğu ve "
         "uyumluluk tablosu da ayrı pencerelerdir. İş akışındaki her adımın 'Ayarlar…' düğmesi o hesabın kendi giriş "
         "ekranını açar (NEB'de yapı karşılaştırması ve önizleme, adsorpsiyonda site bulma ve seçme, fononda süper hücre "
@@ -53,7 +53,7 @@ HELP_SECTIONS = {
     ),
     "language": (
         "Dil",
-        "Üstteki 'Dil / Language' menüsünden Türkçe ya da İngilizce seçilir; seçim saklanır ve iki pencerede de geçerlidir."
+        "Görünüm > Dil / Language menüsünden Türkçe ya da İngilizce seçilir; seçim saklanır ve iki pencerede de geçerlidir."
     ),
 }
 

@@ -5,7 +5,7 @@ PANalytical .xrdml), background removal, peak finding, and matching against a st
 (tests/fixtures/xrd). A "measured" Si pattern is made from a 0.57 % smaller cell with a 0.05° zero shift and an extra
 impurity peak: the matching must find every Si peak, the cell difference and the shift, and flag the extra peak.
 Calculation part (needs pymatgen here or in a model environment, skipped otherwise): Si (111) at 28.44° for Cu Kα.
-Window part (needs a display): Tools > Powder XRD, a run with the measured file, the table and the summary.
+Window part (needs a display): Analysis > Powder XRD, a run with the measured file, the table and the summary.
 """
 import sys as _sys
 if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
@@ -128,10 +128,10 @@ if root is not None and py is not None:
     labels = []
     mb = app._menubar
     for i in range(mb.index("end") + 1):
-        if mb.type(i) == "cascade" and mb.entrycget(i, "label") == "Tools":
+        if mb.type(i) == "cascade" and mb.entrycget(i, "label") == "Analysis":
             m = mb.nametowidget(mb.entrycget(i, "menu"))
             labels = [m.entrycget(j, "label") for j in range(m.index("end") + 1) if m.type(j) == "command"]
-    check("Tools menu: Powder XRD...", "Powder XRD..." in labels)
+    check("Analysis menu: Powder XRD...", "Powder XRD..." in labels)
     win = app.open_xrd()
     settle(300)
     check("the window starts on the loaded structure", win.structure_path() == str(tmp / "Si.cif"), win.struct_var.get())

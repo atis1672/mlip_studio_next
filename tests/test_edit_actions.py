@@ -356,7 +356,7 @@ spin = next((m.key for g in GROUPS for m in models_in_group(g) if m.charge_spin)
 if spin:
     panel.select_model(spin)
     settle(120)
-    box_ = next(c for c in win.extra_box.winfo_children() if c.winfo_class() == "Entry")
+    box_ = next(c for c in win.extra_box.winfo_children() if c.winfo_class() in ("Entry", "TEntry"))
     box_.focus_force()
     box_.icursor("end")
     typed(box_, "2")
@@ -444,7 +444,7 @@ settle(60)
 # ---- atoms in the 3D view ---------------------------------------------------------------------------------------------------
 app.center_tabs.select(vw)
 vw.toggle_select(0)
-check("3D: copy applies without the edit mode, cut and paste say what is missing", look(strip)["copy"] and not strip.on["cut"] and "Düzenle" in strip.tip("cut"), strip.tip("cut"))
+check("3D: copy applies without the edit mode, cut and paste say what is missing", look(strip)["copy"] and not strip.on["cut"] and "Atom düzenle" in strip.tip("cut"), strip.tip("cut"))
 vw.toggle_edit_mode(True)
 vw.selected_indices = []
 for i in range(5):

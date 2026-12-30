@@ -9,7 +9,7 @@ Pure part (NumPy/SciPy/ASE only), against cases with a known answer:
 * a slab-like stack of atom planes: channels are 2D;
 * a triclinic cell gives the same answer as the cubic cell it was made from (periodic images in a skewed cell);
 * the report files (md, json, csv, png).
-Window part (needs a display): Tools > Pore Analysis (MOF), a run on a CIF, the summary and the plot.
+Window part (needs a display): Analysis > Pore Analysis (MOF), a run on a CIF, the summary and the plot.
 """
 import sys as _sys
 if hasattr(_sys.stdout, "reconfigure"):                            # a Windows console (cp1254) cannot show every letter
@@ -132,10 +132,10 @@ if root is not None:
     labels = []
     mb = app._menubar
     for j in range(mb.index("end") + 1):
-        if mb.type(j) == "cascade" and mb.entrycget(j, "label") == "Tools":
+        if mb.type(j) == "cascade" and mb.entrycget(j, "label") == "Analysis":
             m = mb.nametowidget(mb.entrycget(j, "menu"))
             labels = [m.entrycget(k, "label") for k in range(m.index("end") + 1) if m.type(k) == "command"]
-    check("Tools menu: Pore Analysis (MOF)...", "Pore Analysis (MOF)..." in labels)
+    check("Analysis menu: Pore Analysis (MOF)...", "Pore Analysis (MOF)..." in labels)
     win = app.open_pores()
     settle(300)
     check("the window starts on the loaded structure", win.structure_path() == str(tmp / "cage.cif"), win.struct_var.get())

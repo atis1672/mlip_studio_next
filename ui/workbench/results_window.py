@@ -19,7 +19,8 @@ from typing import Any, Callable
 
 from services.i18n import i18n
 from services.i18n.i18n import t
-from ui.edit_actions import mix
+from ui import plot_colours
+from ui.icons import mix
 from ui.workbench.ui_kit import C, FONT, MONO, Flow, Scroll, apply_style, autowrap, badge, button, card, hint, keep_layout, label, stat_card, window_header
 from ui.textsize import fnt
 
@@ -33,7 +34,7 @@ except Exception:  # pragma: no cover
 
 EV_K_TO_J_MOL_K = 96485.332  # eV/K per cell -> J/(mol·K) per mole of cells
 BLUE, ORANGE, RED, GREEN, GREY = "#2459D6", "#B45309", "#C0392B", "#1E8E5A", "#5A6575"
-OK_FG = C["good_fg"]
+
 CHART_MIN, ROWS_MIN = 170, 4                                     # smallest chart (px at 100 %) and table (rows) of a page that grows
 WARN_LINES = 2                                                   # warnings shown in one line each while the list is folded
 
@@ -69,7 +70,7 @@ def _fmt(v: Any, nd: int = 4) -> str:
 
 
 def _yes(ok: bool, yes_key: str, no_key: str) -> tuple[str, str]:
-    return ("✓ " + t(yes_key), OK_FG) if ok else ("⚠ " + t(no_key), C["warn_fg"])
+    return ("✓ " + t(yes_key), C["good_fg"]) if ok else ("⚠ " + t(no_key), C["warn_fg"])
 
 
 def _int_ticks(ax) -> None:
@@ -126,7 +127,7 @@ class StepPage(tk.Frame):
     def cards(self, items: list[tuple[str, str, str, str | None]], parent: tk.Misc | None = None) -> None:
         row = tk.Frame(parent or self, bg=C["bg"])
         row.pack(fill="x", pady=(0, 8))
-        boxes = [stat_card(row, k, v, sub, col) for (k, v, sub, col) in items]
+        boxes = [stat_card(row, k, v, sub, col and plot_colours.tone(col)) for (k, v, sub, col) in items]
         row._cards_cols, row._cards_even = 0, True
 
         def _lay(_e=None):
@@ -196,6 +197,7 @@ class StepPage(tk.Frame):
             if sum(map(len, words)) > 16:
                 k = min(range(1, len(words)), key=lambda i: abs(len(" ".join(words[:i])) - len(" ".join(words[i:]))), default=0)
                 ax.set_ylabel(" ".join(words[:k]) + "\n" + " ".join(words[k:]) if k else ax.get_ylabel())
+        plot_colours.screen(fig)                                 # dark on the screen in the dark theme, saved black on white
         keep_layout(fig)
         cv = FigureCanvasTkAgg(fig, master=parent)
         w = cv.get_tk_widget()
@@ -242,7 +244,7 @@ class StepPage(tk.Frame):
                 xs.pack_forget()
         tv.bind("<Configure>", _cols, add="+")
         tv.tag_configure("warn", foreground=C["warn_fg"])
-        tv.tag_configure("bad", foreground=RED)
+        tv.tag_configure("bad", foreground=C["red"])
         tv.tag_configure("best", background=C["sel"])
         for k, r in enumerate(rows):
             tv.insert("", "end", values=[_fmt(x) if isinstance(x, (float, bool)) or x is None else x for x in r],
@@ -629,10 +631,10 @@ def render_bte(p: StepPage, r: dict, step: dict) -> None:
     cards += [(t("r_c_solution"), "LBTE" if full else "RTA", t("r_c_bte_mesh", m=r.get("mesh_final", "").replace("x", "×")), None),
               (t("r_c_mfp"), f"{r['mfp_half_nm']:.1f} nm", t("r_c_mfp_sub"), None)]
     if r.get("mesh_change_pct") is not None:
-        cards.append((t("r_c_mesh_change"), f"{r['mesh_change_pct']:+.1f} %", t("r_c_mesh_change_sub"), OK_FG if abs(r["mesh_change_pct"]) <= 5 else C["warn_fg"]))
+        cards.append((t("r_c_mesh_change"), f"{r['mesh_change_pct']:+.1f} %", t("r_c_mesh_change_sub"), C["good_fg"] if abs(r["mesh_change_pct"]) <= 5 else C["warn_fg"]))
     cuts = r.get("cutoff_convergence") or []
     if r.get("cutoff_change_pct") is not None and len(cuts) >= 2:
-        cards.append((t("r_c_cut_change"), f"{r['cutoff_change_pct']:+.1f} %", t("r_c_cut_change_sub", r=cuts[-2]["cutoff_a"]), OK_FG if abs(r["cutoff_change_pct"]) <= 15 else C["warn_fg"]))
+        cards.append((t("r_c_cut_change"), f"{r['cutoff_change_pct']:+.1f} %", t("r_c_cut_change_sub", r=cuts[-2]["cutoff_a"]), C["good_fg"] if abs(r["cutoff_change_pct"]) <= 15 else C["warn_fg"]))
     p.cards(cards)
     T = r["temperatures_k"]
     k = list(zip(*r["kappa_w_mk"]))
@@ -701,7 +703,7 @@ def render_freq(p: StepPage, r: dict, step: dict, ts_expected: bool = False) -> 
         sub = t("r_c_min_expect_ok") if good else t("r_c_min_expect")
     imag = ", ".join(f"{abs(x):.0f}i" for x in r.get("imag_cm1", [])[:4])
     p.cards([("ZPE", f"{r.get('zpe_ev', 0):.4f} eV", t("r_c_atoms_n", n=len(r.get("indices", []))), BLUE),
-             (t("r_c_n_imag"), str(n_imag) + (f"  ({imag} cm⁻¹)" if imag else ""), sub, OK_FG if good else C["warn_fg"]),
+             (t("r_c_n_imag"), str(n_imag) + (f"  ({imag} cm⁻¹)" if imag else ""), sub, C["good_fg"] if good else C["warn_fg"]),
              ("U_vib", f"{_fmt(r.get('u_vib_ev'))} eV", f"T = {_fmt(r.get('temperature_k'))} K", None),
              ("S_vib", f"{(r.get('s_vib_ev_k') or 0) * 1000:.4f} meV/K", "", None),
              ("F_vib", f"{_fmt(r.get('f_vib_ev'))} eV", "U − TS", None)])
@@ -747,7 +749,7 @@ def render_neb(p: StepPage, r: dict, step: dict) -> None:
     conv = bool(r.get("converged"))
     ctext, ccol = _yes(conv, "r_converged", "r_not_converged")
     n_imag = ts.get("n_imag")
-    tsv = (t("r_c_imag_n", n=n_imag), OK_FG if n_imag == 1 else C["warn_fg"]) if n_imag is not None else ("—", None)
+    tsv = (t("r_c_imag_n", n=n_imag), C["good_fg"] if n_imag == 1 else C["warn_fg"]) if n_imag is not None else ("—", None)
     p.cards([(t("r_c_ea_fwd"), f"{r['barrier_forward_ev']:.3f} eV", "IS → TS", BLUE),
              (t("r_c_ea_back"), f"{r.get('barrier_backward_ev', 0):.3f} eV", "FS → TS", None),
              (t("r_c_de"), f"{r['reaction_energy_ev']:+.3f} eV", "FS − IS", None),
@@ -792,7 +794,7 @@ def render_ts(p: StepPage, r: dict, step: dict) -> None:
              (t("r_c_curvature"), _fmt(r.get("curvature")), t("r_c_curv_sub"), None),
              (t("r_c_initial_mode"), str(r.get("initial_mode", "—")), "", None),
              (t("r_c_ts_check"), t("r_c_imag_n", n=n_imag) if n_imag is not None else "—", imag + (" cm⁻¹" if imag else ""),
-              OK_FG if n_imag == 1 else C["warn_fg"])])
+              C["good_fg"] if n_imag == 1 else C["warn_fg"])])
     bb = p.box(p.area, t("r_b_result"), expand=False)
     p.kv(bb, [(k, _fmt(v)) for k, v in r.items() if not isinstance(v, (dict, list)) and k != "extras"])
     p.note(bb, t("r_note_ts"))
@@ -1447,9 +1449,9 @@ def render_errorbars(p: StepPage, parent: tk.Frame, eb: dict) -> None:
     ood = bool(eb.get("out_of_distribution"))
     p.cards([(t("r_eb_members"), str(len(members)), ", ".join(m.split("/", 1)[-1] or m for m in members), None),
              (t("r_eb_fspread"), f"{eb.get('force_spread_max_ev_a', 0):.3f} eV/Å", t("r_eb_limit", v="0.15 eV/Å"),
-              C["warn_fg"] if ood else OK_FG),
+              C["warn_fg"] if ood else C["good_fg"]),
              (t("r_eb_espread"), f"{eb.get('energy_spread_mev_atom', 0):.1f} meV/atom", t("r_eb_limit", v="25 meV/atom"),
-              C["warn_fg"] if ood else OK_FG)], parent=parent)
+              C["warn_fg"] if ood else C["good_fg"])], parent=parent)
     rows = []
     for key, v in (eb.get("values") or {}).items():
         name, unit = EB_NAMES.get(key, (key, ""))
@@ -1509,7 +1511,7 @@ def render_extras(p: StepPage, parent: tk.Frame, ex: dict) -> None:
         thr = 0.1
         p.cards([(t("r_c_unc_max"), f"{max(unc):.3f} eV/Å", t("r_c_unc_conf") if conf else t("r_c_unc_committee"), BLUE),
                  (t("r_c_unc_mean"), f"{sum(unc) / len(unc):.3f} eV/Å", "", None),
-                 (t("r_c_unc_over"), str(sum(1 for u in unc if u > thr)), t("r_c_unc_thr", v=thr), C["warn_fg"] if max(unc) > thr else OK_FG)]
+                 (t("r_c_unc_over"), str(sum(1 for u in unc if u > thr)), t("r_c_unc_thr", v=thr), C["warn_fg"] if max(unc) > thr else C["good_fg"])]
                 + ([(t("r_c_unc_e"), f"{ex['committee_energy_std_ev']:.4f} eV", "σ(E)", None)] if ex.get("committee_energy_std_ev") is not None else []),
                 parent)
         bb = p.box(parent, t("r_b_uncertainty"))
@@ -1551,6 +1553,14 @@ class WorkflowResultsWindow(tk.Toplevel):
         i18n.add_listener(self._on_language)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self._build()
+        self._drawn_in = C["bg"]
+        self.bind("<<ThemeChanged>>", lambda e: e.widget is self and self.after(80, self._recolour), add="+")
+
+    def _recolour(self) -> None:
+        """Charts and numbers in the colours of a new theme. Tk reports every small change of a style too: only a real change draws again."""
+        if self.winfo_exists() and self._drawn_in != C["bg"]:
+            self._drawn_in = C["bg"]
+            self._show()
 
     def close(self) -> None:
         i18n.remove_listener(self._on_language)
@@ -1574,13 +1584,18 @@ class WorkflowResultsWindow(tk.Toplevel):
                f" · {d.get('time_s', '')} s")
         head = window_header(self, t("r_title"), sub)
         head.pack(fill="x")
-        button(head, t("r_open_folder"), lambda: open_folder(str(d.get("output_dir", ""))), small=True).pack(side="right", padx=10)
+        from ui import icons
+        from ui.widgets import Tooltip
+        folder = icons.put(button(head, t("r_open_folder"), lambda: open_folder(str(d.get("output_dir", ""))), small=True), "folder")
+        icons.fold(folder, True)
+        Tooltip(folder, t("r_open_folder"))
+        folder.pack(side="right", padx=10)
         # ⤢ Enlarge: fills the Workbench's work area when it opened from there (fill_area), else the screen
         from ui.workbench.child_windows import add_fill_button
         self.fill_button = add_fill_button(self, head, lambda: self.fill_area(),
                                            make_button=lambda h, txt, cmd: button(h, txt, cmd, small=True))
         self.fill_button.pack(side="right")
-        self.msg = tk.Label(head, text="", font=fnt(FONT, 9), bg=C["card"], fg=OK_FG)
+        self.msg = tk.Label(head, text="", font=fnt(FONT, 9), bg=C["card"], fg=C["good_fg"])
         self.msg.pack(side="right", padx=6)
         body = tk.Frame(self, bg=C["bg"])
         body.pack(fill="both", expand=True)
@@ -1602,8 +1617,8 @@ class WorkflowResultsWindow(tk.Toplevel):
         for key, texts, w0 in (("status", [t("r_col_status")] + [t("r_status_" + k) for k in ("ok", "failed", "skipped")], 60),
                                ("time", [t("r_col_time"), "99999 s"], 50)):
             self.tree.column(key, width=max(w0, max(bold.measure(x) for x in texts) + 14), stretch=False, anchor="e" if key == "time" else "w")
-        self.tree.tag_configure("failed", foreground=RED)
-        self.tree.tag_configure("skipped", foreground=GREY)
+        self.tree.tag_configure("failed", foreground=C["red"])
+        self.tree.tag_configure("skipped", foreground=C["muted"])
         self.tree.tag_configure("struct", font=fnt(FONT, 9, "bold"))
         self.tree.pack(fill="both", expand=True, padx=4, pady=4)
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._show())
@@ -1840,7 +1855,7 @@ class WorkflowResultsWindow(tk.Toplevel):
         label(self.page_head, f"   {s.get('natoms')} {t('ui_atoms')} · {t('kind_' + s.get('kind', 'bulk'))}", 10, color=C["muted"], bg=C["bg"]).pack(side="left")
         steps = s.get("steps", [])
         n = {k: sum(1 for x in steps if x["status"] == k) for k in ("ok", "failed", "skipped")}
-        page.cards([(t("r_status_ok"), str(n["ok"]), "", OK_FG), (t("r_status_failed"), str(n["failed"]), "", RED if n["failed"] else None),
+        page.cards([(t("r_status_ok"), str(n["ok"]), "", C["good_fg"]), (t("r_status_failed"), str(n["failed"]), "", RED if n["failed"] else None),
                     (t("r_status_skipped"), str(n["skipped"]), "", None),
                     (t("r_c_total_time"), f"{sum(x.get('time_s', 0) for x in steps):.0f} s", "", None)])
         bb = page.box(page, t("r_b_summary"))

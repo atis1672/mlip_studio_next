@@ -1,4 +1,4 @@
-"""Tools > Fill the Pores with Molecules...: molecules put into the free space of the loaded structure, up to a percentage of what
+"""Structure > Fill the Pores with Molecules...: molecules put into the free space of the loaded structure, up to a percentage of what
 fits or a number (stage 63). The packing is made by core.structure.fill; the result goes into the project's Structures folder."""
 from __future__ import annotations
 
@@ -74,12 +74,12 @@ class FillWindow(tk.Toplevel):
         ttk.Label(f, text=t("p_seed")).grid(row=4, column=0, sticky="w", pady=3)
         ttk.Entry(f, textvariable=self.seed_var, width=8).grid(row=4, column=1, sticky="w", padx=6)
         btns = ttk.Frame(f)
-        btns.grid(row=5, column=0, columnspan=2, sticky="w", pady=(10, 4))
+        btns.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(10, 4))
         self.b_fill = ttk.Button(btns, text=t("fl_run"), style="Accent.TButton", command=self.run)
         self.b_fill.pack(side="left")
         self.b_save = ttk.Button(btns, text=t("bd_save"), command=self.save, state="disabled")
         self.b_save.pack(side="left", padx=(6, 0))
-        ttk.Button(btns, text=t("bd_close"), command=self.destroy).pack(side="left", padx=(6, 0))
+        ttk.Button(btns, text=t("bd_close"), command=self.destroy).pack(side="right", padx=(6, 0))
         result = ttk.Label(f, textvariable=self.info, justify="left")
         result.grid(row=6, column=0, columnspan=2, sticky="ew", pady=(6, 0))
         note = ttk.Label(f, text=t("fl_note"), style="Muted.TLabel", justify="left")

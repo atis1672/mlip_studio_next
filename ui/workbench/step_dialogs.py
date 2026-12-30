@@ -254,7 +254,7 @@ class PreflightDialog(tk.Toplevel):
             ttk.Label(btns, text=t("pf_fix_first"), foreground=pal["err"]).pack(side="left")
         else:
             label = t("pf_start") if confirms else t("pf_start_plain")
-            self.btn_start = tk.Button(btns, text=label, bg="#15803d", fg="#ffffff", padx=12, pady=3, command=self._start)
+            self.btn_start = ttk.Button(btns, text=label, style="Accent.TButton", command=self._start)
             self.btn_start.pack(side="right", padx=(0, 8))
         self.bind("<Escape>", lambda _e: self.destroy())
         try:

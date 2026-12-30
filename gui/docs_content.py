@@ -1005,7 +1005,7 @@ başlatın (Windows: set MLIP_DEMO_DATA=1; Linux/macOS: export MLIP_DEMO_DATA=1)
 HESAP "Yok" VEYA "Dikkat" GÖSTERİYOR
 ---------------------------------------------------------------------------------
 Hesap, seçili model ve yapı türüne uymuyor (ör. molekülde EOS). Hesabı tıklayınca
-"Hesap bilgisi" kutusu nedenini yazar; Uyumluluk tablosu (Araçlar menüsü) tüm
+"Hesap bilgisi" kutusu nedenini yazar; Uyumluluk tablosu (Hesap menüsü) tüm
 kombinasyonları gösterir.
 
 ASL LİSANSLI MODEL ONAY İSTİYOR
@@ -1049,7 +1049,7 @@ adımları korur, gevşetme son kayıt noktasından sürer. Pencereyi kapattıys
 
 İNTERNET OLMAYAN BİR YERDE ÇALIŞACAĞIM
 ---------------------------------------------------------------------------------
-Önceden Araçlar > Model ağırlıkları (çevrimdışı kullanım) penceresinden
+Önceden Hesap > Model ağırlıkları (çevrimdışı kullanım) penceresinden
 kullanacağınız modelleri indirin ve "Seçilenler internetsiz çalışıyor mu?" ile
 deneyin.
 Sesli komut modeli de bir kez indirildikten sonra internetsiz çalışır.
@@ -1057,8 +1057,8 @@ Sesli komut modeli de bir kez indirildikten sonra internetsiz çalışır.
 DİZÜSTÜNDE PENCERELER SIĞMIYOR
 ---------------------------------------------------------------------------------
 Ekran 700 pikselden kısaysa İşler paneli kendiliğinden kapanır (İş İzleyici'deki
-▾ ile açılır). Alt pencereler çalışma alanında açılır; "⤢ Büyüt" bir pencereyi bu
-alanı dolduracak kadar büyütür, Pencere > Basamakla hepsini dizer. Windows
+▾ ile açılır). Alt pencereler çalışma alanında açılır; "Büyüt" bir pencereyi bu
+alanı dolduracak kadar büyütür, Görünüm > Pencereleri diz > Basamakla hepsini dizer. Windows
 ölçeklemesi %150 ise %125 daha çok yer bırakır.
 
 AYARLAR VE KAYITLAR NEREDE?
@@ -1119,7 +1119,7 @@ A CALCULATION SHOWS "No" OR "Caution"
 ---------------------------------------------------------------------------------
 The calculation does not fit the selected model and structure type (e.g. EOS for a
 molecule). Clicking it writes the reason in the "Calculation info" box; the
-Compatibility table (Tools menu) shows all combinations.
+Compatibility table (Calculation menu) shows all combinations.
 
 AN ASL-LICENSED MODEL ASKS FOR CONFIRMATION
 ---------------------------------------------------------------------------------
@@ -1165,15 +1165,15 @@ window: right-click the job in the Jobs panel > "Resume where it stopped".
 
 I WILL WORK WHERE THERE IS NO INTERNET
 ---------------------------------------------------------------------------------
-Beforehand, download the models you will use in Tools > Model Weights (Offline
+Beforehand, download the models you will use in Calculation > Model Weights (Offline
 Use) and test them with "Do the selected run offline?". A voice model also works offline
 once downloaded.
 
 WINDOWS DO NOT FIT ON A LAPTOP
 ---------------------------------------------------------------------------------
 When the window is shorter than 700 pixels the Jobs panel folds by itself (▾ in
-the Job Monitor opens it). Child windows open in the work area; "⤢ Enlarge" makes
-one fill that area and Window > Cascade arranges them all. A Windows scaling of
+the Job Monitor opens it). Child windows open in the work area; "Enlarge" makes
+one fill that area and View > Arrange Windows > Cascade arranges them all. A Windows scaling of
 125 % leaves more room than 150 %.
 
 WHERE ARE SETTINGS AND FILES?

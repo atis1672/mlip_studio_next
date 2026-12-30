@@ -1,4 +1,4 @@
-"""Texts of the interface builder (Tools > Interface Builder..., stage 71)."""
+"""Texts of the interface builder (Structure > Interface Builder..., stage 71)."""
 from __future__ import annotations
 
 

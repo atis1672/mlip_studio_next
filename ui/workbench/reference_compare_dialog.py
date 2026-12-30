@@ -15,7 +15,8 @@ from tkinter import filedialog, messagebox, ttk
 
 from services.i18n import i18n
 from services.i18n.i18n import t
-from ui.textsize import fit_table
+from ui.skin import row_mark
+from ui.textsize import fit_table, px
 
 REF_TYPES = [("VASP / Quantum ESPRESSO / structure",
               "OUTCAR* CONTCAR* POSCAR* vasprun*.xml *.xml *.out *.pwo *.cif *.vasp *.xyz *.extxyz *.traj"),
@@ -77,12 +78,14 @@ class ReferenceCompareDialog(tk.Toplevel):
         box = ttk.Labelframe(frm, text=t("rc_models"), padding=6)
         box.grid(row=3, column=0, columnspan=3, sticky="nsew")
         box.columnconfigure(0, weight=1)
-        cols = ("use", "model", "job", "structure", "atoms")
-        self.tree = ttk.Treeview(box, columns=cols, show="headings", height=7, selectmode="browse")
-        widths = {"use": 70, "model": 260, "job": 120, "structure": 200, "atoms": 70}
+        cols = ("model", "job", "structure", "atoms")
+        self.tree = ttk.Treeview(box, columns=cols, show="tree headings", height=7, selectmode="browse")
+        self.tree.heading("#0", text=t("rc_col_use"))
+        self.tree.column("#0", width=px(80), minwidth=60, stretch=False)
+        widths = {"model": 260, "job": 120, "structure": 200, "atoms": 70}
         for c in cols:
             self.tree.heading(c, text=t(f"rc_col_{c}"))
-            self.tree.column(c, width=widths[c], stretch=c in ("model", "structure"), anchor="center" if c in ("use", "atoms") else "w")
+            self.tree.column(c, width=widths[c], stretch=c in ("model", "structure"), anchor="center" if c == "atoms" else "w")
         fit_table(self.tree)
         ys = ttk.Scrollbar(box, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=ys.set)
@@ -114,7 +117,7 @@ class ReferenceCompareDialog(tk.Toplevel):
         self.btn_report = act.add(ttk.Button(act, text=t("rc_open_report"), command=self.open_report, state="disabled"))
         self.btn_plot = act.add(ttk.Button(act, text=t("rc_open_plot"), command=self.open_plot, state="disabled"))
         self.btn_folder = act.add(ttk.Button(act, text=t("jf_open_folder"), command=self.open_folder, state="disabled"))
-        act.add(ttk.Button(act, text=t("gc_close"), command=self.destroy))
+        act.add(ttk.Button(act, text=t("gc_close"), command=self.destroy), push=True)
         st = ttk.Label(frm, textvariable=self.status_var, justify="left")
         st.grid(row=5, column=0, columnspan=3, sticky="ew")
         frm.bind("<Configure>", lambda e: st.configure(wraplength=max(300, e.width - 30)), add="+")
@@ -198,7 +201,7 @@ class ReferenceCompareDialog(tk.Toplevel):
             self._add_item(c["label"], c["path"], c.get("natoms"), c.get("job", ""), c.get("structure", ""), c.get("model", ""))
 
     def _add_item(self, label, path, natoms, job="", structure="", model="") -> str:
-        iid = self.tree.insert("", "end", values=("☑", model or label, job, structure or Path(path).name, natoms if natoms else "?"))
+        iid = self.tree.insert("", "end", **row_mark(self.tree, True), values=(model or label, job, structure or Path(path).name, natoms if natoms else "?"))
         self.items[iid] = {"label": label, "path": str(path), "natoms": natoms, "use": True}
         return iid
 
@@ -223,9 +226,7 @@ class ReferenceCompareDialog(tk.Toplevel):
 
     def _show(self, iid: str) -> None:
         it = self.items[iid]
-        vals = list(self.tree.item(iid, "values"))
-        vals[0] = "☑" if it["use"] else "☐"
-        self.tree.item(iid, values=vals, tags=() if it["use"] else ("off",))
+        self.tree.item(iid, **row_mark(self.tree, it["use"]), tags=() if it["use"] else ("off",))
 
     def _toggle(self, iid: str) -> None:
         if iid in self.items:
@@ -233,7 +234,7 @@ class ReferenceCompareDialog(tk.Toplevel):
             self._show(iid)
 
     def _on_click(self, event):
-        if self.tree.identify_region(event.x, event.y) == "cell" and self.tree.identify_column(event.x) == "#1":
+        if self.tree.identify_column(event.x) == "#0" and self.tree.identify_row(event.y):
             self._toggle(self.tree.identify_row(event.y))
             return "break"
         return None

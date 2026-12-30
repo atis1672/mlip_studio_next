@@ -31,6 +31,7 @@ class ComparisonChartWorkspace(ttk.Frame):
         self._last_right: Any = None
         self._last_comp: dict[str, Any] = {}
 
+        from ui import theme as _th
         self.columnconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)
 
@@ -54,9 +55,8 @@ class ComparisonChartWorkspace(ttk.Frame):
             command=self.redraw,
         ).pack(side="left", padx=(0, 8))
 
-        ttk.Button(row, text="Compare", command=self._trigger_compare).pack(side="left", padx=(0, 8))
+        ttk.Button(row, text="Compare", command=self._trigger_compare, style="Accent.TButton").pack(side="left", padx=(0, 8))
 
-        from ui import theme as _th
         self.summary_lbl = ttk.Label(bar, text="Ready", font=fnt("Segoe UI", 9, "bold"), foreground=_th.palette()["accent"])
         self.summary_lbl.pack(anchor="w", padx=(2, 0), pady=(2, 0))
 
@@ -64,21 +64,25 @@ class ComparisonChartWorkspace(ttk.Frame):
             self,
             text="",
             anchor="w",
-            bg="#0f172a",
-            fg="#e2e8f0",
+            bg=_th.palette()["surface"],
+            fg=_th.palette()["ink"],
             font=fnt("Consolas", 9),
             padx=10,
             pady=5,
         )
         self.delta_banner.grid(row=1, column=0, sticky="ew", pady=(0, 4))
+        self.delta_banner.grid_remove()                      # shown with the first comparison
 
         if HAS_MPL:
-            self.fig = Figure(figsize=(8.0, 4.4), dpi=100, facecolor="#0b1220")
+            self.fig = Figure(figsize=(8.0, 4.4), dpi=100, facecolor=_th.palette()["surface"])
             self.mpl_canvas = FigureCanvasTkAgg(self.fig, master=self)
+            self.mpl_canvas.get_tk_widget().configure(bg=_th.palette()["surface"], highlightthickness=0)
             self.mpl_canvas.get_tk_widget().grid(row=2, column=0, sticky="nsew")
+            self.bind("<<ThemeChanged>>", lambda _e: self.after_idle(lambda: self.winfo_exists() and self.redraw()), add="+")
         else:
-            self.fallback_canvas = tk.Canvas(self, bg="#0b1220", highlightthickness=1, highlightbackground="#334155")
+            self.fallback_canvas = tk.Canvas(self, bg=_th.palette()["surface"], highlightthickness=1, highlightbackground=_th.palette()["line"])
             self.fallback_canvas.grid(row=2, column=0, sticky="nsew")
+        self.redraw()
 
     def set_result_ids(self, ids: list[str], left_id: str, right_id: str) -> None:
         self.left_cb["values"] = ids
@@ -107,6 +111,7 @@ class ComparisonChartWorkspace(ttk.Frame):
         deltas = comp.get("deltas", {}) if isinstance(comp, dict) else {}
         d_str = " | ".join(f"{k.replace('delta_', 'Δ')}={v:+.4g}" for k, v in list(deltas.items())[:4]) or "Metrics compared"
         self.summary_lbl.configure(text=f"{lid} vs {rid}")
+        self.delta_banner.grid()
         self.delta_banner.configure(text=f"{lid} ({getattr(left_res, 'model_name', '')})  vs  {rid} ({getattr(right_res, 'model_name', '')})   |   {d_str}")
         self.redraw()
 
@@ -121,7 +126,7 @@ class ComparisonChartWorkspace(ttk.Frame):
             vols = cond.get("volumes")
             enes = cond.get("energies")
             if isinstance(vols, list) and isinstance(enes, list) and len(vols) == len(enes) and len(vols) >= 3:
-                return [float(x) for x in vols], [float(y) for y in enes], "Volume (Å³)", "Energy (eV)", f"{rid} (B0={res.bulk_modulus_gpa:.1f} GPa)"
+                return [float(x) for x in vols], [float(y) for y in enes], t("cmp_ax_volume"), t("cmp_ax_energy"), f"{rid} (B0={res.bulk_modulus_gpa:.1f} GPa)"
             return self._no_curve(rid)
 
         if kind in ("OPT", "CELL"):
@@ -142,13 +147,13 @@ class ComparisonChartWorkspace(ttk.Frame):
             ts = cond.get("times")
             temps = cond.get("temps")
             if isinstance(ts, list) and isinstance(temps, list) and len(ts) == len(temps) and len(ts) >= 2:
-                return [float(x) for x in ts], [float(y) for y in temps], "Time (fs)", "T (K)", f"{rid} (<T>={res.avg_temp_k:.1f} K)"
+                return [float(x) for x in ts], [float(y) for y in temps], t("cmp_ax_time"), "T (K)", f"{rid} (<T>={res.avg_temp_k:.1f} K)"
 
         if kind == "MSD":
             ts = cond.get("times")
             msds = cond.get("msds")
             if isinstance(ts, list) and isinstance(msds, list) and len(ts) == len(msds) and len(ts) >= 2:
-                return [float(x) for x in ts], [float(y) for y in msds], "Time (fs)", "MSD (Å²)", f"{rid} (D={res.diffusion_coeff_cm2_s:.2e})"
+                return [float(x) for x in ts], [float(y) for y in msds], t("cmp_ax_time"), "MSD (Å²)", f"{rid} (D={res.diffusion_coeff_cm2_s:.2e})"
 
         return self._no_curve(rid)
 
@@ -160,7 +165,15 @@ class ComparisonChartWorkspace(ttk.Frame):
     def redraw(self) -> None:
         if not HAS_MPL:
             return
+        from ui import theme as _th
+        p, left, right = _th.palette(), _th.palette()["accent"], "#D9730D"
         self.fig.clear()
+        self.fig.set_facecolor(p["surface"])
+        self.mpl_canvas.get_tk_widget().configure(bg=p["surface"])
+        if self._last_left is None and self._last_right is None:            # nothing compared yet: one line, no empty axes
+            self.fig.text(0.5, 0.5, t("cmp_empty"), ha="center", va="center", color=p["muted"], fontsize=10)
+            self.mpl_canvas.draw_idle()
+            return
         lx, ly, xl, yl, l_title = self._extract_curve(self._last_left)
         rx, ry, xr, yr, r_title = self._extract_curve(self._last_right)
 
@@ -168,31 +181,31 @@ class ComparisonChartWorkspace(ttk.Frame):
             if xs:
                 ax.plot(xs, ys, *style, **kw)
             else:
-                ax.text(0.5, 0.5, t("cmp_no_curve"), transform=ax.transAxes, ha="center", va="center", color="#cbd5e1", fontsize=9)
+                ax.text(0.5, 0.5, t("cmp_no_curve"), transform=ax.transAxes, ha="center", va="center", color=p["muted"], fontsize=9)
 
         def _style_ax(ax, xlabel: str, ylabel: str, title: str) -> None:
-            ax.set_facecolor("#0f172a")
-            ax.tick_params(colors="#cbd5e1", labelsize=8)
+            ax.set_facecolor(p["surface"])
+            ax.tick_params(colors=p["muted"], labelsize=8)
             for sp in ax.spines.values():
-                sp.set_color("#334155")
-            ax.set_xlabel(xlabel, color="#cbd5e1", fontsize=9)
-            ax.set_ylabel(ylabel, color="#cbd5e1", fontsize=9)
-            ax.set_title(title, color="#f8fafc", fontsize=10, fontweight="bold", pad=8)
-            ax.grid(True, color="#1e293b", linestyle="--", alpha=0.8)
+                sp.set_color(p["muted"])
+            ax.set_xlabel(xlabel, color=p["ink"], fontsize=9)
+            ax.set_ylabel(ylabel, color=p["ink"], fontsize=9)
+            ax.set_title(title, color=p["ink"], fontsize=10, fontweight="bold", pad=8)
+            ax.grid(True, color=p["line"], linewidth=0.6)
 
         if self.overlay_var.get() and lx and rx and (xl, yl) == (xr, yr):   # one pair of axes needs one quantity
             ax = self.fig.add_subplot(111)
-            ax.plot(lx, ly, "-o", ms=3, lw=2.0, color="#38bdf8", label=l_title)
-            ax.plot(rx, ry, "--s", ms=3, lw=2.0, color="#f97316", label=r_title)
-            _style_ax(ax, xl, yl, f"Overlay Comparison: {l_title}  vs  {r_title}")
-            leg = ax.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor="#f8fafc", fontsize=8)
+            ax.plot(lx, ly, "-o", ms=3, lw=2.0, color=left, label=l_title)
+            ax.plot(rx, ry, "--s", ms=3, lw=2.0, color=right, label=r_title)
+            _style_ax(ax, xl, yl, f"{l_title}  ·  {r_title}")
+            leg = ax.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor=p["ink"], fontsize=8)
             leg.get_frame().set_alpha(0.9)
         else:
             ax1 = self.fig.add_subplot(121)
             ax2 = self.fig.add_subplot(122)
-            _curve(ax1, lx, ly, "-o", ms=3, lw=2.0, color="#38bdf8")
+            _curve(ax1, lx, ly, "-o", ms=3, lw=2.0, color=left)
             _style_ax(ax1, xl, yl, l_title)
-            _curve(ax2, rx, ry, "-s", ms=3, lw=2.0, color="#f97316")
+            _curve(ax2, rx, ry, "-s", ms=3, lw=2.0, color=right)
             _style_ax(ax2, xr, yr, r_title)
 
         self.fig.set_layout_engine("tight", pad=1.6)             # again at every drawing: the pane changes its size

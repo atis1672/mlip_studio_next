@@ -1,4 +1,4 @@
-"""Tools > Batch Screening...: every structure in a folder through the calculations chosen in the calculation setup,
+"""Calculation > Batch Screening...: every structure in a folder through the calculations chosen in the calculation setup,
 queued as one job (or one per model), and the results as one table and one CSV, one row per structure (plan stage 35)."""
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ class ScreeningWindow(tk.Toplevel):
         top.bind("<Configure>", lambda e: setup.configure(wraplength=max(300, e.width - 20)), add="+")
         btns = FlowFrame(top, gap=4)
         btns.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(6, 0))
-        self.b_queue = btns.add(ttk.Button(btns, text=t("bs_queue"), command=self.queue))
+        self.b_queue = btns.add(ttk.Button(btns, text=t("bs_queue"), command=self.queue, style="Accent.TButton"))
         self.b_queue_many = btns.add(ttk.Button(btns, text=t("bs_queue_many"), command=self.queue_many))
         btns.add(ttk.Button(btns, text=t("bs_proto"), command=self.make_prototypes))
         btns.add(ttk.Button(btns, text=t("bs_open_setup"), command=self.open_setup))
@@ -100,7 +100,6 @@ class ScreeningWindow(tk.Toplevel):
         opts.add(ttk.Checkbutton(opts, text=t("bs_desc"), variable=self.desc_var, command=self.fill_table))
         self.b_csv = opts.add(ttk.Button(opts, text=t("bs_save_csv"), command=self.save_csv, state="disabled"))
         self.b_folder = opts.add(ttk.Button(opts, text=t("bs_open_folder"), command=self.open_folder, state="disabled"))
-        opts.add(ttk.Button(opts, text=t("po_close"), command=self.destroy))
 
         tbl = ttk.Frame(frm)
         tbl.grid(row=3, column=0, sticky="nsew", pady=(6, 0))
@@ -113,9 +112,13 @@ class ScreeningWindow(tk.Toplevel):
         self.tree.grid(row=0, column=0, sticky="nsew")
         ys.grid(row=0, column=1, sticky="ns")
         xs.grid(row=1, column=0, sticky="ew")
-        stat = ttk.Label(frm, textvariable=self.status, style="Muted.TLabel", justify="left")
-        stat.grid(row=4, column=0, sticky="ew", pady=(6, 0))
-        frm.bind("<Configure>", lambda e: stat.configure(wraplength=max(300, e.width - 30)), add="+")
+        end = ttk.Frame(frm)
+        end.grid(row=4, column=0, sticky="ew", pady=(6, 0))
+        close = ttk.Button(end, text=t("po_close"), command=self.destroy)
+        close.pack(side="right", anchor="s", padx=(10, 0))
+        stat = ttk.Label(end, textvariable=self.status, style="Muted.TLabel", justify="left")
+        stat.pack(side="left", fill="x", expand=True)
+        frm.bind("<Configure>", lambda e: stat.configure(wraplength=max(300, e.width - close.winfo_reqwidth() - 50)), add="+")
 
     # ------------------------------------------------------------------------------------------------ input side
     def pick_folder(self) -> None:

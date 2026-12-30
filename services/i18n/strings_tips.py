@@ -29,8 +29,8 @@ TIP_STRINGS: dict[str, dict[str, str]] = {
                         "At every strain the atoms find their new places. Off, they are only scaled with the cell: too stiff for crystals whose atom positions symmetry does not fix."),
     # ------------------------------------------------------------------------------------------ energy above the hull
     "tp_hull_relax": _s("Yapı önce gevşetilir (hücre ve atomlar), sonra enerjisi referanslarla karşılaştırılır.", "The structure is relaxed first (cell and atoms), then its energy is compared with the references."),
-    "tp_refs": _s("Kararlılığın neye göre ölçüleceği. Yalnız elementlerle oluşum enerjisi bulunur; gerçek kararlılık için rakip fazların klasörünü verin (Araçlar > Rakip fazlar indirir).",
-                  "What stability is measured against. Elements alone give the formation energy; for real stability give a folder of competing phases (Tools > Competing Phases downloads them)."),
+    "tp_refs": _s("Kararlılığın neye göre ölçüleceği. Yalnız elementlerle oluşum enerjisi bulunur; gerçek kararlılık için rakip fazların klasörünü verin (Analiz > Rakip fazlar indirir).",
+                  "What stability is measured against. Elements alone give the formation energy; for real stability give a folder of competing phases (Analysis > Competing Phases downloads them)."),
     "tp_ref_dir": _s("Aynı elementlerden oluşan rakip fazların yapı dosyaları (CIF, POSCAR...). Hepsi aynı modelle hesaplanır.",
                      "Structure files (CIF, POSCAR...) of competing phases made of the same elements. All are computed with the same model."),
     "tp_relax_refs": _s("Referanslar da aynı modelle gevşetilir. Açık bırakın: yoksa yapı ile referanslar aynı koşulda karşılaştırılmaz.",
@@ -225,7 +225,7 @@ TIP_STRINGS: dict[str, dict[str, str]] = {
                           "RTA is fast and enough for most crystals. LBTE is the full solution, needed for very good conductors such as diamond and graphite."),
     "tp_q_length_a": _s("q-noktalarının sıklığı: büyük değer daha ince ağ demektir. İletkenlik değişmeyene kadar artırın; sonuçta üç ağın karşılaştırması vardır.",
                         "How dense the q-points are: larger is finer. Raise it until the conductivity settles; the results compare three meshes."),
-    "tp_grain_um": _s("Gerçek örnekte tane ya da film boyu fononları durdurur ve iletkenliği düşürür. 0: sonsuz tek kristal. 1 µm = 1000 nm.",
+    "tp_grain_um": _s("Gerçek örnekte tane ya da film boyutu fononları durdurur ve iletkenliği düşürür. 0: sonsuz tek kristal. 1 µm = 1000 nm.",
                       "In a real sample grains or the film thickness stop the phonons and lower the conductivity. 0: infinite single crystal. 1 µm = 1000 nm."),
     "tp_isotopes": _s("Doğal elementler farklı kütleli atomlardan oluşur ve bu, ısıyı taşıyan fononları saçar. İzotopça saf örnek için kapatın.",
                       "Natural elements are mixtures of atoms of different mass, which scatters the phonons. Turn it off for an isotopically pure sample."),
@@ -321,13 +321,6 @@ ABOUT_STRINGS: dict[str, dict[str, str]] = {
 # Buttons and boxes of the windows: window -> its English text (without ":" and "…") -> explanation. "x*" stands for every text that begins with x.
 TIP_LABELS: dict[str, dict[str, dict[str, str]]] = {
     "main": {
-        "+ New": _s("Yeni proje: yapılar, işler ve raporlar için ayrı bir klasör (Ctrl+N).", "A new project: a folder of its own for structures, jobs and reports (Ctrl+N)."),
-        "Open Project": _s("Başka bir projeyi açar. Son kullanılanlar Dosya > Son projeler'dedir.", "Opens another project. The last ones are under File > Recent Projects."),
-        "📂 Load Structure": _s("CIF, XYZ, POSCAR, PDB... dosyası açar (Ctrl+O). Dosyayı pencerenin üstüne bırakmak da olur.", "Opens a CIF, XYZ, POSCAR, PDB... file (Ctrl+O). A file can also be dropped on the window."),
-        "⚙ Compute Setup": _s("Model, hesaplar ve ayarları burada seçilir; Çalıştır bunları koşar.", "Model, calculations and their settings are chosen here; Run starts them."),
-        "▶ Run": _s("Hesap kurulumunda seçilenleri etkin yapıda çalıştırır (F5).", "Runs what is chosen in Compute Setup on the active structure (F5)."),
-        "⏹ Stop": _s("Çalışan işi durdurur, kuyruğun kalanını da bekletir. Biten adımlar kalır, iş sonra sürdürülebilir. Esc önce sorar.", "Stops the running job and the rest of the queue. Finished steps stay and the job can be resumed. Esc asks first."),
-        "⏭ Queue": _s("Sıradaki işleri arka arkaya çalıştırır. İşler sıraya Hesap kurulumundaki “Kuyruğa ekle” ile girer.", "Runs the waiting jobs one after another. “Add to queue” in Compute Setup puts them there."),
         "Overlay Mode": _s("İki sonucun eğrisini aynı eksende üst üste çizer.", "Draws the curves of both results on the same axes."),
         "|<": _s("Gevşetmenin ilk adımı", "First step of the relaxation"),
         "<": _s("Önceki adım", "Previous step"),
@@ -338,19 +331,13 @@ TIP_LABELS: dict[str, dict[str, dict[str, str]]] = {
         "Copy Context": _s("Seçili öğenin özetini ve bilgi notlarını metin olarak panoya kopyalar.", "Copies a summary of the selected item and the knowledge notes as text."),
         "Clear log": _s("Yalnız ekrandaki günlüğü boşaltır; işin klasöründeki job.log kalır.", "Empties only the log on the screen; job.log in the job's folder stays."),
         "Live view": _s("Çalışan hesabın atomlarını hareket ederken gösterir.", "Shows the atoms of the running calculation as they move."),
-        "▸": _s("İşler tablosunu açar, kapatır.", "Opens and closes the jobs table."),
-        "▾": _s("İşler tablosunu açar, kapatır.", "Opens and closes the jobs table."),
-        "What should I do now? ▸": _s("Sıradaki adımı bir iki cümleyle açıklar.", "Explains the next step in a sentence or two."),
-        "Do it": _s("Sıradaki adımı yapar ya da ilgili pencereyi açar.", "Does the next step or opens the window for it."),
     },
     "viewer": {
-        "↻ 30°": _s("Yapıyı 30° döndürür.", "Turns the structure by 30°."),
         "3D": _s("Eğik bakış: üç yön de görünür.", "Slanted view: all three directions are visible."),
         "XY": _s("x–y düzlemi: z ekseni boyunca bakış. Yüzey çoğu zaman buradan üstten görünür.", "The x-y plane, seen along z. Most slabs are seen from above here."),
         "XZ": _s("x–z düzlemi: y ekseni boyunca bakış.", "The x-z plane, seen along y."),
         "YZ": _s("y–z düzlemi: x ekseni boyunca bakış.", "The y-z plane, seen along x."),
         "Repeat": _s("Hücreyi a, b, c yönünde yan yana çizer. Yalnız görüntüdür; hesapta kullanılan yapı değişmez.", "Draws the cell several times along a, b, c. Only the picture; the structure of the calculation stays the same."),
-        "✎ Edit": _s("Atom silme, ekleme, element değiştirme, kesip yapıştırma. Asıl dosya değişmez, sonuç yeni bir yapı olur.", "Delete, add, change, cut and paste atoms. The file stays as it is; the result becomes a new structure."),
         "Change Element": _s("Seçili atomları soldaki kutudaki elemente çevirir.", "Turns the selected atoms into the element in the box on the left."),
         "Add Atom": _s("Kutudaki elementten bir atom ekler: iki atom seçiliyse tam ortalarına, bir atom seçiliyse yanına.", "Adds an atom of the element in the box: halfway between two selected atoms, or beside a selected one."),
         "Add Water": _s("Seçili atomun yanına bir su molekülü ekler.", "Adds a water molecule beside the selected atom."),
@@ -458,7 +445,7 @@ TIP_LABELS: dict[str, dict[str, dict[str, str]]] = {
         "trails": _s("Her atomun son geçtiği yolu çizer.", "Draws the way each atom has just come."),
         "Arrows": _s("Atomların hızı ya da üzerlerindeki kuvvet.", "The velocity of the atoms or the force on them."),
         "Colour": _s("Element renkleri yerine hız, kuvvet ya da yer değiştirmeye göre boyar.", "Colours by speed, force or displacement instead of by element."),
-        "⏸ Freeze": _s("Görüntüyü durdurur, önceki karelere bakabilirsiniz; hesap sürer.", "Holds the picture so that you can look at earlier frames; the calculation goes on."),
+        "Freeze": _s("Görüntüyü durdurur, önceki karelere bakabilirsiniz; hesap sürer.", "Holds the picture so that you can look at earlier frames; the calculation goes on."),
     },
     # the number cards of the results window
     "results": {

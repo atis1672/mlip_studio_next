@@ -272,7 +272,7 @@ if root is not None:
           tree.focus() and jid in str(tree.item(tree.focus(), "values")))
 
     app.toggle_jobs_panel(); settle()
-    check("the ▾ / ▸ button closes the jobs panel", not app.jobs_panel.frame.winfo_ismapped() and app.btn_jobs_toggle.cget("text") == "▸")
+    check("the arrow of the Job Monitor closes the jobs panel", not app.jobs_panel.frame.winfo_ismapped() and app.btn_jobs_toggle._icon[0] == "up")
     app.toggle_jobs_panel(); settle()
     check("… and opens it again", app.jobs_panel.frame.winfo_ismapped())
     root.geometry("1024x640+0+0"); settle(400)

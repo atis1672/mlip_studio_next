@@ -10,11 +10,12 @@ import threading
 import time
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, scrolledtext, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from services.i18n import i18n
 from services.i18n.i18n import t
 from ui.textsize import fit_table, fnt, px
+from ui.widgets import ScrolledText
 
 COLS = ("from", "to", "ea", "nu", "disp", "m", "label")
 
@@ -81,12 +82,13 @@ class KMCDialog(tk.Toplevel):
             ttk.Label(form, text=t(f"kmc_col_{k}")).grid(row=0, column=i, sticky="w", padx=2)
             ttk.Entry(form, textvariable=self.v[k], width=wd).grid(row=1, column=i, sticky="w", padx=2)
         ttk.Checkbutton(form, text=t("kmc_iso"), variable=self.iso_var).grid(row=2, column=0, columnspan=4, sticky="w", pady=(2, 0))
-        bb = ttk.Frame(box)
-        bb.grid(row=2, column=0, sticky="w", pady=(4, 0))
-        ttk.Button(bb, text=t("kmc_add"), command=self.add_from_form).pack(side="left")
-        ttk.Button(bb, text=t("kmc_import"), command=self.import_results).pack(side="left", padx=6)
-        ttk.Button(bb, text=t("kmc_remove"), command=self.remove_selected).pack(side="left")
-        ttk.Button(bb, text=t("kmc_cubic"), command=self.add_cubic_example).pack(side="left", padx=6)
+        from ui.widgets import FlowFrame
+        bb = FlowFrame(box)
+        bb.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(4, 0))
+        bb.add(ttk.Button(bb, text=t("kmc_add"), command=self.add_from_form))
+        bb.add(ttk.Button(bb, text=t("kmc_import"), command=self.import_results))
+        bb.add(ttk.Button(bb, text=t("kmc_remove"), command=self.remove_selected))
+        bb.add(ttk.Button(bb, text=t("kmc_cubic"), command=self.add_cubic_example))
         run = ttk.Frame(frm)
         run.grid(row=2, column=0, sticky="w", pady=8)
         for i, (k, var, wd) in enumerate((("kmc_temps", self.temps_var, 22), ("kmc_walkers", self.walkers_var, 6),
@@ -94,14 +96,14 @@ class KMCDialog(tk.Toplevel):
             ttk.Label(run, text=t(k)).grid(row=0, column=2 * i, sticky="w", padx=(0 if i == 0 else 10, 3))
             ttk.Entry(run, textvariable=var, width=wd).grid(row=0, column=2 * i + 1, sticky="w")
         btns = ttk.Frame(frm)
-        btns.grid(row=3, column=0, sticky="w")
+        btns.grid(row=3, column=0, sticky="ew")
         self.btn_run = ttk.Button(btns, text=t("kmc_run"), style="Run.TButton", command=self.run)
         self.btn_run.pack(side="left")
         self.btn_save = ttk.Button(btns, text=t("kmc_save"), command=self.save, state="disabled")
         self.btn_save.pack(side="left", padx=6)
-        ttk.Button(btns, text=t("gc_close"), command=self.destroy).pack(side="left")
+        ttk.Button(btns, text=t("gc_close"), command=self.destroy).pack(side="right")
         ttk.Label(btns, textvariable=self.status_var).pack(side="left", padx=10)
-        self.txt = scrolledtext.ScrolledText(frm, wrap="word", font=fnt("Consolas", 9), height=14)
+        self.txt = ScrolledText(frm, wrap="word", font=fnt("Consolas", 9), height=14)
         self.txt.grid(row=4, column=0, sticky="nsew", pady=(8, 0))
         frm.rowconfigure(4, weight=1)
         frm.rowconfigure(1, weight=0)

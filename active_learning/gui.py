@@ -24,7 +24,7 @@ from active_learning.engine import ALSession, SessionError
 from active_learning.labeled import load_labeled, split_roles
 from active_learning.mc import MCParams, mc_lines
 from active_learning.lang import save_language, shared_language
-from ui import theme as _theme
+from ui import icons as _icons, theme as _theme
 from active_learning.finetune import DemoFineTuner, FineTuneConfig, MaceFineTuner
 from active_learning.pool import load_structures, rattle_variants, strain_variants
 from active_learning.profile import DFTProfile
@@ -206,18 +206,18 @@ class App:
         btns.pack(side="left", fill="x", expand=True)
         self.state_lbl = ttk.Label(r, padding=(8, 0), justify="left"); self.state_lbl.pack(fill="x")
         self._autowrap(self.state_lbl, r, margin=24)
-        self.stepper = ttk.Frame(r, padding=6); self.stepper.pack(fill="x")
+        self.stepper = ttk.Frame(r, padding=(6, 4)); self.stepper.pack(fill="x")
         self.step_lbls = []
         for _ in range(7):
-            l = tk.Label(self.stepper, padx=10, pady=4, relief="groove", cursor="hand2"); l.pack(side="left", padx=2); self.step_lbls.append(l)
+            l = tk.Label(self.stepper, padx=10, pady=4, relief="flat", bd=0, highlightthickness=1, cursor="hand2"); l.pack(side="left", padx=1); self.step_lbls.append(l)
             l.bind("<Button-1>", lambda e, k=len(self.step_lbls) - 1: self._goto_step(k))
         box = ttk.LabelFrame(r, padding=8); box.pack(fill="x", padx=8, pady=4); self.now_box = box
         self.now_lbl = ttk.Label(box, wraplength=900, font=fnt("TkDefaultFont", 11, "bold")); self.now_lbl.pack(side="left", fill="x", expand=True)
         box.bind("<Configure>", lambda e: self.now_lbl.config(wraplength=max(200, e.width - 260)))
-        self.go_btn = ttk.Button(box, command=self.do_next); self.go_btn.pack(side="right")
-        self.cancel_btn = ttk.Button(box, command=self.cancel.set); self.cancel_btn.pack(side="right", padx=6)
+        self.go_btn = ttk.Button(box, command=self.do_next, style="Accent.TButton"); self.go_btn.pack(side="right")
+        self.cancel_btn = ttk.Button(box, command=self.cancel.set, state="disabled"); self.cancel_btn.pack(side="right", padx=6)
         # the progress bar sits at the bottom and is packed before the notebook, so a short window never pushes it out
-        self.prog = ttk.Progressbar(r, mode="indeterminate"); self.prog.pack(side="bottom", fill="x", padx=8, pady=(0, 6))
+        self.prog = ttk.Progressbar(r, mode="indeterminate")                # on the window only while something runs (_busy)
         # height: the tabs keep at least ~340 px to work in; on a short window the whole panel scrolls instead of
         # squeezing them (inside the Workbench the header, steps and guide box above take the rest)
         self.nb = ttk.Notebook(r, height=340); self.nb.pack(fill="both", expand=True, padx=8, pady=4)
@@ -669,6 +669,11 @@ class App:
                      (self.b_mc, "mc_run"), (self.mc_lbl_model, "mc_model"), (self.mc_info, "mc_info"), (self.mc_cost, "mc_cost"),
                      (self.b_load, "load"), (self.b_logcopy, "m_copyall"), (self.b_logclear, "m_clear"), (self.b_folder, "folder"), (self.b_tune, "tune"), (self.b_fin, "finish"), (self.b_rep, "report"), (self.b_paper, "paper"), (self.c_paper_figs, "paper_figs"), (self.b_wb, "use_wb")):
             b.config(text=T(k))
+        for b, name in ((self.btn_new, "new"), (self.btn_open, "open"), (self.btn_demo, "play"), (self.btn_help, "help"), (self.go_btn, "play"), (self.cancel_btn, "stop"),
+                        (self.b_add, "plus"), (self.b_var, "copy"), (self.b_runcom, "play"), (self.b_mc, "play"), (self.b_sel, "check"), (self.b_prep, "export"),
+                        (self.b_load, "load"), (self.b_folder, "folder"), (self.b_tune, "play"), (self.b_rep, "page"), (self.b_paper, "export"), (self.b_wb, "structure"),
+                        (self.b_logcopy, "copy"), (self.b_logclear, "close"), (self.b_runcastep, "play"), (self.b_browse, "open")):
+            _icons.put(b, name)
         self.now_box.config(text=T("now"))
         self.out_box.config(text=T("ft_outputs"))
         code_now = self.dft_code_var.get()
@@ -756,24 +761,24 @@ class App:
             pass
 
     def _mark(self, idx):
-        """Steps: done (tick, tinted), current (filled), not reached yet or no project open (flat, dimmed, outlined)."""
+        """Steps, as on the Workbench's own bar: done (a tick), current (tinted, outlined), not reached yet or no project open (dimmed)."""
         names = self.T("steps")
         for k, l in enumerate(self.step_lbls):
             p = self.pal
             name = names[k] if k < len(names) else l.cget("text")
             if k == idx:
-                l.config(text=name, bg=p["accent"], fg="#FFFFFF", relief="raised", highlightthickness=0, cursor="hand2")
+                _icons.clear(l); l.config(text=name, bg=p["sel"], fg=p["ink"], highlightbackground=p["accent"], highlightcolor=p["accent"], cursor="hand2")
             elif 0 <= idx and k < idx:
-                l.config(text="✓ " + name, bg=p["teal_bg"], fg=p["ink"], relief="groove", highlightthickness=0, cursor="hand2")
+                l.config(text=" " + name, bg=p["bg"], fg=p["ink"], highlightbackground=p["bg"], highlightcolor=p["bg"], cursor="hand2")
+                _icons.put(l, "check", "ok")
             else:
-                l.config(text=name, bg=p["bg"], fg=p["muted"], relief="flat", highlightthickness=1,
-                         highlightbackground=p["line"], highlightcolor=p["line"], cursor="arrow")
+                _icons.clear(l); l.config(text=name, bg=p["bg"], fg=p["muted"], highlightbackground=p["bg"], highlightcolor=p["bg"], cursor="arrow")
 
     # ------------------------------------------------------------------ threads
     def run_bg(self, fn, done=None):
         if self.busy:
             return
-        self.busy = True; self.cancel.clear(); self.prog.start(12); self._refresh()
+        self.busy = True; self.cancel.clear(); self._show_busy(True); self._refresh()
 
         def work():
             try:
@@ -843,7 +848,15 @@ class App:
             self.root.after(150, self._poll)
 
     def _finish(self):
-        self.busy = False; self.prog.stop(); self._refresh()
+        self.busy = False; self._show_busy(False); self._refresh()
+
+    def _show_busy(self, on: bool) -> None:
+        """The moving bar under the tabs, and the Cancel button, only while something runs."""
+        if on:
+            self.prog.pack(side="bottom", fill="x", padx=8, pady=(0, 6), before=self.nb); self.prog.start(12)
+        else:
+            self.prog.stop(); self.prog.pack_forget()
+        self.cancel_btn.config(state="normal" if on else "disabled")
 
     def logf(self, line):
         self.q.put(("log", str(line), None))

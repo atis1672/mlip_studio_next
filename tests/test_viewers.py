@@ -147,7 +147,7 @@ if root is not None:
           vw.cell_mode() == "cell" and len(vw.disp_pos) == 14 and not any(vw.disp_ghost) and not vw.stubs, str(len(vw.disp_pos)))
     m_ = vw._view_menu
     cell_menu = vw.nametowidget(m_.entrycget(m_.index("Hücrenin çevresi"), "menu"))
-    check("3D: the View menu in Turkish, with the present choice ticked", vw._view_mb.cget("text") == "Görünüm" and vw._cell_var.get() == "cell"
+    check("3D: the Show menu in Turkish, with the present choice ticked", vw._view_mb.cget("text").strip() == "Göster" and vw._cell_var.get() == "cell"
           and [cell_menu.entrycget(i, "value") for i in range(3)] == ["cell", "images", "file"])
     cell_menu.invoke(1)
     settle(300)
@@ -173,7 +173,7 @@ if root is not None:
           vw.cell_mode() == "images" and len(vw.coords) == 108)
     i18n.set_language("en", persist=False)
     vw._sync_projection_button()
-    check("3D: the row and the menu follow the language", vw._view_mb.cget("text") == "View" and vw._fit_btn.cget("text") == "Fit" and vw._view_menu.entrycget(0, "label") == "Axes")
+    check("3D: the row and the menu follow the language", vw._view_mb.cget("text").strip() == "Show" and vw._fit_btn._icon[0] == "fit" and vw._view_menu.entrycget(0, "label") == "Axes")
 
     root.destroy()
 

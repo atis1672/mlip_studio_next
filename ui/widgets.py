@@ -81,6 +81,49 @@ class Tooltip:
             self.tip = None
 
 
+def auto_hide(bar: ttk.Scrollbar) -> ttk.Scrollbar:
+    """A gridded scrollbar that goes away while there is nothing to scroll."""
+    plain = bar.set
+
+    def put(lo, hi):
+        plain(lo, hi)
+        there = bar.winfo_manager() == "grid"
+        if float(lo) <= 0 and float(hi) >= 1:
+            if there:
+                bar.grid_remove()
+        elif not there:
+            bar.grid()
+    bar.set = put
+    return bar
+
+
+class ScrolledText(tk.Text):
+    """tkinter's ScrolledText with the program's own scrollbar: ``frame`` holds both, and packing or gridding the text places it."""
+
+    def __init__(self, master=None, **kw) -> None:
+        self.frame = ttk.Frame(master)
+        self.vbar = ttk.Scrollbar(self.frame, orient="vertical")
+        self.vbar.pack(side="right", fill="y")
+        super().__init__(self.frame, yscrollcommand=self.vbar.set, **kw)
+        self.pack(side="left", fill="both", expand=True)
+        self.vbar.configure(command=self.yview)
+        for m in (vars(tk.Pack).keys() | vars(tk.Grid).keys() | vars(tk.Place).keys()) - vars(tk.Text).keys():
+            if m[0] != "_" and m not in ("config", "configure"):
+                setattr(self, m, getattr(self.frame, m))
+
+    def __str__(self) -> str:
+        return str(self.frame)
+
+
+def icon_button(master, icon: str, command, tip=None, text: str = "", role: str = "ink", style: str = "Tool.TButton", **kw) -> ttk.Button:
+    """A button with one of the program's icons (ui/icons.py), alone or beside its text. ``tip``: a text or a function."""
+    from ui import icons
+    b = icons.put(ttk.Button(master, text=text, style=style, command=command, **kw), icon, role)
+    if tip:
+        Tooltip(b, tip)
+    return b
+
+
 def draw_icon(canvas: tk.Canvas, kind: str, color: str, size: int = 44) -> None:
     """Line icons of the start screen and the recent-work rows.
 
@@ -153,13 +196,12 @@ def icon(parent, kind: str, color: str, bg: str, size: int = 44) -> tk.Canvas:
 
 
 def soft_card(parent, pal: dict, tint: str | None = None, pad: int = 10):
-    """A card with a 1-px border and a thin shadow line under it (the "card depth" of the sketches).
-    Returns (shadow_frame, card_frame); pack/grid the first, put children in the second."""
+    """A flat card with a 1-px border. Returns (outer_frame, card_frame); pack/grid the first, put children in the second."""
     bg = pal[f"{tint}_bg"] if tint else pal["surface"]
     line = pal[f"{tint}_line"] if tint else pal["line"]
     shadow = tk.Frame(parent, bg=pal["shadow"])
     card = tk.Frame(shadow, bg=bg, highlightbackground=line, highlightthickness=1, padx=pad, pady=pad)
-    card.pack(fill="both", expand=True, padx=(0, 2), pady=(0, 2))
+    card.pack(fill="both", expand=True)
     return shadow, card
 
 
@@ -168,6 +210,14 @@ def bind_all(widget, sequence: str, callback) -> None:
     widget.bind(sequence, callback, add="+")
     for ch in widget.winfo_children():
         bind_all(ch, sequence, callback)
+
+
+def _need(w) -> int:
+    """The width a widget of a row asks for now (``_flow_need``: a group that knows it before Tk has laid it out)."""
+    if getattr(w, "_flow_fill", False):
+        return 0
+    need = getattr(w, "_flow_need", None)
+    return need() if need is not None else w.winfo_reqwidth()
 
 
 class FlowFrame(tk.Frame):
@@ -188,14 +238,66 @@ class FlowFrame(tk.Frame):
         self._width = 0
         self.bind("<Configure>", self._on_configure, add="+")
 
-    def add(self, widget, gap: int | None = None, middle: bool = False):
-        """``middle``: a low widget stands halfway up its row instead of at the top."""
-        self.items.append((widget, self.gap if gap is None else gap))
-        widget._flow_middle = middle
+    def add(self, widget, gap: int | None = None, middle: bool = True, push: bool = False, fill: bool = False, at: int | None = None):
+        """``middle``: a low widget stands halfway up its row (all in a row are as high as the highest). ``push``: this and what
+        follows go to the right end of the row. ``fill``: it asks for no room and gets what is left. ``at``: its place in the row."""
+        self.items.insert(len(self.items) if at is None else at, (widget, self.gap if gap is None else gap))
+        widget._flow_middle, widget._flow_push, widget._flow_fill = middle, push, fill
         # a child whose text changes (language switch) changes size: lay the row out again
         widget.bind("<Configure>", lambda _e: self.after_idle(self._relayout_if_needed), add="+")
         self.relayout()
         return widget
+
+    def one_row(self, folds, room=None) -> None:
+        """Keep one row on a narrow window: the ``folds`` give up their words one after another (a button keeps its icon; an object with
+        ``fold(on)`` folds itself). ``room``: what the filling widget should at least get."""
+        self._folds, self._room = tuple(folds), room or (lambda: 0)
+        self.relayout()
+
+    def _fit_row(self, width: int) -> None:
+        from ui import icons
+
+        def show(w, folded: bool) -> None:
+            w.fold(folded) if hasattr(w, "fold") else icons.fold(w, folded)
+
+        here = {str(w) for w, _g in self.items}
+        folds = [w for w in self._folds if hasattr(w, "fold") or str(w) in here]
+        for w in folds:                                       # first all of them with their words
+            show(w, False)
+        over = sum(_need(w) + g for w, g in self.items) + self._room() - width
+        for w in folds:
+            if over <= 0:
+                break
+            before = _need(getattr(w, "_flow_item", w))
+            show(w, True)
+            over -= before - _need(getattr(w, "_flow_item", w))
+        for w in folds:                                       # a word that is shown only at times (Stop): the row was measured with it
+            shows = getattr(w, "_flow_shows", None)
+            if shows is not None and not shows():
+                show(w, True)
+
+    def add_line(self, gap: int = 8) -> tk.Frame:
+        """A thin upright line between two groups; it is not shown where a row begins or ends with it."""
+        box = tk.Frame(self, bg=self.cget("bg"), width=1)
+        box._flow_line = True
+        line = tk.Frame(box, width=1, height=14)
+        line.pack(fill="y", expand=True, pady=5)
+
+        def tint(_e=None):
+            from ui import theme
+            p = theme.palette()
+            box.configure(bg=p["bg"])
+            line.configure(bg=p["line"])
+        box._theme_keep = True
+        box.bind("<<ThemeChanged>>", tint, add="+")
+        tint()
+        return self.add(box, gap=gap)
+
+    def drop(self, widget) -> None:
+        """Take a widget off the row (it is not destroyed)."""
+        self.items = [(w, g) for w, g in self.items if w is not widget]
+        widget.place_forget()
+        self.relayout(getattr(self, "_used_width", None))
 
     def _relayout_if_needed(self) -> None:
         try:
@@ -215,20 +317,47 @@ class FlowFrame(tk.Frame):
     def relayout(self, width: int | None = None) -> None:
         width = width or self.winfo_width()
         self._used_width = width
+        if getattr(self, "_folds", None) and width > 1 and not getattr(self, "_fitting", False):
+            self._fitting = True
+            try:
+                self._fit_row(width)
+            finally:
+                self._fitting = False
         if width <= 1:                       # not mapped yet: one row (the next <Configure> lays it out for real)
             width = 10 ** 6
-        x = y = row_h = 0
-        low: list[tuple[tk.Widget, int]] = []
+        rows: list[list] = [[]]
+        x = 0
         for w, gap in self.items:
-            rw, rh = w.winfo_reqwidth(), w.winfo_reqheight()
-            if x and x + rw > width:
-                x, y, row_h = 0, y + row_h + 3, 0
-            w.place(x=x, y=y, height="")
+            rw = _need(w)
+            if x and x + rw > width and rw:
+                rows.append([])
+                x = 0
+            rows[-1].append((w, gap, rw))
             x += rw + gap
-            row_h = max(row_h, rh)
-            low = [(v, vy) for v, vy in low if vy == y] + ([(w, y)] if getattr(w, "_flow_middle", False) else [])
-            for v, vy in low:
-                v.place(y=vy, height=row_h)             # its content is centred in the full row
+        y = 0
+        for k, row in enumerate(rows):
+            while row and getattr(row[-1][0], "_flow_line", False):
+                row.pop()[0].place_forget()
+            while row and getattr(row[0][0], "_flow_line", False):
+                row.pop(0)[0].place_forget()
+            if not row:
+                continue
+            row_h = max(w.winfo_reqheight() for w, _g, _r in row)
+            left = max(0, width - sum(r + g for _w, g, r in row) + row[-1][1])          # room not asked for
+            if width == 10 ** 6:
+                left = 0
+            x = 0
+            fills = any(getattr(w, "_flow_fill", False) for w, _g, _r in row)
+            for w, gap, rw in row:
+                if getattr(w, "_flow_fill", False):
+                    rw, left = left, 0
+                elif getattr(w, "_flow_push", False) and not fills:
+                    x, left = x + left, 0
+                high = row_h if getattr(w, "_flow_middle", True) else ""
+                w.place(x=x, y=y, height=high, width=rw if getattr(w, "_flow_fill", False) else "")
+                x += rw + gap
+            y += row_h + 3
+        y, row_h = (y - 3 if y else 0), 0
         total = y + row_h
         if int(self.cget("height") or 0) != total:
             self.configure(height=total)
@@ -559,8 +688,8 @@ class ScrollFrame(ttk.Frame):
 class ThemedMenuBar(tk.Frame):
     """A menu bar drawn with Tk widgets, for the dark theme on Windows (the native menu bar cannot be recoloured
     there). It shows the cascades of an existing ``tk.Menu`` menu bar and opens the same drop-down menus, so every
-    command, check mark and radio button stays one object. Keyboard: Alt + the underlined (or first) letter opens a
-    menu, F10 opens the first one, Left / Right in an open menu moves to the neighbouring menu."""
+    command, check mark and radio button stays one object. Keyboard: Alt + the letter underlined while
+    Alt is held opens a menu (each menu has its own letter), F10 opens the first one, Left / Right in an open menu moves to the neighbouring menu."""
 
     def __init__(self, master, menubar: tk.Menu, pal: dict) -> None:
         super().__init__(master, bg=pal["surface"], highlightthickness=0, bd=0)
@@ -600,15 +729,20 @@ class ThemedMenuBar(tk.Frame):
             except tk.TclError:
                 pass
         self._keys = []
+        taken: set[str] = set()
         for idx, (label, under, menu) in enumerate(self._entries()):
-            lbl = tk.Label(self, text=label, bg=p["surface"], fg=p["ink"], padx=9, pady=3,
-                           underline=under if under >= 0 else -1)
+            # its own letter: the asked one, else the first that no menu to the left has (Analiz A, Aktif Öğrenme K, Araçlar R)
+            under = next((i for i in [under, *range(len(label))] if 0 <= i < len(label) and label[i].isalpha() and label[i].lower() not in taken), -1)
+            if under >= 0:
+                taken.add(label[under].lower())
+            lbl = tk.Label(self, text=label, bg=p["surface"], fg=p["ink"], padx=9, pady=3)
+            lbl._letter = under
             lbl.pack(side="left")
             lbl.bind("<Enter>", lambda _e, w=lbl: w.configure(bg=p["hover"]))
             lbl.bind("<Leave>", lambda _e, w=lbl: w.configure(bg=p["surface"]))
             lbl.bind("<Button-1>", lambda _e, k=idx: self.open(k))
             self.items.append((lbl, menu))
-            letter = (label[under] if 0 <= under < len(label) else label[:1]).lower()
+            letter = label[under].lower() if under >= 0 else ""
             if letter.isalpha():
                 for seq in (f"<Alt-KeyPress-{letter}>", f"<Alt-KeyPress-{letter.upper()}>"):
                     try:
@@ -616,13 +750,21 @@ class ThemedMenuBar(tk.Frame):
                         self._keys.append(seq)
                     except tk.TclError:
                         pass
+        for seq, on in (("<KeyPress-Alt_L>", True), ("<KeyRelease-Alt_L>", False)):      # the letters show while Alt is held, as in Windows
+            top.bind(seq, lambda _e, on=on: self._letters(on))
         try:
             top.bind("<F10>", lambda _e: (self.open(0), "break")[1])
             self._keys.append("<F10>")
         except tk.TclError:
             pass
 
+    def _letters(self, on: bool) -> None:
+        for lbl, _m in self.items:
+            if lbl.winfo_exists():
+                lbl.configure(underline=lbl._letter if on else -1)
+
     def open(self, k: int) -> None:
+        self._letters(False)
         if not self.items:
             return
         k %= len(self.items)

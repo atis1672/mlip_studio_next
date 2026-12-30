@@ -1,4 +1,4 @@
-"""Tools > Molecule Sketcher...: draw a molecule (or type its SMILES), see it in 3D with its hydrogens while drawing, and put it into an
+"""Structure > Molecule Sketcher...: draw a molecule (or type its SMILES), see it in 3D with its hydrogens while drawing, and put it into an
 empty box, onto a loaded surface or into the void of a loaded crystal. The chemistry and the geometry are made by
 core.structure.molecule (RDKit); the result is saved as a new CIF in the project's Structures folder and loaded."""
 from __future__ import annotations
@@ -11,7 +11,7 @@ from core.structure import molecule as mo
 from core.structure.crystal import CrystalError, number
 from core.structure.editor import is_element
 from services.i18n.i18n import t
-from ui import theme
+from ui import icons, theme
 from ui.edit_actions import NOTHING, provide
 from ui.viewer.sketch_canvas import SUB, SketchCanvas
 from ui.viewer.structure_3d_canvas import Structure3DViewer
@@ -138,7 +138,7 @@ class MoleculeWindow(tk.Toplevel):
         self.smiles_entry = ttk.Entry(b, textvariable=self.smiles_var, width=14)
         self.smiles_entry.grid(row=1, column=1, sticky="ew", padx=6, pady=(4, 0))
         self.smiles_entry.bind("<Return>", lambda _e: self.load_smiles(self.smiles_var.get()))
-        self.b_smiles = ttk.Button(b, text=t("mb_draw"), style="Row.TButton", command=lambda: self.load_smiles(self.smiles_var.get()))
+        self.b_smiles = ttk.Button(b, text=t("mb_draw"), command=lambda: self.load_smiles(self.smiles_var.get()))
         self.b_smiles.grid(row=1, column=2, sticky="e", pady=(4, 0))
 
         b = self._box(f, 1, "mb_box_atom")
@@ -185,9 +185,9 @@ class MoleculeWindow(tk.Toplevel):
         self._field("height", 3, t("mb_height"), ttk.Entry(g, textvariable=self.height_var, width=7), False)
         self._field("spin", 4, t("mb_spin"), ttk.Spinbox(g, textvariable=self.spin_var, from_=0, to=345, increment=15, wrap=True, width=6), False)
         s = ttk.Frame(g)
-        self.b_site = ttk.Button(s, text=t("mb_site_use"), style="Row.TButton", command=self.use_site)
+        self.b_site = ttk.Button(s, text=t("mb_site_use"), command=self.use_site)
         self.b_site.pack(side="left")
-        self.b_centre = ttk.Button(s, text=t("mb_site_centre"), style="Row.TButton", command=lambda: self._set_site([]))
+        self.b_centre = ttk.Button(s, text=t("mb_site_centre"), command=lambda: self._set_site([]))
         self.b_centre.pack(side="left", padx=(4, 0))
         self._field("site", 5, "", s, True)
         self.note = ttk.Label(g, style="Muted.TLabel", justify="left")
@@ -204,8 +204,12 @@ class MoleculeWindow(tk.Toplevel):
             ttk.Radiobutton(bar, text=t(text), value=value, variable=self.tool_var, style="Sketch.Toolbutton").pack(side="left", padx=(0, 4))
         self.tools = {}
         for key, cmd in (("undo", self._undo), ("redo", self._redo), ("tidy", self.tidy), ("fit", lambda: self.sketch.fit()), ("clear", self.clear)):
-            w = self.tools[key] = ttk.Button(bar, text=t("mb_" + key), style="Row.TButton", command=cmd)
-            w.pack(side="left", padx=(8 if key == "undo" else 0, 4))
+            alone = key in ("undo", "redo", "fit")               # an icon says it; the others keep their word
+            w = self.tools[key] = ttk.Button(bar, text="" if alone else t("mb_" + key), style="Tool.TButton", command=cmd)
+            if alone:
+                icons.put(w, key)
+                Tooltip(w, lambda k=key: t("mb_" + k))
+            w.pack(side="left", padx=(8 if key == "undo" else 0, 2))
         self.holds = []
         for c in (0, 1):
             hold = tk.Frame(right, bg=p["surface"], highlightbackground=p["line"], highlightthickness=1)
@@ -240,7 +244,7 @@ class MoleculeWindow(tk.Toplevel):
         f.bind("<Configure>", lambda ev: self.note.configure(wraplength=max(160, ev.width - 50)), add="+")
 
     def _box(self, parent, row: int, key: str) -> ttk.LabelFrame:
-        b = ttk.LabelFrame(parent, text=t(key), padding=(8, 4, 8, 6), style="Crystal.TLabelframe")
+        b = ttk.LabelFrame(parent, text=t(key), padding=(8, 4, 8, 6), style="TLabelframe")
         b.grid(row=row, column=0, sticky="ew", pady=(8 if row else 0, 0))
         return b
 
@@ -261,13 +265,7 @@ class MoleculeWindow(tk.Toplevel):
         self.rows[key] = [lab, w]
 
     def _styles(self, _e=None) -> None:
-        p, st = theme.palette(), ttk.Style(self)
-        st.configure("Crystal.TLabelframe", bordercolor=p["line"], lightcolor=p["line"], darkcolor=p["line"])
-        st.configure("Row.TButton", padding=(4, 2))
-        st.configure("Sketch.Toolbutton", padding=(2, 3), anchor="center", background=p["surface"], foreground=p["ink"], bordercolor=p["line"], lightcolor=p["line"],
-                     darkcolor=p["line"], relief="solid", borderwidth=1)
-        st.map("Sketch.Toolbutton", background=[("selected", p["sel"]), ("active", p["hover"])], foreground=[("selected", p["ink"])],
-               bordercolor=[("selected", p["accent"])], lightcolor=[("selected", p["sel"])], darkcolor=[("selected", p["sel"])], relief=[("selected", "solid")])
+        ttk.Style(self).configure("Sketch.Toolbutton", padding=(4, 4))
         if hasattr(self, "sketch"):
             self.after_idle(self.sketch.draw)
 

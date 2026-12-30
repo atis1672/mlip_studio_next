@@ -2,7 +2,7 @@
 
 The Active Learning views (Pool, Models, Uncertainty, Selection, DFT, Fine-tune, Report, Log) are small read-only
 windows over the Active Learning workspace's project, titled "<view> [Active Learning]"; they refresh themselves
-every few seconds and have a button back to the matching tab. The Window menu arranges every child window the
+every few seconds and have a button back to the matching tab. View > Arrange Windows arranges every child window the
 Workbench has open (these views and its other pop-up windows): Cascade, Tile Horizontally, Tile Vertically,
 Close All. Positions come from ui/window_layout.py and always stay on the screen.
 """
@@ -13,6 +13,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from active_learning import views
+from ui import icons
 from services.i18n import i18n
 from ui import window_layout
 from ui.textsize import fnt
@@ -132,7 +133,7 @@ class ChildWindows:
         return win
 
     def open_al_cascade(self) -> list[ALViewWindow]:
-        """Window → Active Learning Cascade: the workspace tab plus its main views, cascaded over the Workbench."""
+        """Active Learning → Active Learning Cascade: the workspace tab plus its main views, cascaded over the Workbench."""
         self.app.open_al_workspace()
         out = [self.open_view(k) for k in CASCADE_VIEWS]
         self.cascade()
@@ -287,18 +288,20 @@ def toggle_fill(win: tk.Toplevel, area_fn, button: tk.Widget | None = None) -> b
     if button is not None:
         try:
             button.configure(text=i18n.t("cw_restore" if filled else "cw_fill"))
+            icons.put(button, "shrink" if filled else "grow")
         except tk.TclError:
             pass
     return filled
 
 
 def add_fill_button(win: tk.Toplevel, header: tk.Widget, area_fn, make_button=None) -> tk.Widget:
-    """The ⤢ Enlarge / ⤡ Restore button on a child window's header (and a double-click on the header)."""
+    """The Enlarge / Restore button on a child window's header (and a double-click on the header)."""
     holder = {}
     cmd = lambda: toggle_fill(win, area_fn, holder.get("b"))
     b = make_button(header, i18n.t("cw_restore" if getattr(win, "_fill_restore", None) else "cw_fill"), cmd) if make_button \
         else ttk.Button(header, text=i18n.t("cw_fill"), command=cmd)
     holder["b"] = b
+    icons.put(b, "shrink" if getattr(win, "_fill_restore", None) else "grow")
     header.bind("<Double-Button-1>", lambda _e: cmd(), add="+")
     try:
         from ui.widgets import Tooltip

@@ -245,8 +245,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "ui_where_step": _s("İş akışında {n}. adım.", "Step {n} in the workflow."),
     "ui_where_step_auto": _s("İş akışında {n}. adım (otomatik eklendi).", "Step {n} in the workflow (added automatically)."),
     "ui_where_extra": _s("Ayrı bir adım değil; her adımda ek çıktı olarak kaydedilir.", "Not a separate step; saved as an extra output with every step."),
-    "ui_where_analysis": _s("MD adımının yörüngesinden hesaplanır; ayrı bir MD gerekmez. MD'nin Ayarlar penceresinden de açılıp kapanır. Kayıtlı bir yörünge için: Araçlar > Yapı ve yörünge analizi.",
-                            "Computed from the MD step's trajectory; no extra MD needed. It can also be switched in the MD step's Settings. For a saved trajectory: Tools > Structure and Trajectory Analysis."),
+    "ui_where_analysis": _s("MD adımının yörüngesinden hesaplanır; ayrı bir MD gerekmez. MD'nin Ayarlar penceresinden de açılıp kapanır. Kayıtlı bir yörünge için: Analiz > Yapı ve yörünge analizi.",
+                            "Computed from the MD step's trajectory; no extra MD needed. It can also be switched in the MD step's Settings. For a saved trajectory: Analysis > Structure and Trajectory Analysis."),
     "ui_where_none": _s("Seçili değil. Eklemek için işaretle.", "Not selected. Tick it to add."),
     "ui_where_no": _s("Seçili model ya da yapıyla yapılamaz.", "Not possible with the selected model or structure."),
     "ui_settings_title": _s("{calc} · ayarlar", "{calc} · settings"),
@@ -429,8 +429,8 @@ STRINGS: dict[str, dict[str, str]] = {
     # ---- several models at once (setup) ------------------------------------------------------------
     "mm_button": _s("Birkaç modelle kuyruğa ekle…", "Queue with several models…"),
     "mm_title": _s("Birkaç modelle kuyruğa ekle", "Queue with several models"),
-    "mm_hint": _s("İşaretlediğin her model için ayrı bir iş kuyruğa eklenir. Hesaplar, yapı ve ayarlar şu anki kurulumdan alınır. İşler, üst çubuktaki ⏭ Kuyruk düğmesine basınca sırayla çalışır.",
-                  "One job is queued for each model you tick. The calculations, structure and settings come from the current setup. The jobs run one after another when you press ⏭ Queue in the top bar."),
+    "mm_hint": _s("İşaretlediğin her model için ayrı bir iş kuyruğa eklenir. Hesaplar, yapı ve ayarlar şu anki kurulumdan alınır. İşler, üst çubuktaki Kuyruk düğmesine basınca sırayla çalışır.",
+                  "One job is queued for each model you tick. The calculations, structure and settings come from the current setup. The jobs run one after another when you press Queue in the top bar."),
     "mm_settings": _s("Hesaplar: {calcs} · Cihaz: {device} · Hassasiyet: {precision} · D3: {d3}",
                       "Calculations: {calcs} · Device: {device} · Precision: {precision} · D3: {d3}"),
     "mm_d3_note": _s("D3 düzeltmesi yalnız bu seçeneği sunan modellere uygulanır; diğerlerinde D3 kapalı kalır.",
@@ -439,16 +439,16 @@ STRINGS: dict[str, dict[str, str]] = {
     "mm_cancel": _s("Vazgeç", "Cancel"),
     "mm_none": _s("Hiç model işaretlenmedi.", "No model is ticked."),
     "mm_no_calcs": _s("Önce Hesap kurulumunda en az bir hesap seç.", "First choose at least one calculation in Compute setup."),
-    "mm_done": _s("{n} iş kuyruğa eklendi. Çalıştırmak için üst çubuktaki ⏭ Kuyruk düğmesine bas.",
-                  "{n} jobs added to the queue. Press ⏭ Queue in the top bar to run them."),
+    "mm_done": _s("{n} iş kuyruğa eklendi. Çalıştırmak için üst çubuktaki Kuyruk düğmesine bas.",
+                  "{n} jobs added to the queue. Press Queue in the top bar to run them."),
     "mm_skipped": _s("Atlanan modeller (seçilen hesapları yapamıyor ya da ön kontrol iptal edildi): {names}",
                      "Skipped models (cannot run the chosen calculations, or the pre-flight check was cancelled): {names}"),
     # ---- running the queue (Workbench top bar) ------------------------------------------------------
     "rq_title": _s("Kuyruğu çalıştır", "Run the queue"),
     "rq_empty": _s("Kuyrukta bekleyen iş yok. Hesap kurulumunda \"Kuyruğa ekle\" ile iş ekleyebilirsin.",
                    "There are no queued jobs. Add jobs with \"Add to queue\" in Compute setup."),
-    "rq_confirm": _s("Kuyrukta {n} iş var; eklendikleri sırayla, biri bitince öteki başlar:\n\n{jobs}\n\nBir iş hata verirse kuyruk devam eder; ⏹ Durdur kuyruğun kalanını da durdurur.\n\nBaşlansın mı?",
-                     "{n} jobs are queued; they run in the order they were added, each starting when the previous one ends:\n\n{jobs}\n\nIf a job fails the queue goes on; ⏹ Stop also stops the rest of the queue.\n\nStart now?"),
+    "rq_confirm": _s("Kuyrukta {n} iş var; eklendikleri sırayla, biri bitince öteki başlar:\n\n{jobs}\n\nBir iş hata verirse kuyruk devam eder; Durdur kuyruğun kalanını da durdurur.\n\nBaşlansın mı?",
+                     "{n} jobs are queued; they run in the order they were added, each starting when the previous one ends:\n\n{jobs}\n\nIf a job fails the queue goes on; Stop also stops the rest of the queue.\n\nStart now?"),
     "rq_skip_license": _s("lisans kabul edilmedi", "licence not accepted"),
     "rq_skip_structure": _s("yapı dosyası bulunamadı", "structure file not found"),
     "rq_finished": _s("Kuyruk bitti.", "Queue finished."),
@@ -499,7 +499,7 @@ UI_PAIRS: list[tuple[str, str]] = [
     ("Workbench Help...", "Çalışma alanı yardımı..."), ("About MLIP Workbench", "MLIP Workbench hakkında"),
     ("Workflow Results...", "İş akışı sonuçları..."),
     ("Compute Setup...", "Hesap kurulumu..."), ("Model Catalogue...", "Model kataloğu..."), ("MLIP Active Learning Studio...", "MLIP Active Learning Studio..."), ("Send Structures to Active Learning...", "Yapıları Aktif Öğrenme'ye gönder..."),
-    ("Compatibility Table...", "Uyumluluk tablosu..."), ("⚙ Compute Setup", "⚙ Hesap kurulumu"),
+    ("Compatibility Table...", "Uyumluluk tablosu..."), ("Compute Setup", "Hesap kurulumu"), ("Setup", "Kurulum"), ("Full Screen", "Tam ekran"),
     # notebook tabs
     ("3D View", "3B görünüm"), ("Comparison", "Karşılaştırma"),
     ("Project Overview", "Proje özeti"), ("Job Log", "Hesap günlüğü"), ("Jobs Table", "İş tablosu"), ("Guide", "Rehber"),
@@ -539,7 +539,7 @@ UI_PAIRS: list[tuple[str, str]] = [
     ("Save PNG", "PNG kaydet"), ("Drag: Rotate  |  Scroll: Zoom  |  Click atoms: Distance / Angle",
      "Sürükle: döndür  |  Tekerlek: yakınlaştır  |  Atomlara tıkla: uzaklık / açı"),
     ("VIEW", "GÖRÜNÜM"), ("CUBE", "KÜP"), ("Project:", "Proje:"), ("+ New", "+ Yeni"),
-    ("📂 Load Structure", "📂 Yapı yükle"), ("▶ Run", "▶ Çalıştır"), ("⏹ Stop", "⏹ Durdur"), ("⏭ Queue", "⏭ Kuyruk"), ("⚙ Settings", "⚙ Ayarlar"),
+    ("Load Structure", "Yapı yükle"), ("Run", "Çalıştır"), ("Stop", "Durdur"), ("Queue", "Kuyruk"), ("Settings", "Ayarlar"),
     ("Print", "Yazdır"), ("Search:", "Ara:"), ("Find", "Bul"), ("Reports & Recent Results", "Raporlar ve son sonuçlar"),
     ("Research Knowledge Graph", "Araştırma bilgi grafiği"), ("Global Activity Feed", "Etkinlik akışı"),
     ("Comparison Analytics", "Karşılaştırma analizi"), ("Language:", "Dil:"), ("Not available (using CPU)", "Yok (işlemci kullanılıyor)"),
@@ -571,8 +571,8 @@ UI_PAIRS += BASIC_UI_PAIRS
 # Job folders and the jobs table (plan stage 24)
 JOB_FILE_STRINGS = {
     "jf_jobs": _s("İşler", "Jobs"),
-    "jf_jobs_empty": _s("Henüz iş yok. ⚙ Hesap kurulumu'nda hesap seçip ▶ Çalıştır'a basın.",
-                        "No jobs yet. Choose calculations in ⚙ Compute Setup and press ▶ Run."),
+    "jf_jobs_empty": _s("Henüz iş yok. Hesap kurulumu'nda hesap seçip Çalıştır'a basın.",
+                        "No jobs yet. Choose calculations in Compute Setup and press Run."),
     "jf_col_desc": _s("Açıklama", "Description"),
     "jf_col_id": _s("İş no", "Job id"),
     "jf_col_model": _s("Model", "Model"),
@@ -647,7 +647,7 @@ JOB_FILE_STRINGS = {
     "rs_interrupted": _s("yarıda kaldı", "interrupted"),
     "rs_interrupted_steps": _s("yarıda kaldı ({done}/{total} adım bitmişti)", "interrupted ({done} of {total} steps done)"),
     "rs_queued": _s("kuyruktaydı", "was queued"),
-    "rs_kept": _s("{n} iş kuyrukta; ⏭ Kuyruk ile çalıştırın.", "{n} job(s) in the queue; run them with ⏭ Queue."),
+    "rs_kept": _s("{n} iş kuyrukta; Kuyruk ile çalıştırın.", "{n} job(s) in the queue; run them with Queue."),
     "rs_busy": _s("Bir hesap çalışıyor; {j} kuyruğa alındı ve sırası gelince sürdürülecek.",
                   "A calculation is running; {j} is queued and resumes when its turn comes."),
     "rs_close_title": _s("Hesap çalışıyor", "A calculation is running"),
@@ -1221,7 +1221,7 @@ CRYSTAL_STRINGS = {
     "cb_standard": _s("standart", "standard"),
     "cb_el": _s("Element", "Element"),
     "cb_mult": _s("Adet", "Count"),
-    "cb_add": _s("+ Atom ekle", "+ Add atom"),
+    "cb_add": _s("Atom ekle", "Add atom"),
     "cb_paste": _s("Panodan yapıştır", "Paste from clipboard"),
     "cb_paste_none": _s("Panoda atom satırı bulunamadı. Beklenen biçim: Ti 0 0 0", "No atom lines on the clipboard. Expected form: Ti 0 0 0"),
     "cb_atoms_note": _s("0,25 · 0.25 · 1/4 yazılabilir. Kısmi doluluk yoktur: hesaplar bütün atom ister.", "0.25, 0,25 or 1/4 can be typed. No partial occupancy: the calculations need whole atoms."),
@@ -1331,7 +1331,7 @@ MOLECULE_STRINGS = {
     "mb_site_none": _s("Önce 3B görünümde yüzeyin bir, iki ya da üç atomuna tıklayın.", "First click one, two or three surface atoms in the 3D view."),
     "mb_at_centre": _s("Yer: hücrenin ortası", "Place: middle of the cell"),
     "mb_at_atoms": _s("Yer: {a} üstü", "Place: above {a}"),
-    "mb_note_box": _s("Kutu, molekülün boyu artı bu boşluk kadardır; kopyalar birbirinden bu kadar uzak durur.",
+    "mb_note_box": _s("Kutu, molekülün boyutu artı bu boşluk kadardır; kopyalar birbirinden bu kadar uzak durur.",
                       "The box is the size of the molecule plus this vacuum; the copies are this far apart."),
     "mb_note_surface": _s("Yükseklik, en üstteki yüzey atomundan molekülün en alttaki atomuna kadardır. Molekül yatık durur; çizimde bir atoma sağ tıklayıp "
                           "\"Yüzeye bu atom baksın\" derseniz o atom üzerinde dikilir.",
@@ -1377,8 +1377,8 @@ MOLECULE_STRINGS = {
     "mb_e_spin": _s("Döndürme açısı bir sayı olmalı.", "The rotation must be a number."),
     "mb_e_site": _s("Seçilen yüzey atomu bu hücrede yok.", "The chosen surface atom is not in this cell."),
     "mb_e_no_host": _s("Önce Workbench'te bir yapı yükleyin.", "First load a structure in the Workbench."),
-    "mb_e_not_slab": _s("Seçilen yapı, c ekseni boyunca boşluğu olan bir yüzey değil. Yüzeyi Araçlar > Yüzey ve kusur kurucu ile kurun.",
-                        "The chosen structure is not a slab with vacuum along c. Build one with Tools > Slab and Defect Builder."),
+    "mb_e_not_slab": _s("Seçilen yapı, c ekseni boyunca boşluğu olan bir yüzey değil. Yüzeyi Yapı > Yüzey ve kusur kurucu ile kurun.",
+                        "The chosen structure is not a slab with vacuum along c. Build one with Structure > Slab and Defect Builder."),
     "mb_e_not_crystal": _s("Seçilen yapı üç yönde periyodik bir kristal değil.", "The chosen structure is not a crystal periodic in three directions."),
     "mb_e_use_surface": _s("Seçilen yapıda geniş bir vakum var; \"Yüklü bir yüzeyin üstü\" seçeneğini kullanın.", "The chosen structure has a wide vacuum; use \"On a loaded surface\"."),
     "mb_e_host_big": _s("Yapı {n} atom olur (sınır {m}). Süper hücreyi küçültün.", "The structure would have {n} atoms (limit {m}). Use a smaller supercell."),
@@ -1434,8 +1434,8 @@ STRINGS.update(SCREEN_STRINGS)
 
 # Stage 37: a child window fills the work area with one click (and goes back)
 FILL_STRINGS = {
-    "cw_fill": _s("⤢ Büyüt", "⤢ Enlarge"),
-    "cw_restore": _s("⤡ Geri al", "⤡ Restore"),
+    "cw_fill": _s("Büyüt", "Enlarge"),
+    "cw_restore": _s("Eski boyut", "Restore"),
     "cw_fill_tip": _s("Pencere çalışma alanını doldurur (gezgin ve İşler paneli görünür kalır); bir daha basınca eski boyutuna döner. Başlığa çift tık da aynı işi yapar. Bütün ekran için F11.",
                       "The window fills the work area (the explorer and the Jobs panel stay in view); press again for its old size. A double-click on its header does the same. F11 fills the whole screen."),
 }
@@ -1449,7 +1449,7 @@ WB_TEXT_STRINGS = {
     "rs_final": _s("{s}: {j}", "{s}: {j}"),
     "jm_title": _s("İş izleyici", "Job Monitor"),
     "jm_idle": _s("Boşta", "Idle"),
-    "jm_running": _s("Çalışıyor: {j} ({t})", "Running: {j} ({t})"),
+    "jm_runs": _s("{what} sürüyor · {t}", "{what} is running · {t}"),
     "jm_queued": _s("Kuyrukta: {n}", "Queued: {n}"),
     "jm_done": _s("Tamamlandı: {n}", "Completed: {n}"),
     "jm_failed": _s("Başarısız: {n}", "Failed: {n}"),
@@ -1647,8 +1647,8 @@ WB_TEXT_STRINGS = {
     "lv_c_speed": _s("hız", "speed"),
     "lv_c_force": _s("kuvvet", "force"),
     "lv_c_disp": _s("yer değiştirme", "displacement"),
-    "lv_pause": _s("⏸ Dondur", "⏸ Freeze"),
-    "lv_resume": _s("● Canlıya dön", "● Back to live"),
+    "lv_pause": _s("Dondur", "Freeze"),
+    "lv_resume": _s("Canlıya dön", "Back to live"),
     "lv_trails": _s("izler", "trails"),
     "lv_arrows": _s("Oklar", "Arrows"),
     "lv_a_none": _s("yok", "none"),
@@ -1701,10 +1701,10 @@ STRINGS.update(WB_TEXT_STRINGS)
 # Stage 40: voice commands
 VOICE_STRINGS = {
     "vc_title": _s("Sesli komut", "Voice commands"),
-    "vc_intro": _s("Programı konuşarak kullanın: {k} tuşunu basılı tutup komutu söyleyin ya da üst çubuktaki ◉ Dinle'ye tıklayın. "
+    "vc_intro": _s("Programı konuşarak kullanın: {k} tuşunu basılı tutup komutu söyleyin ya da üst çubuktaki Dinle'ye tıklayın. "
                    "Konuşma bu bilgisayarda tanınır, internete ses gönderilmez. İşi durdurma ve pencereleri kapatma gibi "
                    "komutlar önce sorar.",
-                   "Use the program by speaking: hold {k} and say the command, or click ◉ Listen on the top bar. Speech is "
+                   "Use the program by speaking: hold {k} and say the command, or click Listen on the top bar. Speech is "
                    "recognised on this computer; no audio goes to the internet. Commands that stop a job or close windows "
                    "ask first."),
     "vc_engine": _s("Tanıma motoru", "Recogniser"),
@@ -1729,8 +1729,8 @@ VOICE_STRINGS = {
     "vc_download_failed": _s("İndirilemedi: {e}", "Could not download: {e}"),
     "vc_download_cancelled": _s("İndirme durduruldu; yarım dosya bırakılmadı.", "Download stopped; no half file was left."),
     "vc_test": _s("Dene (yalnız duyulanı gösterir)", "Try (only shows what was heard)"),
-    "vc_listen": _s("◉ Dinle", "◉ Listen"),
-    "vc_listening": _s("● Dinliyor…", "● Listening…"),
+    "vc_listen": _s("Dinle", "Listen"),
+    "vc_listening": _s("Dinliyor…", "Listening…"),
     "vc_listen_tip": _s("Tıklayıp komutu söyleyin; susunca kendiliğinden, yeniden tıklayınca hemen durur (ya da {k} tuşunu "
                         "basılı tutun). Komut listesi: Araçlar > Sesli komut.",
                         "Click and say a command; it stops when you fall silent, or at once with a second click (or hold "
