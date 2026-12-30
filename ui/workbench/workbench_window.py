@@ -210,6 +210,7 @@ class MaterialsWorkbenchApp:
         self._apply_ttk_theme()
         # stage 28: Ctrl+O / Ctrl+S / F5 / Esc / F1 and dropped files (the menus show the same keys)
         from ui.workbench.shortcuts import Shortcuts
+        self._palette = None                                  # the command palette while it is open
         self.shortcuts = Shortcuts(self)
         from ui.workbench.voice import VoiceController
         self.voice = VoiceController(self)
@@ -424,6 +425,10 @@ class MaterialsWorkbenchApp:
         self.btn_stop_top = bar.add(icon_button(bar, "stop", self.stop_active_compute_job, lambda: i18n.t("tb_stop" if self._stop_on() else "tb_stop_idle", k=ACCEL["stop"]), text="Stop", role="err",
                                                 state="disabled"), gap=8)
         self.btn_stop_top._flow_shows = self._stop_on
+
+        self.btn_palette = icon_button(bar, "search", lambda: self.shortcuts.do_palette(), named("tb_palette", "palette"))
+        self.btn_palette._bar_end = True                      # at the right end, after the steps of the guide
+        bar.add(self.btn_palette, gap=0, push=True)
 
         # 2. The panes: explorer | tabs | Inspector, and the jobs table under them. The side panels and the jobs table can
         # be closed and opened (layout.py); a closed side panel leaves a strip at the window's edge.

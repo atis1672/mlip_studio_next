@@ -104,6 +104,12 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
 * Klavye ve fare kısayollarının tamamı bölüm 6'dadır.
 * Açıklama kutuları: fareyi bir simgenin, düğmenin, hesabın ya da ayarın üstünde
   yarım saniye tutun. Ne işe yaradığı, birimi, alışılmış aralığı ve varsa tuşu yazar.
+* Komut paleti (Ctrl+K ya da Ctrl+Shift+P, üst çubuğun sağ ucundaki büyüteç): aradığınız
+  komutun, hesabın, son projenin ya da yapının adından birkaç harf yazın, Enter'a
+  basın. Türkçe, İngilizce ve kısaltma birlikte aranır: "yüzey", "yuzey", "surface",
+  "slab", "eos", "rdf", "msd". Yanında menüdeki yeri ve tuşu yazar. Boş açılınca en son
+  kullandıklarınız üsttedir. Bir hesap seçince Hesap kurulumu o hesap işaretli olarak
+  açılır, iş başlamaz. Şu an yapılamayan komut soluktur, nedeni yanında yazar.
 * Yazı boyutu: Ctrl++ büyütür, Ctrl+- küçültür, Ctrl+0 normale döndürür (Görünüm >
   Yazı boyutu). Bütün pencerelerde hemen değişir ve hatırlanır.
 * Kapanırken ya da başka yapıya, projeye geçerken: 3B görünümde kaydedilmemiş atom
@@ -320,6 +326,7 @@ Aktif Öğrenme
   Aktif Öğrenme pencereleri (basamaklı)
                                     : bölüm 7.
 Araçlar
+  Komut paleti...                   : her komutu adını yazarak bulur (Ctrl+K, bölüm 4).
   Simülasyon ve çalışma alanı ayarları...
                                     : dil, CUDA (ekran kartı) durumu, tema ve
                                       yapay zekâ ayarları düğmesi.
@@ -366,6 +373,7 @@ Ana pencere
   F5            kurulan hesabı çalıştır
   Esc           çalışan işi durdur (önce sorar, bitmiş adımlar korunur)
   F1            Yardım (bu kılavuz)
+  Ctrl+K        komut paleti (Ctrl+Shift+P de olur, her pencerede)
   Ctrl+/        kısayol listesi (Yardım > Klavye kısayolları)
   Ctrl+Z / Ctrl+Y          geri al / ileri al
   Ctrl+X / Ctrl+C / Ctrl+V kes / kopyala / yapıştır
@@ -1064,6 +1072,13 @@ The "Job Log" tab shows the log and the progress of the running job.
 * All keyboard and mouse shortcuts are in section 6.
 * Explanations: rest the mouse for half a second on an icon, a button, a calculation
   or a setting. It says what it does, the unit, the usual range and the key, if any.
+* Command palette (Ctrl+K or Ctrl+Shift+P, the magnifier at the right end of the top
+  bar): type a few letters of a command, a calculation, a recent project or
+  structure and press Enter. English, Turkish and abbreviations are searched
+  together: "surface", "slab", "eos", "rdf", "msd". Its place in the menus and its key
+  stand beside it. Opened empty, what you used last is on top. A calculation opens
+  Compute Setup with that calculation ticked; no job starts. A command that cannot
+  run now is pale, with the reason beside it.
 * Text size: Ctrl++ larger, Ctrl+- smaller, Ctrl+0 normal (View > Text Size). It
   changes at once in every window and is remembered.
 * On closing, or on going to another structure or project: when the 3D view holds
@@ -1296,6 +1311,8 @@ Active Learning
                                       Report View, Log View (section 7).
   Active Learning Cascade           : section 7.
 Tools
+  Command Palette...                : finds every command by its name (Ctrl+K,
+                                      section 4).
   Simulation & Workspace Settings...: language, CUDA (graphics card)
                                       status, theme and an AI settings button.
   AI Settings...                    : section 8.
@@ -1340,6 +1357,7 @@ Main window
   F5            run the calculation set up
   Esc           stop the running job (asks first, finished steps are kept)
   F1            Help (this guide)
+  Ctrl+K        the command palette (Ctrl+Shift+P too, in every window)
   Ctrl+/        the list of shortcuts (Help > Keyboard Shortcuts)
   Ctrl+Z / Ctrl+Y          undo / redo
   Ctrl+X / Ctrl+C / Ctrl+V cut / copy / paste

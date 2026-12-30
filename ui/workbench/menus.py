@@ -97,6 +97,7 @@ def build(app) -> tk.Menu:
         ("Active Learning Cascade", app.open_al_cascade)])
 
     m_tools = _sub(bar, [
+        ("Command Palette...", key("do_palette"), K["palette"]), SEP,
         ("Simulation & Workspace Settings...", app.open_simulation_settings_window),
         ("AI Settings...", app.open_ai_settings),
         ("Voice Commands...", app.open_voice_window),

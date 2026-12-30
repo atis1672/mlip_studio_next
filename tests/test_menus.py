@@ -263,7 +263,7 @@ for lang in ("tr", "en"):
     for a in old:
         setattr(app.shortcuts, "do_" + a, lambda *_a, x=a: done.append(x))
     from ui.workbench.shortcuts import SHORTCUTS
-    seqs = {label: s_[0] for s_, label, _a, _k in SHORTCUTS}
+    seqs = {label: s_[0] for s_, label, _a, _k in SHORTCUTS if s_}
     off = []
     root.focus_force()
     for b, a in acts.items():

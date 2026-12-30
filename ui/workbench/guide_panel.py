@@ -169,7 +169,7 @@ class GuidePanel(ttk.Frame):
         self.visible = bool(visible)
         there = any(w is self.strip for w, _g in self.bar.items)
         if self.visible and not there:
-            self.bar.add(self.strip, push=True)
+            self.bar.add(self.strip, push=True, at=next((i for i, (w, _g) in enumerate(self.bar.items) if getattr(w, "_bar_end", False)), None))
         elif there and not self.visible:
             self.bar.drop(self.strip)
         self._show_box(not self.collapsed)

@@ -159,7 +159,7 @@ class SetupWindow(tk.Toplevel):
         top.pack(fill="x")
         label(top, t("ui_structure_kind") + ":", 9).pack(side="left")
         self.kind_var = tk.StringVar()
-        self.kind_cb = ttk.Combobox(top, textvariable=self.kind_var, state="readonly", width=24)
+        self.kind_cb = ttk.Combobox(top, textvariable=self.kind_var, state="readonly", width=21)
         self.kind_cb.pack(side="left", padx=(4, 10))
         self.kind_cb.bind("<<ComboboxSelected>>", lambda _e: self._on_kind())
         for s in ("ok", "warn", "no"):
@@ -167,13 +167,18 @@ class SetupWindow(tk.Toplevel):
         autowrap(label(b, t("ui_calcs_hint"), 8, color=C["muted"], wrap=520)).pack(fill="x", pady=(6, 2))
         pr = tk.Frame(b, bg=C["card"])
         pr.pack(fill="x", pady=(2, 6))
-        label(pr, t("ui_presets"), 8, color=C["muted"]).grid(row=0, column=0, sticky="nw", padx=(0, 6), pady=3)
+        label(pr, t("ui_presets"), 8, color=C["muted"]).grid(row=0, column=0, columnspan=2, sticky="w", pady=(2, 1))
         items = [(t(k), (lambda k=k: self.panel.apply_preset(k))) for k in PRESETS]
-        items += [(t("ui_clear"), self.panel.clear_selection), (t("ui_open_matrix"), self.panel.open_matrix)]
         for i, (txt, cmd) in enumerate(items):
-            button(pr, txt, cmd, small=True).grid(row=i // 2, column=1 + i % 2, sticky="ew", padx=2, pady=1)
+            button(pr, txt, cmd, small=True).grid(row=1 + i // 2, column=i % 2, sticky="ew", padx=2, pady=1)
+        pr.columnconfigure(0, weight=1, uniform="pr")
         pr.columnconfigure(1, weight=1, uniform="pr")
-        pr.columnconfigure(2, weight=1, uniform="pr")
+        # not workflows: what acts on the list below, apart from the ready ones, quiet, at its right
+        tk.Frame(b, bg=C["line"], height=1).pack(fill="x", pady=(2, 2))
+        act = tk.Frame(b, bg=C["card"])
+        act.pack(fill="x")
+        for key, icon, cmd in (("ui_open_matrix", "table", self.panel.open_matrix), ("ui_clear", "close", self.panel.clear_selection)):
+            icons.put(ttk.Button(act, text=t(key), style="Tool.TButton", cursor="hand2", command=cmd), icon).pack(side="right")
         self.grid_box = tk.Frame(b, bg=C["card"])
         self.grid_box.pack(fill="x")
         o, b = card(sc.inner, t("ui_info_title"))
