@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import threading
 import tkinter as tk
-from tkinter import scrolledtext, ttk
+from tkinter import ttk
 
 from services.ai import assistant
 from services.i18n import i18n
 from ui.textsize import fnt
+from ui.widgets import ScrolledText
 
 
 def _t(key: str) -> str:
@@ -164,7 +165,7 @@ class SendPreview(tk.Toplevel):
         _header(self, _t("ai_preview_title"), sub)
         bar = ttk.Frame(self, padding=(14, 8, 14, 12))
         bar.pack(fill="x", side="bottom")
-        self.text = scrolledtext.ScrolledText(self, wrap="word", font=fnt("Consolas", 9), relief="solid", borderwidth=1,
+        self.text = ScrolledText(self, wrap="word", font=fnt("Consolas", 9), relief="solid", borderwidth=1,
                                               bg=p["field"], fg=p["ink"], insertbackground=p["ink"])
         self.text.pack(fill="both", expand=True, padx=14)
         self.text.insert("1.0", assistant.preview_text(req))
@@ -243,7 +244,7 @@ class InterpretWindow(tk.Toplevel):
         _header(self, _t("ai_interp_title"), _t("ai_interp_sub"))
         bar = ttk.Frame(self, padding=(14, 8, 14, 12))
         bar.pack(fill="x", side="bottom")
-        self.text = scrolledtext.ScrolledText(self, wrap="word", font=fnt("Segoe UI", 9), relief="solid", borderwidth=1,
+        self.text = ScrolledText(self, wrap="word", font=fnt("Segoe UI", 9), relief="solid", borderwidth=1,
                                               bg=p["field"], fg=p["ink"])
         self.text.pack(fill="both", expand=True, padx=14)
         for tag, col in (("ok", p["ok"]), ("warn", p["warn"]), ("err", p["err"])):

@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import os
 import tkinter as tk
-from tkinter import scrolledtext, ttk
+from tkinter import ttk
 from typing import Any, Callable
 
 from services.ai import assistant
 from ui.textsize import fnt
+from ui.widgets import ScrolledText
 
 
 def _redact_secrets(text: str, secret: str = "") -> str:
@@ -77,8 +78,8 @@ class UnifiedRightPanel(ttk.Frame):
         """✕ at the end of the tab row: closes the whole panel (the strip at the window's edge opens it again)."""
         from ui.widgets import Tooltip
         # a narrow one: with a wide button the last tab ("Yapay zekâ") would lie under it
-        ttk.Style(self).configure("Close.TButton", padding=(1, 2), font=fnt("Segoe UI", 8))
-        self.btn_close = ttk.Button(self, text="✕", width=2, style="Close.TButton", command=command)
+        from ui.widgets import icon_button
+        self.btn_close = icon_button(self, "close", command, role="muted")
         self.btn_close.place(relx=1.0, y=0, anchor="ne")
         self.btn_close.lift()
         Tooltip(self.btn_close, tip)
@@ -95,23 +96,24 @@ class UnifiedRightPanel(ttk.Frame):
         self.inspector_title_lbl.grid(row=0, column=0, sticky="ew", pady=(0, 4))       # a long name goes on in a second line
         self.inspector_title_lbl.bind("<Configure>", lambda e: self.inspector_title_lbl.configure(wraplength=max(120, e.width - 4)), add="+")
 
-        from ui.widgets import FlowFrame
+        from services.i18n import i18n
+        from ui.widgets import FlowFrame, icon_button
         from ui import theme as _th
         self.opt_step_bar = ttk.Frame(self.tab_inspector)
         self.opt_step_bar.grid(row=1, column=0, sticky="ew", pady=(0, 4))
         steps = FlowFrame(self.opt_step_bar, gap=2, bg=_th.palette()["bg"])      # wraps on a narrow panel
         steps.pack(fill="x")
-        self.btn_step_first = ttk.Button(steps, text="|<", width=3, command=lambda: self._select_step_index(0))
-        self.btn_step_prev = ttk.Button(steps, text="<", width=3, command=lambda: self._select_step_index(self._opt_step_idx - 1))
-        self.btn_step_next = ttk.Button(steps, text=">", width=3, command=lambda: self._select_step_index(self._opt_step_idx + 1))
-        self.btn_step_last = ttk.Button(steps, text=">|", width=3, command=lambda: self._select_step_index(len(self._opt_steps) - 1))
+        self.btn_step_first = icon_button(steps, "first", lambda: self._select_step_index(0), lambda: i18n.t("rp_first"))
+        self.btn_step_prev = icon_button(steps, "previous", lambda: self._select_step_index(self._opt_step_idx - 1), lambda: i18n.t("lv_prev_tip"))
+        self.btn_step_next = icon_button(steps, "next", lambda: self._select_step_index(self._opt_step_idx + 1), lambda: i18n.t("lv_next_tip"))
+        self.btn_step_last = icon_button(steps, "last", lambda: self._select_step_index(len(self._opt_steps) - 1), lambda: i18n.t("rp_last"))
         for b in (self.btn_step_first, self.btn_step_prev, self.btn_step_next, self.btn_step_last):
             steps.add(b)
-        self.opt_step_lbl = ttk.Label(self.opt_step_bar, text="Opt Steps: -", font=fnt("Consolas", 8))
+        self.opt_step_lbl = ttk.Label(self.opt_step_bar, text="", font=fnt("Consolas", 8))
         self.opt_step_lbl.pack(anchor="w", pady=(2, 0))                     # own line: never squeezed out
         self._set_step_controls_enabled(False)
 
-        self.inspector_text = scrolledtext.ScrolledText(
+        self.inspector_text = ScrolledText(
             self.tab_inspector,
             height=15,
             wrap="word",
@@ -162,13 +164,13 @@ class UnifiedRightPanel(ttk.Frame):
         ent.bind("<Return>", lambda _e: self._submit_knowledge())
 
         ttk.Label(self.tab_knowledge, text="Knowledge Entries:", font=fnt("Segoe UI", 9, "bold")).grid(row=1, column=0, sticky="w")
-        self.ke_list_txt = scrolledtext.ScrolledText(
+        self.ke_list_txt = ScrolledText(
             self.tab_knowledge, height=8, wrap="word", font=fnt("Consolas", 8), relief="solid", borderwidth=1
         )
         self.ke_list_txt.grid(row=2, column=0, sticky="nsew", pady=(2, 6))
 
         ttk.Label(self.tab_knowledge, text="Scientific Notebook:", font=fnt("Segoe UI", 9, "bold")).grid(row=3, column=0, sticky="w")
-        self.notebook_text = scrolledtext.ScrolledText(
+        self.notebook_text = ScrolledText(
             self.tab_knowledge, height=7, wrap="word", font=fnt("Consolas", 9), relief="solid", borderwidth=1
         )
         self.notebook_text.grid(row=4, column=0, sticky="nsew", pady=(2, 4))
@@ -203,7 +205,7 @@ class UnifiedRightPanel(ttk.Frame):
 
         from ui import theme
         p = theme.palette()
-        self.ai_chat = scrolledtext.ScrolledText(
+        self.ai_chat = ScrolledText(
             self.tab_ai, height=12, wrap="word", font=fnt("Segoe UI", 9), state="disabled", bg=p["field"], fg=p["ink"],
             relief="solid", borderwidth=1
         )
@@ -236,7 +238,9 @@ class UnifiedRightPanel(ttk.Frame):
         for btn in (self.btn_step_first, self.btn_step_prev, self.btn_step_next, self.btn_step_last):
             btn.configure(state=state)
         if not enabled:
-            self.opt_step_lbl.configure(text="Opt Steps: -")
+            self.opt_step_bar.grid_remove()                      # no frames: no row of dead buttons
+        else:
+            self.opt_step_bar.grid()
 
     def set_opt_steps(self, steps: list[dict[str, Any]] | None) -> None:
         valid_steps = [s for s in (steps or []) if isinstance(s, dict)]
@@ -257,7 +261,8 @@ class UnifiedRightPanel(ttk.Frame):
         step_num = step_data.get("step", clamped + 1)
         e_val = step_data.get("energy_ev", step_data.get("energy"))
         f_val = step_data.get("fmax_ev_a", step_data.get("fmax"))
-        parts = [f"Step {step_num} ({clamped + 1}/{len(self._opt_steps)})"]
+        from services.i18n import i18n
+        parts = [i18n.t("rp_step", n=step_num, k=clamped + 1, m=len(self._opt_steps))]
         if e_val is not None:
             try:
                 parts.append(f"E={float(e_val):.5f} eV")
