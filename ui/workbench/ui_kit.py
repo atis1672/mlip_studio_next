@@ -208,8 +208,9 @@ class Scroll(tk.Frame):
                 top.bind(seq, self._fill_wheel, add="+")
         else:
             self.vsb.grid(row=0, column=1, sticky="ns")
-            self.bind("<Enter>", lambda _e: self._wheel(True))
-            self.bind("<Leave>", lambda _e: self._wheel(False))
+            from ui.widgets import install_wheel
+            self._scrollframe = self.canvas._scrollframe = self.inner._scrollframe = self                           # the program's one wheel handler finds the panel under the pointer by this
+            install_wheel(self)
 
     def refit(self) -> None:
         """Fit the content again after its parts changed size (``fill`` only)."""
@@ -251,18 +252,13 @@ class Scroll(tk.Frame):
         except (tk.TclError, KeyError):
             pass
 
-    def _wheel(self, on: bool) -> None:
-        try:
-            if on:
-                self.canvas.bind_all("<MouseWheel>", lambda e: self.canvas.yview_scroll(int(-e.delta / 120) or (-1 if e.delta > 0 else 1), "units"))
-                self.canvas.bind_all("<Button-4>", lambda _e: self.canvas.yview_scroll(-3, "units"))
-                self.canvas.bind_all("<Button-5>", lambda _e: self.canvas.yview_scroll(3, "units"))
-            else:
-                self.canvas.unbind_all("<MouseWheel>")
-                self.canvas.unbind_all("<Button-4>")
-                self.canvas.unbind_all("<Button-5>")
-        except tk.TclError:
-            pass
+    def wheel(self, steps: int):
+        """Called by the program's wheel handler; None hands the wheel to the panel around this one (nothing to scroll here)."""
+        lo, hi = self.canvas.yview()
+        if hi - lo >= 1.0:
+            return None
+        self.canvas.yview_scroll(steps, "units")
+        return "break"
 
 
 class Flow(tk.Frame):
