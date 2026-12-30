@@ -8,6 +8,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from core.reports import screening
 from services.i18n.i18n import t
+from ui.textsize import fit_table
 
 
 class ScreeningWindow(tk.Toplevel):
@@ -271,6 +272,7 @@ class ScreeningWindow(tk.Toplevel):
             self.tree.heading(c, text=c, command=lambda c=c: self._sort_by(c))
             self.tree.column(c, width=170 if c == "structure" else (80 if c in narrow else 150), minwidth=60, stretch=False,
                              anchor="w" if c in ("structure", "formula", "kind", "error") else "e")
+        fit_table(self.tree)
         for r in self.ordered():
             vals = []
             for c in cols:

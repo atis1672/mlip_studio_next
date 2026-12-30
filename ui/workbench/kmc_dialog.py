@@ -14,6 +14,7 @@ from tkinter import filedialog, messagebox, scrolledtext, ttk
 
 from services.i18n import i18n
 from services.i18n.i18n import t
+from ui.textsize import fit_table, fnt, px
 
 COLS = ("from", "to", "ea", "nu", "disp", "m", "label")
 
@@ -55,7 +56,7 @@ class KMCDialog(tk.Toplevel):
         self.seed_var = tk.StringVar(value="0")
         self.status_var = tk.StringVar(value="")
         self._build()
-        self.geometry("900x700")
+        self.geometry(f"{px(900)}x700")
 
     # ---- layout --------------------------------------------------------------------------------------------------
     def _build(self) -> None:
@@ -70,6 +71,7 @@ class KMCDialog(tk.Toplevel):
         for c, w in zip(COLS, (100, 80, 70, 60, 190, 40, 220)):
             self.tree.heading(c, text=t(f"kmc_col_{c}"))
             self.tree.column(c, width=w, anchor="w")
+        fit_table(self.tree)
         self.tree.grid(row=0, column=0, columnspan=2, sticky="nsew")
         from ui.widgets import EmptyHint
         self._empty_hint = EmptyHint(self.tree, lambda: t("kmc_empty"))      # what to do when the table is empty
@@ -99,7 +101,7 @@ class KMCDialog(tk.Toplevel):
         self.btn_save.pack(side="left", padx=6)
         ttk.Button(btns, text=t("gc_close"), command=self.destroy).pack(side="left")
         ttk.Label(btns, textvariable=self.status_var).pack(side="left", padx=10)
-        self.txt = scrolledtext.ScrolledText(frm, wrap="word", font=("Consolas", 9), height=14)
+        self.txt = scrolledtext.ScrolledText(frm, wrap="word", font=fnt("Consolas", 9), height=14)
         self.txt.grid(row=4, column=0, sticky="nsew", pady=(8, 0))
         frm.rowconfigure(4, weight=1)
         frm.rowconfigure(1, weight=0)

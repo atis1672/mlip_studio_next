@@ -6,6 +6,8 @@ import tkinter as tk
 from tkinter import ttk
 
 from services.i18n.i18n import t
+from ui import tips
+from ui.textsize import fnt, row_height, set_base
 
 FONT = "Segoe UI" if sys.platform.startswith("win") else "DejaVu Sans"
 MONO = "Consolas" if sys.platform.startswith("win") else "DejaVu Sans Mono"
@@ -57,16 +59,14 @@ def status_text(status: str) -> str:
 
 def apply_style(root: tk.Misc) -> None:
     """Fonts and ttk styles used by the new windows (idempotent)."""
-    import tkinter.font as tkfont
-
     for name in ("TkDefaultFont", "TkTextFont", "TkHeadingFont", "TkMenuFont"):
         try:
-            tkfont.nametofont(name).configure(family=FONT, size=9)
+            set_base(root, name, FONT, 9)
         except tk.TclError:
             pass
     st = ttk.Style(root)
-    st.configure("Kit.Treeview", font=(FONT, 9), rowheight=26)
-    st.configure("Kit.Treeview.Heading", font=(FONT, 9, "bold"))
+    st.configure("Kit.Treeview", font=fnt(FONT, 9), rowheight=row_height())
+    st.configure("Kit.Treeview.Heading", font=fnt(FONT, 9, "bold"))
     st.map("Kit.Treeview", background=[("selected", C["sel"])], foreground=[("selected", C["text"])])
 
 
@@ -78,7 +78,7 @@ def card(parent: tk.Misc, title: str | None = None, pad: int = 10, bg: str | Non
     face = tk.Frame(outer, bg=bgc, highlightbackground=C["line"], highlightcolor=C["line"], highlightthickness=1)
     face.pack(fill="both", expand=True, padx=(0, 2), pady=(0, 2))
     if title:
-        tk.Label(face, text=title, font=(FONT, 9, "bold"), fg=C["muted"], bg=bgc, anchor="w").pack(fill="x", padx=pad, pady=(pad - 2, 4))
+        tk.Label(face, text=title, font=fnt(FONT, 9, "bold"), fg=C["muted"], bg=bgc, anchor="w").pack(fill="x", padx=pad, pady=(pad - 2, 4))
     body = tk.Frame(face, bg=bgc)
     body.pack(fill="both", expand=True, padx=pad, pady=(0 if title else pad, pad))
     return outer, body
@@ -86,22 +86,22 @@ def card(parent: tk.Misc, title: str | None = None, pad: int = 10, bg: str | Non
 
 def badge(parent: tk.Misc, status: str, text: str | None = None) -> tk.Label:
     bg, fg = status_colors(status)
-    return tk.Label(parent, text=text or status_text(status), bg=bg, fg=fg, font=(FONT, 8, "bold"), padx=6, pady=1)
+    return tk.Label(parent, text=text or status_text(status), bg=bg, fg=fg, font=fnt(FONT, 8, "bold"), padx=6, pady=1)
 
 
 def label(parent: tk.Misc, text: str, size: int = 9, bold: bool = False, color: str | None = None, bg: str | None = None,
           wrap: int = 0, mono: bool = False) -> tk.Label:
-    return tk.Label(parent, text=text, font=(MONO if mono else FONT, size, "bold" if bold else "normal"),
+    return tk.Label(parent, text=text, font=fnt(MONO if mono else FONT, size, "bold" if bold else "normal"),
                     fg=color or C["text"], bg=bg or parent.cget("bg"), anchor="w", justify="left", wraplength=wrap)
 
 
 def button(parent: tk.Misc, text: str, command=None, primary: bool = False, small: bool = False, state: str = "normal") -> tk.Button:
     if primary:
         return tk.Button(parent, text=text, command=command, bg=C["blue"], fg="#FFFFFF", activebackground=C["blue_dk"],
-                         activeforeground="#fff", font=(FONT, 10 if not small else 9, "bold"), relief="flat",
+                         activeforeground="#fff", font=fnt(FONT, 10 if not small else 9, "bold"), relief="flat",
                          padx=14, pady=6 if not small else 3, bd=0, state=state, disabledforeground="#C9D6F5", cursor="hand2")
     # secondary: flat, a soft 1-px line instead of the black system border
-    return tk.Button(parent, text=text, command=command, bg=C["card"], fg=C["text"], font=(FONT, 9), relief="flat", bd=0,
+    return tk.Button(parent, text=text, command=command, bg=C["card"], fg=C["text"], font=fnt(FONT, 9), relief="flat", bd=0,
                      highlightthickness=1, highlightbackground=C["line"], highlightcolor=C["blue"], padx=10,
                      pady=2 if small else 3, activebackground=C["hover"], state=state, cursor="hand2")
 
@@ -139,9 +139,9 @@ def calc_tile(parent: tk.Misc, name: str, status: str, checked: bool = False, au
     checkbox(inner, checked, auto and not checked, status == "no").pack(side="left")
     badge(inner, status).pack(side="right")
     if auto and not checked:
-        tk.Label(inner, text=t("ui_auto_short"), bg=bg, fg=C["blue"], font=(FONT, 8)).pack(side="right", padx=(0, 4))
+        tk.Label(inner, text=t("ui_auto_short"), bg=bg, fg=C["blue"], font=fnt(FONT, 8)).pack(side="right", padx=(0, 4))
     # a long name goes onto a second line instead of being cut at the badge
-    autowrap(tk.Label(inner, text=name, bg=bg, fg=(C["no_fg"] if status == "no" else C["text"]), font=(FONT, 9), anchor="w",
+    autowrap(tk.Label(inner, text=name, bg=bg, fg=(C["no_fg"] if status == "no" else C["text"]), font=fnt(FONT, 9), anchor="w",
                       justify="left"), margin=4, minimum=60).pack(side="left", padx=(6, 4), fill="x", expand=True)
     if on_click is not None:
         bind_click(f, on_click)
@@ -149,28 +149,29 @@ def calc_tile(parent: tk.Misc, name: str, status: str, checked: bool = False, au
 
 
 def section(parent: tk.Misc, num: str, title: str) -> tk.Label:
-    return tk.Label(parent, text=f"{num} · {title}", font=(FONT, 9, "bold"), fg=C["head"], bg=parent.cget("bg"), anchor="w")
+    return tk.Label(parent, text=f"{num} · {title}", font=fnt(FONT, 9, "bold"), fg=C["head"], bg=parent.cget("bg"), anchor="w")
 
 
 def hint(parent: tk.Misc, text: str, color: str | None = None, bg: str | None = None, wrap: int = 520) -> tk.Label:
-    return autowrap(tk.Label(parent, text=text, font=(FONT, 9), fg=color or C["blue"], bg=bg or C["hint_bg"], anchor="w",
+    return autowrap(tk.Label(parent, text=text, font=fnt(FONT, 9), fg=color or C["blue"], bg=bg or C["hint_bg"], anchor="w",
                              justify="left", padx=8, pady=4, wraplength=wrap))
 
 
 def stat_card(parent: tk.Misc, title: str, value: str, sub: str = "", color: str | None = None) -> tk.Frame:
     f = tk.Frame(parent, bg=C["card"], highlightbackground=C["line"], highlightcolor=C["line"], highlightthickness=1)
-    tk.Label(f, text=title, font=(FONT, 8), fg=C["muted"], bg=C["card"], anchor="w").pack(fill="x", padx=10, pady=(8, 0))
+    tk.Label(f, text=title, font=fnt(FONT, 8), fg=C["muted"], bg=C["card"], anchor="w").pack(fill="x", padx=10, pady=(8, 0))
     size = 14 if len(value) <= 11 else (12 if len(value) <= 16 else 10)
-    tk.Label(f, text=value, font=(FONT, size, "bold"), fg=color or C["text"], bg=C["card"], anchor="w").pack(fill="x", padx=10)
-    tk.Label(f, text=sub, font=(FONT, 8), fg=C["muted"], bg=C["card"], anchor="w").pack(fill="x", padx=10, pady=(0, 8))
+    tk.Label(f, text=value, font=fnt(FONT, size, "bold"), fg=color or C["text"], bg=C["card"], anchor="w").pack(fill="x", padx=10)
+    tk.Label(f, text=sub, font=fnt(FONT, 8), fg=C["muted"], bg=C["card"], anchor="w").pack(fill="x", padx=10, pady=(0, 8))
+    tips.give_tree(f, tips.label_tip("results", title))
     return f
 
 
 def window_header(parent: tk.Misc, title: str, sub: str = "") -> tk.Frame:
     f = tk.Frame(parent, bg=C["card"], highlightbackground=C["line"], highlightcolor=C["line"], highlightthickness=1)
-    tk.Label(f, text=title, font=(FONT, 12, "bold"), bg=C["card"], fg=C["text"]).pack(side="left", padx=14, pady=8)
+    tk.Label(f, text=title, font=fnt(FONT, 12, "bold"), bg=C["card"], fg=C["text"]).pack(side="left", padx=14, pady=8)
     if sub:
-        tk.Label(f, text=sub, font=(FONT, 9), bg=C["card"], fg=C["muted"]).pack(side="left", padx=4)
+        tk.Label(f, text=sub, font=fnt(FONT, 9), bg=C["card"], fg=C["muted"]).pack(side="left", padx=4)
     return f
 
 

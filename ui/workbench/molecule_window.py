@@ -16,6 +16,7 @@ from ui.edit_actions import NOTHING, provide
 from ui.viewer.sketch_canvas import SUB, SketchCanvas
 from ui.viewer.structure_3d_canvas import Structure3DViewer
 from ui.widgets import ScrollFrame, Tooltip, cancel
+from ui.textsize import fnt
 
 DELAY_MS = 300
 ELEMENTS = ("C", "H", "N", "O", "F", "S", "P", "Cl", "Br", "I", "Si", "B")
@@ -222,7 +223,7 @@ class MoleculeWindow(tk.Toplevel):
         self.viewer.show_tools(False)
         self.viewer.canvas.configure(highlightthickness=0)
         self._clear_view()
-        self.info = tk.Label(right, bg=p["bg"], fg=p["ink"], justify="left", anchor="w", font=(theme.FONT, 10, "bold"))
+        self.info = tk.Label(right, bg=p["bg"], fg=p["ink"], justify="left", anchor="w", font=fnt(theme.FONT, 10, "bold"))
         self.msg = tk.Label(right, bg=p["bg"], fg=p["ink"], justify="left", anchor="w")
         self.warn = tk.Label(right, bg=p["bg"], fg=p["warn"], justify="left", anchor="w")
         for r, w in enumerate((self.info, self.msg, self.warn), 2):
@@ -247,7 +248,7 @@ class MoleculeWindow(tk.Toplevel):
         g = ttk.Frame(parent)
         g.pack(fill="x")
         for c in range(n):
-            g.columnconfigure(c, weight=1, uniform="tool")
+            g.columnconfigure(c, weight=1)
         return g
 
     def _toggle(self, parent, text: str, var, value: str, r: int, c: int) -> None:
@@ -263,7 +264,7 @@ class MoleculeWindow(tk.Toplevel):
         p, st = theme.palette(), ttk.Style(self)
         st.configure("Crystal.TLabelframe", bordercolor=p["line"], lightcolor=p["line"], darkcolor=p["line"])
         st.configure("Row.TButton", padding=(4, 2))
-        st.configure("Sketch.Toolbutton", padding=(4, 3), anchor="center", background=p["surface"], foreground=p["ink"], bordercolor=p["line"], lightcolor=p["line"],
+        st.configure("Sketch.Toolbutton", padding=(2, 3), anchor="center", background=p["surface"], foreground=p["ink"], bordercolor=p["line"], lightcolor=p["line"],
                      darkcolor=p["line"], relief="solid", borderwidth=1)
         st.map("Sketch.Toolbutton", background=[("selected", p["sel"]), ("active", p["hover"])], foreground=[("selected", p["ink"])],
                bordercolor=[("selected", p["accent"])], lightcolor=[("selected", p["sel"])], darkcolor=[("selected", p["sel"])], relief=[("selected", "solid")])

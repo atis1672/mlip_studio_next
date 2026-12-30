@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from services.i18n import i18n
+from ui.textsize import fnt
 
 t = i18n.t
 STATE_FILE = "queue_state.json"
@@ -132,7 +133,7 @@ def ask(parent, jobs: list[dict]) -> str:
     choice = {"v": "keep"}
     body = ttk.Frame(win, padding=14)
     body.pack(fill="both", expand=True)
-    ttk.Label(body, text=t("rs_body", n=len(jobs)), font=("Segoe UI", 10, "bold")).pack(anchor="w")
+    ttk.Label(body, text=t("rs_body", n=len(jobs)), font=fnt("Segoe UI", 10, "bold")).pack(anchor="w")
     lst = ttk.Frame(body)
     lst.pack(fill="x", pady=(6, 8))
     for j in jobs[:12]:

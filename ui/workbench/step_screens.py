@@ -20,6 +20,8 @@ from services.i18n.i18n import get_language, t
 from ui.edit_actions import EditStrip, History, HistoryProvider, provide, touch
 from ui.workbench.step_dialogs import FILE_TYPES, choice_label
 from ui.workbench.ui_kit import C, FONT, Scroll, apply_style, autowrap, button, card, hint, keep_layout, label, section, window_header
+from ui import tips
+from ui.textsize import fit_table, fnt
 
 _OPT = ("optimizer", "fmax", "steps")
 _FIX = ("fix", "fix_value")
@@ -374,10 +376,10 @@ class StepScreen(tk.Toplevel):
         text = self.field_name(name)
         if p.kind == "bool":
             var = tk.BooleanVar(value=bool(coerce(p, val)))
-            tk.Checkbutton(box, text=text, variable=var, bg=C["card"], fg=C["text"], activebackground=C["card"], activeforeground=C["text"], selectcolor=C["field"], font=(FONT, 9),
+            tk.Checkbutton(box, text=text, variable=var, bg=C["card"], fg=C["text"], activebackground=C["card"], activeforeground=C["text"], selectcolor=C["field"], font=fnt(FONT, 9),
                            anchor="w").pack(anchor="w", pady=(14, 0))
         else:
-            tk.Label(box, text=text + unit, font=(FONT, 8), fg=C["muted"], bg=C["card"], anchor="w").pack(anchor="w")
+            tk.Label(box, text=text + unit, font=fnt(FONT, 8), fg=C["muted"], bg=C["card"], anchor="w").pack(anchor="w")
             if p.kind == "choice":
                 labels = [choice_label(p, c) for c in p.choices]
                 var = tk.StringVar(value=choice_label(p, val))
@@ -387,15 +389,16 @@ class StepScreen(tk.Toplevel):
                 var = tk.StringVar(value=str(val or ""))
                 row_ = tk.Frame(box, bg=C["card"])
                 row_.pack(anchor="w")
-                tk.Entry(row_, textvariable=var, width=52, font=(FONT, 9), bg=C["field"], fg=C["text"], insertbackground=C["text"], relief="solid", bd=1).pack(side="left")
+                tk.Entry(row_, textvariable=var, width=52, font=fnt(FONT, 9), bg=C["field"], fg=C["text"], insertbackground=C["text"], relief="solid", bd=1).pack(side="left")
                 button(row_, t("ui_browse"), lambda v=var, f=name.endswith("_dir"): self._browse(v, f), small=True).pack(side="left", padx=(6, 0))
             else:
                 var = tk.StringVar(value=str(val))
                 w = 10 if p.kind in ("int", "float", "supercell", "grid", "hkl") else 22
-                tk.Entry(box, textvariable=var, width=w, font=(FONT, 9), bg=C["field"], fg=C["text"], insertbackground=C["text"], relief="solid", bd=1).pack(anchor="w")
+                tk.Entry(box, textvariable=var, width=w, font=fnt(FONT, 9), bg=C["field"], fg=C["text"], insertbackground=C["text"], relief="solid", bd=1).pack(anchor="w")
         var.trace_add("write", lambda *_a: self.schedule_refresh())
         self.vars[name] = var
         self.boxes[name] = box
+        tips.give_tree(box, tips.setting(self.cid, name))
 
     def place_fields(self, grid: tk.Frame, names: tuple[str, ...] | list[str], per_row: int = 3) -> None:
         r = c = 0
@@ -629,8 +632,8 @@ class StepScreen(tk.Toplevel):
         for k, val in self.summary(v):
             r = tk.Frame(self.summary_box, bg=C["card"])
             r.pack(fill="x", pady=1)
-            tk.Label(r, text=k, font=(FONT, 9), fg=C["muted"], bg=C["card"], anchor="w").pack(side="left")
-            tk.Label(r, text=val, font=(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="e", wraplength=260, justify="right").pack(side="right")
+            tk.Label(r, text=k, font=fnt(FONT, 9), fg=C["muted"], bg=C["card"], anchor="w").pack(side="left")
+            tk.Label(r, text=val, font=fnt(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="e", wraplength=260, justify="right").pack(side="right")
         for ch in self.notes_box.winfo_children():
             ch.destroy()
         for txt in self.notes(v):
@@ -854,7 +857,7 @@ class NEBScreen(StepScreen):
         row = self.boxes["initial_file"].winfo_children()[-1]
         self.btn_is_back = button(row, t("ss_neb_is_back"), lambda: var.set(self._is_text), small=True)
         for name in ("initial_file", "final_file"):              # the two ends stand out from the optional guess
-            self.boxes[name].winfo_children()[0].configure(font=(FONT, 9, "bold"), fg=C["text"])
+            self.boxes[name].winfo_children()[0].configure(font=fnt(FONT, 9, "bold"), fg=C["text"])
 
     def raw(self) -> dict[str, Any]:
         out = super().raw()
@@ -1032,6 +1035,7 @@ class AdsScreen(StepScreen):
             self.site_tree.column("#0", width=190)
             self.site_tree.column("type", width=90)
             self.site_tree.column("nb", width=140)
+            fit_table(self.site_tree)
             self.site_tree.pack(fill="x")
             self.site_tree.bind("<Button-1>", self._on_site_click)
             label(body, t("ss_ads_sites_hint"), 8, color=C["muted"], wrap=600).pack(fill="x", pady=(4, 0))
@@ -1346,7 +1350,7 @@ class MDScreen(StepScreen):
         for cid in ("nve", "nvt", "npt"):
             on = cid == self.cid
             tk.Label(seg, text=cid.upper(), bg=C["blue"] if on else C["card"], fg="#FFFFFF" if on else C["muted"],
-                     font=(FONT, 10, "bold"), padx=22, pady=4, highlightbackground=C["line"], highlightthickness=1).pack(side="left")
+                     font=fnt(FONT, 10, "bold"), padx=22, pady=4, highlightbackground=C["line"], highlightthickness=1).pack(side="left")
         label(seg, "  " + t(f"ss_md_{self.cid}_desc"), 9, color=C["muted"], bg=C["bg"]).pack(side="left")
         super().build_sections()
 
@@ -1370,7 +1374,7 @@ class MDScreen(StepScreen):
         for a in self.offered_analyses():
             var = tk.BooleanVar(value=a in self.analyses)
             tk.Checkbutton(bar, text=t(f"calc_{a}"), variable=var, bg=C["card"], fg=C["text"], activebackground=C["card"], activeforeground=C["text"], selectcolor=C["field"],
-                           font=(FONT, 9), command=self.on_analyses).pack(side="left", padx=(0, 14))
+                           font=fnt(FONT, 9), command=self.on_analyses).pack(side="left", padx=(0, 14))
             self.an_vars[a] = var
         self.btn_analysis = button(bar, t("ss_an_saved"), self._open_analysis, small=True)
         self.btn_analysis.pack(side="right")

@@ -12,6 +12,7 @@ from core.analysis.base import Cancelled, set_lang
 from core.analysis.trajectory import load
 from services.i18n import i18n
 from services.i18n.i18n import t
+from ui.textsize import fit_table, fnt
 
 TYPES = [("Structure / trajectory", "*.extxyz *.xyz *.traj *.cif *.vasp *.pdb XDATCAR* CONTCAR* POSCAR*"), ("All files", "*.*")]
 ON, OFF = "☑", "☐"
@@ -128,6 +129,7 @@ class AnalysisWindow(tk.Toplevel):
         self.tree.heading("state", text=t("an_state"), anchor="w")
         self.tree.column("#0", width=270, minwidth=160)
         self.tree.column("state", width=90, minwidth=60, stretch=False)
+        fit_table(self.tree)
         ys = ttk.Scrollbar(left, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=ys.set)
         self.tree.grid(row=0, column=0, sticky="nsew")
@@ -148,7 +150,7 @@ class AnalysisWindow(tk.Toplevel):
         right.columnconfigure(0, weight=1)
         right.rowconfigure(1, weight=1)
         self.text = tk.Text(right, height=8, wrap="word", relief="flat", bd=0, padx=6, pady=4, font="TkDefaultFont", bg=pal["surface"], fg=pal["ink"])
-        self.text.tag_configure("h", font=("TkDefaultFont", 11, "bold"))
+        self.text.tag_configure("h", font=fnt("TkDefaultFont", 11, "bold"))
         self.text.tag_configure("w", foreground=pal.get("warn", "#b45309"))
         self.text.tag_configure("m", foreground=pal["muted"])
         self.text.grid(row=0, column=0, sticky="ew")

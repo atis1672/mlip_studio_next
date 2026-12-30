@@ -9,6 +9,7 @@ from tkinter import ttk
 
 from core.structure import online
 from services.i18n.i18n import t
+from ui.textsize import fit_table
 
 COLS = (("id", 90), ("formula", 150), ("name", 170), ("sg", 100), ("cell", 170), ("ang", 130), ("vol", 80), ("year", 55), ("note", 150))
 
@@ -73,6 +74,7 @@ class OnlineWindow(tk.Toplevel):
         for c, w in COLS:
             self.tree.heading(c, text=t("on_col_" + c), anchor="w")
             self.tree.column(c, width=w, minwidth=45, anchor="w", stretch=c in ("name", "note"))
+        fit_table(self.tree)
         ys = ttk.Scrollbar(hold, orient="vertical", command=self.tree.yview)
         xs = ttk.Scrollbar(hold, orient="horizontal", command=self.tree.xview)
         self.tree.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)

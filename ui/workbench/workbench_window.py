@@ -39,6 +39,9 @@ from ui.viewer.structure_3d_canvas import Structure3DViewer
 from ui.workbench.compute_panel import ComputeSetupPanel
 from ui.workbench.guide_panel import GuidePanel, guide_visible, save_guide_visible
 from ui.workbench.results_window import WorkflowResultsWindow, load_results
+from ui import textsize, tips
+from ui.textsize import fnt, row_height
+from ui.workbench import basics
 
 try:
     from core.project.research_log import ResearchLogEntry
@@ -132,6 +135,7 @@ class MaterialsWorkbenchApp:
         self.translator = Translator(locale=i18n.get_language())
         self.job_runner = SimulationJobRunner()
 
+        basics.restore_place(self)                      # the size and place of last time, if it is still on a screen
         self.project: Project = self._startup_project(project_dir)
         self.project_memory = ProjectMemoryStore(self.project.project_dir)
         self.recent.add_item("projects", {"name": self.project.name, "path": str(self.project.project_dir)})
@@ -234,6 +238,7 @@ class MaterialsWorkbenchApp:
         if _theme.effective() == "dark":
             _theme.recolor_tree(self.root, self._T, old=_theme.LIGHT)
         self._sync_menubar()
+        tips.explain(self.root, "main")
 
         self.root.after(200, self._refresh_guide)
         self.root.after(120, self._poll_job_runner)
@@ -243,6 +248,7 @@ class MaterialsWorkbenchApp:
         self._job_state_ready = False
         self.root.after(300, self._check_unfinished_jobs)
         self.shortcuts.install()
+        self.root._root().bind("<<TextSize>>", self._on_text_size, add="+")
         self.voice.install()                 # hold-to-talk key for voice commands (stage 40, 40b)
         try:
             from core.control import link as _link
@@ -340,14 +346,14 @@ class MaterialsWorkbenchApp:
         except tk.TclError:
             pass
         self.root.configure(bg=t["bg"])
-        style.configure(".", font=(ff, 9), background=t["bg"], foreground=t["ink"])
+        style.configure(".", font=fnt(ff, 9), background=t["bg"], foreground=t["ink"])
         style.configure("TFrame", background=t["bg"])
         style.configure("TLabel", background=t["bg"], foreground=t["ink"])
         style.configure("Muted.TLabel", background=t["bg"], foreground=t["muted"])
         style.configure("TLabelframe", background=t["bg"], bordercolor=t["line"])
-        style.configure("TLabelframe.Label", background=t["bg"], foreground=t["muted"], font=(ff, 9, "bold"))
+        style.configure("TLabelframe.Label", background=t["bg"], foreground=t["muted"], font=fnt(ff, 9, "bold"))
         style.configure("TNotebook", background=t["bg"], bordercolor=t["line"])
-        style.configure("TNotebook.Tab", padding=(14, 7), font=(ff, 9), background=t["bg"], foreground=t["muted"])
+        style.configure("TNotebook.Tab", padding=(14, 7), font=fnt(ff, 9), background=t["bg"], foreground=t["muted"])
         style.map("TNotebook.Tab", background=[("selected", t["surface"])], foreground=[("selected", t["ink"])])
         style.configure("TButton", padding=(10, 5), background=t["surface"], bordercolor=t["line"], relief="flat")
         style.map("TButton", background=[("active", t["hover"]), ("disabled", t["bg"])], foreground=[("disabled", t["muted"])],
@@ -356,19 +362,19 @@ class MaterialsWorkbenchApp:
         run_bg, run_dk = t.get("run_bg", "#1E8E5A"), t.get("run_dk", "#176F46")
         stop_bg, stop_dk = t.get("stop_bg", "#C0392B"), t.get("stop_dk", "#9E2E22")
         style.configure("Run.TButton", padding=(12, 5), background=run_bg, foreground="#FFFFFF",
-                        bordercolor=run_bg, font=(ff, 9, "bold"))
+                        bordercolor=run_bg, font=fnt(ff, 9, "bold"))
         style.map("Run.TButton", background=[("disabled", t["bg"]), ("active", run_dk)],
                   foreground=[("disabled", t["muted"])], bordercolor=[("disabled", t["line"])])
         style.configure("Stop.TButton", padding=(12, 5), background=stop_bg, foreground="#FFFFFF",
-                        bordercolor=stop_bg, font=(ff, 9, "bold"))
+                        bordercolor=stop_bg, font=fnt(ff, 9, "bold"))
         style.map("Stop.TButton", background=[("disabled", t["bg"]), ("active", stop_dk)],
                   foreground=[("disabled", t["muted"])], bordercolor=[("disabled", t["line"])])
         # primary blue (Send, Save in the AI windows), same as the start screen
         style.configure("Accent.TButton", padding=(12, 5), background=t["accent"], foreground="#FFFFFF",
-                        bordercolor=t["accent"], font=(ff, 9, "bold"))
+                        bordercolor=t["accent"], font=fnt(ff, 9, "bold"))
         style.map("Accent.TButton", background=[("disabled", t["bg"]), ("active", t.get("accent_dk", t["accent"]))],
                   foreground=[("disabled", t["muted"])])
-        style.configure("Treeview", font=(ff, 9), rowheight=26, background=t["surface"],
+        style.configure("Treeview", font=fnt(ff, 9), rowheight=row_height(), background=t["surface"],
                         fieldbackground=t["surface"], bordercolor=t["line"])
         style.map("Treeview", background=[("selected", t["sel"])], foreground=[("selected", t["ink"])])
         style.configure("Horizontal.TProgressbar", troughcolor=t["line"], background=t["accent"], bordercolor=t["line"],
@@ -397,14 +403,18 @@ class MaterialsWorkbenchApp:
         menubar = tk.Menu(self.root)
 
         m_file = tk.Menu(menubar, tearoff=0)
-        m_file.add_command(label="New Project", command=self.create_new_project)
+        m_file.add_command(label="New Project", command=self.create_new_project, accelerator="Ctrl+N")
         m_file.add_command(label="Open Project...", command=self.open_project)
+        m_file.add_cascade(label="Recent Projects", menu=basics.recent_menu(self, m_file, "projects"))
+        m_file.add_separator()
         m_file.add_command(label="Load Structure (CIF/XYZ/POSCAR)...", command=self.browse_structure, accelerator="Ctrl+O")
+        m_file.add_cascade(label="Recent Structures", menu=basics.recent_menu(self, m_file, "structures"))
         m_file.add_command(label="Find a Structure Online (COD)...", command=self.open_online)
         m_file.add_command(label="Save", command=lambda: self.shortcuts.do_save(), accelerator="Ctrl+S")
+        m_file.add_command(label="Save Structure As...", command=lambda: self.shortcuts.do_saveas(), accelerator="Ctrl+Shift+S")
         m_file.add_separator()
         m_file.add_command(label="Save Notebook Note", command=self.save_notebook_note)
-        m_file.add_command(label="Print Report...", command=self.generate_project_report_pdf)
+        m_file.add_command(label="Print Report...", command=self.generate_project_report_pdf, accelerator="Ctrl+P")
         # the report format lives here (it was a box on the top bar, which then needed a second row on a laptop)
         self.print_format_var = tk.StringVar(value="PDF")
         m_fmt = tk.Menu(m_file, tearoff=0)
@@ -412,7 +422,7 @@ class MaterialsWorkbenchApp:
             m_fmt.add_radiobutton(label=_f, value=_f, variable=self.print_format_var)
         m_file.add_cascade(label="Report Format", menu=m_fmt)
         m_file.add_separator()
-        m_file.add_command(label="Exit", command=self.root.destroy)
+        m_file.add_command(label="Exit", command=self._on_close, accelerator="Ctrl+Q")
 
         from ui.workbench.main_edit import edit_menu
         m_edit = edit_menu(self, menubar)
@@ -476,6 +486,11 @@ class MaterialsWorkbenchApp:
         m_window.add_command(label="Tile Vertically", command=lambda: self.child_windows.tile("vertical"))
         m_window.add_command(label="Close All", command=lambda: self.child_windows.close_all())
         self.menu_window = m_window
+        m_size = tk.Menu(m_window, tearoff=0)
+        for _label, _what, _key in (("Larger", "larger", "Ctrl++"), ("Smaller", "smaller", "Ctrl+-"), ("Normal Size", "normal", "Ctrl+0")):
+            m_size.add_command(label=_label, command=lambda w=_what: textsize.change(self.root, w), accelerator=_key)
+        m_window.add_separator()
+        m_window.add_cascade(label="Text Size", menu=m_size)
 
         # Language: the variable's trace applies the change (no command, to avoid doing it twice).
         m_lang = tk.Menu(menubar, tearoff=0)
@@ -562,7 +577,7 @@ class MaterialsWorkbenchApp:
         bar = FlowFrame(top_bar, gap=4, bg=_bg)
         bar.pack(fill="x")
         self.top_flow = bar
-        bar.add(ttk.Label(bar, text="Project:", font=("Segoe UI", 9, "bold")))
+        bar.add(ttk.Label(bar, text="Project:", font=fnt("Segoe UI", 9, "bold")))
         # The project folder's name (not its whole path); the full path is in the tooltip.
         self.proj_name_var.set(self._project_label())
         # a framed label sized to the name, so the name is never cut at either end (a read-only entry scrolled it)
@@ -591,7 +606,7 @@ class MaterialsWorkbenchApp:
             _Tip(self.btn_voice, lambda: i18n.t("vc_listen_tip", k=self.voice.key_name()))
         except Exception:
             pass
-        bar.add(ttk.Label(bar, textvariable=self.run_status_var, font=("Segoe UI", 9, "bold")), gap=14)
+        bar.add(ttk.Label(bar, textvariable=self.run_status_var, font=fnt("Segoe UI", 9, "bold")), gap=14)
         # Print (with its format) and Settings are in the File and Tools menus, so the bar stays one row on a laptop
 
         for w in (*(i[0] for i in bar.items), self.btn_voice):          # buttons as wide as their text: one row also with ◉ Listen
@@ -634,6 +649,8 @@ class MaterialsWorkbenchApp:
         self._tree_search_var.trace_add("write", lambda *_: self._refresh_explorer())
         search_entry = ttk.Entry(search_bar, textvariable=self._tree_search_var)
         search_entry.grid(row=0, column=0, sticky="ew", padx=(0, 4))
+        self.search_entry = search_entry                 # Ctrl+F
+        Tooltip(search_entry, lambda: i18n.t("ba_search_tip"))
 
         clear_btn = ttk.Button(
             search_bar,
@@ -657,6 +674,7 @@ class MaterialsWorkbenchApp:
         self.tree.bind("<<TreeviewOpen>>", self._on_tree_open, add="+")
         self.tree.bind("<<TreeviewClose>>", self._on_tree_close, add="+")
         self.tree.bind("<Double-1>", self._on_tree_double, add="+")
+        self.explorer_menu = basics.ExplorerMenu(self)   # right click, F2, Delete
         self._open_job_nodes: set[str] = set()          # job folders the user has opened (kept over refreshes)
         self._tint_tree()
 
@@ -756,7 +774,7 @@ class MaterialsWorkbenchApp:
         # one line: the title, the counters, the ▾ button and the progress bar (a framed box took a line more)
         job_mon = ttk.Frame(self.root, padding=(8, 2))
         job_mon.grid(row=3, column=0, sticky="ew", padx=6, pady=(2, 0))
-        self._jm_title = ttk.Label(job_mon, text="Job Monitor", font=("Segoe UI", 9, "bold"))
+        self._jm_title = ttk.Label(job_mon, text="Job Monitor", font=fnt("Segoe UI", 9, "bold"))
         self._jm_title.pack(side="left", padx=(0, 14))
         self._jm_dots: dict[str, ttk.Label] = {}
         self._jm_texts: dict[str, ttk.Label] = {}
@@ -903,22 +921,22 @@ class MaterialsWorkbenchApp:
         ov_frame.columnconfigure(0, weight=1)
         ov_frame.rowconfigure(3, weight=1)
 
-        self._ov_cards_lbl = ttk.Label(ov_frame, text="", font=("Segoe UI", 10, "bold"))
+        self._ov_cards_lbl = ttk.Label(ov_frame, text="", font=fnt("Segoe UI", 10, "bold"))
         self._ov_cards_lbl.grid(row=0, column=0, sticky="ew", pady=(0, 2))
 
-        self._ov_tl_lbl = ttk.Label(ov_frame, text="", font=("Segoe UI", 9))
+        self._ov_tl_lbl = ttk.Label(ov_frame, text="", font=fnt("Segoe UI", 9))
         self._ov_tl_lbl.grid(row=1, column=0, sticky="ew", pady=(0, 6))
 
         s_bar = ttk.Frame(ov_frame)
         s_bar.grid(row=2, column=0, sticky="ew", pady=(0, 6))
         s_bar.columnconfigure(3, weight=1)
-        ttk.Label(s_bar, text="Search:", font=("Segoe UI", 9, "bold")).grid(row=0, column=0, padx=(0, 4))
+        ttk.Label(s_bar, text="Search:", font=fnt("Segoe UI", 9, "bold")).grid(row=0, column=0, padx=(0, 4))
         self._search_var = tk.StringVar(value="")
         s_ent = ttk.Entry(s_bar, textvariable=self._search_var, width=18)
         s_ent.grid(row=0, column=1, padx=(0, 4))
         s_ent.bind("<Return>", lambda _e: self._run_workbench_search())
         ttk.Button(s_bar, text="Find", command=self._run_workbench_search).grid(row=0, column=2, padx=(0, 8))
-        self._search_res_txt = tk.Text(s_bar, height=2, width=12, relief="solid", borderwidth=1, wrap="word", font=("Consolas", 8))
+        self._search_res_txt = tk.Text(s_bar, height=2, width=12, relief="solid", borderwidth=1, wrap="word", font=fnt("Consolas", 8))
         self._search_res_txt.grid(row=0, column=3, sticky="ew")
 
         mid_box = ttk.Frame(ov_frame)
@@ -932,14 +950,14 @@ class MaterialsWorkbenchApp:
         rep_box.grid(row=0, column=0, sticky="nsew", padx=(0, 4))
         rep_box.columnconfigure(0, weight=1)
         rep_box.rowconfigure(0, weight=1)
-        self._ov_reports_txt = tk.Text(rep_box, width=12, relief="flat", wrap="word", font=("Consolas", 9))
+        self._ov_reports_txt = tk.Text(rep_box, width=12, relief="flat", wrap="word", font=fnt("Consolas", 9))
         self._ov_reports_txt.grid(row=0, column=0, sticky="nsew")
 
         kg_box = ttk.Labelframe(mid_box, text="Research Knowledge Graph", padding=6)
         kg_box.grid(row=0, column=1, sticky="nsew", padx=4)
         kg_box.columnconfigure(0, weight=1)
         kg_box.rowconfigure(0, weight=1)
-        self._ov_kg_txt = tk.Text(kg_box, width=16, relief="flat", wrap="word", font=("Segoe UI", 9))
+        self._ov_kg_txt = tk.Text(kg_box, width=16, relief="flat", wrap="word", font=fnt("Segoe UI", 9))
         self._ov_kg_txt.grid(row=0, column=0, sticky="nsew")
         self._ov_kg_txt.tag_configure("kg_link", foreground=self._T["sky_ink"], underline=True)
         self._ov_kg_txt.tag_bind("kg_link", "<Button-1>", self._on_kg_click)
@@ -958,13 +976,13 @@ class MaterialsWorkbenchApp:
         )
         flt_cb.grid(row=0, column=0, sticky="w", pady=(0, 4))
         flt_cb.bind("<<ComboboxSelected>>", lambda _e: self._refresh_activity_feed())
-        self._ov_feed_txt = tk.Text(feed_box, width=14, relief="flat", wrap="word", font=("Consolas", 8))
+        self._ov_feed_txt = tk.Text(feed_box, width=14, relief="flat", wrap="word", font=fnt("Consolas", 8))
         self._ov_feed_txt.grid(row=1, column=0, sticky="nsew")
 
         cmp_box = ttk.Labelframe(ov_frame, text="Comparison Analytics", padding=6)
         cmp_box.grid(row=4, column=0, sticky="ew", pady=(6, 0))
         cmp_box.columnconfigure(0, weight=1)
-        self._ov_cmp_txt = tk.Text(cmp_box, height=2, width=20, relief="flat", wrap="word", font=("Consolas", 9))
+        self._ov_cmp_txt = tk.Text(cmp_box, height=2, width=20, relief="flat", wrap="word", font=fnt("Consolas", 9))
         self._ov_cmp_txt.grid(row=0, column=0, sticky="ew")
 
     # ── Event & Navigation Handlers ──────────────────────────────────────────
@@ -1385,6 +1403,14 @@ class MaterialsWorkbenchApp:
             self.right_panel.set_inspector_content(Path(item_id).name, self._rows_text(self.item_properties(kind, item_id)))
             self.show_right(self.right_panel.tab_inspector)
             return
+        if kind == "Structure" and basics.unsaved(self):
+            if item_id == self.active_structure_id:      # the structure being edited: its changes stay on the screen
+                self.selected_kind, self.selected_id = kind, item_id
+                self._refresh_inspector_panel()
+                return
+            if not basics.keep_edits(self):              # stay: the explorer shows the structure in the view again
+                self._select_structure_node(self.active_structure_id)
+                return
         self.selected_kind = kind
         self.selected_id = item_id
 
@@ -1408,6 +1434,31 @@ class MaterialsWorkbenchApp:
             self.right_panel.nb.select(self.right_panel.tab_inspector)
         else:
             self.show_right(self.right_panel.tab_inspector)
+
+    def _on_text_size(self, _event=None) -> None:
+        """The fonts have changed already; what is measured or drawn from them follows."""
+        try:
+            if not self.root.winfo_exists():
+                return
+            self.status_var.set(i18n.t("ba_size", s=i18n.t(f"ba_size_{textsize.step()}")))
+            self.root.update_idletasks()
+            self.top_flow.relayout()
+            self.left_strip.draw()
+            self.right_strip.draw()
+            self.jobs_panel.retranslate()
+            self._fit_tree_column()
+        except tk.TclError:
+            pass
+
+    def _select_structure_node(self, sid: str) -> None:
+        for top in self.tree.get_children(""):
+            for grp in self.tree.get_children(top):
+                for node in self.tree.get_children(grp):
+                    if tuple(map(str, self.tree.item(node, "values"))) == ("Structure", str(sid)):
+                        self.tree.selection_set(node)
+                        self.tree.focus(node)
+                        self.tree.see(node)
+                        return
 
     @staticmethod
     def _rows_text(rows: list[tuple[str, str]]) -> str:
@@ -1926,7 +1977,7 @@ class MaterialsWorkbenchApp:
             # Optimization
             opt_file = str(data.get("output_file", ""))
             if opt_file and Path(opt_file).exists():
-                self.load_structure(opt_file)
+                self.load_structure(opt_file, show=not basics.unsaved(self))
             res = OptResult(
                 rid,
                 model_name=model,
@@ -2049,7 +2100,7 @@ class MaterialsWorkbenchApp:
             final = data["structures"][0].get("final_structure")
         if final and Path(final).exists():
             try:
-                self.load_structure(final)
+                self.load_structure(final, show=not basics.unsaved(self))      # not over a structure being edited
             except Exception:
                 pass
         if last_rid:
@@ -2171,7 +2222,13 @@ class MaterialsWorkbenchApp:
         self._start_job(job)
 
     def _on_close(self) -> None:
-        """Closing the window while a job runs stops it (it can be resumed next time); the job list is kept."""
+        """Closing the window (its X, File > Exit, Ctrl+Q): asks about a structure edited and not saved and about running
+        work. A job that runs is stopped (it can be resumed next time); the job list is kept."""
+        if not basics.keep_edits(self):
+            return
+        if getattr(getattr(self, "al_workspace", None), "busy", False) and not messagebox.askyesno(
+                i18n.t("rs_close_title"), i18n.t("ba_al_close"), parent=self.root, icon="warning", default="no"):
+            return
         running = next((j for j in self.jobs if j.get("status") == "Running"), None)
         if running is not None and self.job_runner.is_running():
             if not messagebox.askyesno(i18n.t("rs_close_title"), i18n.t("rs_close_body", j=running["id"]), parent=self.root):
@@ -2185,15 +2242,21 @@ class MaterialsWorkbenchApp:
                 pass
         else:
             self._save_job_state()
-        try:
-            self._save_persisted_memory()
-        except Exception:
-            pass
+        self._save_on_leave()
         try:
             self.claude_server.stop()
         except Exception:
             pass
         self.root.destroy()
+
+    def _save_on_leave(self) -> None:
+        """What is kept without a question when the window goes away: notes, project memory, the place of the window."""
+        basics.save_notes(self)
+        basics.remember_place(self)
+        try:
+            self._save_persisted_memory()
+        except Exception:
+            pass
 
     def _refresh_job_monitor(self) -> None:
         self._save_job_state()
@@ -2380,6 +2443,8 @@ class MaterialsWorkbenchApp:
         if self._active_job_id or getattr(getattr(self, "al_workspace", None), "busy", False):
             messagebox.showinfo(title, i18n.t("ui_switch_busy"))
             return False
+        if not basics.keep_edits(self):
+            return False
         if self.structures or self.jobs or self.results:
             return messagebox.askyesno(title, i18n.t("ui_switch_confirm"))
         return True
@@ -2389,7 +2454,7 @@ class MaterialsWorkbenchApp:
         if load_project(folder) is None:
             messagebox.showerror(i18n.t("ui_newproj_title"), i18n.t("ui_op_notproj"))
             return
-        self._save_persisted_memory()
+        self._save_on_leave()
         self._remember_project(folder)
         self.root._next_project = str(folder)
         self.root.destroy()
@@ -2422,6 +2487,8 @@ class MaterialsWorkbenchApp:
             self._switch_project(path)
 
     def browse_structure(self) -> str:
+        if not basics.keep_edits(self):
+            return ""
         path_str = filedialog.askopenfilename(
             filetypes=[("Atomic Structures", "*.cif *.xyz *.extxyz *.poscar *.vasp *.pdb *.xsd *.car"), ("All", "*.*")]
         )
@@ -2429,7 +2496,10 @@ class MaterialsWorkbenchApp:
             self.load_structure(path_str)
         return path_str
 
-    def load_structure(self, path_str: str) -> dict[str, object]:
+    def load_structure(self, path_str: str, show: bool = True) -> dict[str, object]:
+        """``show=False``: only onto the list, the structure in the 3D view stays (it is being edited)."""
+        if show:
+            basics.keep_edits(self, cancel=False)
         p = Path(path_str)
         sid = p.stem
         atoms = None
@@ -2452,17 +2522,19 @@ class MaterialsWorkbenchApp:
                 "cell_lengths_a": cell_lens,
             }
             self.loaded_atoms[sid] = atoms
-            self.viewer_3d.set_atoms(atoms, name=sid)
+            if show:
+                self.viewer_3d.set_atoms(atoms, name=sid)
         else:
             info = {"file": p.name, "path": str(p)}
             if self._demo:
                 info.update({"formula": "O8Ti4", "atoms": 12, "volume_a3": 141.615, "density_gcm3": 3.89})
 
         self.structures[sid] = info
-        self.active_structure_id = sid
-        self.selected_kind, self.selected_id = "Structure", sid
         self.recent.add_item("structures", {"name": sid, "path": str(p)}, limit=10)
-        self.compute_panel.set_structure(sid, str(p))
+        if show:
+            self.active_structure_id = sid
+            self.selected_kind, self.selected_id = "Structure", sid
+            self.compute_panel.set_structure(sid, str(p))
         self._activity_items.append(f"{datetime.now().strftime('%d.%m %H:%M')} Structure Loaded ({sid})")
         self._refresh_explorer()
         self._refresh_overview_tab()
@@ -2483,7 +2555,11 @@ class MaterialsWorkbenchApp:
         the active structure. The original file is never overwritten."""
         from core.structure.editor import save_new
         path = save_new(atoms, Path(self.project.project_dir) / "Structures", stem or "structure")
-        self.load_structure(str(path))
+        was, self._keeping = getattr(self, "_keeping", False), True      # the changes are in the file now: nothing to ask
+        try:
+            self.load_structure(str(path))
+        finally:
+            self._keeping = was
         self._activity_items.append(f"{datetime.now().strftime('%d.%m %H:%M')} Edited structure saved ({path.name})")
         return path
 
@@ -2880,8 +2956,22 @@ class MaterialsWorkbenchApp:
         sample = f"Project Notes - {self.project.name}\n"
         if self._demo:
             sample += "Model Comparison: MACE_MP vs SevenNet\nLinked Results: EOS_001, EOS_002, RDF_001\n"
+        try:                                             # the notes written before (they were never read back, and Save wrote over them)
+            sample = self._notes_file().read_text(encoding="utf-8").strip() or sample
+        except (OSError, UnicodeDecodeError):
+            pass
         self.right_panel.notebook_text.delete("1.0", "end")
         self.right_panel.notebook_text.insert("1.0", sample)
+        self._notes_saved = self._notes_now()
+
+    def _notes_file(self) -> Path:
+        return Path(self.project.project_dir) / "Notes" / "project_notebook.md"
+
+    def _notes_now(self) -> str:
+        return self.right_panel.notebook_text.get("1.0", "end").strip()
+
+    def notes_changed(self) -> bool:
+        return self._notes_now() != getattr(self, "_notes_saved", "")
 
     def save_notebook_note(self) -> Path:
         notes_dir = self.project.project_dir / "Notes"
@@ -2889,6 +2979,7 @@ class MaterialsWorkbenchApp:
         out = notes_dir / "project_notebook.md"
         content = self.right_panel.notebook_text.get("1.0", "end").strip()
         out.write_text(content, encoding="utf-8")
+        self._notes_saved = content
         self.status_var.set(i18n.t("sb_note_saved", p=out))
         return out
 
@@ -3142,7 +3233,7 @@ class MaterialsWorkbenchApp:
 
         try:
             if hasattr(self, "_ov_kg_txt") and self._ov_kg_txt.winfo_exists():
-                self._ov_kg_txt.configure(font=("Segoe UI", 9), wrap="word")
+                self._ov_kg_txt.configure(font=fnt("Segoe UI", 9), wrap="word")
                 if self._ov_kg_txt.master is not None and self._ov_kg_txt.master.master is not None:
                     mb = self._ov_kg_txt.master.master
                     mb.columnconfigure(0, weight=1, minsize=170)

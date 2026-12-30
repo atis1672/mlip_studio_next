@@ -22,6 +22,7 @@ from tkinter import messagebox, ttk
 from core.control import link as L
 from services.i18n import i18n
 from services.i18n.i18n import t
+from ui.textsize import fnt
 
 MAX_READ = 200_000
 TEXT_EXT = {".csv", ".md", ".txt", ".json", ".log", ".cif", ".xyz", ".extxyz", ".vasp", ".poscar", ".in", ".out",
@@ -388,7 +389,7 @@ class ClaudeLinkWindow(tk.Toplevel):
         ttk.Button(bar, text=t("cl_copy"), command=self.copy).pack(side="left")
         self.copied = ttk.Label(bar, text="", style="Muted.TLabel")
         self.copied.pack(side="left", padx=8)
-        self.snippet = tk.Text(frm, height=8, wrap="none", relief="flat", borderwidth=0, font=("Consolas", 10))
+        self.snippet = tk.Text(frm, height=8, wrap="none", relief="flat", borderwidth=0, font=fnt("Consolas", 10))
         self.snippet.grid(row=5, column=0, sticky="nsew", pady=(6, 6))
         self.snippet.insert("1.0", self.snippet_text())
         self.snippet.configure(state="disabled")

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from services.i18n import i18n
+from ui.textsize import fit_table, fnt
 
 t = i18n.t
 
@@ -261,6 +262,7 @@ class JobsPanel:
         widths = {"desc": 260, "id": 110, "model": 130, "status": 110, "progress": 70, "start": 110, "folder": 220}
         for c in JOB_COLS:
             self.table.column(c, width=widths[c], stretch=c in ("desc", "folder"), anchor="w")
+        fit_table(self.table)
         self.retranslate()
         ys = ttk.Scrollbar(self.frame, orient="vertical", command=self.table.yview)
         self.table.configure(yscrollcommand=ys.set)
@@ -352,7 +354,7 @@ class JobsPanel:
         """The titles in the current language; no column is narrower than its own title."""
         from tkinter import font as tkfont
 
-        bold = tkfont.Font(root=self.table, font=("Segoe UI", 9, "bold"))
+        bold = tkfont.Font(root=self.table, font=fnt("Segoe UI", 9, "bold"))
         for c in JOB_COLS:
             title = t(f"jf_col_{c}")
             self.table.heading(c, text=title)
@@ -500,7 +502,7 @@ class FileWindow:
         win.bind("<Escape>", lambda _e: win.destroy())
         head = tk.Frame(win, bg=p["surface"], highlightbackground=p["line"], highlightthickness=1, padx=10, pady=6)
         head.pack(fill="x", padx=8, pady=(8, 4))
-        tk.Label(head, text=self.path.name, font=("TkDefaultFont", 10, "bold"), bg=p["surface"], fg=p["ink"],
+        tk.Label(head, text=self.path.name, font=fnt("TkDefaultFont", 10, "bold"), bg=p["surface"], fg=p["ink"],
                  anchor="w").pack(side="left")
         tk.Label(head, text=t(f"jf_kind_{self.kind}"), bg=p["surface"], fg=p["muted"]).pack(side="left", padx=8)
         ttk.Button(head, text=t("jf_open_folder"), command=lambda: _open_path(self.path.parent)).pack(side="right")
@@ -526,7 +528,7 @@ class FileWindow:
     def _text(self, body, p) -> None:
         tk, ttk = _tk()
         mono = ("Consolas", 9) if os.name == "nt" else ("DejaVu Sans Mono", 9)
-        self.text = tk.Text(body, wrap="none", font=mono, relief="flat", bg=p["surface"], fg=p["ink"], padx=8, pady=6,
+        self.text = tk.Text(body, wrap="none", font=fnt(*mono), relief="flat", bg=p["surface"], fg=p["ink"], padx=8, pady=6,
                             insertbackground=p["ink"], width=90, height=24)
         ys = ttk.Scrollbar(body, orient="vertical", command=self.text.yview)
         xs = ttk.Scrollbar(body, orient="horizontal", command=self.text.xview)
@@ -553,7 +555,7 @@ class FileWindow:
         tk, ttk = _tk()
         mono = ("Consolas", 9) if os.name == "nt" else ("DejaVu Sans Mono", 9)
         base = ("Segoe UI", 10) if os.name == "nt" else ("DejaVu Sans", 10)
-        self.text = tk.Text(body, wrap="word", font=base, relief="flat", bg=p["surface"], fg=p["ink"], padx=12, pady=8,
+        self.text = tk.Text(body, wrap="word", font=fnt(*base), relief="flat", bg=p["surface"], fg=p["ink"], padx=12, pady=8,
                             insertbackground=p["ink"], width=90, height=24, spacing1=1, spacing3=1)
         ys = ttk.Scrollbar(body, orient="vertical", command=self.text.yview)
         xs = ttk.Scrollbar(body, orient="horizontal", command=self.text.xview)    # a wide table scrolls sideways
@@ -562,13 +564,13 @@ class FileWindow:
         xs.pack(side="bottom", fill="x")
         self.text.pack(side="left", fill="both", expand=True)
         t_ = self.text
-        t_.tag_configure("h1", font=(base[0], 15, "bold"), spacing1=8, spacing3=4)
-        t_.tag_configure("h2", font=(base[0], 12, "bold"), spacing1=8, spacing3=3)
-        t_.tag_configure("h3", font=(base[0], 11, "bold"), spacing1=6, spacing3=2)
-        t_.tag_configure("bold", font=(base[0], base[1], "bold"))
-        t_.tag_configure("code", font=mono, background=p.get("sel", p["surface"]))
-        t_.tag_configure("table", font=mono, wrap="none", lmargin1=4, lmargin2=4)
-        t_.tag_configure("th", font=(mono[0], mono[1], "bold"))
+        t_.tag_configure("h1", font=fnt(base[0], 15, "bold"), spacing1=8, spacing3=4)
+        t_.tag_configure("h2", font=fnt(base[0], 12, "bold"), spacing1=8, spacing3=3)
+        t_.tag_configure("h3", font=fnt(base[0], 11, "bold"), spacing1=6, spacing3=2)
+        t_.tag_configure("bold", font=fnt(base[0], base[1], "bold"))
+        t_.tag_configure("code", font=fnt(*mono), background=p.get("sel", p["surface"]))
+        t_.tag_configure("table", font=fnt(*mono), wrap="none", lmargin1=4, lmargin2=4)
+        t_.tag_configure("th", font=fnt(mono[0], mono[1], "bold"))
         try:
             raw = self.path.read_bytes()[:MAX_TEXT_BYTES].decode("utf-8", errors="replace")
             raw = "".join(ch for ch in raw if ord(ch) <= 0xFFFF)

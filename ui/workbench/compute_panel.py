@@ -26,6 +26,7 @@ from services.i18n import i18n
 from services.i18n.i18n import t
 from ui.edit_actions import History, touch
 from ui.workbench.ui_kit import C, FONT, Scroll, apply_style, autowrap, button, card, label
+from ui.textsize import fit_table, fnt
 
 DEFAULT_MODEL = "MACE_MP:medium-mpa-0"
 
@@ -588,7 +589,7 @@ class ComputeSetupPanel(ttk.Frame):
         paned.add(sc, weight=2)
         log_f.columnconfigure(0, weight=1)
         log_f.rowconfigure(0, weight=1)
-        self.live_log = scrolledtext.ScrolledText(log_f, height=8, wrap="word", font=("Consolas", 9), bg="#0f172a",
+        self.live_log = scrolledtext.ScrolledText(log_f, height=8, wrap="word", font=fnt("Consolas", 9), bg="#0f172a",
                                                   fg="#e2e8f0", relief="solid", borderwidth=1)
         self.live_log._program_text = True                   # the program writes here: nothing to undo
         self.live_log.grid(row=0, column=0, sticky="nsew")
@@ -608,7 +609,7 @@ class ComputeSetupPanel(ttk.Frame):
         o.grid(row=0, column=0, sticky="ew", padx=8, pady=8)
         self.sum_model = label(b, "", 10, True)
         self.sum_model.pack(fill="x")
-        self.sum_lic = tk.Label(b, text="", font=(FONT, 8, "bold"), padx=6, pady=2)
+        self.sum_lic = tk.Label(b, text="", font=fnt(FONT, 8, "bold"), padx=6, pady=2)
         self.sum_lic.pack(anchor="w", pady=(2, 4))
         self.sum_struct = autowrap(label(b, "", 9, color=C["muted"], wrap=480))
         self.sum_struct.pack(fill="x")
@@ -617,6 +618,7 @@ class ComputeSetupPanel(ttk.Frame):
         for c, w in zip(cols, (30, 190, 70, 280)):
             self.wf_tree.heading(c, text=t(f"ui_wf_col_{c}"))
             self.wf_tree.column(c, width=w, stretch=c == "input")
+        fit_table(self.wf_tree)
         self.wf_tree.tag_configure("auto", foreground=C["blue"])
         from ui.widgets import EmptyHint
         self._wf_empty = EmptyHint(self.wf_tree, lambda: t("ui_wf_empty"))

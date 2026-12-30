@@ -8,6 +8,7 @@ from tkinter import messagebox, ttk
 from core.models import weights as W
 from core.models.model_registry import MODELS
 from services.i18n.i18n import t
+from ui.textsize import fit_table
 
 GROUPS = ("all", "mace", "sevenn", "orb", "mattersim", "chgnet")
 STATUS_KEY = {W.READY: "wt_st_ready", W.CHANGED: "wt_st_changed", W.UNKNOWN: "wt_st_unknown",
@@ -76,6 +77,7 @@ class WeightsWindow(tk.Toplevel):
                          ("checked", 120, False)):
             self.tree.heading(c, text=t("wt_col_" + c))
             self.tree.column(c, width=w, minwidth=60, stretch=st, anchor="e" if c == "size" else "w")
+        fit_table(self.tree)
         ys = ttk.Scrollbar(box, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=ys.set)
         self.tree.grid(row=0, column=0, sticky="nsew")

@@ -17,6 +17,7 @@ import numpy as np
 
 from services.i18n import i18n
 from ui.viewer.structure_3d_canvas import Structure3DViewer
+from ui.textsize import fnt
 
 t = i18n.t
 COLORS = ("element", "disp", "speed", "force")
@@ -101,7 +102,7 @@ class LiveWindow(tk.Toplevel):
         self.bind("<Escape>", lambda _e: (app._popup_windows.pop("live", None), self.destroy()))
         head = tk.Frame(self, bg=p["surface"], highlightbackground=p["line"], highlightthickness=1, padx=10, pady=5)
         head.pack(fill="x", padx=8, pady=(8, 4))
-        tk.Label(head, text=t("lv_title"), font=("TkDefaultFont", 10, "bold"), bg=p["surface"], fg=p["ink"]).pack(side="left")
+        tk.Label(head, text=t("lv_title"), font=fnt("TkDefaultFont", 10, "bold"), bg=p["surface"], fg=p["ink"]).pack(side="left")
         from ui.workbench.child_windows import add_fill_button
         add_fill_button(self, head, app.child_windows.area).pack(side="right", padx=(6, 0))
         ttk.Button(head, text=t("lv_tools"), command=self.toggle_tools).pack(side="right", padx=(6, 0))
@@ -341,8 +342,8 @@ class LiveWindow(tk.Toplevel):
             sy = lambda v: y1 - (y1 - y0) * ((v - lo) / (hi - lo) if hi > lo else 0.5)  # noqa: E731
             fmt = "{:.4f}" if name in ("energy", "fmax", "barrier") else "{:.0f}"
             cur = ys[xs.index(now)] if now in xs else ys[-1]
-            c.create_text(x0, 9, anchor="w", fill=p["ink"], font=("TkDefaultFont", 8, "bold"), text=f"{t('lv_g_' + name)}: {fmt.format(cur)}")
-            c.create_text(x1, 9, anchor="e", fill=p["muted"], font=("TkDefaultFont", 8), text=f"{fmt.format(lo)} … {fmt.format(hi)}")
+            c.create_text(x0, 9, anchor="w", fill=p["ink"], font=fnt("TkDefaultFont", 8, "bold"), text=f"{t('lv_g_' + name)}: {fmt.format(cur)}")
+            c.create_text(x1, 9, anchor="e", fill=p["muted"], font=fnt("TkDefaultFont", 8), text=f"{fmt.format(lo)} … {fmt.format(hi)}")
             if len(xs) > 1:
                 c.create_line(*[v for a, b in zip(xs, ys) for v in (sx(a), sy(b))], fill="#2563eb" if k == 0 else "#d97706", width=1.6)
             if now is not None and xs[0] <= now <= xs[-1]:

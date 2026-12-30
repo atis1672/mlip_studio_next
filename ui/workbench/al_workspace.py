@@ -11,6 +11,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from services.i18n import i18n
+from ui.textsize import fnt
 
 t = i18n.t
 
@@ -23,7 +24,7 @@ class ALWorkspace(ttk.Frame):
         self.error: str = ""
         self.head = ttk.Frame(self, padding=(8, 6, 8, 0))
         self.head.pack(fill="x")
-        self.title_lbl = ttk.Label(self.head, font=("TkDefaultFont", 11, "bold"))
+        self.title_lbl = ttk.Label(self.head, font=fnt("TkDefaultFont", 11, "bold"))
         self.title_lbl.pack(side="left")
         self.hint_lbl = ttk.Label(self, foreground=app._T["muted"], padding=(8, 0), justify="left")
         self.hint_lbl.pack(fill="x")

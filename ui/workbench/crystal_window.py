@@ -13,6 +13,7 @@ from ui import theme
 from ui.edit_actions import EditStrip, History, HistoryProvider, provide, touch
 from ui.viewer.structure_3d_canvas import Structure3DViewer
 from ui.widgets import ScrollFrame, cancel
+from ui.textsize import fnt
 
 SIGN = {"a": "a", "b": "b", "c": "c", "alpha": "α", "beta": "β", "gamma": "γ"}
 DELAY_MS = 250
@@ -169,7 +170,7 @@ class CrystalWindow(tk.Toplevel):
         self.viewer.show_tools(False)
         self.viewer.canvas.configure(highlightthickness=0)       # the frame around it has the theme's line
         self._clear_view()
-        self.info = tk.Label(right, bg=p["bg"], fg=p["ink"], justify="left", anchor="w", font=(theme.FONT, 10, "bold"))
+        self.info = tk.Label(right, bg=p["bg"], fg=p["ink"], justify="left", anchor="w", font=fnt(theme.FONT, 10, "bold"))
         self.info.grid(row=1, column=0, sticky="ew", pady=(6, 0))
         self.msg = tk.Label(right, bg=p["bg"], fg=p["ink"], justify="left", anchor="w")
         self.msg.grid(row=2, column=0, sticky="ew")
