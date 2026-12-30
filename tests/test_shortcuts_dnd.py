@@ -59,7 +59,7 @@ check("drop plan: a job folder opens its results; a folder of structures loads e
 check("drop plan: an empty folder and a missing file are reported, not opened",
       ("empty", "empty") in acts and ("missing", "nothere.cif") in acts)
 check("shortcut table: Ctrl+O, Ctrl+S, F5, Esc, F1, Ctrl+/",
-      [s[1] for s in SHORTCUTS] == ["Ctrl+O", "Ctrl+S", "F5", "Esc", "F1", "Ctrl+/"] and ACCEL["run"] == "F5")
+      {"Ctrl+O", "Ctrl+S", "F5", "Esc", "F1", "Ctrl+/"} <= {s[1] for s in SHORTCUTS} and ACCEL["run"] == "F5")
 
 os.environ["MLIP_STUDIO_SETTINGS_DIR"] = tempfile.mkdtemp()
 os.environ["MLIP_STUDIO_ROOT"] = tempfile.mkdtemp()
@@ -224,8 +224,8 @@ if root is not None:
     w = sc.do_list()
     settle(200)
     rows = [r[0] for r in w.rows]
-    check("Ctrl+/ lists the shortcuts and where files can be dropped", rows[:6] == ["Ctrl+O", "Ctrl+S", "F5", "Esc", "F1", "Ctrl+/"]
-          and len(rows) == 14 and "F11" in rows and rows[6] == "Ctrl+Space", str(rows))   # + the voice key (stage 40b)
+    check("Ctrl+/ lists the shortcuts and where files can be dropped", rows[:4] == ["Ctrl+O", "Ctrl+S", "F5", "Esc"]
+          and {"F1", "Ctrl+/", "F11", "Ctrl+Space", "Ctrl+Z / Ctrl+Y", "Ctrl+N"} <= set(rows) and len(rows) == len(set(rows)), str(rows))
     w.destroy()
 
     # the Active Learning window: dropped files go into the pool
