@@ -18,6 +18,7 @@ from core import platform_utils as pu
 from core.version import RELEASES_URL, __version__
 from services import error_report as er
 from services import updater as up
+from ui.textsize import fnt
 
 
 def _L(lang: str) -> Callable[[str, str], str]:
@@ -99,7 +100,7 @@ class ConsentDialog(tk.Toplevel):
         f = ttk.Frame(self, padding=14)
         f.pack(fill="both", expand=True)
         ttk.Label(f, text=L("Program açılışta yeni sürüm olup olmadığını denetlesin mi?", "Should the program look for a new version at start-up?"),
-                  font=("TkDefaultFont", 11, "bold"), wraplength=440).pack(anchor="w")
+                  font=fnt("TkDefaultFont", 11, "bold"), wraplength=440).pack(anchor="w")
         ttk.Label(f, wraplength=440, justify="left", text=L(
             "Açılışta GitHub'a yalnız en yeni sürümün numarası sorulur; sizden ya da hesaplarınızdan bilgi gönderilmez. "
             "Yeni sürüm varsa ne değiştiği gösterilir; indirme ve kurma yalnız siz onaylarsanız olur. Bu ayar Yardım → Hakkında'dan değiştirilebilir.",
@@ -144,7 +145,7 @@ class UpdateDialog(tk.Toplevel):
         self.minsize(480, 360)
         f = ttk.Frame(self, padding=12)
         f.pack(fill="both", expand=True)
-        self.head = ttk.Label(f, font=("TkDefaultFont", 11, "bold"), wraplength=580, justify="left")
+        self.head = ttk.Label(f, font=fnt("TkDefaultFont", 11, "bold"), wraplength=580, justify="left")
         self.head.pack(anchor="w")
         self.sub = ttk.Label(f, wraplength=580, justify="left")
         self.sub.pack(anchor="w", pady=(4, 6))
@@ -382,7 +383,7 @@ class ReportDialog(tk.Toplevel):
             "The program sends nothing by itself. Read the text below and delete lines you do not want to share; your home "
             "folder, user and computer names and e-mail addresses are already removed. “Open a GitHub issue” opens the form "
             "filled with this text; you press “Submit” there with a GitHub account.")).pack(anchor="w", pady=(0, 6))
-        self.text = scrolledtext.ScrolledText(f, height=8, wrap="word", relief="solid", borderwidth=1, font=(pu.mono_font(), 9))
+        self.text = scrolledtext.ScrolledText(f, height=8, wrap="word", relief="solid", borderwidth=1, font=fnt(pu.mono_font(), 9))
         self.text.pack(fill="both", expand=True)
         self.text.insert("1.0", er.build_report(error_text, where, log_text, lang))
         self.status = tk.StringVar(value="")
@@ -433,7 +434,7 @@ class ErrorDialog(tk.Toplevel):
         self.resizable(False, False)
         f = ttk.Frame(self, padding=12)
         f.pack(fill="both", expand=True)
-        ttk.Label(f, text=message[:600], wraplength=460, justify="left", font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
+        ttk.Label(f, text=message[:600], wraplength=460, justify="left", font=fnt("TkDefaultFont", 10, "bold")).pack(anchor="w")
         if hint:
             ttk.Label(f, text=hint, wraplength=460, justify="left").pack(anchor="w", pady=(6, 0))
         ttk.Label(f, wraplength=460, justify="left", text=L(
