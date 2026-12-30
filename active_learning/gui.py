@@ -41,7 +41,7 @@ TXT = {
     "tr": {
         "title": "MLIP Active Learning Studio", "new": "Yeni proje", "open": "Proje aç", "demo": "Örnekle dene (CASTEP gerekmez)",
         "steps": ["Havuz", "Modeller", "Belirsizlik", "Seçim", "DFT", "İnce ayar", "Rapor"],
-        "now": "Şu an ne yapmalıyım?", "go": "Yap", "cancel": "İptal", "ready": "Hazır.",
+        "now": "Şu an ne yapmalıyım?", "step_of": "adım {k}/{n}", "go": "Yap", "cancel": "İptal", "ready": "Hazır.",
         "add_files": "Dosya ekle…", "add_var": "Titreştirilmiş/gerilmiş kopyalar ekle", "pool_info": "Havuz",
         "committee": "Komite modelleri (en az 2)", "run_com": "Komiteyi çalıştır",
         "n_select": "Seçilecek yapı sayısı", "n_valid": "Doğrulama yapısı sayısı", "select": "Seçimi yap", "method": "Seçim yöntemi", "m_committee": "Komite sapması (varsayılan)", "m_dopt": "D-optimallik (deneysel)",
@@ -89,7 +89,7 @@ TXT = {
     "en": {
         "title": "MLIP Active Learning Studio", "new": "New project", "open": "Open project", "demo": "Try the example (no CASTEP needed)",
         "steps": ["Pool", "Models", "Uncertainty", "Selection", "DFT", "Fine-tune", "Report"],
-        "now": "What should I do now?", "go": "Do it", "cancel": "Cancel", "ready": "Ready.",
+        "now": "What should I do now?", "step_of": "step {k} of {n}", "go": "Do it", "cancel": "Cancel", "ready": "Ready.",
         "add_files": "Add files…", "add_var": "Add rattled/strained copies", "pool_info": "Pool",
         "committee": "Committee models (at least 2)", "run_com": "Run committee",
         "n_select": "Structures to select", "n_valid": "Validation structures", "select": "Make the selection", "method": "Selection method", "m_committee": "Committee spread (default)", "m_dopt": "D-optimality (experimental)",
@@ -204,13 +204,8 @@ class App:
             self.theme_cb.pack(side="right", padx=(0, 6))
         self.theme_cb.bind("<<ComboboxSelected>>", lambda _e: self.set_theme(_theme.MODES[self.theme_cb.current()]))
         btns.pack(side="left", fill="x", expand=True)
-        self.state_lbl = ttk.Label(r, padding=(8, 0), justify="left"); self.state_lbl.pack(fill="x")
+        self.state_lbl = ttk.Label(r, padding=(8, 0), justify="left"); self.state_lbl.pack(fill="x")     # with no project open: empty, the box below says it
         self._autowrap(self.state_lbl, r, margin=24)
-        self.stepper = ttk.Frame(r, padding=(6, 4)); self.stepper.pack(fill="x")
-        self.step_lbls = []
-        for _ in range(7):
-            l = tk.Label(self.stepper, padx=10, pady=4, relief="flat", bd=0, highlightthickness=1, cursor="hand2"); l.pack(side="left", padx=1); self.step_lbls.append(l)
-            l.bind("<Button-1>", lambda e, k=len(self.step_lbls) - 1: self._goto_step(k))
         box = ttk.LabelFrame(r, padding=8); box.pack(fill="x", padx=8, pady=4); self.now_box = box
         self.now_lbl = ttk.Label(box, wraplength=900, font=fnt("TkDefaultFont", 11, "bold")); self.now_lbl.pack(side="left", fill="x", expand=True)
         box.bind("<Configure>", lambda e: self.now_lbl.config(wraplength=max(200, e.width - 260)))
@@ -233,8 +228,10 @@ class App:
         self._tab_mc(self.mc_tab.body)
 
     def _tab_pool(self, f):
-        self.b_add = ttk.Button(f, command=self.add_files); self.b_add.pack(anchor="w")
-        self.b_var = ttk.Button(f, command=self.add_variants); self.b_var.pack(anchor="w", pady=4)
+        from ui.widgets import FlowFrame
+        row = FlowFrame(f, gap=6, bg=_theme.palette()["bg"]); row.pack(fill="x", pady=(0, 4))     # one row; a second only when narrow
+        self.b_add = row.add(ttk.Button(row, command=self.add_files))
+        self.b_var = row.add(ttk.Button(row, command=self.add_variants))
         lr = ttk.Frame(f); lr.pack(anchor="w", pady=(2, 4))
         self.ext_on = tk.BooleanVar(value=False); self.ext_max = tk.IntVar(value=2000)
         self.c_ext = ttk.Checkbutton(lr, variable=self.ext_on, command=self._save_limits); self.c_ext.pack(side="left")
@@ -709,8 +706,6 @@ class App:
         self.nb.tab(self.mc_tab, text=T("mc_tab"))
         for key, lab in (("n", "mc_nstart"), ("t", "mc_temp"), ("eq", "mc_eq"), ("prod", "mc_prod"), ("thin", "mc_thin"), ("step", "mc_step")):
             self.mc_lbls[key].config(text=T(lab))
-        for l, s in zip(self.step_lbls, T("steps")):
-            l.config(text=s)
         self.mc_preset_lbl.config(text=T("mc_preset") + ":")
         for b, name in zip(self.mc_preset_btns, T("mc_presets")):
             b.config(text=name)
@@ -720,7 +715,7 @@ class App:
         s = self.session
         self.welcome_lbl.config(text="" if s else T("welcome"))
         if not s:
-            self.state_lbl.config(text=T("nofiles")); self.now_lbl.config(text=T("nofiles")); self._mark(-1); return
+            self.state_lbl.config(text=""); self.now_lbl.config(text=T("nofiles")); self._mark(-1); return
         c = s.counts(); rec = s.project.current()
         self.state_lbl.config(text=T("state").format(n=s.project.data["current_round"], t=len(s.pool()), p=c.get("pool", 0), s=c.get("selected", 0), l=c.get("labeled", 0)))
         na = s.next_action()
@@ -734,12 +729,6 @@ class App:
         self.go_btn.config(state=busy)
 
     STEP_TAB = (0, 1, 2, 2, 3, 4, 4)     # step -> index in self.tabs (uncertainty shows in the selection table)
-
-    def _goto_step(self, k):
-        try:
-            self.nb.select(self.tabs[self.STEP_TAB[k]])
-        except Exception:
-            pass
 
     def _can_run_castep(self) -> bool:
         try:
@@ -761,18 +750,14 @@ class App:
             pass
 
     def _mark(self, idx):
-        """Steps, as on the Workbench's own bar: done (a tick), current (tinted, outlined), not reached yet or no project open (dimmed)."""
-        names = self.T("steps")
-        for k, l in enumerate(self.step_lbls):
-            p = self.pal
-            name = names[k] if k < len(names) else l.cget("text")
-            if k == idx:
-                _icons.clear(l); l.config(text=name, bg=p["sel"], fg=p["ink"], highlightbackground=p["accent"], highlightcolor=p["accent"], cursor="hand2")
-            elif 0 <= idx and k < idx:
-                l.config(text=" " + name, bg=p["bg"], fg=p["ink"], highlightbackground=p["bg"], highlightcolor=p["bg"], cursor="hand2")
-                _icons.put(l, "check", "ok")
-            else:
-                _icons.clear(l); l.config(text=name, bg=p["bg"], fg=p["muted"], highlightbackground=p["bg"], highlightcolor=p["bg"], cursor="arrow")
+        """Where the round stands, on the tabs themselves (stage 76, no second row of the same names): a tick on the tabs
+        whose steps are done, an arrow on the one with the present step. The box "What should I do now?" names the step."""
+        names = self.T("steps"); self.step_now = idx
+        self.now_box.config(text=self.T("now") + (f"  ·  {self.T('step_of').format(k=idx + 1, n=len(names))}: {names[idx]}" if idx >= 0 else ""))
+        for k, tab in enumerate(self.tabs[:5]):
+            steps = [i for i, x in enumerate(self.STEP_TAB) if x == k]
+            name, role = ("check", "ok") if idx > max(steps) else ("next", "accent") if idx in steps else ("", "")
+            self.nb.tab(tab, image=(name and _icons.photo(self.nb, name, self.pal[role], _icons.size_of(self.nb, 14))) or "", compound="left")
 
     # ------------------------------------------------------------------ threads
     def run_bg(self, fn, done=None):
