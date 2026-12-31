@@ -19,6 +19,7 @@ from ui import icons
 from services.i18n import i18n
 from ui.viewer.structure_3d_canvas import Structure3DViewer
 from ui.textsize import fnt
+from ui.workbench.ui_kit import Flow
 
 t = i18n.t
 COLORS = ("element", "disp", "speed", "force")
@@ -103,16 +104,20 @@ class LiveWindow(tk.Toplevel):
         self.bind("<Escape>", lambda _e: (app._popup_windows.pop("live", None), self.destroy()))
         head = tk.Frame(self, bg=p["surface"], highlightbackground=p["line"], highlightthickness=1, padx=10, pady=5)
         head.pack(fill="x", padx=8, pady=(8, 4))
-        tk.Label(head, text=t("lv_title"), font=fnt("TkDefaultFont", 10, "bold"), bg=p["surface"], fg=p["ink"]).pack(side="left")
+        name = tk.Label(head, text=t("lv_title"), font=fnt("TkDefaultFont", 10, "bold"), bg=p["surface"], fg=p["ink"])
+        name.pack(side="left")
+        self._words: list[tuple] = [(name, "lv_title", "")]              # what is written again when the language changes
         from ui.workbench.child_windows import add_fill_button
         add_fill_button(self, head, app.child_windows.area).pack(side="right", padx=(6, 0))
-        ttk.Button(head, text=t("lv_tools"), command=self.toggle_tools).pack(side="right", padx=(6, 0))
         self.labels = [t(f"lv_c_{c}") for c in COLORS]
         self.arrow_labels = [t(f"lv_a_{a}") for a in ARROWS]
+        row = Flow(self, gap=10, pad=2, bg=p["bg"])                      # goes on in a second line in a narrow window
+        row.pack(fill="x", padx=8)
+        self.color_var = self._choice(row, p, "lv_color", self.labels, 14)
+        self.arrow_var = self._choice(row, p, "lv_arrows", self.arrow_labels, 8)
         self.trail_var = tk.BooleanVar(master=self, value=False)
-        ttk.Checkbutton(head, text=t("lv_trails"), variable=self.trail_var, command=self._redraw).pack(side="right", padx=(8, 0))
-        self.arrow_var = self._choice(head, p, "lv_arrows", self.arrow_labels, 8)
-        self.color_var = self._choice(head, p, "lv_color", self.labels, 14)
+        self._words += [(row.add(ttk.Checkbutton(row, text=t("lv_trails"), variable=self.trail_var, command=self._redraw)), "lv_trails", ""),
+                        (row.add(ttk.Button(row, text=t("lv_tools"), command=self.toggle_tools)), "lv_tools", "")]
         self.info = tk.Label(self, text=t("lv_wait"), bg=p["bg"], fg=p["ink"], anchor="w", justify="left", wraplength=700)
         self.info.pack(fill="x", padx=12)
         self.info.bind("<Configure>", lambda e: self.info.configure(wraplength=max(200, e.width - 8)))
@@ -148,14 +153,49 @@ class LiveWindow(tk.Toplevel):
         self._mute = False                   # the slider is being set by the program
         self._t_new = time.time()
         self._after = self.after(50, self.poll)
+        i18n.add_listener(self._on_language)
+        self._drawn_in = p["bg"]
+        self.bind("<<ThemeChanged>>", lambda e: e.widget is self and self.after(100, self._new_theme), add="+")
+
+    def _new_theme(self) -> None:
+        if self.winfo_exists() and self._drawn_in != self.app._T["bg"]:
+            self._drawn_in = self.app._T["bg"]
+            self._recolour()
 
     def _choice(self, head, p, key: str, labels: list[str], width: int) -> tk.StringVar:
         var = tk.StringVar(master=self, value=labels[0])
-        cb = ttk.Combobox(head, textvariable=var, values=labels, state="readonly", width=width)
-        cb.pack(side="right")
+        both = tk.Frame(head, bg=p["bg"])
+        name = tk.Label(both, text=t(key) + ":", bg=p["bg"], fg=p["muted"])
+        name.pack(side="left", padx=(0, 4))
+        cb = ttk.Combobox(both, textvariable=var, values=labels, state="readonly", width=width)
+        cb.pack(side="left")
         cb.bind("<<ComboboxSelected>>", lambda _e: self._redraw())
-        tk.Label(head, text=t(key) + ":", bg=p["surface"], fg=p["muted"]).pack(side="right", padx=(8, 4))
+        head.add(both)
+        self._words += [(name, key, ":"), (cb, "", "")]
         return var
+
+    def _on_language(self, _lang: str) -> None:
+        """The same choices in the other words."""
+        color, arrow = self.color_mode(), self.arrow_mode()
+        self.title(t("lv_title"))
+        self.labels[:] = [t(f"lv_c_{c}") for c in COLORS]
+        self.arrow_labels[:] = [t(f"lv_a_{a}") for a in ARROWS]
+        self.color_var.set(self.labels[COLORS.index(color)])
+        self.arrow_var.set(self.arrow_labels[ARROWS.index(arrow)])
+        boxes = [self.labels, self.arrow_labels]
+        for w, key, end in self._words:
+            w.configure(text=t(key) + end) if key else w.configure(values=boxes.pop(0))
+        self.btn_pause.configure(text=t("lv_resume" if self.paused else "lv_pause"))
+        self._recolour()
+
+    def _recolour(self) -> None:
+        """The scale of colours, the graphs and the picture in the present language and theme."""
+        if self.winfo_exists():
+            for c, ground in ((self.legend, "bg"), (self.graph, "surface")):
+                c.configure(bg=self.app._T[ground])
+            self._redraw()
+            self._draw_graph()
+            self._status()
 
     # ------------------------------------------------------------------------------------------ controls
     def color_mode(self) -> str:
@@ -366,6 +406,7 @@ class LiveWindow(tk.Toplevel):
             self.info.configure(text=txt)
 
     def destroy(self) -> None:
+        i18n.remove_listener(self._on_language)
         try:
             self.after_cancel(self._after)
         except Exception:

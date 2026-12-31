@@ -127,10 +127,10 @@ class ReferenceCompareDialog(tk.Toplevel):
         res.columnconfigure(0, weight=1)
         scol = ("model", "dv", "da", "dc", "rmsd", "bond", "note")
         self.sum_tree = ttk.Treeview(res, columns=scol, show="headings", height=5)
-        sw = {"model": 260, "dv": 80, "da": 80, "dc": 80, "rmsd": 90, "bond": 110, "note": 200}
+        sw = {"model": 230, "dv": 66, "da": 66, "dc": 66, "rmsd": 70, "bond": 86, "note": 180}
         for c in scol:
             self.sum_tree.heading(c, text=t(f"rc_s_{c}"))
-            self.sum_tree.column(c, width=sw[c], stretch=c in ("model", "note"), anchor="w" if c in ("model", "note") else "e")
+            self.sum_tree.column(c, width=px(sw[c]), minwidth=px(40), stretch=c in ("model", "note"), anchor="w" if c in ("model", "note") else "e")
         fit_table(self.sum_tree)
         self.sum_tree.grid(row=0, column=0, sticky="nsew")
         self.sum_tree.tag_configure("best", foreground=pal["teal_ink"])
