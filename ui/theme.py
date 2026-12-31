@@ -371,9 +371,11 @@ def update_titlebars(root) -> None:
 
 
 def _roomy(w) -> None:
-    """A window given its size in pixels grows to what its content asks for (a wide font, 125 % scaling), at most to the screen."""
+    """A window given its size in pixels grows to what its content asks for (a wide font, 125 % scaling), at most to the screen.
+    ``_own_size``: a window whose content wraps and scrolls to any width. What it asks for is only known when its texts are wrapped, on a busy
+    computer later than this look at it: it would open sometimes at its size and sometimes as wide as the screen."""
     try:
-        if not w.winfo_exists() or w.overrideredirect() or getattr(w, "_enlarged", False):
+        if not w.winfo_exists() or w.overrideredirect() or getattr(w, "_enlarged", False) or getattr(w, "_own_size", False):
             return
         sw, sh = w.winfo_screenwidth() - 24, w.winfo_screenheight() - 72
         cur = (w.winfo_width(), w.winfo_height())
