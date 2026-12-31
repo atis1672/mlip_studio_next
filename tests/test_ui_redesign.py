@@ -400,7 +400,7 @@ def colours_of(w):                          # every badge and text of the open w
     out = [str(w.cget(o)).lower().replace("#000000", theme.LIGHT["ink"].lower()) for o in ("bg", "fg") if w.winfo_class() == "Label"]
     if w.winfo_class() == "Treeview":
         out += [str(w.tag_configure("asl", "foreground")).lower(), str(ttk.Style(w).lookup("Kit.Treeview", "background", ("selected",))).lower()]
-    return out + [x for c in w.winfo_children() for x in colours_of(c)]
+    return out + [x for c in w.winfo_children() if c.winfo_class() != "Toplevel" for x in colours_of(c)]   # not an explanation that opened under the pointer
 
 
 from ui.workbench import ui_kit as _uk
