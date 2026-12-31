@@ -118,7 +118,7 @@ def mc_lines(res: dict | None, tr: bool) -> list:
             out.append(f"MC zinciri {k}: kabul oranı çok yüksek ({v:.2f}); adım çok küçük, yapı uzayı yavaş taranıyor" if tr else
                        f"MC chain {k}: acceptance very high ({v:.2f}); step too small, the space is explored slowly")
         elif c == "tau_unreliable":
-            out.append(f"MC zinciri {k}: özilişki süresi güvenilir kestirilemedi (zincir çok kısa ya da enerji değişmiyor); örnek sayısı abartılı olabilir" if tr else
+            out.append(f"MC zinciri {k}: özilinti süresi güvenilir kestirilemedi (zincir çok kısa ya da enerji değişmiyor); örnek sayısı abartılı olabilir" if tr else
                        f"MC chain {k}: autocorrelation time could not be estimated reliably (chain too short or energy constant); the sample count may be overstated")
         elif c == "ess_low":
             out.append(f"MC zinciri {k}: kareler hâlâ ilişkili (etkin örnek {v:.1f}); daha seyrek kare alın ya da zinciri uzatın" if tr else
