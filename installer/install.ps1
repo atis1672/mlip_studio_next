@@ -166,7 +166,9 @@ function New-AppShortcut([string]$LinkPath, [string]$Target, [string]$Arguments,
         $sc.Arguments        = $Arguments
         $sc.WorkingDirectory = $WorkDir
         $sc.Description      = $Description
-        $sc.IconLocation     = $Target + ',0'
+        # The program's own icon; without the file, the one of the target (pythonw.exe).
+        $ico = Join-Path $ProjectDir 'packaging\icon.ico'
+        if (Test-Path $ico) { $sc.IconLocation = $ico + ',0' } else { $sc.IconLocation = $Target + ',0' }
         $sc.Save()
         return $true
     } catch {
