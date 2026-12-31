@@ -40,16 +40,20 @@ if "--unknown" in sys.argv:
 WRONG = {
     "tr": ["Herşey kaydedildi, pencere kapanabilir.", "Dosya yada klasör seçin.", "Bir kaç dakika sürebilir.", "Hesap durdurulsunmu?",
            "Önce bir yapı seçin, sonra çalıştırabilirsin.", "Yapıyı seçin , sonra çalıştırın.", "Dosya bulunamadı.Yeniden deneyin.",
-           "Ölçüm hatası %5'den küçüktür.", "Sıcaklığı 300 K'a çıkarın.", "Yapı yüklendi ve ve kaydedildi.", "Lazerin dalgaboyu 632 nm olsun."],
+           "Ölçüm hatası %5'den küçüktür.", "Sıcaklığı 300 K'a çıkarın.", "Yapı yüklendi ve ve kaydedildi.", "Lazerin dalgaboyu 632 nm olsun.",
+           "Spektrum 1 keV'a kadar uzanır.", "Zincirin özilişki süresi uzun çıktı.", "Yüzeyin salımlılığı düşüktür.", "Film altlığa oturur.", "Alt tabaka etkisi yok.",
+           "Oran 0.5 olunca eğri düzleşir.", "Kayma 0.2–0.5 Å arasındadır.", "Değeri 2.5'e çıkarın.", "Hacim oranı {a:.4g}'ten büyük olmalı."],
     "en": ["The the pressure list is empty.", "A adsorbate sits on the surface.", "Choose an slab from the list.", "Open the file , then run it.",
            "The run ended.Start again.", "The energy is lower then the barrier."],
-    "ru": ["Файл файл уже существует.", "Сравните с значением программы.", "Расчёт завершён.Запустите снова.", "Об температуре см. справку."],
+    "ru": ["Файл файл уже существует.", "Сравните с значением программы.", "Расчёт завершён.Запустите снова.", "Об температуре см. справку.", "Отношение равно 0.5 при нуле."],
 }
 RIGHT = {
     "tr": ["Tek tek bakın; adım adım ilerler. 6'da, 5'ten, 100'e, 0,80'dir, 10 000'e.", "1 eV'ta ya da 300 K'de, 2,5 GeV'de; Install.bat'ı çalıştırın.",
-           "COD'de de vardır; dalga boyu %15 artar."],
-    "en": ["An MLIP cannot give it; an hour, a one-off, a unit, that that is.", "The angle between the a edges of the two cells."],
-    "ru": ["Со значением 5; о температуре; во втором столбце."],
+           "COD'de de vardır; dalga boyu %15 artar.", "Özilinti süresi kısadır, yüzeyin yayıcılığı düşüktür; merkezî limit teoremi 1 keV'e kadar geçerlidir.",
+           "Oran 0,5'tir (Python 3.12, sürüm 2.5, tablo 2.3, § 4.1); değerler 0,5; 1,0 ve 2'dir.", "Her element için değer yazın, ör. O=-4.9, Ti=-7.8; 0,25 · 0.25 · 1/4 olur.",
+           "Alttaşın üstünde ince film; dalganın alt tarafı.", "Hacim oranı {a:.4g} değerinden büyük olmalı; {t} K'de ve {r} m'ye kadar.", "Ayrıntı doi.org/10.5281/zenodo.123 adresinde ve kosu_0.5.csv dosyasında."],
+    "en": ["An MLIP cannot give it; an hour, a one-off, a unit, that that is.", "The angle between the a edges of the two cells.", "The ratio is 0.5 for every size."],
+    "ru": ["Со значением 5; о температуре; во втором столбце; отношение равно 0,5."],
 }
 missed = [s for lang, S in WRONG.items() for s in S if not L.broken_rules(s, lang)]
 false = [f"{s}  {L.broken_rules(s, lang)}" for lang, S in RIGHT.items() for s in S if L.broken_rules(s, lang)]
@@ -59,7 +63,7 @@ check("enough texts are read", len(texts) > 5000, [str(len(texts))])
 
 # --------------------------------------------------------------------------------------------------------- the texts of the program
 broken = [f"{place}: {rule}: ...{found}..." for place, t, lang in texts for rule, found in L.broken_rules(t, lang)]
-check("rules: words together or apart, siz, endings, doubled words, spaces", not broken, broken)
+check("rules: words together or apart, siz, endings, doubled words, spaces, decimal comma", not broken, broken)
 boy = L.size_written_boy(skip=SKIP)
 check('"size" is "boyut" in Turkish, not "boy"', not boy, boy)
 

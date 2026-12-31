@@ -31,7 +31,7 @@ HOLE = "\x00"                                         # stands for a value put i
 TR_ONLY = re.compile("[ğışĞİŞ]")
 TR_WORDS = set("ve ile bir bu için olarak değil yok var veya ya da her daha çok en gibi kadar sonra önce olan olur oldu göre "
                "ne mi mı mu mü hesap yapı dosya sayfa ayar deney yeni kaydet ekle sil seç aç kapat enerji dalga kuvvet model hata".split())
-EN_WORDS = set("the of and to in is are for with by from it or be this that has have was were when its which".split())
+EN_WORDS = set("the of and to in is are for with by from it or be this that has have was were when its which every".split())
 LETTERS = "A-Za-zÀ-ÖØ-öø-ÿĀ-žǍ-ǜ"
 
 
@@ -305,14 +305,16 @@ RULES = {
             "yanlız\\w*", "yalnış\\w*", "herkez\\w*", "orjinal\\w*", "laboratuar\\w*", "labaratuvar\\w*", "klavuz\\w*", "makina\\w*", "döküman\\w*",
             "ünvan\\w*", "direk", "süpriz\\w*", "eksoz\\w*", "deyil\\w*", "(?:ol|yap|al|kal|bul)[ıu]cak\\w*", "(?:ed|gid|gel|ver|gir)icek\\w*")),
         ("one term, one spelling", _w("[Dd]algaboy\\w*", "[Yy]arıiletken\\w*", "[Mm]agneti\\w*", "3D [A-Za-zçğıöşüÇĞİÖŞÜ]\\w+",
-                                         "(?:[Çç]ekirde|[Tt]ane|[Pp]arçacı)\\w* boy(?:u|unu|unun|una|undan|ları)")),
+                                         "[Öö]z ?ilişki\\w*", "[Öö]z ilinti\\w*", "[Mm]erkezi (?:limit|fark)\\w*",
+                                         "[Yy]ayınırlı\\w*", "[Ss]alımlılı\\w*", "[Aa]ltlı[kğ]\\w*", "[Aa]lt taş\\w*", "[Aa]lt tabaka\\w*", "(?:[Çç]ekirde|[Tt]ane|[Pp]arçacı)\\w* boy(?:u|unu|unun|una|undan|ları)")),
         ("the question word mı/mi stands apart", r"(?<!\w)\w{2,}(?:[dl][ıiuü]|s[ıiuü]n|m[ae]k|ster|yor|r)m[ıiuü](?:s[ıiuü]n[ıiuü]z|y[ıiuü]m|y[ıiuü]z|d[ıiuü]r)?\s*\?"),
         ("the program says siz, not sen", _w(
             "senin", "sana", "istersen", r"\w+(?:%s)" % _VERB_END,
             r"\w+(?:dığın|diğin|duğun|düğün|tığın|tiğin|tuğun|tüğün) (?:her|dosya\w*|model\w*|yapı\w*)")
             + r"|(?<!\w)(?:%s)(?=\.(?:\s|$))" % _BARE),
         ("% stands before the number", r"\d ?%(?!\w)"),
-        ("ending of a unit", r"(?<=[\d\x00] K)'(?:d?a|dan|ya|ın|ı)(?!\w)|(?<=[kMGT]eV)'t[ae]\w*|(?<=\.bat)'i\w*"),
+        ("ending of a unit", r"(?<=[\d\x00] K)'(?:d?a|dan|ya|ın|ı)(?!\w)|(?<=[kMGT]eV)'(?:t[ae]\w*|d?a|dan|daki|l[ıu]k|[ıu]n?)(?!\w)|(?<=\.bat)'i\w*"),
+        ("ending on a value put in by the program (6'dan, 7'den)", r"\x00'[a-zçğıöşü]+"),
         ("doubled word", r"(?<!\w)(ve|ile|bir|bu|için|olarak|veya|ama|gibi|daha|her|kadar|olan|değil) \1(?!\w)|(?<![\w'])(de|da) \2(?!\w)"),
     ],
     "en": [
@@ -366,6 +368,20 @@ def number_endings(t):
             yield m
 
 
+COMMA = ("tr", "ru")                                   # the languages that write 0,5
+# numbers that keep their point: an address, a file or path, code in `backticks`, a typed form (O=-4.9; "0,25 or 0.25"), a version or section
+_POINT_KEPT = re.compile(r"""`[^`]*`|\b(?:https?://|www\.|doi\.org/|arXiv:|doi:\s?)\S+|(?:[A-Za-z]:[\\/]|(?<![\w.])~?/)[^\n"'“”»]*?\.[A-Za-z]\w{1,5}\b
+    | \b[\w-]*\d\.\d[\w.-]*\.[A-Za-z]\w{1,5}\b | \b[A-Z][a-z]?=[+−-]?\d+\.\d+ | \d,\d+\s·\s\d\.\d+ | [\w-]+@\d[\d.]+
+    | (?:§\s?|\b(?:NuFIT|Python|NumPy|SciPy|Pillow|xraylib|FLUKA|EPDL|CASTEP|VASP|ASE|CUDA|PyTorch|Tk|Ubuntu|Zenodo|Apache|CC\sBY(?:-SA)?|Workbench|Campus|Studio
+        |[Ss]ürüm|[Vv]ersion|[Bb]ölüm|[Tt]ablo|Table|[Pp]roblem|Krane|[Dd]enklem|ch\.|eq\.|глава|раздел|таблица|версия)\s)\d+(?:\.\d+)+(?:[–-]\d+(?:\.\d+)+)?""", re.X)
+_POINT = re.compile(r"(?<![A-Za-z0-9_.,§#])(?<![A-Za-z][−-])\d+\.\d+(?![.\d]*\.\d)(?!\w*\.[A-Za-z]\w)")
+
+
+def decimal_points(t):
+    """0.5 in a Turkish (or Russian) sentence, which is written 0,5."""
+    return _POINT.finditer(_POINT_KEPT.sub(lambda m: "x" * len(m.group()), t))
+
+
 def broken_rules(t, lang):
     """[(rule, found text)] of one text."""
     out = []
@@ -381,6 +397,8 @@ def broken_rules(t, lang):
                 out.append((rule, t[max(0, m.start() - 25):m.end() + 25].replace("\n", " ")))
     if lang == "tr":
         out += [("ending of a number", t[max(0, m.start() - 25):m.end() + 15].replace("\n", " ")) for m in number_endings(t)]
+    if lang in COMMA:
+        out += [("decimal point", t[max(0, m.start() - 25):m.end() + 15].replace("\n", " ")) for m in decimal_points(t)]
     return out
 
 
