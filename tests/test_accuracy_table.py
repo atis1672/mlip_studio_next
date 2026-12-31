@@ -41,7 +41,10 @@ check("every line has a calculated value", all(x["key"] in m[x["material"]] for 
 cubic = [k for k in m if k != "TiO2"]
 off = {k: (m[k]["B"], (m[k]["C11"] + 2 * m[k]["C12"]) / 3, m[k]["B_eos"]) for k in cubic}
 check("cubic crystals: B = (C11 + 2 C12) / 3, and the EOS gives the same within 1.5 %", all(abs(b / c - 1) < 1e-3 and abs(e / b - 1) < 0.015 for b, c, e in off.values()), off)
-check("anatase: the EOS keeps the shape, so it gives the Voigt and not the Reuss value", abs(m["TiO2"]["B_eos"] / m["TiO2"]["B_voigt"] - 1) < 0.01 and m["TiO2"]["B"] < m["TiO2"]["B_voigt"])
+t = m["TiO2"]
+check("anatase: the EOS relaxes the shape, so it gives the Reuss and not the Voigt value", abs(t["B_eos"] / t["B"] - 1) < 0.01 and t["B_eos"] < 0.97 * t["B_voigt"], (t["B_eos"], t["B"], t["B_voigt"]))
+said = [f"{t['B_eos']:.1f}", f"{t['B']:.1f}"]
+check("the page writes the two numbers as calculated", all(x in page and x.replace(".", ",") in page for x in said), said)
 ex = {(x["material"], x["key"]): x["exp"] for x in pub["rows"]}
 off = {k: (ex[k, "B"], (ex[k, "C11"] + 2 * ex[k, "C12"]) / 3) for k in cubic}
 check("published values: B fits C11 and C12 of the same measurement (MgO within 0.3 %)", all(abs(a / b - 1) < 0.003 for a, b in off.values()), off)
