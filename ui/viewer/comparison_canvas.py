@@ -169,6 +169,7 @@ class ComparisonChartWorkspace(ttk.Frame):
         p, left, right = _th.palette(), _th.palette()["accent"], "#D9730D"
         self.fig.clear()
         self.fig.set_facecolor(p["surface"])
+        self.summary_lbl.configure(foreground=p["accent"])
         self.mpl_canvas.get_tk_widget().configure(bg=p["surface"])
         if self._last_left is None and self._last_right is None:            # nothing compared yet: one line, no empty axes
             self.fig.text(0.5, 0.5, t("cmp_empty"), ha="center", va="center", color=p["muted"], fontsize=10)
@@ -180,7 +181,8 @@ class ComparisonChartWorkspace(ttk.Frame):
         def _curve(ax, xs, ys, *style, **kw) -> None:
             if xs:
                 ax.plot(xs, ys, *style, **kw)
-            else:
+            else:                                                          # no empty axes from 0 to 1 around the sentence
+                ax.set_axis_off()
                 ax.text(0.5, 0.5, t("cmp_no_curve"), transform=ax.transAxes, ha="center", va="center", color=p["muted"], fontsize=9)
 
         def _style_ax(ax, xlabel: str, ylabel: str, title: str) -> None:
@@ -198,7 +200,7 @@ class ComparisonChartWorkspace(ttk.Frame):
             ax.plot(lx, ly, "-o", ms=3, lw=2.0, color=left, label=l_title)
             ax.plot(rx, ry, "--s", ms=3, lw=2.0, color=right, label=r_title)
             _style_ax(ax, xl, yl, f"{l_title}  ·  {r_title}")
-            leg = ax.legend(facecolor="#1e293b", edgecolor="#334155", labelcolor=p["ink"], fontsize=8)
+            leg = ax.legend(facecolor=p["surface"], edgecolor=p["line"], labelcolor=p["ink"], fontsize=8)
             leg.get_frame().set_alpha(0.9)
         else:
             ax1 = self.fig.add_subplot(121)
