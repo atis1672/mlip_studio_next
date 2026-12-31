@@ -327,7 +327,7 @@ TIP_LABELS: dict[str, dict[str, dict[str, str]]] = {
         ">": _s("Sonraki adım", "Next step"),
         ">|": _s("Gevşetmenin son adımı", "Last step of the relaxation"),
         "Interpret Result": _s("Seçili sonucu programın kendi denetimleriyle açıklar: neye güvenilir, ne sınanmalı. İnternete bir şey gönderilmez.", "Explains the selected result with the program's own checks: what to trust, what to test. Nothing is sent."),
-        "License Check": _s("Seçili modelin akademik ve ticari kullanımına ne izin verildiğini gösterir.", "Shows what the licence of the chosen model allows, for academic and commercial use."),
+        "Licence Check": _s("Seçili modelin akademik ve ticari kullanımına ne izin verildiğini gösterir.", "Shows what the licence of the chosen model allows, for academic and commercial use."),
         "Copy Context": _s("Seçili öğenin özetini ve bilgi notlarını metin olarak panoya kopyalar.", "Copies a summary of the selected item and the knowledge notes as text."),
         "Clear log": _s("Yalnız ekrandaki günlüğü boşaltır; işin klasöründeki job.log kalır.", "Empties only the log on the screen; job.log in the job's folder stays."),
         "Live view": _s("Çalışan hesabın atomlarını hareket ederken gösterir.", "Shows the atoms of the running calculation as they move."),

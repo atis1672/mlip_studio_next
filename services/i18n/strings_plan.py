@@ -75,7 +75,7 @@ PLAN_STRINGS: dict[str, dict[str, str]] = {
     # ---- Workbench result -> paper package (plan item 4) ----------------------------------------------
     "r_add_paper": _s("Makale paketine ekle", "Add to paper package"),
     "r_add_paper_none": _s("Bu sayfada kaydedilecek grafik ya da tablo yok.", "This page has no plot or table to save."),
-    "r_add_paper_same": _s("Sonuç şu Aktif Öğrenme projesinin makale paketine eklensin mi?\n\n{p}\n\n(Hayır: başka proje seç)",
+    "r_add_paper_same": _s("Sonuç şu Aktif Öğrenme projesinin makale paketine eklensin mi?\n\n{p}\n\n(Hayır: başka proje seçin)",
                            "Add the result to the paper package of this Active Learning project?\n\n{p}\n\n(No: choose another project)"),
     "r_add_paper_done": _s("Makale paketine eklendi: {f}\nAktif Öğrenme'de \"Makale paketi hazırla\" bunu zip'e katar.",
                            "Added to the paper package: {f}\n\"Prepare paper package\" in Active Learning puts it into the zip."),
