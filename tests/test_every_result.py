@@ -192,6 +192,8 @@ for lang in ("en",):
     i18n.set_language(lang, persist=False)
     ws.pump(root, 0.3)
     new = pages()
+    ws.pump(root, 0.3)
+    wide = {w.winfo_width() for w in [*old.values(), *new.values()]}
     for name in old:
         a, b = texts(old[name]), texts(new[name])
         if a != b:
@@ -201,6 +203,7 @@ for lang in ("en",):
 for w in old.values():
     w.close()
 check(f"the language changed with the window open: {len(MINE)} pages read as in a new window", not left, left[:5])
+check("every results window opens at the size it is given, however busy the computer is", wide == {min(1400, root.winfo_screenwidth() - 40)}, wide)
 w = open_window()
 for k, (iid, name) in enumerate(MINE):
     where[0] = f"theme and size on {name}"
