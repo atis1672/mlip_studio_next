@@ -4,7 +4,7 @@ from __future__ import annotations
 CATALOGS: dict[str, dict[str, str]] = {
     "tr": {
         "dashboard": "Kontrol Paneli",
-        "workbench": "3D Çalışma Alanı",
+        "workbench": "3B Çalışma Alanı",
         "comparison": "Karşılaştırma",
         "notebook": "Bilimsel Defter",
         "generate_report": "Yayın Raporu Üret",
@@ -21,7 +21,7 @@ CATALOGS: dict[str, dict[str, str]] = {
         "generate_report": "Generate Report",
         "copy": "Copy",
         "export_pdf": "Export PDF",
-        "analyze_ai": "Analyze With AI",
+        "analyze_ai": "Analyse With AI",
         "interpret_result": "Interpret Result",
     },
 }

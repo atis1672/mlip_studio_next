@@ -69,7 +69,7 @@ TXT = {
         "prep_done": "CASTEP girdileri hazır: {n} yapı için (seçilen {s} + doğrulama {v}). Her biri bir DFT hesabıdır.",
         "na_run_castep": "CASTEP'i çalıştırmak için \"Yap\"a basın (DFT sekmesindeki ayarlarla).",
         "use_wb": "İnce ayarlı modeli Workbench'te kullan", "use_wb_none": "Henüz ince ayarlı bir model yok. Önce ince ayarı çalıştırın.",
-        "use_wb_missing": "Model dosyası bulunamadı:\n{f}", "use_wb_ok": "Workbench açılıyor. Model, \"Kendi model dosyan\" olarak seçili gelecek.\n\nKullanılan model: {m}",
+        "use_wb_missing": "Model dosyası bulunamadı:\n{f}", "use_wb_ok": "Workbench açılıyor. Model, \"Kendi model dosyanız\" olarak seçili gelecek.\n\nKullanılan model: {m}",
         "paper": "Makale paketi hazırla", "paper_figs": "Şekilleri de çiz (PNG + SVG, verisi CSV)", "paper_done": "Makale paketi hazır:\n{f}\n\nZip: {z}\n\nİçindeki yöntem metnini göndermeden önce kendiniz okuyun.",
         "welcome": "Hoş geldiniz.\n\n1. İlk kez mi kullanıyorsunuz? Üstteki \"Örnekle dene\" düğmesine basın. CASTEP gerekmez; tüm döngüyü birkaç dakikada gösterir.\n2. Kendi çalışmanız için \"Yeni proje\": bir ad yazın, sonra Havuz sekmesinden yapı dosyalarınızı (CIF, xyz, MD kareleri) ekleyin.\n3. Önceki çalışmanıza devam etmek için \"Proje aç\" ve listeden projeyi seçin.\n\nHer adımda \"Şu an ne yapmalıyım?\" kutusu bir sonraki işi söyler; \"Yap\" düğmesi onu çalıştırır.",
         "mc_tab": "Monte Carlo", "mc_info": "Seçilen modelle yapıların atomlarını rastgele oynatır (Metropolis kuralı) ve ortaya çıkan yapıları havuza aday olarak ekler. Hangilerinin DFT'ye gideceğine Seçim adımı karar verir. Komiteden ÖNCE çalıştırın. Zincir modele güvenir: model yanlışsa yanlış bölgeleri tarar.",

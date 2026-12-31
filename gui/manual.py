@@ -203,7 +203,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   (1/3 yerine 0.333) tam yerine alınır. Geleneksel ya da ilkel hücre, süper hücre;
   "Panodan yapıştır" bir tablodaki ya da CIF'teki atom satırlarını alır. Kısmi doluluk
   yoktur: hesaplar bütün atom ister. Kaydet ve yükle yeni bir CIF yazar, var olan
-  dosyanın üzerine yazmaz. Yedi örnek yayınlanmış değerlerle gelir.
+  dosyanın üzerine yazmaz. Yedi örnek yayımlanmış değerlerle gelir.
 * Molekül çizici (Yapı): Materials Studio'daki Sketch gibi, dosya açmadan molekül
   çizer. Boş yere tıklayınca atom konur; atoma tıklayınca zincir uzar ya da atom
   seçili elemente döner; atomdan sürükleyince bağ çizilir; bağa tıklayınca tek, çift,
@@ -491,7 +491,7 @@ Sürükle-bırak
 * Modele özgü ayarlar: SevenNet veri kaynağı (modal), MACE-MH model başı,
   MACE-POLAR / MACE-OMOL / Orb-v3 OMol için toplam yük ve spin çokluğu.
 * Kendi modeliniz: "Kendi modelim" > model türü ve dosya (.model / .pth);
-  ya da Model kataloğu > "Kendi modelini ekle".
+  ya da Model kataloğu > "Kendi modelinizi ekleyin".
 * Model kataloğu (Hesap > Model kataloğu): 55 modelde arama, aile / lisans /
   kuvvet türü / sistem süzgeci, ayrıntı kartı, lisans durumu ve "Bu modeli seç".
 * Uyumluluk tablosu (Hesap > Uyumluluk tablosu): hangi model grubunun hangi
@@ -1057,7 +1057,7 @@ The "Job Log" tab shows the log and the progress of the running job.
   card (1 load a structure, 2 choose a model and calculations in Compute Setup,
   3 press Run; the first two are links). Selecting something in the
   explorer shows its details and properties (section 20). Buttons below: Interpret
-  Result, License Check, Ask AI, Copy Context.
+  Result, Licence Check, Ask AI, Copy Context.
 * Compute Setup has a "Training data · level" column, Device / Precision / D3
   dispersion on one row, preset buttons and Yes / Caution / No badges for every
   calculation. "Queue with several models…" queues the same calculations as one

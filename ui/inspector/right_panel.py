@@ -138,7 +138,7 @@ class UnifiedRightPanel(ttk.Frame):
         # side by side while they fit, on further lines when the panel is narrow: no button text is cut
         btn_flow = FlowFrame(self.tab_inspector, gap=4, bg=_th.palette()["bg"])
         btn_flow.grid(row=4, column=0, sticky="ew")
-        for text, command in (("Interpret Result", self._handle_interpret), ("License Check", self._handle_license),
+        for text, command in (("Interpret Result", self._handle_interpret), ("Licence Check", self._handle_license),
                               ("Ask AI", self._handle_analyze_ai), ("Copy Context", self._handle_copy)):
             btn_flow.add(ttk.Button(btn_flow, text=text, width=-6, style="Tool.TButton", command=command))
 
@@ -426,7 +426,7 @@ class UnifiedRightPanel(ttk.Frame):
 
     def send_quick_prompt(self, mode: str):
         if mode == "interpret":
-            prompt = "Analyze the active structure and latest simulation metrics (EOS B0/V0, RDF peaks, or MD stability) scientifically."
+            prompt = "Analyse the active structure and latest simulation metrics (EOS B0/V0, RDF peaks, or MD stability) scientifically."
         else:
             prompt = "Recommend the best MLIP family (MACE-MP, OMat24, MATPES r2SCAN, SevenNet, ORB_v2, MatterSim, CHGNet) for this system."
         self.ai_input.delete("1.0", "end")

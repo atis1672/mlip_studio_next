@@ -1,0 +1,1 @@
+# Russian words that the dictionary does not know. Empty until the programs have Russian texts.

@@ -926,7 +926,7 @@ class ALSession:
         rec = self.project.current()
         if rec is not None and rec["stage"] not in ("new", "closed"):
             raise SessionError("Monte Carlo can only add candidates before a round starts (the committee has not run yet)"
-                               if self.lang != "tr" else "Monte Carlo yalnızca bir tur başlamadan önce (committee çalışmadan) aday ekleyebilir")
+                               if self.lang != "tr" else "Monte Carlo yalnızca bir tur başlamadan önce (komite çalışmadan) aday ekleyebilir")
         pool = self.pool()
         use = [a for a in pool if ids is None or a.info["al_id"] in set(ids)]
         if not use:
