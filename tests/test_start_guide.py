@@ -171,6 +171,21 @@ check("installer (.exe): start screen shortcut with --start", 'MLIP Start"; File
 _ps = (ROOT / "installer" / "install.ps1").read_text(encoding="utf-8-sig")
 check("installer (source): desktop shortcut is the start screen, old third window removed",
       "$StartName.lnk" in _ps and "' --start'" in _ps and "launch_studio_next.py" not in _ps)
+check("installer (source): shortcuts carry the program's icon, not Python's",
+      "packaging\\icon.ico" in _ps and (ROOT / "packaging" / "icon.ico").exists())
+for name, first_window in (("launch_workbench.py", "choice = run_start_screen()"), ("launch_studio_next.py", "root = tk.Tk()"),
+                           ("launch_active_learning.py", "main(project=")):
+    txt = (ROOT / name).read_text(encoding="utf-8")
+    check(f"taskbar: {name} takes its own identity before the first window",
+          0 <= txt.find("set_taskbar_identity()") < txt.find(first_window))
+from core import app_icon as _icon  # noqa: E402
+_was = _icon.set_taskbar_identity()
+check("taskbar: Windows accepts the program's identity, other systems are left alone", _was == sys.platform.startswith("win"))
+if _was:
+    import ctypes
+    _id = ctypes.c_wchar_p()
+    ctypes.windll.shell32.GetCurrentProcessExplicitAppUserModelID(ctypes.byref(_id))
+    check("taskbar: the identity is the program's, not Python's", _id.value == _icon.APP_ID)
 _al = (ROOT / "launch_active_learning.py").read_text(encoding="utf-8")
 check("Active Learning: --demo starts the example", 'demo="--demo" in argv' in _al)
 
@@ -346,6 +361,8 @@ if root is not None:
     check("settings: back to light", theme.get_mode() == "light" and w3.body.cget("bg") == theme.LIGHT["bg"])
     check("recent work: the rows take Enter from the keyboard", all(r.bind("<Return>") for r in w3.recent_rows)
           and all(w3.cards[k].bind("<Return>") for k in w3.cards))
+    if sys.platform.startswith("win"):
+        check("taskbar: Windows' Tk reads the .ico file", root3.tk.call("wm", "iconbitmap", root3._w, "-default", str(_icon.ico_path())) is not None)
     w3.recent_rows[0]._command()
     check("recent work: the Workbench row opens that project in the Workbench",
           w3.result == {"action": "workbench", "project": str(tmp / "wbproj")})
