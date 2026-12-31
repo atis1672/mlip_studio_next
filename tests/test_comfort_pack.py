@@ -221,7 +221,7 @@ check("finetune: chosen learning rate reaches the training command", "--lr" in _
 _d, _ = build_command(FineTuneConfig(), "py", "n", "t.xyz", "v.xyz", 1, flags=None)
 check("finetune: default learning rate stays 0.01", "--lr=0.01" in _d or ("--lr" in _d and _d[_d.index("--lr") + 1] == "0.01"))
 _g = open(str(__import__("pathlib").Path(__file__).resolve().parents[1] / "active_learning" / "gui.py"), encoding="utf-8").read()
-check("gui: learning-rate box exists and is passed to FineTuneConfig", "lr_v" in _g and "lr=float(self.lr_v.get()" in _g and '"ft_lr"' in _g)
+check("gui: learning-rate box exists and is passed to FineTuneConfig", "lr_v" in _g and "lr=_num(self.lr_v.get()" in _g and '"ft_lr"' in _g)
 
 # ---- committee model list: every entry must exist in the model registry ------------------------------
 import re as _re

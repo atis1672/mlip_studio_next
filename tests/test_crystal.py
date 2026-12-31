@@ -288,7 +288,7 @@ check("live: 24 atoms with the origin warning, b and the angles filled in, copie
 win.set_cb.current(1)
 win.set_cb.event_generate("<<ComboboxSelected>>")
 settle(500)
-check("origin 1 chosen: 12 atoms, no warning, 3.893 g/cm³, shown in 3D", len(win.crystal.atoms) == 12 and not win.warn["text"] and "3.893" in win.info["text"] and len(win.viewer.coords) == 12
+check("origin 1 chosen: 12 atoms, no warning, 3.893 g/cm³, shown in 3D", len(win.crystal.atoms) == 12 and not win.warn["text"] and "3,893" in win.info["text"] and len(win.viewer.coords) == 12
       and str(win.b_save["state"]) == "normal", (win.info["text"], win.warn["text"]))
 win.rows[2]["el"].set("Zz")
 settle(500)

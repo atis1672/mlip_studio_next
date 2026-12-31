@@ -79,7 +79,7 @@ out = xrd.save(tmp / "rep", "Si.cif", calc, peaks, (x, yb), dict(res, rp=rp), 0.
 md = out["md"].read_text(encoding="utf-8")
 check("report: CSV of calculated and matched peaks, PNG and a Turkish summary",
       out["csv"].exists() and out["matched"].exists() and out.get("png") and out["png"].exists()
-      and "Hesaplanan hücre deneyden büyük" in md and "+0.57%" in md, md)
+      and "Hesaplanan hücre deneyden büyük" in md and "%+0,57" in md, md)
 
 # ---- calculation part (pymatgen) -----------------------------------------------------------------------------------
 py = xrd._python_with_pymatgen()

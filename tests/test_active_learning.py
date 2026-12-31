@@ -371,7 +371,7 @@ check("conservation result is in the manifest", (S.read_manifest()["finetune"] o
 check("no conservation lines when nothing was run", conservation_lines(None, True) == [])
 check("an error is reported, not hidden", "çalışmadı" in conservation_lines({"error": "boom", "rows": []}, True)[0])
 _sl = statistics_lines(m, True)
-check("statistics lines are written from the metrics", any(f"{m['paired']['diff']:.3f}" in x for x in _sl) and any("aralık" in x for x in _sl), _sl)
+check("statistics lines are written from the metrics", any(f"{m['paired']['diff']:.3f}".replace(".", ",") in x for x in _sl) and any("aralık" in x for x in _sl), _sl)
 check("statistics lines exist in English too", any("interval" in x for x in statistics_lines(m, False)))
 check("methods text carries the paired change (both languages)",
       f"{m['paired']['diff']:.3f}".replace(".", ",") in methods_text(S.report_facts(), "tr") and f"{m['paired']['diff']:.3f}" in methods_text(S.report_facts(), "en"))
@@ -408,7 +408,7 @@ _m = {"n_valid": 11, "force_rmse_before": 0.068, "force_rmse_after": 0.069, "bas
       "tuned_force_mean": 0.082, "tuned_force_min": 0.071, "tuned_force_max": 0.095, "base_stress_before": 0.005, "tuned_stress_mean": 0.016,
       "base_energy_centered_before": 0.03, "tuned_energy_centered_mean": 0.04}
 _l = "\n".join(tune_summary_lines(_m, True))
-check("result lines: same model before/after, stress, committee apart", "0.102 -> 0.082" in _l and "0.0050 -> 0.0160" in _l and "Komite ortalaması" in _l and "DİKKAT" in _l, _l)
+check("result lines: same model before/after, stress, committee apart", "0,102 -> 0,082" in _l and "0,0050 -> 0,0160" in _l and "Komite ortalaması" in _l and "DİKKAT" in _l, _l)
 check("energy line explains the E0 offset (TR and EN)", "E0" in _l and "tek bileşimli" in _l.lower() and "single composition" in "\n".join(tune_summary_lines(_m, False)), _l)
 check("result lines fall back to committee numbers without a base model", "0.068 -> 0.069" in "\n".join(tune_summary_lines({"n_valid": 5, "force_rmse_before": 0.068, "force_rmse_after": 0.069}, False)))
 check("report text uses the same-model numbers", "0,102" in methods_text({"members": ["a"], "rounds": 1, "selected_total": 1, "labeled_total": 1, "valid_total": 1, "lo": .1, "hi": .5, "profile": {}, "finetune": {"seeds": [1]}, "metrics": _m}, "tr"))

@@ -191,3 +191,27 @@ def press(win, skip: tuple = (), log=None) -> int:
                     level()
     level()
     return n
+
+
+def points(win) -> list[str]:
+    """Texts of a window (labels, tables, drawings; not what stands in the fields) that show a decimal point in a Turkish window."""
+    from services.i18n.decimals import shown
+    root, out = win._root(), []
+    call, many = root.tk.call, root.tk.splitlist
+    for p in tk_tree(root, str(win)):
+        try:
+            kind = str(call("winfo", "class", p))
+            if kind == "Treeview":
+                here = [call(p, "heading", c, "-text") for c in ("#0", *many(call(p, "cget", "-columns")))]
+                for i in many(call(p, "children", "")):
+                    here += [call(p, "item", i, "-text"), *many(call(p, "item", i, "-values"))]
+            elif kind == "Canvas":
+                here = [call(p, "itemcget", i, "-text") for i in many(call(p, "find", "all")) if str(call(p, "type", i)) == "text"]
+            elif kind in WRITE:
+                continue
+            else:
+                here = [call(p, "cget", "-text")]
+        except tk.TclError:                                    # a widget without a text
+            continue
+        out += [x for x in map(str, here) if shown(x, "tr") != x]
+    return out

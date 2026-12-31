@@ -394,6 +394,24 @@ from ui.workbench.ui_kit import card, C
 o, b = card(sw, "x")
 check("cards: flat, one thin line around them", int(b.master.cget("highlightthickness")) == 1 and b.master.cget("highlightbackground").lower() == C["line"].lower() and b.master.master is o)
 o.destroy()
+
+
+def colours_of(w):                          # every badge and text of the open window, the rows of its table, the chosen row
+    out = [str(w.cget(o)).lower().replace("#000000", theme.LIGHT["ink"].lower()) for o in ("bg", "fg") if w.winfo_class() == "Label"]
+    if w.winfo_class() == "Treeview":
+        out += [str(w.tag_configure("asl", "foreground")).lower(), str(ttk.Style(w).lookup("Kit.Treeview", "background", ("selected",))).lower()]
+    return out + [x for c in w.winfo_children() for x in colours_of(c)]
+
+
+from ui.workbench import ui_kit as _uk
+before = colours_of(sw)
+app.set_theme("dark"); top.update()
+dark = set(colours_of(sw))
+check("Compute Setup open while the theme changes: badges, the rows of the models and the chosen row follow",
+      not dark & {v.lower() for v in _uk._LIGHT_STATUS.values()} and _uk._DARK_STATUS["warn_fg"].lower() in dark and theme.DARK["sel"].lower() in dark
+      and theme.LIGHT["sel"].lower() not in dark, dark & {v.lower() for v in _uk._LIGHT_STATUS.values()})
+app.set_theme("light"); top.update()
+check("... and back in the light theme it looks as before", colours_of(sw) == before, [x for x in zip(before, colours_of(sw)) if x[0] != x[1]][:5])
 sw.destroy()
 
 # ---- stage 18: Ask AI and Interpret Result ---------------------------------------------------------------------------
