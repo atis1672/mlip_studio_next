@@ -100,7 +100,7 @@ _PROBLEM_TEXT = {
 }
 
 WORKBENCH_HINT = {
-    "tr": "Bu yapıyı Workbench'te MLIP ile hesaplayabilirsin (gevşetme, MD, EOS ...). Workbench'te atom sınırı yok; "
+    "tr": "Bu yapıyı Workbench'te MLIP ile hesaplayabilirsiniz (gevşetme, MD, EOS ...). Workbench'te atom sınırı yok; "
           "300 sınırı yalnız Aktif Öğrenme'de, çünkü buradaki yapılar DFT'ye gider.",
     "en": "You can calculate this structure with MLIPs in the Workbench (relaxation, MD, EOS ...). The Workbench has no atom "
           "limit; the 300 limit is only in Active Learning, because structures here go to DFT.",
