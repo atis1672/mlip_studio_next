@@ -74,17 +74,20 @@ def add_result(al_project_root, run: dict, structure: dict, step: dict | None, f
             settings["note"] = ("step parameters were not recorded by this job (older version); the defaults of that "
                                 "version applied unless you changed them in the settings window")
     (folder / "settings.json").write_text(json.dumps(settings, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
-    md = [f"# {structure.get('name')} · {settings.get('step', {}).get('name') or sid}", "",
+    # the readable page is in English, whatever language the job ran in; settings.json keeps what the job wrote
+    from services.calculators.mlip_worker import STEP_NAMES, headline_in, said_in
+    title = STEP_NAMES[step["id"]][1] if step and step.get("id") in STEP_NAMES else settings.get("step", {}).get("name")
+    md = [f"# {structure.get('name')} · {title or sid}", "",
           f"- Model: {settings['model']['family']} / {settings['model']['variant']} ({settings['model']['device']})",
           f"- Structure: {structure.get('formula')}, {structure.get('natoms')} atoms ({structure.get('kind')})"]
     if step:
         md.append(f"- Time: {step.get('time_s')} s")
         if step.get("headline"):
-            md.append(f"- Result: {step['headline']}")
+            md.append(f"- Result: {headline_in('en', step)}")
         for pk, pv in (step.get("params") or {}).items():
             md.append(f"- {pk}: {pv}")
         for w in step.get("warnings") or []:
-            md.append(f"- ⚠ {w}")
+            md.append(f"- ⚠ {said_in('en', step, w)}")
     if settings.get("note"):
         md.append(f"- Note: {settings['note']}")
     (folder / "settings.md").write_text("\n".join(md) + "\n", encoding="utf-8")

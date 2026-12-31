@@ -25,6 +25,8 @@ import math
 from pathlib import Path
 
 import numpy as np
+from services.i18n import decimals
+from services.i18n.decimals import shown
 
 AMU_G = 1.66053906660e-24
 # Probe presets: radius in Å. Any other radius can be typed.
@@ -438,7 +440,7 @@ def summary_lines(r: dict, tr: bool) -> list[str]:
             ("Accessible surface area", f"{r['asa_m2_g']:.0f} m²/g · {r['asa_m2_cm3']:.0f} m²/cm³"),
             ("Non-accessible surface", f"{r['nasa_m2_g']:.0f} m²/g"),
         ]
-    return [f"{k}: {v}" for k, v in rows]
+    return [f"{k}: {shown(v, 'tr' if tr else 'en')}" for k, v in rows]
 
 
 def plot(fig, r: dict, tr: bool) -> None:
@@ -468,19 +470,21 @@ def save(out_dir, name: str, r: dict, lang: str = "en") -> dict:
         from matplotlib.figure import Figure
         fig = Figure(figsize=(6.4, 3.6), dpi=120, layout="constrained")
         plot(fig, r, tr)
+        decimals.figure(fig, lang)
         fig.savefig(png)
     except Exception:
         png = None
     head = "# Gözenek analizi" if tr else "# Pore analysis"
     lines = [head, "", f"{'Dosya' if tr else 'File'}: {name}", ""] + [f"- {s}" for s in summary_lines(r, tr)]
-    radii = ", ".join(f"{k} {v:.2f}" for k, v in sorted(r["radii"].items()))
+    radii = shown(", ".join(f"{k} {v:.2f}" for k, v in sorted(r["radii"].items())), lang)
+    grid = shown(f"{r['grid_spacing_a']:.3f}", lang)
     if tr:
-        lines += ["", f"Izgara {r['grid']} (aralık ≈ {r['grid_spacing_a']:.3f} Å). vdW yarıçapları (Å): {radii}.",
+        lines += ["", f"Izgara {r['grid']} (aralık ≈ {grid} Å). vdW yarıçapları (Å): {radii}.",
                   "Yöntem: ızgara üzerinde atom yüzeyine uzaklık; PLD periyodik süzülme ile; yüzey Shrake–Rupley; "
                   "gözenek dağılımı Gelb–Gubbins. Değerler ızgara aralığı kadar belirsizdir; Zeo++ ile birkaç yüzde "
                   "fark beklenir. Deneysel BET alanı numune kalitesine bağlıdır ve hesaptan sapabilir."]
     else:
-        lines += ["", f"Grid {r['grid']} (spacing ≈ {r['grid_spacing_a']:.3f} Å). vdW radii (Å): {radii}.",
+        lines += ["", f"Grid {r['grid']} (spacing ≈ {grid} Å). vdW radii (Å): {radii}.",
                   "Method: distance to the atom surface on a grid; PLD by periodic percolation; surface by "
                   "Shrake–Rupley; pore size distribution by Gelb–Gubbins. Values carry an uncertainty of about one "
                   "grid spacing; a few per cent difference from Zeo++ is expected. A measured BET area depends on "

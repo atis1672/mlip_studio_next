@@ -23,6 +23,8 @@ from ase import Atoms
 from ase.units import Bohr
 
 from core.reports.geometry_compare import GeometryCompareError, compare_structures, error_text
+from services.i18n import decimals
+from services.i18n.decimals import shown
 
 _NUM = r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eEdD][-+]?\d+)?"
 
@@ -299,7 +301,7 @@ def format_multi(rows: list[dict], ref_name: str, ref_atoms: Atoms, lang: str = 
         out += [f"- {r['label']}: {r['error']}" for r in bad]
     cut = ok[0]["res"]["cutoff_scale"] if ok else 1.25
     out += ["", f"{'Bağ eşiği' if tr else 'Bond cutoff'}: {cut} × {'kovalent yarıçap toplamı; bağlar referansta bulunur ve her modelde aynı bağlar ölçülür.' if tr else 'sum of covalent radii; bonds are found in the reference and the same bonds are measured in every model.'}"]
-    return "\n".join(out) + "\n"
+    return "\n".join(shown(x, lang) for x in out) + "\n"
 
 
 def csv_rows(rows: list[dict]) -> list[list]:
@@ -343,6 +345,7 @@ def plot(rows: list[dict], path, lang: str = "en") -> Path | None:
     for a in ax:
         a.set_xticks(x)
         a.set_xticklabels(labels, rotation=25, ha="right", fontsize=8)
+    decimals.figure(fig, lang)
     fig.tight_layout()
     path = Path(path)
     fig.savefig(path)

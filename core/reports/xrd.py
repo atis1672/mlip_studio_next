@@ -20,6 +20,8 @@ import time
 from pathlib import Path
 
 import numpy as np
+from services.i18n import decimals
+from services.i18n.decimals import shown
 
 TOOL = Path(__file__).resolve().parents[2] / "services" / "calculators" / "xrd_tool.py"
 # (label in the window, pymatgen key) - Kα is the weighted Kα1/Kα2 mean, as in pymatgen
@@ -345,6 +347,7 @@ def save(out_dir, structure_name, calc, calc_peaks, exp=None, result=None, fwhm=
     try:
         from matplotlib.figure import Figure        # a bare Figure saves without touching the window backend
         fig = plot(Figure(figsize=(8, 4.2), dpi=150), calc, calc_peaks, exp, result, fwhm, tr)
+        decimals.figure(fig, lang)
         fig.savefig(out / "xrd.png")
         paths["png"] = out / "xrd.png"
     except Exception:
@@ -357,21 +360,25 @@ def save(out_dir, structure_name, calc, calc_peaks, exp=None, result=None, fwhm=
              f"- hkl: {'kristalin standart geleneksel hücresine göre (ilkel hücre yüklenmiş olsa da)' if tr else 'indices of the standard conventional cell of the crystal (also when a primitive cell was loaded)'}"]
     if result is not None:
         s = result["summary"]
+
+        def pct(x: str) -> str:
+            return f"%{x}" if tr else f"{x}%"
         lines += ["", f"## {'Deneyle eşleştirme' if tr else 'Match with the experiment'}", ""]
         if s.get("share_strong_matched") is not None:
             lines.append(f"- {'Güçlü hesaplanan piklerin eşleşen oranı' if tr else 'Strong calculated peaks matched'}: "
-                         f"{100 * s['share_strong_matched']:.0f}% ({s['n_pairs']} {'çift' if tr else 'pairs'})")
+                         f"{pct(format(100 * s['share_strong_matched'], '.0f'))} ({s['n_pairs']} {'çift' if tr else 'pairs'})")
         if s.get("mean_abs_delta_deg") is not None:
             lines.append(f"- {'Ortalama |Δ2θ|' if tr else 'Mean |Δ2θ|'}: {s['mean_abs_delta_deg']:.3f}° · "
                          f"{'ortanca Δ2θ' if tr else 'median Δ2θ'}: {s['median_delta_deg']:+.3f}°")
         if s.get("cell_larger_than_exp_pct") is not None:
             lines.append(f"- {'Hesaplanan hücre deneyden büyük (d oranından)' if tr else 'Calculated cell larger than measured (from d spacings)'}: "
-                         f"{s['cell_larger_than_exp_pct']:+.2f}%")
+                         f"{pct(format(s['cell_larger_than_exp_pct'], '+.2f'))}")
         if result.get("rp") is not None:
-            lines.append(f"- Rp: {result['rp']:.1f}%")
+            lines.append(f"- Rp: {pct(format(result['rp'], '.1f'))}")
         lines.append(f"- {'Eşleşmeyen deney pikleri (≥ %5)' if tr else 'Unmatched experimental peaks (≥ 5%)'}: {s['n_unmatched_exp']}"
                      + (f" ({'başka faz ya da safsızlık olabilir' if tr else 'possibly another phase or an impurity'})" if s["n_unmatched_exp"] else ""))
         lines.append(f"- {'Denemede görülmeyen güçlü hesaplanan pikler' if tr else 'Strong calculated peaks not seen in the experiment'}: {s['n_missing_calc']}")
+    lines = [lines[0]] + [shown(x, lang) for x in lines[1:]]
     (out / "xrd_summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     paths["md"] = out / "xrd_summary.md"
     return paths
