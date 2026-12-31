@@ -510,7 +510,7 @@ def render_eos(p: StepPage, r: dict, step: dict) -> None:
              (t("r_c_b"), f"{r['bulk_modulus_gpa']:.1f} GPa", t("r_c_bulk_modulus"), None),
              ("B′", f"{r.get('b_prime', 0):.2f}", t("r_c_b_prime"), None),
              (t("r_c_e0"), f"{r.get('e0_ev', 0):.5f} eV", "", None),
-             (t("r_c_eos_type"), str(r.get("eos_type", "")), t("r_c_points", n=len(r.get("volumes", []))), None)])
+             (t("r_c_eos_type"), str(r.get("eos_type", "")), t({"relaxed": "r_c_shape_relaxed", "scaled": "r_c_shape_scaled"}.get(r.get("cell_shape"), "r_c_points"), n=len(r.get("volumes", []))), None)])
     a, b = p.split(p.area, (3, 2))
     bb = p.box(a, t("r_b_ev"))
     fig = p.figure(bb, "eos", 6.2, 3.6)
@@ -525,7 +525,24 @@ def render_eos(p: StepPage, r: dict, step: dict) -> None:
         ax.legend(fontsize=8)
         p.show(fig, bb)
     bb = p.box(b, t("r_b_points"))
-    p.table(bb, "eos_points", ["V (Å³)", "E (eV)"], [[f"{v:.4f}", f"{e:.6f}"] for v, e in zip(r["volumes"], r["energies"])], [110, 120], 14)
+    pts = [[f"{v:.4f}", f"{e:.6f}"] for v, e in zip(r["volumes"], r["energies"])]
+    p.table(bb, "eos_points", ["V (Å³)", "E (eV)"], pts, [110, 120], 14, export=False)
+    cells = r.get("cells") or []                                 # the saved table also has the cell at each volume
+    p.tables.append(("eos_points", ["V (Å³)", "E (eV)"] + (["a (Å)", "b (Å)", "c (Å)", "α (°)", "β (°)", "γ (°)"] if cells else []), [x + list(c) for x, c in zip(pts, cells)] if cells else pts))
+
+
+def elastic_axes(r: dict) -> str:
+    """Along which axes the elastic constants of a result stand."""
+    if r.get("dimension") == "2D":
+        return t("r_el_axes_2d")
+    if r.get("c_axes") != "crystal":
+        return t("r_el_axes_cell" if r.get("c_axes") == "cell" else "r_el_axes_old")
+    rule, (a, b, c, al, be, ga) = r["c_axes_rule"], r["c_axes_cell"]
+    dec = "," if i18n.get_language() == "tr" else "."
+    num = lambda x, n: f"{x:.{n}f}".replace(".", dec)  # noqa: E731
+    lengths = f"a = b = c = {num(a, 3)} Å" if max(a, b, c) - min(a, b, c) < 5e-4 else (f"a = b = {num(a, 3)} Å, c = {num(c, 3)} Å" if abs(a - b) < 5e-4 else f"a = {num(a, 3)} Å, b = {num(b, 3)} Å, c = {num(c, 3)} Å")
+    angles = "".join(f", {n} = {num(x, 1)}°" for n, x in zip("αβγ", (al, be, ga)) if abs(x - 90) > 0.05)
+    return t("r_el_axes", w="x ∥ a, y ∥ b, z ∥ c" if rule == "abc" else t(f"r_el_axes_{rule}"), sg=r["c_axes_space_group"], cell=lengths + angles)
 
 
 def render_elastic(p: StepPage, r: dict, step: dict) -> None:
@@ -560,7 +577,9 @@ def render_elastic(p: StepPage, r: dict, step: dict) -> None:
             tk.Label(g, text=f"{v:.1f}", font=fnt(MONO, 9), bg=shade, fg=C["text"], width=7, relief="solid", bd=1).grid(row=i + 1, column=j + 1, padx=1, pady=1)
     g.update_idletasks()
     g._need_w = g.winfo_reqwidth()                               # its columns cannot get narrower
-    p.tables.append(("cij", [""] + labels, [[labels[i]] + list(M[i]) for i in range(len(M))]))
+    p.tables.append(("cij", [f"Cij ({unit}). {elastic_axes(r)}"] + labels, [[labels[i]] + list(M[i]) for i in range(len(M))]))
+    axes = label(bb, elastic_axes(r), 9, color=C["muted"], wrap=420)
+    autowrap(axes).pack(fill="x", pady=(8, 0))
 
     def _copy() -> None:
         txt = "\n".join("\t".join(f"{x:.3f}" for x in row) for row in M)
