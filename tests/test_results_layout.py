@@ -110,12 +110,18 @@ E = [0, .12, .41, .78, .66, .2, -.15]
 T = list(range(0, 1001, 100))
 mc_rep = [{"temperature_k": k, "mean_energy_ev_atom": -3 + k / 1e4, "energy_error_ev_atom": .001, "cv_kb_atom": 1.5, "cv_error_kb_atom": .1, "acceptance": .4, "step_final_a": .1} for k in (300, 500, 900)]
 points = [{"value_kpa": p, "mean_n": n, "err_n": .1, "per_nm2": n, "mmol_g": n, "u_int_per_molecule_ev": -.2, "q_st_kj_mol": 20.0, "acceptance": {"insert": .1}} for p, n in ((1, .5), (100, 3.2))]
+ELASTIC = {"dimension": "3D", "c_gpa": [[1287.0, 160.2, 137.0, -10.5, 0.0, 0.0]] * 6, "c_cell_gpa": [[1215.6, 135.7, 142.0, 0.0, 0.0, -21.8]] * 6, "born_stable": True, "eigenvalues_gpa": [53.165, 53.197, 65.493, 86.59, 126.849, 551.207],
+           "k_voigt_gpa": 181.42, "g_voigt_gpa": 56.41, "k_reuss_gpa": 170.1, "g_reuss_gpa": 54.67, "k_hill_gpa": 175.76, "g_hill_gpa": 55.54, "young_gpa": 150.75, "poisson": 0.3571, "pugh_ratio": 3.164,
+           "c_axes": "crystal", "c_axes_rule": "bc", "c_axes_cell": [5.1505, 5.2116, 15.3173, 90.0, 99.23, 90.0], "c_axes_space_group": "P2_1/c (14)"}
 STEPS = [
     step("opt", OPT, "molecule", headline=line[0]),
     step("cell", OPT, headline=line[0]),
     step("sp", {"energy_ev": -3.2, "energy_per_atom_ev": -.8, "fmax_ev_a": .01, "fmax_atom": 1, "pressure_gpa": 1.2, "stress_gpa": [1, 2, 3, 0, 0, 0], "per_atom_energies_ev": [-1, -.9, -.8, -.7]}),
     step("sp", {"energy_ev": -3.2, "energy_per_atom_ev": -.8, "fmax_ev_a": .01, "fmax_atom": 1, "pressure_gpa": 1.2, "stress_gpa": [1, 2, 3, 0, 0, 0], "per_atom_energies_ev": [-1, -.9, -.8, -.7]}, "molecule"),
     step("eos", {"v0_a3": 46.2, "v0_per_atom_a3": 11.5, "bulk_modulus_gpa": 134.4, "b_prime": 4.2, "e0_ev": -.03, "eos_type": "birchmurnaghan", "volumes": [44, 45, 46, 47, 48, 49, 50, 51, 52], "energies": [.1, .05, 0, .01, .03, .06, .1, .15, .2]}),
+    step("eos", {"v0_a3": 141.718, "v0_per_atom_a3": 11.81, "bulk_modulus_gpa": 170.93, "b_prime": 2.58, "e0_ev": -107.58, "eos_type": "birchmurnaghan", "cell_shape": "relaxed", "volumes": [133, 139, 142, 145, 150], "energies": [.2, .05, 0, .05, .2],
+                 "cells": [[3.785 + k / 50, 3.785 + k / 50, 9.309 + k / 6, 90.0, 90.0, 90.0] for k in range(5)]}),
+    step("elastic", ELASTIC, warnings=[LONG]),
     step("phon", {"dynamically_stable": True, "min_freq_thz": 0.0, "zpe_ev_per_cell": .125, "f_300k_ev": -.07, "cv_300k_ev_k": .001, "supercell": [2, 2, 2], "band_x": [0, .5, 1], "band_thz": [[0, 1], [3, 4], [5, 7]],
                   "band_special_x": [0, 1], "band_labels": ["G", "X"], "dos_thz": [0, 2, 4, 6], "dos": [0, 5, 9, 1], "temperatures_k": T, "free_energy_ev": [-k / 1e3 for k in T], "entropy_ev_k": [k / 1e6 for k in T],
                   "cv_ev_k": [k / 1e6 for k in T]}),

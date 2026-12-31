@@ -206,6 +206,7 @@ PARAMS: dict[str, tuple[ParamDef, ...]] = {
         ParamDef("eos_type", "choice", "birchmurnaghan", ("birchmurnaghan", "vinet", "murnaghan", "sj")),
         ParamDef("strain_pct", "float", 2.0, min=0.2, max=10.0, unit="%"),
         ParamDef("points", "int", 9, min=5, max=41),
+        ParamDef("eos_shape", "choice", "auto", ("auto", "scale", "relax")),
         ParamDef("relax_ions", "bool", True),
         ParamDef("fmax", "float", 0.02, min=1e-5, max=5.0, unit="eV/Å"),
     ),

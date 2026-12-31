@@ -32,7 +32,7 @@ _MD_TP = ("temperature_k", "thermostat", "friction", "tdamp_fs", "andersen_prob"
 SECTIONS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
     "opt": [("ss_sec_optimizer", _OPT), ("ss_sec_fix", _FIX)],
     "cell": [("ss_sec_optimizer", _OPT), ("ss_sec_pressure", ("pressure_gpa",)), ("ss_sec_fix", _FIX)],
-    "eos": [("ss_sec_eos", ("eos_type", "strain_pct", "points")), ("ss_sec_relax", ("relax_ions", "fmax"))],
+    "eos": [("ss_sec_eos", ("eos_type", "strain_pct", "points")), ("ss_sec_relax", ("eos_shape", "relax_ions", "fmax"))],
     "elastic": [("ss_sec_strain", ("strain_pct", "points")), ("ss_sec_relax", ("relax_ions", "fmax"))],
     "freq": [("ss_sec_atoms", ("indices", "index_list")), ("ss_sec_displacement", ("delta", "nfree")),
              ("ss_sec_thermo", ("temperature_k",))],

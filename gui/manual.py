@@ -534,8 +534,9 @@ Sürükle-bırak
 Tek nokta        : -                                 | E, E/atom, fmax, gerilme, basınç
 Optimizasyon     : optimizer, fmax, adım, sabit atom | optimize yapı (CIF/XYZ/POSCAR), yakınsama
 Hücre gevşetme   : + basınç (GPa)                    | gevşetilmiş hücre, hacim değişimi, uzay grubu
-EOS              : EOS türü, gerinim, nokta sayısı   | V0, E0, B, B', E(V) eğrisi
-Elastik          : gerinim, nokta, iyon gevşetme     | Cij, K/G (Voigt-Reuss-Hill), E, ν, Born kararlılığı;
+EOS              : EOS türü, gerinim, nokta, biçim   | V0, E0, B, B', E(V) eğrisi
+Elastik          : gerinim, nokta, iyon gevşetme     | kristal eksenlerinde Cij, K/G (Voigt-Reuss-Hill),
+                                                     | E, ν, Born kararlılığı;
                                                      | yüzeyde C11, C22, C12, C66 (N/m), 2B Young modülü
 MD NVE/NVT/NPT   : T, adım, zaman adımı, süper hücre,| T, Epot, hacim, yoğunluk, basınç, enerji kayması,
                    termostat / barostat              | yörünge (extxyz), son kare
@@ -1519,8 +1520,9 @@ Drag and drop
 Single point     : -                                 | E, E/atom, fmax, stress, pressure
 Optimisation     : optimizer, fmax, steps, fixed atoms| optimised structure (CIF/XYZ/POSCAR), convergence
 Cell relaxation  : + pressure (GPa)                  | relaxed cell, volume change, space group
-EOS              : EOS type, strain, points          | V0, E0, B, B', E(V) curve
-Elastic          : strain, points, ion relaxation    | Cij, K/G (Voigt-Reuss-Hill), E, ν, Born stability;
+EOS              : EOS type, strain, points, shape   | V0, E0, B, B', E(V) curve
+Elastic          : strain, points, ion relaxation    | Cij along the crystal axes, K/G (Voigt-Reuss-Hill),
+                                                     | E, ν, Born stability;
                                                      | slabs: C11, C22, C12, C66 (N/m), 2D Young's modulus
 MD NVE/NVT/NPT   : T, steps, time step, supercell,   | T, Epot, volume, density, pressure, energy drift,
                    thermostat / barostat             | trajectory (extxyz), last frame

@@ -1059,6 +1059,7 @@ def cell_mask_for_slab(axis):
     return [0 if axis in p else 1 for p in pairs]
 
 
+VOIGT_PAIRS = [(0, 0), (1, 1), (2, 2), (1, 2), (0, 2), (0, 1)]
 SYMPREC, SYMPREC_TIGHT = 1e-2, 1e-3   # Å; a relaxed structure is symmetric only to about its leftover forces
 
 
@@ -1080,6 +1081,100 @@ def spacegroup_fields(atoms):
     if tight != out["space_group"]:
         out["space_group_tight"] = tight
     return out
+
+
+def symmetry_dataset(atoms, symprec=SYMPREC):
+    """spglib's dataset of a periodic structure; None where spglib is missing or finds nothing."""
+    try:
+        import spglib
+        return spglib.get_symmetry_dataset((atoms.cell.array, atoms.get_scaled_positions(), atoms.get_atomic_numbers()), symprec=symprec)
+    except Exception:
+        return None
+
+
+def is_cubic(atoms):
+    """Cubic by its space group; without spglib by the cell (cube, or primitive cell of an fcc or bcc lattice)."""
+    ds = symmetry_dataset(atoms)
+    if ds is not None:
+        return int(ds.number) >= 195
+    par = np.asarray(atoms.cell.cellpar())
+    return bool(np.ptp(par[:3]) < 1e-3 * par[0] and np.ptp(par[3:]) < 0.05 and min(abs(par[3] - a) for a in (90.0, 60.0, 109.4712)) < 0.05)
+
+
+def _axes_frame(a, c):
+    """Right-handed unit vectors (rows) of a cell: z along c, y along c x a, x = y x z (along a where a is normal to c; y along b in a monoclinic cell)."""
+    z = c / np.linalg.norm(c)
+    y = np.cross(c, a)
+    y = y / np.linalg.norm(y)
+    return np.array([np.cross(y, z), y, z])
+
+
+def _right_handed(cell):
+    return cell if np.linalg.det(cell) > 0 else -cell        # an inversion: no change for a tensor of rank four
+
+
+def _along(Q, n):
+    """Q (rotation between two frames, z of both on the same line): a turn about z by a multiple of 360/n degrees, z up or down."""
+    if abs(abs(Q[2, 2]) - 1) > 1e-3:
+        return False
+    t = np.degrees(np.arctan2(Q[0, 1], Q[0, 0])) * n / 360.0
+    return bool(abs(t - round(t)) * 360.0 / n < 1.0)
+
+
+def crystal_axes(atoms):
+    """The axes of the crystal's conventional cell in the frame of the loaded cell; None where the symmetry cannot be found.
+
+    ``rotation``: the unit vectors x, y, z (rows; a vector along the crystal axes is rotation @ v). ``cell``: a, b, c, alpha, beta, gamma of the
+    cell they belong to. ``rule``: what x, y, z are parallel to ("abc", "ac", "bc" or "c"). The conventional cell is the standard one of spglib
+    (hexagonal axes for a rhombohedral lattice); a loaded cell that is conventional itself keeps its own setting (Pbnm is not turned to Pnma)."""
+    ds = symmetry_dataset(atoms)
+    if ds is None:
+        return None
+    try:
+        num, sg = int(ds.number), str(ds.international)
+        loaded = _right_handed(np.array(atoms.cell.array, float))
+        std = _right_handed(np.linalg.inv(np.asarray(ds.transformation_matrix, float)).T @ np.asarray(atoms.cell.array, float))
+        Rl, Rs = _axes_frame(loaded[0], loaded[2]), _axes_frame(std[0], std[2])
+        Q = Rl @ Rs.T
+        right = bool(np.abs(np.asarray(atoms.cell.cellpar())[3:] - 90.0).max() < 0.5)
+        if num <= 2:
+            system, own = "triclinic", True
+        elif num <= 15:
+            b = loaded[1] / np.linalg.norm(loaded[1])
+            system, own = "monoclinic", bool(abs(b @ Rs[1]) > 1 - 1e-4)
+        elif num <= 74 or num >= 195:
+            q = np.abs(Q)                                            # a, b, c along the three axes, in any order
+            system, own = "orthorhombic" if num <= 74 else "cubic", right and bool(np.abs(q - np.round(q)).max() < 0.02)
+        elif num <= 142:
+            system, own = "tetragonal", right and _along(Q, 4)
+        else:
+            system = "trigonal" if num <= 167 else "hexagonal"
+            own = _along(Q, 3 if sg.startswith("R") else 6)          # a turn by 60 degrees would change the sign of C14 of a rhombohedral crystal
+        cell, R = (loaded, Rl) if own else (std, Rs)
+        if own and abs(np.linalg.det(loaded) / np.linalg.det(std) - 1) > 1e-3:       # a supercell: the axes are those of the crystal's own cell
+            if system in ("orthorhombic", "cubic", "tetragonal"):
+                cell = np.array([std[int(np.abs(std @ r / np.linalg.norm(std, axis=1)).argmax())] for r in Rl])
+                cell = np.abs(cell @ Rl.T) @ Rl
+            elif system in ("trigonal", "hexagonal"):
+                cell = std
+        if np.abs(R - np.eye(3)).max() < 1e-7:
+            R = np.eye(3)
+        par = [round(float(x), 4) for x in type(atoms)(cell=cell, pbc=True).cell.cellpar()]
+        ac, bc, ab = (abs(par[k] - 90.0) < 0.1 for k in (4, 3, 5))
+        rule = "abc" if ac and bc and ab else ("ac" if ac else ("bc" if bc and ab else "c"))
+        return dict(rotation=R, system=system, number=num, space_group=f"{sg} ({num})", cell=par, rule=rule)
+    except Exception:
+        return None
+
+
+def rotate_stiffness(C, R):
+    """A stiffness matrix in Voigt notation (xx yy zz yz xz xy, engineering shear strain) in the axes ``R`` (rows: new unit vectors)."""
+    full = np.zeros((3, 3, 3, 3))
+    for m, (i, j) in enumerate(VOIGT_PAIRS):
+        for n, (k, l) in enumerate(VOIGT_PAIRS):
+            full[i, j, k, l] = full[j, i, k, l] = full[i, j, l, k] = full[j, i, l, k] = C[m, n]
+    full = np.einsum("ia,jb,kc,ld,abcd->ijkl", R, R, R, R, full, optimize=True)
+    return np.array([[full[i, j, k, l] for k, l in VOIGT_PAIRS] for i, j in VOIGT_PAIRS])
 
 
 def save_structure(atoms, folder, stem, poscar=True):
@@ -1276,9 +1371,11 @@ def _ood(E, F, geoms, where):
     return round(fmax_spread, 4), round(1000 * e_spread, 2), warn
 
 
-def _elastic_from(C):
-    """Voigt / Reuss / Hill moduli (GPa) from the 6x6 stiffness fit (eV/Å³), the same formulas as step_elastic."""
+def _elastic_from(C, R=None):
+    """Voigt / Reuss / Hill moduli (GPa) from the 6x6 stiffness fit (eV/Å³), the same formulas as step_elastic; ``R``: the crystal axes of the step."""
     Cg = 0.5 * (C + C.T) / units.GPa
+    if R is not None:
+        Cg = rotate_stiffness(Cg, np.asarray(R, float))
     out = {"c11_gpa": Cg[0, 0], "c12_gpa": Cg[0, 1], "c44_gpa": Cg[3, 3]}
     out["k_voigt_gpa"] = (Cg[0, 0] + Cg[1, 1] + Cg[2, 2] + 2 * (Cg[0, 1] + Cg[0, 2] + Cg[1, 2])) / 9.0
     out["g_voigt_gpa"] = (Cg[0, 0] + Cg[1, 1] + Cg[2, 2] - (Cg[0, 1] + Cg[0, 2] + Cg[1, 2]) + 3 * (Cg[3, 3] + Cg[4, 4] + Cg[5, 5])) / 15.0
@@ -1345,7 +1442,7 @@ def errorbars_for_step(ctx, sid, r, geom):
                 strains = [keys[n][1] for n in idx]
                 for k in range(6):
                     C[k, j] = np.polyfit(strains, S[i, idx, k], 1)[0]
-            per.append(_elastic_from(C))
+            per.append(_elastic_from(C, res.get("c_axes_rotation")))
         for name in ("c11_gpa", "c12_gpa", "c44_gpa", "k_hill_gpa", "g_hill_gpa", "young_gpa"):
             if all(name in d for d in per):
                 main = res.get(name) if name in res else None
@@ -1576,6 +1673,20 @@ def step_cell(ctx, atoms, p, kind, vac, d):
     return step_opt(ctx, atoms, p, kind, vac, d, cell=True)
 
 
+EOS_SHAPE_FMAX = 0.005        # eV/Å; a looser limit leaves part of the shear stress in the cell, and B too high
+
+
+def _relax_shape(at, fmax, relax_ions=True):
+    """The cell shape (and the atoms) of the lowest energy at the volume of ``at``; without ``relax_ions`` the fractional coordinates stay. True when converged."""
+    from ase.filters import FrechetCellFilter
+    kept = at.constraints
+    if not relax_ions:
+        at.set_constraint(FixAtoms(indices=list(range(len(at)))))
+    ok = run_optimizer(FrechetCellFilter(at, constant_volume=True), "BFGS", fmax, 300)[0]
+    at.set_constraint(kept)
+    return ok
+
+
 def step_eos(ctx, atoms, p, kind, vac, d):
     from ase.eos import EquationOfState
 
@@ -1586,17 +1697,22 @@ def step_eos(ctx, atoms, p, kind, vac, d):
     n = max(5, int(float(p.get("points", 9))))
     relax = str(p.get("relax_ions", True)).lower() in ("true", "1")
     fmax = float(p.get("fmax", 0.02))
+    shape = str(p.get("eos_shape", "auto"))
+    relax_shape = shape == "relax" or (shape == "auto" and kind == "bulk" and not is_cubic(atoms))
     base = atoms.get_cell().copy()
-    vols, ens = [], []
+    vols, ens, cells = [], [], []
     n_bad = 0
     for i, s in enumerate(np.linspace(1.0 - amp, 1.0 + amp, n)):
         at = atoms.copy()
         at.set_cell(base * s, scale_atoms=True)
         ctx.prep(at)
-        if relax and not run_optimizer(at, "BFGS", fmax, 200)[0]:
+        if relax_shape:
+            n_bad += not _relax_shape(at, min(fmax, EOS_SHAPE_FMAX), relax)
+        elif relax and not run_optimizer(at, "BFGS", fmax, 200)[0]:
             n_bad += 1
         vols.append(float(at.get_volume()))
         ens.append(float(at.get_potential_energy()))
+        cells.append(np.round(at.cell.cellpar(), 4).tolist())
         ctx.eb.keep("eos", i, at)
         log(f"[EOS {i + 1}/{n}] V = {vols[-1]:.3f} A^3 | E = {ens[-1]:.6f} eV")
     eos_type = str(p.get("eos_type", "birchmurnaghan"))
@@ -1608,7 +1724,9 @@ def step_eos(ctx, atoms, p, kind, vac, d):
                            "The equation of state could not be fitted: the energy minimum is most likely outside the volumes computed. Relax the cell first or use a larger strain."))
     res = dict(eos_type=eos_type, v0_a3=round(float(v0), 4), e0_ev=round(float(e0), 6),
                bulk_modulus_gpa=round(float(B / units.GPa), 3), volumes=np.round(vols, 4).tolist(),
-               energies=np.round(ens, 6).tolist())
+               energies=np.round(ens, 6).tolist(), cell_shape="relaxed" if relax_shape else "scaled", cells=cells)
+    if relax_shape:
+        res["shape_fmax_ev_a"] = min(fmax, EOS_SHAPE_FMAX)
     params = getattr(eos, "eos_parameters", None)
     if params is not None and eos_type in ("birchmurnaghan", "murnaghan", "vinet") and len(params) >= 3:
         res["b_prime"] = round(float(params[2]), 3)
@@ -1630,11 +1748,8 @@ def step_eos(ctx, atoms, p, kind, vac, d):
                           f"B' = {res['b_prime']:g} is outside the usual range (2–8, about 4 for most solids): the E(V) curve is rough or the strain range does not suit. Repeat "
                           "with a wider range and more points before trusting B."))
     if n_bad:
-        warnings.append(L(f"{n_bad} hacimde atom gevşetmesi yakınsamadı.", f"The ionic relaxation did not converge at {n_bad} volumes."))
+        warnings.append(L(f"{n_bad} hacimde gevşetme yakınsamadı.", f"The relaxation did not converge at {n_bad} volumes."))
     return dict(results=res, files=[], out_atoms=None, warnings=warnings)
-
-
-VOIGT_PAIRS = [(0, 0), (1, 1), (2, 2), (1, 2), (0, 2), (0, 1)]
 
 
 def step_elastic(ctx, atoms, p, kind, vac, d):
@@ -1700,7 +1815,20 @@ def step_elastic(ctx, atoms, p, kind, vac, d):
                    poisson_xy=round(c12 / c22, 4) if c22 else None, born_stable=stable)
         log(f"[ELASTIC] 2D: C11={c11:.2f} C22={c22:.2f} C12={c12:.2f} C66={c66:.2f} N/m, stable={stable}")
     else:
-        Cg = 0.5 * (C + C.T) / units.GPa
+        Cg = Cc = 0.5 * (C + C.T) / units.GPa
+        axes = crystal_axes(atoms)
+        if axes is None:
+            res.update(c_axes="cell")
+            warnings.append(L("Kristalin simetrisi bulunamadı (spglib yok ya da sonuç vermedi): Cij yüklenen hücrenin x, y, z eksenlerinde yazıldı. İlkel ya da döndürülmüş bir hücrede "
+                              "C11, C12, C44 yayımlanmış değerlerle karşılaştırılamaz; K, G, E ve ν eksenlere bağlı değildir.",
+                              "The symmetry of the crystal could not be found (spglib is missing or gave no result): Cij is written along the x, y, z axes of the loaded cell. For a primitive or "
+                              "rotated cell C11, C12, C44 cannot be compared with published values; K, G, E and ν do not depend on the axes."))
+        else:
+            R = axes["rotation"]
+            Cg = rotate_stiffness(Cc, R)
+            res.update(c_axes="crystal", c_axes_rule=axes["rule"], c_axes_cell=axes["cell"], c_axes_space_group=axes["space_group"], c_axes_system=axes["system"],
+                       c_axes_rotation=np.round(R, 10).tolist())
+        res["c_cell_gpa"] = np.round(Cc, 2).tolist()
         eig = np.linalg.eigvalsh(Cg)
         Kv = (Cg[0, 0] + Cg[1, 1] + Cg[2, 2] + 2 * (Cg[0, 1] + Cg[0, 2] + Cg[1, 2])) / 9.0
         Gv = (Cg[0, 0] + Cg[1, 1] + Cg[2, 2] - (Cg[0, 1] + Cg[0, 2] + Cg[1, 2]) + 3 * (Cg[3, 3] + Cg[4, 4] + Cg[5, 5])) / 15.0
@@ -2107,14 +2235,7 @@ def step_qha(ctx, atoms, p, kind, vac, d):
         raise ValueError(L("Hacim aralığı çok dar: en büyük ve en küçük hacim arasında en az %1 olmalı.", "The volume range is too narrow: at least 1 % between the smallest and the largest volume."))
     fmax = float(p.get("fmax", 0.005))
     shape = str(p.get("qha_shape", "auto"))
-    par = np.asarray(base.cell.cellpar())
-    try:
-        import spglib
-        ds = spglib.get_symmetry_dataset((base.cell.array, base.get_scaled_positions(), base.get_atomic_numbers()), symprec=SYMPREC)
-        cubic = int(ds.number) >= 195
-    except Exception:
-        cubic = bool(np.ptp(par[:3]) < 1e-3 * par[0] and np.ptp(par[3:]) < 0.05)
-    relax_shape = shape == "relax" or (shape == "auto" and not cubic)
+    relax_shape = shape == "relax" or (shape == "auto" and not is_cubic(base))
     sc = _phonon_supercell(base, p)
     delta = float(p.get("delta", 0.01))
     m = int(float(p.get("dos_mesh", 20)))
@@ -2135,8 +2256,7 @@ def step_qha(ctx, atoms, p, kind, vac, d):
         ctx.prep(at)
         ok = True
         if relax_shape:
-            from ase.filters import FrechetCellFilter
-            ok = run_optimizer(FrechetCellFilter(at, constant_volume=True), "BFGS", fmax, 300)[0]
+            ok = _relax_shape(at, fmax)
         elif n0 > 1 and max_force(at) > 1e-4:
             ok = run_optimizer(at, "BFGS", fmax, 300)[0]
         n_bad += not ok
@@ -7084,9 +7204,21 @@ def write_step_data(sid, res, d):
                               L("Yakınsama", "Convergence")))
         elif sid == "eos" and res.get("volumes"):
             v, e = res["volumes"], res["energies"]
-            files.append(_csv(Path(d) / "eos_curve.csv", [("volume_a3", v), ("energy_ev", e)]))
+            cel = list(zip(*res["cells"])) if res.get("cells") else []
+            files.append(_csv(Path(d) / "eos_curve.csv", [("volume_a3", v), ("energy_ev", e)] + [(n, list(c)) for n, c in zip(("a_A", "b_A", "c_A", "alpha_deg", "beta_deg", "gamma_deg"), cel)]))
             files.append(_png(Path(d) / "eos_curve.png", [("V (Å³)", "E (eV)", [(v, e, f"V0 = {res.get('v0_a3')} Å³, B = {res.get('bulk_modulus_gpa')} GPa")])],
                               "EOS"))
+        elif sid == "elastic" and (res.get("c_gpa") or res.get("c2d_n_m")):
+            two = res.get("dimension") == "2D"
+            names = res.get("labels") if two else ["xx", "yy", "zz", "yz", "xz", "xy"]
+            own = "x y z of the loaded cell"
+            if res.get("c_axes") == "crystal":
+                where = {"abc": "x || a; y || b; z || c", "ac": "x || a; z || c; y normal to both", "bc": "y || b; z || c; x normal to both", "c": "z || c; x in the a-c plane"}[res["c_axes_rule"]]
+                blocks = [(f"conventional cell of the crystal ({res['c_axes_space_group']}): {where}", res["c_gpa"]), (own, res["c_cell_gpa"])]
+            else:
+                blocks = [(own, res["c2d_n_m"] if two else res["c_gpa"])]
+            files.append(_csv(Path(d) / "elastic_constants.csv", [("axes", [w for w, m in blocks for _ in m]), ("C_N_m" if two else "C_GPa", names * len(blocks))]
+                              + [(n, [row[k] for _w, m in blocks for row in m]) for k, n in enumerate(names)]))
         elif sid == "qha" and res.get("volume_a3"):
             T = res["temperatures_k"]
             ax3 = list(zip(*res["alpha_axes_1e6_k"]))

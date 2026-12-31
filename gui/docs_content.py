@@ -65,6 +65,13 @@ hesaplanır ve bir denkleme uydurulur. Birch–Murnaghan (3. derece):
 
     P = − ∂E/∂V ,        B = − V ∂P/∂V = V ∂²E/∂V² ,   B0 = B(V0),  B0' = ∂B/∂P
 
+Kübik kristalde biçim basınçla değişmez, hücreyi her yönde aynı oranda ölçeklemek
+yeterlidir. Öbür kristallerde ("Hücre biçimi: otomatik") her hacimde c/a gibi oranlar
+ve atomlar, hacim sabitken gevşetilir: E(V) o hacmin en düşük enerjisidir ve B0
+basınç deneyindeki, yani elastik sabitlerin Reuss değerine (K_R) karşılık gelir.
+Biçim sabit tutulursa her nokta kayma enerjisi de taşır; B0 o zaman Voigt değerine
+(K_V ≥ K_R) yaklaşır.
+
 Çıktılar V0, E0, B0, B0'. Murnaghan ve Vinet denklemleri de seçilebilir. Gerinim
 aralığı küçük tutulmalıdır; uyum, E(V)'nin minimum çevresindeki eğriliğine dayanır.
 
@@ -76,6 +83,18 @@ Doğrusal esneklik (Hooke yasası, Voigt gösterimi, i, j = 1…6):
 
 Her gerinim bileşenine ±δ uygulanır (isteğe bağlı iyon gevşetmesiyle), gerilme
 doğrusal uydurulur: C_ij = ∂σ_i/∂ε_j; matris (C + Cᵀ)/2 ile simetrikleştirilir.
+
+C_ij hangi eksenlerde yazıldığına bağlıdır. Gerinim yüklenen hücrenin Kartezyen
+eksenlerinde uygulanır; ardından tensör kristalin geleneksel hücresinin eksenlerine
+döndürülür: C'_ijkl = R_ia R_jb R_kc R_ld C_abcd, z ∥ c, y ∥ c × a, x = y × z (a, c'ye
+dikse x ∥ a). Geleneksel hücreyi spglib bulur (0,01 Å); rombohedral kristalde altıgen
+eksenler alınır. Yüklenen hücre zaten geleneksel ise kendi a, b, c'si kalır. Böylece
+aynı kristalin ilkel ve geleneksel hücresi aynı C11, C12, C44'ü verir. Sonuç sayfası
+eksenleri yazar; yüklenen hücrenin eksenlerindeki matris de sonuç dosyasında ve
+elastic_constants.csv'dedir. Simetri bulunamazsa matris döndürülmez ve uyarı çıkar.
+K, G, E ve ν eksenlere bağlı değildir. Trigonal kristalde C14'ün işareti a ekseninin
+seçimine bağlıdır; yayımlanmış değerle karşılaştırırken buna bakın.
+
 Çok kristalli ortalamalar (Voigt – Reuss – Hill):
 
     K_V = [ (C11+C22+C33) + 2 (C12+C13+C23) ] / 9
@@ -86,9 +105,9 @@ doğrusal uydurulur: C_ij = ∂σ_i/∂ε_j; matris (C + Cᵀ)/2 ile simetrikle�
     E = 9 K G / (3 K + G) ,   ν = (3 K − 2 G) / [ 2 (3 K + G) ]
 
 Mekanik kararlılık (Born ölçütü): C'nin bütün özdeğerleri pozitif olmalıdır.
-Yüzey / 2B katmanda sabitler N/m birimindedir: C_2B = C_3B × h (h: vakum
-ekseni boyunca hücre yüksekliği). Vakum gerilmeye katkı vermediğinden sonuç vakum
-kalınlığına bağlı değildir. İzdüşüm Young modülü Y_x = (C11 C22 − C12²) / C22,
+Yüzey / 2B katmanda sabitler yüklenen hücrenin düzlem içi eksenlerinde (döndürülmez)
+ve N/m birimindedir: C_2B = C_3B × h (h: vakum ekseni boyunca hücre yüksekliği).
+Vakum gerilmeye katkı vermediğinden sonuç vakum kalınlığına bağlı değildir. İzdüşüm Young modülü Y_x = (C11 C22 − C12²) / C22,
 Poisson oranı ν_xy = C12 / C22; kararlılık: C11 > 0, C66 > 0, C11 C22 > C12².
 
 5. MOLEKÜLER DİNAMİK (NVE / NVT / NPT)
@@ -530,6 +549,13 @@ ion relaxation) and fitted. Birch–Murnaghan (3rd order):
 
     P = − ∂E/∂V ,        B = − V ∂P/∂V = V ∂²E/∂V² ,   B0 = B(V0),  B0' = ∂B/∂P
 
+In a cubic crystal pressure does not change the shape, and scaling the cell by the same
+ratio in every direction is enough. In other crystals ("Cell shape: automatic") ratios
+such as c/a and the atoms are relaxed at each fixed volume: E(V) is then the lowest
+energy at that volume and B0 is that of an experiment under pressure, the Reuss value
+(K_R) of the elastic constants. With a fixed shape each point also carries shear
+energy, and B0 comes close to the Voigt value (K_V ≥ K_R).
+
 Outputs are V0, E0, B0, B0'. Murnaghan and Vinet equations can be chosen too. Keep
 the strain range small; the fit rests on the curvature of E(V) around the minimum.
 
@@ -541,7 +567,21 @@ Linear elasticity (Hooke's law, Voigt notation, i, j = 1…6):
 
 Each strain component is applied as ±δ (optionally with ion relaxation) and the
 stress is fitted linearly: C_ij = ∂σ_i/∂ε_j; the matrix is symmetrised with
-(C + Cᵀ)/2. Polycrystalline averages (Voigt – Reuss – Hill):
+(C + Cᵀ)/2.
+
+C_ij depends on the axes it is written along. The strain is applied along the Cartesian
+axes of the loaded cell; the tensor is then turned to the axes of the crystal's
+conventional cell: C'_ijkl = R_ia R_jb R_kc R_ld C_abcd, z ∥ c, y ∥ c × a, x = y × z
+(x ∥ a where a is normal to c). spglib finds the conventional cell (0.01 Å); a
+rhombohedral crystal takes hexagonal axes. A loaded cell that is conventional itself
+keeps its own a, b, c. The primitive and the conventional cell of one crystal thus give
+the same C11, C12, C44. The result page names the axes; the matrix along the axes of the
+loaded cell is in the result file and in elastic_constants.csv. Without a symmetry the
+matrix is not turned and a warning appears. K, G, E and ν do not depend on the axes. In
+a trigonal crystal the sign of C14 depends on the choice of the a axis; look at this
+when you compare with a published value.
+
+Polycrystalline averages (Voigt – Reuss – Hill):
 
     K_V = [ (C11+C22+C33) + 2 (C12+C13+C23) ] / 9
     G_V = [ (C11+C22+C33) − (C12+C13+C23) + 3 (C44+C55+C66) ] / 15
@@ -551,7 +591,8 @@ stress is fitted linearly: C_ij = ∂σ_i/∂ε_j; the matrix is symmetrised wit
     E = 9 K G / (3 K + G) ,   ν = (3 K − 2 G) / [ 2 (3 K + G) ]
 
 Mechanical stability (Born criterion): all eigenvalues of C must be positive.
-For a surface / 2D layer the constants are in N/m: C_2D = C_3D × h (h: cell height
+For a surface / 2D layer the constants stand along the in-plane axes of the loaded cell
+(they are not turned) and are in N/m: C_2D = C_3D × h (h: cell height
 along the vacuum axis). Vacuum carries no stress, so the result does not depend on
 the vacuum thickness. In-plane Young modulus Y_x = (C11 C22 − C12²) / C22,
 Poisson ratio ν_xy = C12 / C22; stability: C11 > 0, C66 > 0, C11 C22 > C12².
