@@ -40,6 +40,10 @@ TIP_STRINGS: dict[str, dict[str, str]] = {
                       "The formula fitted to the E(V) points. At small strain all give the same volume and modulus; Birch-Murnaghan is the usual choice."),
     "tp_eos_strain_pct": _s("Hücre kenarları en çok bu kadar kısaltılır ve uzatılır. %2 kenar, yaklaşık %6 hacim demektir; 1–3 olağandır.",
                             "The cell edges are shortened and stretched by at most this. 2 % in length is about 6 % in volume; 1-3 is usual."),
+    "tp_eos_shape": _s("Kübik olmayan kristal basınç altında biçim de değiştirir (c/a gibi). Her hacimde biçim gevşetilince B, basınç deneyiyle karşılaştırılabilir; biçim sabit kalırsa B yüksek çıkar. Gevşetmede kuvvet sınırı "
+                       "en çok 0,005 eV/Å olur; süre iki üç katına çıkar.",
+                       "Under pressure a crystal that is not cubic also changes its shape (such as c/a). With the shape relaxed at each volume B can be compared with an experiment under pressure; with a fixed shape B comes out too "
+                       "high. The force limit is then 0.005 eV/Å at most, and the step takes two to three times as long."),
     "tp_elastic_strain_pct": _s("Hücre en çok bu kadar gerilir. Küçük olursa gürültü, büyük olursa doğrusallıktan sapma artar; 0,5–1 olağandır.",
                                 "The largest strain of the cell. Too small brings noise, too large leaves the linear range; 0.5-1 is usual."),
     "tp_eos_points": _s("Kaç hacimde hesap yapılacağı. En az 5; 7–9 iyi bir uydurma verir.", "At how many volumes the energy is computed. At least 5; 7-9 give a good fit."),
@@ -280,9 +284,9 @@ ABOUT_STRINGS: dict[str, dict[str, str]] = {
                     "The atoms go to the lowest energy, the cell stays. The first step for a molecule or a slab; for a crystal when the cell comes from experiment."),
     "about_cell": _s("Atomlar ve hücre birlikte gevşer. Kristalde öbür hesaplardan (elastik, fonon, EOS) önce gelen adımdır.",
                      "Atoms and cell relax together. For a crystal the step before the others (elastic constants, phonons, EOS)."),
-    "about_eos": _s("Enerji birkaç hacimde hesaplanır; eğriden denge hacmi V₀ ve bulk modülü B bulunur.", "The energy at several volumes; the curve gives the equilibrium volume V₀ and the bulk modulus B."),
-    "about_elastic": _s("Hücre küçük miktarlarda gerilir ve gerilme ölçülür: Cij, bulk, kayma ve Young modülü, Poisson oranı, mekanik kararlılık.",
-                        "The cell is strained a little and the stress is measured: Cij, bulk, shear and Young's modulus, Poisson ratio, mechanical stability."),
+    "about_eos": _s("Enerji birkaç hacimde hesaplanır (kübik olmayan kristalde her hacimde biçim de gevşer); eğriden denge hacmi V₀ ve bulk modülü B bulunur.", "The energy at several volumes (in a crystal that is not cubic the shape relaxes at each one); the curve gives the equilibrium volume V₀ and the bulk modulus B."),
+    "about_elastic": _s("Hücre küçük miktarlarda gerilir ve gerilme ölçülür: kristalin kendi eksenlerinde Cij, bulk, kayma ve Young modülü, Poisson oranı, mekanik kararlılık.",
+                        "The cell is strained a little and the stress is measured: Cij along the axes of the crystal, bulk, shear and Young's modulus, Poisson ratio, mechanical stability."),
     "about_nve": _s("Isı alışverişi olmayan MD: toplam enerji korunur. Titreşim ve difüzyon ölçümü için; enerji kayması modelin ve zaman adımının sınamasıdır.",
                     "MD without a heat bath: the total energy is conserved. For vibrations and diffusion; the energy drift tests the model and the time step."),
     "about_nvt": _s("Sabit hacim ve sıcaklıkta MD. Belli bir sıcaklıkta yapı, RDF ve difüzyon için olağan seçim.", "MD at fixed volume and temperature. The usual choice for structure, RDF and diffusion at a temperature."),
