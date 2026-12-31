@@ -35,12 +35,29 @@ def cascade(n: int, area: Rect, size: tuple[int, int] | None = None, step: int =
     return out
 
 
-def tile(n: int, area: Rect, orient: str = "horizontal") -> list[Rect]:
+def tile(n: int, area: Rect, orient: str = "horizontal", least: tuple[int, int] = (0, 0)) -> list[Rect]:
     """Windows convention: 'horizontal' stacks the windows as rows (full width), 'vertical' puts them side by side
-    as columns (full height). Leftover pixels go to the last window so the area is filled exactly."""
+    as columns (full height). Leftover pixels go to the last window so the area is filled exactly.
+    ``least`` is the smallest useful (width, height): when the rows or columns would be smaller, more of them stand side by side."""
     if n <= 0:
         return []
     ax, ay, aw, ah = area
+    across = orient == "vertical"
+    long, need = (aw, least[0]) if across else (ah, least[1])
+    if n > 1 and need and long // n < need:
+        line = max(1, min(n, long // need))                            # how many fit one after the other
+        bands = -(-n // line)
+        line = -(-n // bands)                                          # evenly: four windows are two and two, not three and one
+        out = []
+        for b in range(bands):
+            m = min(line, n - b * line)
+            if across:
+                t = ah // bands
+                out += tile(m, (ax, ay + b * t, aw, t if b < bands - 1 else ah - t * b), orient)
+            else:
+                t = aw // bands
+                out += tile(m, (ax + b * t, ay, t if b < bands - 1 else aw - t * b, ah), orient)
+        return out
     out = []
     if orient == "vertical":
         cw = aw // n
