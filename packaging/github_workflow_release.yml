@@ -126,6 +126,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1536x864x24" python tests/test_result_windows.py
           python tests/test_physics_checks.py
           python tests/test_known_values.py
+          python tests/test_accuracy_table.py
           python tests/test_qha.py
           python tests/test_bte.py
           python tests/test_slab_stacking.py
