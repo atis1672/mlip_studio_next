@@ -91,6 +91,8 @@ NAMES = {"kurulum": "Compute Setup", "hesap kurulumu": "Compute Setup", "setup":
          "kuyruk": "Run the queue", "katalog": "Model Catalogue", "eos": "Equation of state (EOS)", "kısayol": "Keyboard Shortcuts", "yardım": "Workbench Help"}
 wrong = {q: name(q) for q, want in NAMES.items() if name(q) != want}
 check("words find the command that is meant", not wrong, wrong)
+both = {q: {e.names[1] for e in find(q, everything)} & {"Slab and Defect Builder", "Structure and Trajectory Analysis"} for q in ("arayer", "ara yer", "interstitial")}
+check("'arayer', the older 'ara yer' and 'interstitial' find the defect builder and the analysis", all(len(v) == 2 for v in both.values()), both)
 for q, two in {"dil": {"Türkçe", "English"}, "language": {"Türkçe", "English"}, "tema": {"Light", "Dark", "Same as the System"}, "theme": {"Light", "Dark", "Same as the System"}}.items():
     check(f"'{q}' shows {', '.join(sorted(two))} at the top", {e.names[1] for e in find(q, everything)[:len(two)]} == two, [e.names[1] for e in find(q, everything)[:4]])
 
