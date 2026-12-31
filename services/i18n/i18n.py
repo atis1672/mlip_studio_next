@@ -18,9 +18,11 @@ from __future__ import annotations
 import json
 import locale
 import os
+import re
 from pathlib import Path
 from typing import Callable
 
+from services.i18n.decimals import shown
 from services.i18n.strings import STRINGS, UI_PAIRS
 
 SUPPORTED = ("tr", "en")
@@ -113,18 +115,25 @@ def remove_listener(cb: Callable[[str], None]) -> None:
         _listeners.remove(cb)
 
 
+_PATH = re.compile(r"[A-Za-z]:[\\/]|~?/\w|\\\\")              # a value that is a path
+
+
 def t(key: str, lang: str | None = None, **kw) -> str:
-    """Translate a message key; unknown keys come back unchanged."""
+    """Translate a message key; unknown keys come back unchanged. The numbers put into the text are written as in that language (0,5 or 0.5);
+    a value that is a path stays as it is."""
     entry = STRINGS.get(key)
     if entry is None:
         text = key
     else:
         text = entry.get(lang or _LANG) or entry.get("en") or key
     if kw:
+        paths = {k: str(v) for k, v in kw.items() if isinstance(v, (str, os.PathLike)) and _PATH.match(str(v))}
         try:
-            text = text.format(**kw)
+            text = shown(text.format(**{**kw, **{k: f"\x01{k}\x01" for k in paths}}), lang or _LANG)
         except Exception:
-            pass
+            return text
+        for k, v in paths.items():
+            text = text.replace(f"\x01{k}\x01", v)
     return text
 
 
