@@ -35,6 +35,7 @@ from active_learning.report import conservation_lines, statistics_lines, symmetr
 from active_learning.selection import SelectionParams, suggest_thresholds
 import json
 import time
+from services.i18n.decimals import shown
 from ui.textsize import fnt
 
 TXT = {
@@ -147,6 +148,12 @@ PRESETS = [("MACE-MP medium", {"label": "MACE-MP-medium", "family": "MACE_MP", "
            ("MatterSim 5M", {"label": "MatterSim-5M", "family": "MatterSim", "variant": "MatterSim-v1.0.0-5M"}),
            ("CHGNet 0.3.0", {"label": "CHGNet-0.3.0", "family": "CHGNet", "variant": "0.3.0"})]
 SETTINGS = Path.home() / ".mlip_active_learning.json"
+
+
+def _num(text, default: float) -> float:
+    """A typed number, with a decimal comma or a point; an empty field gives the default."""
+    text = str(text).strip().replace(",", ".")
+    return float(text) if text else float(default)
 
 
 class App:
@@ -430,7 +437,7 @@ class App:
         tmpl = self._read_settings().get("castep_template") or dft_runner.DEFAULT_TEMPLATE
 
         def done(r):
-            msg = self.T("dft_test_ok").format(s=r.seconds) if r.ok else self.T("dft_test_bad").format(r="; ".join(r.reasons) or r.status)
+            msg = shown(self.T("dft_test_ok").format(s=r.seconds), self.lang) if r.ok else self.T("dft_test_bad").format(r="; ".join(r.reasons) or r.status)
             self.dft_msg.config(text=msg); self.logf(msg)
         self.run_bg(lambda: dft_runner.selftest(script, cores, tmpl, cancel=self.cancel.is_set), done)
 
@@ -1129,10 +1136,10 @@ class App:
         self.tree.delete(*self.tree.get_children())
         key = "explain_tr" if self.lang == "tr" else "explain_en"
         for r in sorted(out["rows"], key=lambda r: (0, r["rank"]) if r["status"] == "selected" else (1, -r["uncertainty"])):
-            self.tree.insert("", "end", values=(r["id"], self.T("st_names").get(r["status"], r["status"]), f"{r['uncertainty']:.3f}", r[key]))
+            self.tree.insert("", "end", values=(r["id"], self.T("st_names").get(r["status"], r["status"]), shown(f"{r['uncertainty']:.3f}", self.lang), r[key]))
         cnt = out.get("counts", {})
         self.sel_summary.config(text=self.T("sel_summary").format(sel=cnt.get("selected", 0), wk=cnt.get("well_known", 0), fl=cnt.get("flagged", 0),
-                                                                    ca=cnt.get("candidate", 0), lo=f"{out.get('lo', 0):.3f}"))
+                                                                    ca=cnt.get("candidate", 0), lo=shown(f"{out.get('lo', 0):.3f}", self.lang)))
         self.nb.select(self.tabs[2])
 
     def _profile(self) -> DFTProfile:
@@ -1238,7 +1245,7 @@ class App:
     def fine_tune(self):
         if not self._need():
             return
-        cfg = FineTuneConfig(method=self.method.get(), max_epochs=int(self.epochs.get()), stress_weight=float(self.stress_w.get() or 1), lr=float(self.lr_v.get() or 0.01))
+        cfg = FineTuneConfig(method=self.method.get(), max_epochs=int(self.epochs.get()), stress_weight=_num(self.stress_w.get(), 1), lr=_num(self.lr_v.get(), 0.01))
         if self.ft_family.get() == "SevenNet":
             cfg.model_family, cfg.method = "SevenNet", "naive"
             if cfg.lr == 0.01:          # the MACE default left in the box: use SevenNet's own fine-tune default
@@ -1276,7 +1283,7 @@ class App:
         for n in ft.get("notes", []):
             m_old = re.match(r"(\d+) file\(s\) from an earlier run of (\S+) were moved to (\S+)/ so MACE cannot pick up a stale checkpoint", n) if tr else None
             lines.append(f"{m_old.group(2)}: önceki çalıştırmadan {m_old.group(1)} dosya eski kontrol noktası karışmasın diye {m_old.group(3)}/ klasörüne taşındı" if m_old else n)
-        self.tune_lbl.config(text="\n".join(lines))
+        self.tune_lbl.config(text=shown("\n".join(lines), self.lang))
         self.nb.select(self.tabs[4])
 
     def finish_round(self):
