@@ -48,7 +48,7 @@ COMMAND_WORDS = {
     "Stop Job": "cancel abort iptal kes",
     "Run the queue": "queue kuyruk sıra",
     "Slab and Defect Builder": "surface yüzey vacancy boşluk katman miller",
-    "Interface Builder": "heterostructure film substrate altlık epitaxy",
+    "Interface Builder": "heterostructure film substrate alttaş altlık epitaxy",
     "Fill the Pores with Molecules": "mof water su co2 solvent çözücü",
     "Crystal Builder": "space group uzay grubu unit cell birim hücre",
     "Molecule Sketcher": "smiles draw çiz",

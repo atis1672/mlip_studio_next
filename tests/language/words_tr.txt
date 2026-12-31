@@ -12,7 +12,6 @@ akıda
 akımınınki
 akısıyla
 akışkanının
-altlık
 alttaş
 analizör
 anataz
@@ -360,7 +359,6 @@ sabitleriyle
 safsızlık
 safsızlığa
 saklı
-salımlılık
 salımlılığ
 salındırır
 salınıcı
@@ -447,7 +445,6 @@ yayvanlık
 yayılım
 yayımlananla
 yayınım
-yayınırlığı
 yer
 yerkabuğ
 yerçekim
@@ -488,7 +485,6 @@ zip'leyin
 özdeğer
 özdurum
 özilinti
-özilişki
 özvektör
 özyineleme
 öğe

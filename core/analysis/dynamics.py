@@ -132,7 +132,7 @@ def diffusion(tr, p, tick) -> Result:
     return r
 
 
-@analysis("vdos", "Titreşim spektrumu", "Vibrational spectrum", "Hız özilişkisinden titreşim durum yoğunluğu, elemente göre.", "Vibrational density of states from the velocity autocorrelation, by element.",
+@analysis("vdos", "Titreşim spektrumu", "Vibrational spectrum", "Hız özilintisinden titreşim durum yoğunluğu, elemente göre.", "Vibrational density of states from the velocity autocorrelation, by element.",
           (Param("elements", "Elementler", "Elements", "auto"), Param("smooth", "Yumuşatma (cm⁻¹)", "Smoothing (cm⁻¹)", 15), Param("skip", "Baştan atılan (%)", "Left out at the start (%)", 10)), needs_frames=50)
 def vdos(tr, p, tick) -> Result:
     el = elements(p.get("elements"), tr.symbols) or tr.elements

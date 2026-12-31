@@ -435,19 +435,19 @@ Kaynaklar: Togo, Chaput, Tanaka, Phys. Rev. B 91, 094306 (2015); Chaput, Phys. R
 İki farklı kristal aynı periyodik hücreye ancak yüzeylerinin ortak bir üst örgüsü varsa
 sığar. Program her yüzeyin düzlem içi ilkel örgüsünün belirli bir alana kadar bütün üst
 örgülerini çıkarır, indirgenmiş hücreleri karşılaştırır (Zur ve McGill 1984) ve filmi
-altlığa götüren dönüşümü bulur:
+alttaşa götüren dönüşümü bulur:
 
-    A = B · F ,   F = R(θ) · U          (A, B: altlığın ve filmin ortak hücresi, satır vektörler)
+    A = B · F ,   F = R(θ) · U          (A, B: alttaşın ve filmin ortak hücresi, satır vektörler)
 
 R filmin dönmesi (açı θ), U geriye kalan gerinimdir; U'nun öz değerlerinden 1 çıkarılınca iki
-ana gerinim ε₁, ε₂ kalır. Bire bir büyümede ε = a_altlık / a_film − 1. Yüzeylerin kendi
+ana gerinim ε₁, ε₂ kalır. Bire bir büyümede ε = a_alttaş / a_film − 1. Yüzeylerin kendi
 simetrisiyle aynı olan açılar bir kez listelenir. İndisler geleneksel hücreye göredir.
 Gerinimi yalnız film ya da iki taraf yarı yarıya taşır. Film kalınlığı gerinime göre
 değiştirilmez (Poisson etkisi); hücreyi sabit tutup atomları gevşetince kendiliğinden oturur.
 Ara boş bırakılırsa karşılıklı atomlar kovalent yarıçaplarının toplamı kadar yaklaşır; van
 der Waals ile tutunan katmanlarda (grafen, MoS₂) 3,2–3,5 Å yazın ve D3 kullanın.
 
-    Yapışma işi : W = [ E(altlık) + E(film) − E(arayüzey) ] / A
+    Yapışma işi : W = [ E(alttaş) + E(film) − E(arayüzey) ] / A
 
 Üç hesap aynı hücrede ve aynı modelle yapılır; vakumlu, tek arayüzeyli yapı içindir. W > 0:
 arayüzey ayrık yüzeylerden kararlıdır. Filmin gerinim enerjisi bu tanımda W'ye girmez.

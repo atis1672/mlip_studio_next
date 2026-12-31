@@ -200,7 +200,7 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   spglib'in kurulan atomlarda bulduğu uzay grubu gösterilir. Ayar önemlidir: anatazda
   Ti (0, 0, 0) başlangıç 1'e göredir, başlangıç 2 ile 12 yerine 24 atom çıkar;
   program bunu ve çok yakın atomları söyler. Özel konumun hemen yanına yazılan atom
-  (1/3 yerine 0.333) tam yerine alınır. Geleneksel ya da ilkel hücre, süper hücre;
+  (1/3 yerine 0,333) tam yerine alınır. Geleneksel ya da ilkel hücre, süper hücre;
   "Panodan yapıştır" bir tablodaki ya da CIF'teki atom satırlarını alır. Kısmi doluluk
   yoktur: hesaplar bütün atom ister. Kaydet ve yükle yeni bir CIF yazar, var olan
   dosyanın üzerine yazmaz. Yedi örnek yayımlanmış değerlerle gelir.
@@ -235,11 +235,11 @@ CHGNet ve kendi model dosyanız. Hesaplar ASE ile yapılır.
   boşluğa) ya da antisite, en az 10 Å'lık süper hücrede; kusurlu yapı ve ev
   sahibi Structures klasörüne kaydedilir.
 * Arayüzey kurucu (Yapı): iki kristalin yüzeylerini ortak bir hücrede birleştirir.
-  Altlık yüklü yapıdır, filmi dosyadan seçin; her biri için (hkl), birleşen katman ve en az
+  Alttaş yüklü yapıdır, filmi dosyadan seçin; her biri için (hkl), birleşen katman ve en az
   kalınlık verilir. "Uyumları bul", kurmadan önce ortak hücreleri listeler: atom sayısı,
-  alan, gerinim, açı, paralel yönler. Birini seçip "Kur" deyin. Vakum yazılırsa altlık
+  alan, gerinim, açı, paralel yönler. Birini seçip "Kur" deyin. Vakum yazılırsa alttaş
   üstünde ince film, 0 yazılırsa periyodik yığın (iki arayüzey) olur. Kayıtta yöntem metni
-  de yazılır; istenirse altlık ve film aynı hücrede ayrı kaydedilir (yapışma işi).
+  de yazılır; istenirse alttaş ve film aynı hücrede ayrı kaydedilir (yapışma işi).
   Sonraki adım: hücre sabit, optimizasyon. Ayrıntı: Fizik ve matematik sekmesi, 25.
 * Gözenekleri molekülle doldur (Yapı): yüklü yapının boşluklarına su, CO₂, CH₄, N₂,
   H₂, Ar ya da dosyadan bir molekül yerleştirir: sığanın yüzdesi kadar ya da
