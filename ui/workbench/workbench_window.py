@@ -97,6 +97,10 @@ def _ins_field(key: str, value: Any) -> str:
         value = i18n.t("ins_yes" if value else "ins_no")
     elif key == "method" and str(value) in ("hmc", "metropolis", "anneal", "basin"):
         value = i18n.t(f"c_method_{value}").split(" (")[0]
+    elif key == "band_lattice":
+        from ui.workbench.results_window import lattice_name
+
+        value = lattice_name(str(value))
     elif key == "ensemble":
         value = str(value).upper()
     return f"{key if label == 'ins_q_' + key else label}: {value}"

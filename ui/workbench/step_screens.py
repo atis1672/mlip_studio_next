@@ -652,7 +652,26 @@ class StepScreen(tk.Toplevel):
             key = "ss_sec_fix_opt" if self.cid == "ads" else "ss_sec_fix"
             if at is not None and (self.cid != "ads" or self.kind != "bulk"):
                 out[key] = (self.fixed_text(fixed, at), "warn" if fixed and len(fixed) == len(at) else "info")
+        plane = self.plane_text(v) if self.cid == "surf" else ""
+        if plane:
+            out["ss_sec_surface"] = (plane, "warn")
         return out
+
+    def plane_text(self, v: dict) -> str:
+        """Which plane of the conventional cell the Miller indices mean, where the loaded cell is another one ("" where it is not)."""
+        if self.kind != "bulk" or self.atoms is None:
+            return ""
+        from services.calculators.mlip_worker import crystal_axes, hkl_note
+
+        if not hasattr(self, "_axes"):                              # looked up once per window
+            self._axes = crystal_axes(self.atoms)
+        hkl = parse_hkl(str(v.get("hkl", "1,1,1")))
+        if not self._axes or self._axes["own"] or not hkl or not any(hkl):
+            return ""
+        plane, says = hkl_note(self.atoms, hkl)
+        if says is None:
+            return ""
+        return t("ss_hkl_loaded", sg=self._axes["space_group"], h=" ".join(map(str, hkl)), c=" ".join(map(str, plane)))
 
     @staticmethod
     def fixed_text(fixed: list[int], atoms) -> str:
@@ -1145,7 +1164,8 @@ class AdsScreen(StepScreen):
         if self.site_slab is not None:
             out["ss_sec_fix_opt"] = (self.fixed_text(self.fixed_now(v), self.site_slab), "info")
             if self.kind == "bulk":
-                out["ss_sec_surface"] = (t("ss_ads_built", n=len(self.site_slab)), "info")
+                plane = self.plane_text(v)
+                out["ss_sec_surface"] = (t("ss_ads_built", n=len(self.site_slab)) + ("\n" + plane if plane else ""), "warn" if plane else "info")
         elif self.kind == "bulk":
             out["ss_sec_surface"] = (t("ss_ads_no_slab"), "warn")
         return out
@@ -1217,7 +1237,9 @@ class PhononScreen(StepScreen):
             lat = self.atoms.cell.get_bravais_lattice(pbc=pbc)
             segs = parse_path_string(bp.path)
             path = " | ".join(" – ".join("Γ" if x == "G" else x for x in seg) for seg in segs)
-            return lat.longname, path
+            from ui.workbench.results_window import lattice_name
+
+            return lattice_name(lat.longname), path
         except Exception:
             return "", ""
 
