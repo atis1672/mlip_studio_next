@@ -276,6 +276,18 @@ for mode, windows_light in (("light", None), ("dark", None), ("system", False), 
 theme._windows_light = real_light
 theme.set_mode("light")
 theme.apply(root)
+strip = ea.EditStrip(root)
+theme.set_mode("dark")
+theme.apply(root)
+settle()
+strip.pack()
+settle()
+check("icons: a theme chosen before they first came on screen is there",
+      {strip.cget("bg"), *(b.cget("bg") for b in strip.buttons.values())} == {theme.palette()["bg"]}, (strip.cget("bg"), theme.palette()["bg"]))
+strip.destroy()
+theme.set_mode("light")
+theme.apply(root)
+settle()
 W, H = root.winfo_screenwidth(), root.winfo_screenheight()
 far = tk.Toplevel(root)
 far.geometry(f"60x30+{W - 62}+{H - 32}")
