@@ -35,7 +35,7 @@ HELP_SECTIONS = {
     "calculations": (
         "Hesap Türleri",
         "Tek nokta enerji; yapı optimizasyonu; hücre + iyon gevşetme (yüzeyde yalnızca düzlem içi); EOS; elastik "
-        "sabitler (kristalde 6x6 Cij, Voigt-Reuss-Hill modülleri; yüzey/2B katmanda N/m cinsinden düzlem içi sabitler); "
+        "sabitler (kristalin kendi eksenlerinde 6x6 Cij, Voigt-Reuss-Hill modülleri; yüzey/2B katmanda N/m cinsinden düzlem içi sabitler); "
         "NVE / NVT / NPT MD; MSD ve RDF; titreşim frekansları, ZPE ve ısıl düzeltmeler; fonon bant yapısı, DOS ve "
         "ısıl özellikler; ısıl genleşme (yarı harmonik yaklaşım); örgü ısıl iletkenliği (fonon Boltzmann denklemi, BTE); IR spektrumu (MACE-POLAR); NEB / CI-NEB (başlangıç ve bitiş yapısı ister, TS'de sanal frekans "
         "kontrolü yapar); dimer yöntemiyle TS arama; adsorpsiyon enerjisi (site bulma, H2 / H2O / N2 referansları); "
