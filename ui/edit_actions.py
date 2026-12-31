@@ -359,13 +359,21 @@ class EditStrip(tk.Frame):
         for event in ("<<ThemeChanged>>", "<<TextSize>>"):
             self.bind(event, lambda _e: self.after_idle(self.restyle), add="+")
         self.bind("<Destroy>", self._gone, add="+")
-        self.bind("<Map>", lambda _e: self.look(), add="+")
+        self.bind("<Map>", lambda _e: self._shown(), add="+")
         _strips(self).append(self)
         self.restyle()
 
     def _gone(self, e) -> None:
         if e.widget is self and self in _strips(self):
             _strips(self).remove(self)
+
+    def _shown(self) -> None:
+        """Tk does not tell a widget that was never on screen that the theme changed: catch up when the icons appear."""
+        from ui import theme
+        if theme.palette()[self.ground] != self._ground:
+            self.restyle()
+        else:
+            self.look()
 
     def restyle(self) -> None:
         from ui import theme
