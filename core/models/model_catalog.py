@@ -109,7 +109,7 @@ VARIANT_DATASET: dict[tuple[str, str], str] = {
 
 LICENSES["Custom"] = LicenseInfo(
     "Custom", "Custom model", True, "",
-    "Kendi modelin: lisans, eğitimde kullandığın temel modele ve verilere bağlıdır.",
+    "Kendi modeliniz: lisans, eğitimde kullandığınız temel modele ve verilere bağlıdır.",
     "Your own model: the licence depends on the base model and data used in training.",
 )
 FAMILY_LICENSE.update({"MACE_OMOL": "ASL", "MACE_MDP": "ASL", "MACE_ANICC": "MIT", "ORB": "Apache-2.0", "Custom": "Custom"})
@@ -242,5 +242,5 @@ class ModelLicenseHub:
     def can_download(self, model_id: str) -> tuple[bool, str]:
         entry = self.catalog.get(model_id)
         if entry is None:
-            return False, "Model not found in catalog"
+            return False, "Model not found in the catalogue"
         return True, f"{entry.license_name} | {entry.source_url}"
