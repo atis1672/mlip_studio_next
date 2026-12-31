@@ -69,6 +69,8 @@ UI_STRINGS: dict[str, dict[str, str]] = {
     "first_project_name": _s("Projem", "My Project"),
     "guide_step_tip": _s("Bu adıma git", "Go to this step"),
     # ---- child windows (stage 16) ---------------------------------------------------------------------------
+    "cw_none": _s("Düzenlenecek açık pencere yok. Active Learning görünümleri, sonuç, dosya ve araç pencereleri açıkken çalışır.",
+                  "No open window to arrange. It works with Active Learning views and with result, file and tool windows open."),
     "cw_refresh": _s("Yenile", "Refresh"),
     "cw_to_tab": _s("Sekmeye git", "Go to tab"),
     # ---- inspector empty state (stage 17) -------------------------------------------------------------------
