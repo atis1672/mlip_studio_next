@@ -189,8 +189,16 @@ class ChildWindows:
         for win, rect in zip(self.windows(), rects):
             place(win, rect)
 
+    def _any(self, wins: list) -> bool:
+        """With nothing to arrange the command would seem dead: the bottom line says why nothing happens."""
+        if not wins:
+            self.app.status_var.set(t("cw_none"))
+        return bool(wins)
+
     def cascade(self) -> None:
         wins = self.windows()
+        if not self._any(wins):
+            return
         area = self.area()
         # each window about three quarters of the work area, so a results page or a 3D view is still usable
         size = (max(560, int(area[2] * 0.75)), max(380, int(area[3] * 0.8)))
@@ -198,7 +206,9 @@ class ChildWindows:
 
     def tile(self, orient: str = "horizontal") -> None:
         wins = self.windows()
-        self._place(window_layout.tile(len(wins), self.area(), orient))
+        if self._any(wins):
+            least = [max(m) for m in zip(*(w.minsize() for w in wins))]
+            self._place(window_layout.tile(len(wins), self.area(), orient, (least[0] + FRAME_W, least[1] + FRAME_H)))
 
     def close_active(self) -> str | None:
         """Closes the child window in front (the one with the keyboard focus, else the top one); returns its title,
@@ -257,9 +267,10 @@ def place(win: tk.Toplevel, rect: tuple[int, int, int, int]) -> None:
     x, y, w, h = rect
     try:
         win.deiconify()
-        win.geometry(f"{max(200, w - FRAME_W)}x{max(120, h - FRAME_H)}+{x}+{y}")
-        # some X window managers apply the new size and keep the old place: set the place once more
-        win.after(60, lambda p=f"+{x}+{y}": win.winfo_exists() and win.geometry(p))
+        want = win._placed = f"{max(200, w - FRAME_W)}x{max(120, h - FRAME_H)}+{x}+{y}"
+        win.geometry(want)
+        # a window opened just now can still take its first size after this, and some X window managers keep the old place: once more
+        win.after(60, lambda: win.winfo_exists() and win._placed == want and win.geometry(want))
         win.lift()
     except tk.TclError:
         pass

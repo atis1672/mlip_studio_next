@@ -541,6 +541,7 @@ class MaterialsWorkbenchApp:
         )
         self.center_tabs.add(self.compute_panel, text="Job Log")
         self.compute_panel.on_open_results = self.open_last_workflow_results
+        self.compute_panel.on_open_finetune = self.open_al_finetune
         self.compute_panel.on_live_view = self.open_live_view
         self.compute_panel.on_open_analysis = self.open_analysis
 
@@ -910,16 +911,15 @@ class MaterialsWorkbenchApp:
         except Exception:
             pass
         self._sync_menubar()
-        try:
-            self.left_strip.draw()
-            self.right_strip.draw()
-            self.jobs_panel.retranslate()
-            self._refresh_explorer()
-            self._refresh_overview_tab()
-            self.jobs_panel.fill([], self._run_dir)       # status words are translated: rebuild the rows
-            self._fill_jobs_panel()
-        except Exception:
-            pass
+        # texts put together while the program runs (no fixed pair to look up) are made again; one that fails must not keep the others
+        for again in (self.left_strip.draw, self.right_strip.draw, self.jobs_panel.retranslate, self._refresh_explorer, self._refresh_overview_tab,
+                      lambda: self.jobs_panel.fill([], self._run_dir),        # status words are translated: rebuild the rows
+                      self._refresh_job_monitor,                              # the rows and the counts of the bottom line
+                      self._retranslate_inspector, self.right_panel.retranslate):
+            try:
+                again()
+            except Exception:
+                pass
         self._refresh_guide()
         self._sync_voice_button()
 
@@ -1451,11 +1451,19 @@ class MaterialsWorkbenchApp:
             self._apply_opt_step_to_viewer(steps, idx)
 
     def _apply_opt_step_to_viewer(self, opt_steps: list[dict], idx: int) -> None:
-        if not opt_steps or not hasattr(self, "viewer_3d") or not hasattr(self.viewer_3d, "apply_step_positions"):
+        if getattr(self, "_keep_picture", False) or not opt_steps or not hasattr(self, "viewer_3d") or not hasattr(self.viewer_3d, "apply_step_positions"):
             return
         clamped = max(0, min(idx, len(opt_steps) - 1))
         st = opt_steps[clamped]
         self.viewer_3d.apply_step_positions(st.get("positions"), st.get("cell"))
+
+    def _retranslate_inspector(self) -> None:
+        """The Inspector in the new language. The atoms in the picture stay: showing a result again would put its last step there."""
+        self._keep_picture = True
+        try:
+            self._refresh_inspector_panel()
+        finally:
+            self._keep_picture = False
 
     def _refresh_inspectors(self) -> None:
         self._refresh_inspector_panel()
@@ -3297,6 +3305,15 @@ class MaterialsWorkbenchApp:
             self.status_var.set(i18n.t("alw_opened"))
         except Exception:
             pass
+
+    def open_al_finetune(self) -> None:
+        """Compute Setup → Fine-tuning: its step on the Active Learning tab, with the main window in front."""
+        self.open_al_workspace()
+        al = self.al_workspace.al
+        if al is not None:
+            al.nb.select(al.tabs[4])
+        self.root.lift()
+        self.root.focus_set()
 
     def open_al_cascade(self) -> None:
         """Active Learning → Active Learning Cascade: the Active Learning workspace tab plus its Pool, Models, Uncertainty and

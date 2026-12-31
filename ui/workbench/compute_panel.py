@@ -86,6 +86,7 @@ class ComputeSetupPanel(ttk.Frame):
         self._log_text = ""
         self.setup_window = None
         self.on_open_results: Callable[[], Any] | None = None
+        self.on_open_finetune: Callable[[], Any] | None = None
         self.on_open_analysis: Callable[[], Any] | None = None   # the Workbench's "Structure and trajectory analysis" window
         self.running = False
         self.catalog_window = None
