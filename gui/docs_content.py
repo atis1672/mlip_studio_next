@@ -1031,7 +1031,7 @@ SESLİ KOMUT ÇALIŞMIYOR
 * "Dene" düğmesine basıp konuşun: bir şey yazmıyorsa mikrofon gelmiyordur. Windows
   Ses ayarları > Giriş'te varsayılan mikrofonu ve Gizlilik > Mikrofon iznini
   denetleyin.
-* "Bu motorun paketleri kurulu değil" diyorsa Install.bat'i yeniden çalıştırın. Kurulum sihirbazı
+* "Bu motorun paketleri kurulu değil" diyorsa Install.bat'ı yeniden çalıştırın. Kurulum sihirbazı
   (setup .exe) sürümünde sesli komut yoktur.
 * Yanlış anlıyorsa: Vosk yerine Whisper (base ya da small) seçin, komutu kısa ve
   tam söyleyin; komut listesindeki sözcükleri kullanın. Model arayüz dilindedir:
