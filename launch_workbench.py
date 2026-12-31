@@ -51,8 +51,10 @@ def main() -> None:
         from core.bundle_test import run
 
         sys.exit(run())
+    from core.app_icon import set_taskbar_identity
     from core.start_menu import parse_start_args
 
+    set_taskbar_identity()
     args = parse_start_args(sys.argv[1:])
     model = _model_arg()
     project_dir = args["project"]

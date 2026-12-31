@@ -11,6 +11,9 @@ from ui.main_window import MlStudioMainWindow
 
 
 def main() -> None:
+    from core.app_icon import set_taskbar_identity
+
+    set_taskbar_identity()
     root = tk.Tk()
     root.title("MLIP Vertical Studio")
     app = MlStudioMainWindow(root)
