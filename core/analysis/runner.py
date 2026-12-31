@@ -9,6 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
+from services.i18n import decimals
+from services.i18n.decimals import shown
 from core.analysis.base import REGISTRY, AnalysisError, Cancelled, L, Plot, Result, set_lang
 
 COLORS = ("#2563eb", "#d97706", "#16a34a", "#dc2626", "#7c3aed", "#0891b2", "#be185d", "#65a30d")
@@ -96,14 +98,14 @@ def save(folder, tr, results, steps: dict, lang: str = "en", source: str = "", p
         if res is None:
             md += [f"*{L('Yapılmadı', 'Not done')}: {why}*", ""]
             continue
-        md += [f"- {x}" for x in res.lines] + [f"- ⚠ {x}" for x in res.warnings] + [""]
+        md += [f"- {shown(x, lang)}" for x in res.lines] + [f"- ⚠ {shown(x, lang)}" for x in res.warnings] + [""]
         values[key] = res.values
         for n, t in enumerate(res.tables, 1):
             f = folder / f"{key}_{_slug(t.title)}_{n}.csv"
             _csv(f, t.columns, t.rows)
             files.append(f)
             short = t.rows[:25]
-            md += [f"**{t.title}**", "", "| " + " | ".join(map(str, t.columns)) + " |", "|" + "---|" * len(t.columns)] + ["| " + " | ".join(str(c).replace("|", "/") for c in q) + " |" for q in short]
+            md += [f"**{t.title}**", "", "| " + " | ".join(map(str, t.columns)) + " |", "|" + "---|" * len(t.columns)] + ["| " + " | ".join(shown(c, lang).replace("|", "/") for c in q) + " |" for q in short]
             md += ([f"*{L('Tamamı', 'All of it')}: {f.name} ({len(t.rows)})*"] if len(t.rows) > 25 else []) + [""]
         for n, p in enumerate(res.plots, 1):
             f = folder / f"{key}_{n}_{_slug(p.title)}"
@@ -115,6 +117,7 @@ def save(folder, tr, results, steps: dict, lang: str = "en", source: str = "", p
                 fig = Figure(figsize=(6.2, 3.6), dpi=150, layout="constrained")
                 FigureCanvasAgg(fig)
                 draw(fig.add_subplot(), p)
+                decimals.figure(fig, lang)
                 fig.savefig(f.with_suffix(".png"))
                 files.append(f.with_suffix(".png"))
                 md += [f"![{p.title}]({f.name}.png)", ""]
