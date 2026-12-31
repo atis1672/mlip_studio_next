@@ -8,6 +8,15 @@
 
 *Türkçe kurulum talimatı aşağıdadır.*
 
+<p align="center"><img src="docs/images/workbench-main.png" alt="MLIP Workbench: main window with anatase TiO2 in the 3D view" width="820"></p>
+
+| | |
+|:---:|:---:|
+| <img src="docs/images/workbench-phonons.png" alt="Phonon bands and density of states of copper"> | <img src="docs/images/workbench-neb.png" alt="Transition state of oxygen on Cu(111)"> |
+| Fonon bantları ve durum yoğunluğu, Cu / Phonon bands and density of states, Cu | Geçiş durumu (NEB), Cu(111) üzerinde O / Transition state (NEB), O on Cu(111) |
+
+*Hesaplar MACE-MPA-0 (medium) ile yapıldı. / Calculated with MACE-MPA-0 (medium).*
+
 ## Hızlı kurulum / Quick install
 
 | Sistem / System | Yol / Route |
