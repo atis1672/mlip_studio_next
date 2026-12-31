@@ -6,6 +6,7 @@ import math
 import subprocess
 import tkinter as tk
 
+from services.i18n.decimals import shown
 from services.i18n import i18n
 from datetime import datetime
 from pathlib import Path
@@ -382,7 +383,7 @@ class MlStudioMainWindow:
                 "density_gcm3": round(density, 2),
             }
             self.structure_meta_var.set(
-                f"Structure: {p.name} | Formula: {formula} | Atoms: {n_atoms} | Volume: {vol:.2f} A^3 | Density: {density:.2f} g/cm3"
+                f"Structure: {p.name} | Formula: {formula} | Atoms: {n_atoms} | " + shown(f"Volume: {vol:.2f} A^3 | Density: {density:.2f} g/cm3")
             )
         else:
             self.structure_info = {"file": p.name, "atoms": 0}
@@ -398,7 +399,7 @@ class MlStudioMainWindow:
     def _redraw_cell_preview(self) -> None:
         stats = self.get_3d_cell_bonds_stats()
         self.cell_stats_var.set(
-            f"Atoms: {stats['atoms']} | Est. PBC Bonds (<=3.0 A): {stats['pbc_bonds']} | Volume: {stats['volume_a3']} A^3"
+            f"Atoms: {stats['atoms']} | Est. PBC Bonds (<=3.0 A): {stats['pbc_bonds']} | Volume: {shown(stats['volume_a3'])} A^3"
         )
         if not hasattr(self, "cell_canvas"):
             return
