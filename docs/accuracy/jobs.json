@@ -1,0 +1,467 @@
+{
+ "model": {
+  "model_family": "MACE_MP",
+  "model_variant": "medium-mpa-0",
+  "model_name": "MACE-MPA-0 medium",
+  "device": "cpu",
+  "precision": "float64"
+ },
+ "jobs": [
+  {
+   "name": "Cu_elastic",
+   "material": "Cu",
+   "structure": "Cu_conventional.extxyz",
+   "read": {
+    "a": null
+   },
+   "steps": [
+    {
+     "id": "cell",
+     "params": {
+      "fmax": 0.0005
+     }
+    },
+    {
+     "id": "eos",
+     "params": {
+      "strain_pct": 2.0,
+      "points": 9,
+      "fmax": 0.001
+     }
+    },
+    {
+     "id": "elastic",
+     "params": {
+      "strain_pct": 0.5,
+      "points": "4",
+      "fmax": 0.0005
+     }
+    }
+   ]
+  },
+  {
+   "name": "Cu_phonon",
+   "material": "Cu",
+   "structure": "Cu_primitive.extxyz",
+   "read": {
+    "ph_XT": [
+     "X",
+     0
+    ],
+    "ph_XL": [
+     "X",
+     2
+    ]
+   },
+   "steps": [
+    {
+     "id": "cell",
+     "params": {
+      "fmax": 0.0005
+     }
+    },
+    {
+     "id": "phon",
+     "params": {
+      "supercell": "4x4x4",
+      "delta": 0.01,
+      "npoints": 200,
+      "dos_mesh": 12
+     }
+    }
+   ]
+  },
+  {
+   "name": "Al_elastic",
+   "material": "Al",
+   "structure": "Al_conventional.extxyz",
+   "read": {
+    "a": null
+   },
+   "steps": [
+    {
+     "id": "cell",
+     "params": {
+      "fmax": 0.0005
+     }
+    },
+    {
+     "id": "eos",
+     "params": {
+      "strain_pct": 2.0,
+      "points": 9,
+      "fmax": 0.001
+     }
+    },
+    {
+     "id": "elastic",
+     "params": {
+      "strain_pct": 0.5,
+      "points": "4",
+      "fmax": 0.0005
+     }
+    }
+   ]
+  },
+  {
+   "name": "Al_phonon",
+   "material": "Al",
+   "structure": "Al_primitive.extxyz",
+   "read": {
+    "ph_XT": [
+     "X",
+     0
+    ],
+    "ph_XL": [
+     "X",
+     2
+    ]
+   },
+   "steps": [
+    {
+     "id": "cell",
+     "params": {
+      "fmax": 0.0005
+     }
+    },
+    {
+     "id": "phon",
+     "params": {
+      "supercell": "4x4x4",
+      "delta": 0.01,
+      "npoints": 200,
+      "dos_mesh": 12
+     }
+    }
+   ]
+  },
+  {
+   "name": "Si_elastic",
+   "material": "Si",
+   "structure": "Si_conventional.extxyz",
+   "read": {
+    "a": null
+   },
+   "steps": [
+    {
+     "id": "cell",
+     "params": {
+      "fmax": 0.0005
+     }
+    },
+    {
+     "id": "eos",
+     "params": {
+      "strain_pct": 2.0,
+      "points": 9,
+      "fmax": 0.001
+     }
+    },
+    {
+     "id": "elastic",
+     "params": {
+      "strain_pct": 0.5,
+      "points": "4",
+      "fmax": 0.0005
+     }
+    }
+   ]
+  },
+  {
+   "name": "Si_phonon",
+   "material": "Si",
+   "structure": "Si_primitive.extxyz",
+   "read": {
+    "ph_G": [
+     "G",
+     5
+    ]
+   },
+   "steps": [
+    {
+     "id": "cell",
+     "params": {
+      "fmax": 0.0005
+     }
+    },
+    {
+     "id": "phon",
+     "params": {
+      "supercell": "4x4x4",
+      "delta": 0.01,
+      "npoints": 200,
+      "dos_mesh": 12
+     }
+    }
+   ]
+  },
+  {
+   "name": "MgO_elastic",
+   "material": "MgO",
+   "structure": "MgO_conventional.extxyz",
+   "read": {
+    "a": null
+   },
+   "steps": [
+    {
+     "id": "cell",
+     "params": {
+      "fmax": 0.0005
+     }
+    },
+    {
+     "id": "eos",
+     "params": {
+      "strain_pct": 2.0,
+      "points": 9,
+      "fmax": 0.001
+     }
+    },
+    {
+     "id": "elastic",
+     "params": {
+      "strain_pct": 0.5,
+      "points": "4",
+      "fmax": 0.0005
+     }
+    }
+   ]
+  },
+  {
+   "name": "MgO_phonon",
+   "material": "MgO",
+   "structure": "MgO_primitive.extxyz",
+   "read": {
+    "ph_TO": [
+     "G",
+     3
+    ]
+   },
+   "steps": [
+    {
+     "id": "cell",
+     "params": {
+      "fmax": 0.0005
+     }
+    },
+    {
+     "id": "phon",
+     "params": {
+      "supercell": "4x4x4",
+      "delta": 0.01,
+      "npoints": 200,
+      "dos_mesh": 12
+     }
+    }
+   ]
+  },
+  {
+   "name": "NaCl_elastic",
+   "material": "NaCl",
+   "structure": "NaCl_conventional.extxyz",
+   "read": {
+    "a": null
+   },
+   "steps": [
+    {
+     "id": "cell",
+     "params": {
+      "fmax": 0.0005
+     }
+    },
+    {
+     "id": "eos",
+     "params": {
+      "strain_pct": 2.0,
+      "points": 9,
+      "fmax": 0.001
+     }
+    },
+    {
+     "id": "elastic",
+     "params": {
+      "strain_pct": 0.5,
+      "points": "4",
+      "fmax": 0.0005
+     }
+    }
+   ]
+  },
+  {
+   "name": "NaCl_phonon",
+   "material": "NaCl",
+   "structure": "NaCl_primitive.extxyz",
+   "read": {
+    "ph_TO": [
+     "G",
+     3
+    ]
+   },
+   "steps": [
+    {
+     "id": "cell",
+     "params": {
+      "fmax": 0.0005
+     }
+    },
+    {
+     "id": "phon",
+     "params": {
+      "supercell": "4x4x4",
+      "delta": 0.01,
+      "npoints": 200,
+      "dos_mesh": 12
+     }
+    }
+   ]
+  },
+  {
+   "name": "SrTiO3_elastic",
+   "material": "SrTiO3",
+   "structure": "SrTiO3_conventional.extxyz",
+   "read": {
+    "a": null
+   },
+   "steps": [
+    {
+     "id": "cell",
+     "params": {
+      "fmax": 0.0005
+     }
+    },
+    {
+     "id": "eos",
+     "params": {
+      "strain_pct": 2.0,
+      "points": 9,
+      "fmax": 0.001
+     }
+    },
+    {
+     "id": "elastic",
+     "params": {
+      "strain_pct": 0.5,
+      "points": "4",
+      "fmax": 0.0005
+     }
+    }
+   ]
+  },
+  {
+   "name": "SrTiO3_phonon",
+   "material": "SrTiO3",
+   "structure": "SrTiO3_primitive.extxyz",
+   "read": {
+    "ph_soft": [
+     "G",
+     0
+    ],
+    "ph_TO2": [
+     "G",
+     6
+    ],
+    "ph_TO3": [
+     "G",
+     12
+    ]
+   },
+   "steps": [
+    {
+     "id": "cell",
+     "params": {
+      "fmax": 0.0005
+     }
+    },
+    {
+     "id": "phon",
+     "params": {
+      "supercell": "2x2x2",
+      "delta": 0.01,
+      "npoints": 200,
+      "dos_mesh": 12
+     }
+    }
+   ]
+  },
+  {
+   "name": "TiO2_elastic",
+   "material": "TiO2",
+   "structure": "TiO2_conventional.extxyz",
+   "read": {
+    "a": null
+   },
+   "steps": [
+    {
+     "id": "cell",
+     "params": {
+      "fmax": 0.0005
+     }
+    },
+    {
+     "id": "eos",
+     "params": {
+      "strain_pct": 2.0,
+      "points": 9,
+      "fmax": 0.001
+     }
+    },
+    {
+     "id": "elastic",
+     "params": {
+      "strain_pct": 0.5,
+      "points": "4",
+      "fmax": 0.0005
+     }
+    }
+   ]
+  },
+  {
+   "name": "TiO2_phonon",
+   "material": "TiO2",
+   "structure": "TiO2_primitive.extxyz",
+   "read": {
+    "ph_Eg1": [
+     "G",
+     3
+    ],
+    "ph_Eg2": [
+     "G",
+     5
+    ],
+    "ph_B1g1": [
+     "G",
+     10
+    ],
+    "ph_B1g2": [
+     "G",
+     13
+    ],
+    "ph_A1g": [
+     "G",
+     14
+    ],
+    "ph_Eg3": [
+     "G",
+     16
+    ]
+   },
+   "steps": [
+    {
+     "id": "cell",
+     "params": {
+      "fmax": 0.0005
+     }
+    },
+    {
+     "id": "phon",
+     "params": {
+      "supercell": "3x3x3",
+      "delta": 0.01,
+      "npoints": 200,
+      "dos_mesh": 12
+     }
+    }
+   ]
+  }
+ ]
+}

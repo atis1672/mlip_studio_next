@@ -1,0 +1,1192 @@
+{
+ "materials": {
+  "Cu": {
+   "tr": "bakır",
+   "en": "copper",
+   "short": "Cu"
+  },
+  "Al": {
+   "tr": "alüminyum",
+   "en": "aluminium",
+   "short": "Al"
+  },
+  "Si": {
+   "tr": "silisyum",
+   "en": "silicon",
+   "short": "Si"
+  },
+  "MgO": {
+   "tr": "MgO",
+   "en": "MgO",
+   "short": "MgO"
+  },
+  "NaCl": {
+   "tr": "NaCl",
+   "en": "NaCl",
+   "short": "NaCl"
+  },
+  "SrTiO3": {
+   "tr": "SrTiO₃ (kübik)",
+   "en": "SrTiO₃ (cubic)",
+   "short": "SrTiO₃"
+  },
+  "TiO2": {
+   "tr": "TiO₂ (anataz)",
+   "en": "TiO₂ (anatase)",
+   "short": "TiO₂ (anataz / anatase)"
+  }
+ },
+ "short_phonon": {
+  "Cu": "ph_XL",
+  "Al": "ph_XL",
+  "Si": "ph_G",
+  "MgO": "ph_TO",
+  "NaCl": "ph_TO",
+  "SrTiO3": "ph_TO3",
+  "TiO2": "ph_Eg3"
+ },
+ "rows": [
+  {
+   "material": "Cu",
+   "key": "a",
+   "group": "lattice",
+   "name": {
+    "tr": "a (Å)",
+    "en": "a (Å)"
+   },
+   "exp": 3.595,
+   "temperature": {
+    "tr": "0 K (hareketsiz örgü)",
+    "en": "0 K (static lattice)"
+   },
+   "sources": [
+    "1"
+   ],
+   "pbe": 3.628,
+   "pbe_sources": [
+    "2"
+   ],
+   "second": [],
+   "digits": 3
+  },
+  {
+   "material": "Al",
+   "key": "a",
+   "group": "lattice",
+   "name": {
+    "tr": "a (Å)",
+    "en": "a (Å)"
+   },
+   "exp": 4.019,
+   "temperature": {
+    "tr": "0 K (hareketsiz örgü)",
+    "en": "0 K (static lattice)"
+   },
+   "sources": [
+    "1"
+   ],
+   "pbe": 4.037,
+   "pbe_sources": [
+    "2"
+   ],
+   "second": [],
+   "digits": 3
+  },
+  {
+   "material": "Si",
+   "key": "a",
+   "group": "lattice",
+   "name": {
+    "tr": "a (Å)",
+    "en": "a (Å)"
+   },
+   "exp": 5.422,
+   "temperature": {
+    "tr": "0 K (hareketsiz örgü)",
+    "en": "0 K (static lattice)"
+   },
+   "sources": [
+    "1"
+   ],
+   "pbe": 5.466,
+   "pbe_sources": [
+    "2"
+   ],
+   "second": [],
+   "digits": 3
+  },
+  {
+   "material": "MgO",
+   "key": "a",
+   "group": "lattice",
+   "name": {
+    "tr": "a (Å)",
+    "en": "a (Å)"
+   },
+   "exp": 4.188,
+   "temperature": {
+    "tr": "0 K (hareketsiz örgü)",
+    "en": "0 K (static lattice)"
+   },
+   "sources": [
+    "1"
+   ],
+   "pbe": 4.255,
+   "pbe_sources": [
+    "2"
+   ],
+   "second": [],
+   "digits": 3
+  },
+  {
+   "material": "NaCl",
+   "key": "a",
+   "group": "lattice",
+   "name": {
+    "tr": "a (Å)",
+    "en": "a (Å)"
+   },
+   "exp": 5.565,
+   "temperature": {
+    "tr": "0 K (hareketsiz örgü)",
+    "en": "0 K (static lattice)"
+   },
+   "sources": [
+    "1"
+   ],
+   "pbe": 5.7,
+   "pbe_sources": [
+    "2"
+   ],
+   "second": [],
+   "digits": 3
+  },
+  {
+   "material": "SrTiO3",
+   "key": "a",
+   "group": "lattice",
+   "name": {
+    "tr": "a (Å)",
+    "en": "a (Å)"
+   },
+   "exp": 3.905,
+   "temperature": {
+    "tr": "oda sıcaklığı",
+    "en": "room temperature"
+   },
+   "sources": [
+    "5"
+   ],
+   "pbe": 3.942,
+   "pbe_sources": [
+    "5"
+   ],
+   "second": [
+    "19"
+   ],
+   "digits": 3
+  },
+  {
+   "material": "TiO2",
+   "key": "a",
+   "group": "lattice",
+   "name": {
+    "tr": "a (Å)",
+    "en": "a (Å)"
+   },
+   "exp": 3.782,
+   "temperature": {
+    "tr": "15 K",
+    "en": "15 K"
+   },
+   "sources": [
+    "3"
+   ],
+   "pbe": 3.805,
+   "pbe_sources": [
+    "4"
+   ],
+   "second": [],
+   "digits": 3
+  },
+  {
+   "material": "TiO2",
+   "key": "c",
+   "group": "lattice",
+   "name": {
+    "tr": "c (Å)",
+    "en": "c (Å)"
+   },
+   "exp": 9.502,
+   "temperature": {
+    "tr": "15 K",
+    "en": "15 K"
+   },
+   "sources": [
+    "3"
+   ],
+   "pbe": 9.716,
+   "pbe_sources": [
+    "4"
+   ],
+   "second": [],
+   "digits": 3
+  },
+  {
+   "material": "Cu",
+   "key": "B",
+   "group": "elastic",
+   "name": {
+    "tr": "B (GPa)",
+    "en": "B (GPa)"
+   },
+   "exp": 142.0,
+   "temperature": {
+    "tr": "0 K'ye uzatılmış",
+    "en": "extrapolated to 0 K"
+   },
+   "sources": [
+    "6"
+   ],
+   "pbe": 141.7,
+   "pbe_sources": [
+    "6"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "Cu",
+   "key": "C11",
+   "group": "elastic",
+   "name": {
+    "tr": "C₁₁ (GPa)",
+    "en": "C₁₁ (GPa)"
+   },
+   "exp": 176.2,
+   "temperature": {
+    "tr": "0 K'ye uzatılmış",
+    "en": "extrapolated to 0 K"
+   },
+   "sources": [
+    "6"
+   ],
+   "pbe": 177.5,
+   "pbe_sources": [
+    "6"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "Cu",
+   "key": "C12",
+   "group": "elastic",
+   "name": {
+    "tr": "C₁₂ (GPa)",
+    "en": "C₁₂ (GPa)"
+   },
+   "exp": 124.9,
+   "temperature": {
+    "tr": "0 K'ye uzatılmış",
+    "en": "extrapolated to 0 K"
+   },
+   "sources": [
+    "6"
+   ],
+   "pbe": 123.8,
+   "pbe_sources": [
+    "6"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "Cu",
+   "key": "C44",
+   "group": "elastic",
+   "name": {
+    "tr": "C₄₄ (GPa)",
+    "en": "C₄₄ (GPa)"
+   },
+   "exp": 81.8,
+   "temperature": {
+    "tr": "0 K'ye uzatılmış",
+    "en": "extrapolated to 0 K"
+   },
+   "sources": [
+    "6"
+   ],
+   "pbe": 79.3,
+   "pbe_sources": [
+    "6"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "Al",
+   "key": "B",
+   "group": "elastic",
+   "name": {
+    "tr": "B (GPa)",
+    "en": "B (GPa)"
+   },
+   "exp": 79.4,
+   "temperature": {
+    "tr": "0 K'ye uzatılmış",
+    "en": "extrapolated to 0 K"
+   },
+   "sources": [
+    "7"
+   ],
+   "pbe": 78.0,
+   "pbe_sources": [
+    "2"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "Al",
+   "key": "C11",
+   "group": "elastic",
+   "name": {
+    "tr": "C₁₁ (GPa)",
+    "en": "C₁₁ (GPa)"
+   },
+   "exp": 114.3,
+   "temperature": {
+    "tr": "0 K'ye uzatılmış",
+    "en": "extrapolated to 0 K"
+   },
+   "sources": [
+    "7"
+   ],
+   "pbe": 109.3,
+   "pbe_sources": [
+    "7"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "Al",
+   "key": "C12",
+   "group": "elastic",
+   "name": {
+    "tr": "C₁₂ (GPa)",
+    "en": "C₁₂ (GPa)"
+   },
+   "exp": 61.9,
+   "temperature": {
+    "tr": "0 K'ye uzatılmış",
+    "en": "extrapolated to 0 K"
+   },
+   "sources": [
+    "7"
+   ],
+   "pbe": 57.5,
+   "pbe_sources": [
+    "7"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "Al",
+   "key": "C44",
+   "group": "elastic",
+   "name": {
+    "tr": "C₄₄ (GPa)",
+    "en": "C₄₄ (GPa)"
+   },
+   "exp": 31.6,
+   "temperature": {
+    "tr": "0 K'ye uzatılmış",
+    "en": "extrapolated to 0 K"
+   },
+   "sources": [
+    "7"
+   ],
+   "pbe": 30.1,
+   "pbe_sources": [
+    "7"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "Si",
+   "key": "B",
+   "group": "elastic",
+   "name": {
+    "tr": "B (GPa)",
+    "en": "B (GPa)"
+   },
+   "exp": 99.2,
+   "temperature": {
+    "tr": "77 K",
+    "en": "77 K"
+   },
+   "sources": [
+    "7"
+   ],
+   "pbe": 89.2,
+   "pbe_sources": [
+    "2"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "Si",
+   "key": "C11",
+   "group": "elastic",
+   "name": {
+    "tr": "C₁₁ (GPa)",
+    "en": "C₁₁ (GPa)"
+   },
+   "exp": 167.5,
+   "temperature": {
+    "tr": "77 K",
+    "en": "77 K"
+   },
+   "sources": [
+    "7"
+   ],
+   "pbe": 153,
+   "pbe_sources": [
+    "8"
+   ],
+   "second": [
+    "8"
+   ],
+   "digits": 1
+  },
+  {
+   "material": "Si",
+   "key": "C12",
+   "group": "elastic",
+   "name": {
+    "tr": "C₁₂ (GPa)",
+    "en": "C₁₂ (GPa)"
+   },
+   "exp": 65.0,
+   "temperature": {
+    "tr": "77 K",
+    "en": "77 K"
+   },
+   "sources": [
+    "7"
+   ],
+   "pbe": 57,
+   "pbe_sources": [
+    "8"
+   ],
+   "second": [
+    "8"
+   ],
+   "digits": 1
+  },
+  {
+   "material": "Si",
+   "key": "C44",
+   "group": "elastic",
+   "name": {
+    "tr": "C₄₄ (GPa)",
+    "en": "C₄₄ (GPa)"
+   },
+   "exp": 80.1,
+   "temperature": {
+    "tr": "77 K",
+    "en": "77 K"
+   },
+   "sources": [
+    "7"
+   ],
+   "pbe": 74,
+   "pbe_sources": [
+    "8"
+   ],
+   "second": [
+    "8"
+   ],
+   "digits": 1
+  },
+  {
+   "material": "MgO",
+   "key": "B",
+   "group": "elastic",
+   "name": {
+    "tr": "B (GPa)",
+    "en": "B (GPa)"
+   },
+   "exp": 162.5,
+   "temperature": {
+    "tr": "300 K",
+    "en": "300 K"
+   },
+   "sources": [
+    "9"
+   ],
+   "pbe": 149,
+   "pbe_sources": [
+    "2"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "MgO",
+   "key": "C11",
+   "group": "elastic",
+   "name": {
+    "tr": "C₁₁ (GPa)",
+    "en": "C₁₁ (GPa)"
+   },
+   "exp": 297.0,
+   "temperature": {
+    "tr": "300 K",
+    "en": "300 K"
+   },
+   "sources": [
+    "9"
+   ],
+   "pbe": 279,
+   "pbe_sources": [
+    "8"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "MgO",
+   "key": "C12",
+   "group": "elastic",
+   "name": {
+    "tr": "C₁₂ (GPa)",
+    "en": "C₁₂ (GPa)"
+   },
+   "exp": 95.2,
+   "temperature": {
+    "tr": "300 K",
+    "en": "300 K"
+   },
+   "sources": [
+    "9"
+   ],
+   "pbe": 92,
+   "pbe_sources": [
+    "8"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "MgO",
+   "key": "C44",
+   "group": "elastic",
+   "name": {
+    "tr": "C₄₄ (GPa)",
+    "en": "C₄₄ (GPa)"
+   },
+   "exp": 155.7,
+   "temperature": {
+    "tr": "300 K",
+    "en": "300 K"
+   },
+   "sources": [
+    "9"
+   ],
+   "pbe": 145,
+   "pbe_sources": [
+    "8"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "NaCl",
+   "key": "B",
+   "group": "elastic",
+   "name": {
+    "tr": "B (GPa)",
+    "en": "B (GPa)"
+   },
+   "exp": 26.6,
+   "temperature": {
+    "tr": "4,2 K",
+    "en": "4.2 K"
+   },
+   "sources": [
+    "10"
+   ],
+   "pbe": 23.6,
+   "pbe_sources": [
+    "2"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "NaCl",
+   "key": "C11",
+   "group": "elastic",
+   "name": {
+    "tr": "C₁₁ (GPa)",
+    "en": "C₁₁ (GPa)"
+   },
+   "exp": 57.33,
+   "temperature": {
+    "tr": "4,2 K",
+    "en": "4.2 K"
+   },
+   "sources": [
+    "10"
+   ],
+   "pbe": 47.35,
+   "pbe_sources": [
+    "10"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "NaCl",
+   "key": "C12",
+   "group": "elastic",
+   "name": {
+    "tr": "C₁₂ (GPa)",
+    "en": "C₁₂ (GPa)"
+   },
+   "exp": 11.23,
+   "temperature": {
+    "tr": "4,2 K",
+    "en": "4.2 K"
+   },
+   "sources": [
+    "10"
+   ],
+   "pbe": 11.83,
+   "pbe_sources": [
+    "10"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "NaCl",
+   "key": "C44",
+   "group": "elastic",
+   "name": {
+    "tr": "C₄₄ (GPa)",
+    "en": "C₄₄ (GPa)"
+   },
+   "exp": 13.31,
+   "temperature": {
+    "tr": "4,2 K",
+    "en": "4.2 K"
+   },
+   "sources": [
+    "10"
+   ],
+   "pbe": 12.24,
+   "pbe_sources": [
+    "10"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "SrTiO3",
+   "key": "B",
+   "group": "elastic",
+   "name": {
+    "tr": "B (GPa)",
+    "en": "B (GPa)"
+   },
+   "exp": 173.7,
+   "temperature": {
+    "tr": "25 °C",
+    "en": "25 °C"
+   },
+   "sources": [
+    "11"
+   ],
+   "pbe": 170.7,
+   "pbe_sources": [
+    "5"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "SrTiO3",
+   "key": "C11",
+   "group": "elastic",
+   "name": {
+    "tr": "C₁₁ (GPa)",
+    "en": "C₁₁ (GPa)"
+   },
+   "exp": 315.6,
+   "temperature": {
+    "tr": "25 °C",
+    "en": "25 °C"
+   },
+   "sources": [
+    "11"
+   ],
+   "pbe": 314,
+   "pbe_sources": [
+    "5"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "SrTiO3",
+   "key": "C12",
+   "group": "elastic",
+   "name": {
+    "tr": "C₁₂ (GPa)",
+    "en": "C₁₂ (GPa)"
+   },
+   "exp": 102.7,
+   "temperature": {
+    "tr": "25 °C",
+    "en": "25 °C"
+   },
+   "sources": [
+    "11"
+   ],
+   "pbe": 99,
+   "pbe_sources": [
+    "5"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "SrTiO3",
+   "key": "C44",
+   "group": "elastic",
+   "name": {
+    "tr": "C₄₄ (GPa)",
+    "en": "C₄₄ (GPa)"
+   },
+   "exp": 121.5,
+   "temperature": {
+    "tr": "25 °C",
+    "en": "25 °C"
+   },
+   "sources": [
+    "11"
+   ],
+   "pbe": 111,
+   "pbe_sources": [
+    "5"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "TiO2",
+   "key": "B",
+   "group": "elastic",
+   "name": {
+    "tr": "B (GPa)",
+    "en": "B (GPa)"
+   },
+   "exp": 179.0,
+   "temperature": {
+    "tr": "298 K",
+    "en": "298 K"
+   },
+   "sources": [
+    "12"
+   ],
+   "pbe": 188,
+   "pbe_sources": [
+    "4"
+   ],
+   "second": [],
+   "digits": 1
+  },
+  {
+   "material": "Cu",
+   "key": "ph_XL",
+   "group": "phonon",
+   "name": {
+    "tr": "X noktası, boyuna (THz)",
+    "en": "X point, longitudinal (THz)"
+   },
+   "exp": 7.25,
+   "temperature": {
+    "tr": "kaynakta yazmıyor",
+    "en": "not stated in the source"
+   },
+   "sources": [
+    "13",
+    "22"
+   ],
+   "pbe": null,
+   "pbe_sources": [],
+   "second": [],
+   "digits": 2
+  },
+  {
+   "material": "Cu",
+   "key": "ph_XT",
+   "group": "phonon",
+   "name": {
+    "tr": "X noktası, enine (THz)",
+    "en": "X point, transverse (THz)"
+   },
+   "exp": 5.13,
+   "temperature": {
+    "tr": "kaynakta yazmıyor",
+    "en": "not stated in the source"
+   },
+   "sources": [
+    "13",
+    "22"
+   ],
+   "pbe": null,
+   "pbe_sources": [],
+   "second": [],
+   "digits": 2
+  },
+  {
+   "material": "Al",
+   "key": "ph_XL",
+   "group": "phonon",
+   "name": {
+    "tr": "X noktası, boyuna (THz)",
+    "en": "X point, longitudinal (THz)"
+   },
+   "exp": 9.68,
+   "temperature": {
+    "tr": "80 K",
+    "en": "80 K"
+   },
+   "sources": [
+    "14"
+   ],
+   "pbe": 9.35,
+   "pbe_sources": [
+    "15"
+   ],
+   "second": [
+    "13"
+   ],
+   "digits": 2
+  },
+  {
+   "material": "Al",
+   "key": "ph_XT",
+   "group": "phonon",
+   "name": {
+    "tr": "X noktası, enine (THz)",
+    "en": "X point, transverse (THz)"
+   },
+   "exp": 5.81,
+   "temperature": {
+    "tr": "80 K",
+    "en": "80 K"
+   },
+   "sources": [
+    "14"
+   ],
+   "pbe": 5.72,
+   "pbe_sources": [
+    "15"
+   ],
+   "second": [
+    "13"
+   ],
+   "digits": 2
+  },
+  {
+   "material": "Si",
+   "key": "ph_G",
+   "group": "phonon",
+   "name": {
+    "tr": "Γ, optik (THz)",
+    "en": "Γ, optical (THz)"
+   },
+   "exp": 15.595,
+   "temperature": {
+    "tr": "300 K",
+    "en": "300 K"
+   },
+   "sources": [
+    "16"
+   ],
+   "pbe": 15.05,
+   "pbe_sources": [
+    "17"
+   ],
+   "second": [],
+   "digits": 2
+  },
+  {
+   "material": "MgO",
+   "key": "ph_TO",
+   "group": "phonon",
+   "name": {
+    "tr": "Γ, enine optik (THz)",
+    "en": "Γ, transverse optical (THz)"
+   },
+   "exp": 11.959,
+   "temperature": {
+    "tr": "6 K",
+    "en": "6 K"
+   },
+   "sources": [
+    "18"
+   ],
+   "pbe": 11.182,
+   "pbe_sources": [
+    "17"
+   ],
+   "second": [],
+   "digits": 2
+  },
+  {
+   "material": "NaCl",
+   "key": "ph_TO",
+   "group": "phonon",
+   "name": {
+    "tr": "Γ, enine optik (THz)",
+    "en": "Γ, transverse optical (THz)"
+   },
+   "exp": 5.34,
+   "temperature": {
+    "tr": "2 K (aşağıdaki nota bakın)",
+    "en": "2 K (see the note below)"
+   },
+   "sources": [
+    "10"
+   ],
+   "pbe": null,
+   "pbe_sources": [],
+   "second": [
+    "23"
+   ],
+   "digits": 2
+  },
+  {
+   "material": "SrTiO3",
+   "key": "ph_TO2",
+   "group": "phonon",
+   "name": {
+    "tr": "Γ, TO2 (THz)",
+    "en": "Γ, TO2 (THz)"
+   },
+   "exp": 5.246,
+   "temperature": {
+    "tr": "297 K",
+    "en": "297 K"
+   },
+   "sources": [
+    "19"
+   ],
+   "pbe": 4.377,
+   "pbe_sources": [
+    "19"
+   ],
+   "second": [],
+   "digits": 2
+  },
+  {
+   "material": "SrTiO3",
+   "key": "ph_TO3",
+   "group": "phonon",
+   "name": {
+    "tr": "Γ, en yüksek TO (THz)",
+    "en": "Γ, highest TO (THz)"
+   },
+   "exp": 16.339,
+   "temperature": {
+    "tr": "297 K",
+    "en": "297 K"
+   },
+   "sources": [
+    "19"
+   ],
+   "pbe": 15.229,
+   "pbe_sources": [
+    "19"
+   ],
+   "second": [],
+   "digits": 2
+  },
+  {
+   "material": "TiO2",
+   "key": "ph_Eg1",
+   "group": "phonon",
+   "name": {
+    "tr": "Raman Eg (THz)",
+    "en": "Raman Eg (THz)"
+   },
+   "exp": 4.287,
+   "temperature": {
+    "tr": "oda sıcaklığı",
+    "en": "room temperature"
+   },
+   "sources": [
+    "20"
+   ],
+   "pbe": 3.454,
+   "pbe_sources": [
+    "21"
+   ],
+   "second": [],
+   "digits": 2
+  },
+  {
+   "material": "TiO2",
+   "key": "ph_Eg2",
+   "group": "phonon",
+   "name": {
+    "tr": "Raman Eg (THz)",
+    "en": "Raman Eg (THz)"
+   },
+   "exp": 5.936,
+   "temperature": {
+    "tr": "oda sıcaklığı",
+    "en": "room temperature"
+   },
+   "sources": [
+    "20"
+   ],
+   "pbe": 5.273,
+   "pbe_sources": [
+    "21"
+   ],
+   "second": [],
+   "digits": 2
+  },
+  {
+   "material": "TiO2",
+   "key": "ph_B1g1",
+   "group": "phonon",
+   "name": {
+    "tr": "Raman B₁g (THz)",
+    "en": "Raman B₁g (THz)"
+   },
+   "exp": 11.842,
+   "temperature": {
+    "tr": "oda sıcaklığı",
+    "en": "room temperature"
+   },
+   "sources": [
+    "20"
+   ],
+   "pbe": 10.846,
+   "pbe_sources": [
+    "21"
+   ],
+   "second": [],
+   "digits": 2
+  },
+  {
+   "material": "TiO2",
+   "key": "ph_B1g2",
+   "group": "phonon",
+   "name": {
+    "tr": "Raman B₁g (THz)",
+    "en": "Raman B₁g (THz)"
+   },
+   "exp": 15.349,
+   "temperature": {
+    "tr": "oda sıcaklığı",
+    "en": "room temperature"
+   },
+   "sources": [
+    "20"
+   ],
+   "pbe": 14.318,
+   "pbe_sources": [
+    "21"
+   ],
+   "second": [],
+   "digits": 2
+  },
+  {
+   "material": "TiO2",
+   "key": "ph_A1g",
+   "group": "phonon",
+   "name": {
+    "tr": "Raman A₁g (THz)",
+    "en": "Raman A₁g (THz)"
+   },
+   "exp": 15.529,
+   "temperature": {
+    "tr": "oda sıcaklığı",
+    "en": "room temperature"
+   },
+   "sources": [
+    "20"
+   ],
+   "pbe": 14.822,
+   "pbe_sources": [
+    "21"
+   ],
+   "second": [],
+   "digits": 2
+  },
+  {
+   "material": "TiO2",
+   "key": "ph_Eg3",
+   "group": "phonon",
+   "name": {
+    "tr": "Raman Eg (THz)",
+    "en": "Raman Eg (THz)"
+   },
+   "exp": 19.157,
+   "temperature": {
+    "tr": "oda sıcaklığı",
+    "en": "room temperature"
+   },
+   "sources": [
+    "20"
+   ],
+   "pbe": 17.979,
+   "pbe_sources": [
+    "21"
+   ],
+   "second": [],
+   "digits": 2
+  }
+ ],
+ "sources": {
+  "1": "P. Hao, Y. Fang, J. Sun, G. I. Csonka, P. H. T. Philipsen, J. P. Perdew, *Phys. Rev. B* **85**, 014111 (2012), Table III. Experimental lattice constants of Haas, Tran, Blaha (*Phys. Rev. B* **79**, 085104, 2009), with the zero-point expansion calculated from phonons and taken out. [doi](https://doi.org/10.1103/PhysRevB.85.014111)",
+  "2": "G. I. Csonka, J. P. Perdew, A. Ruzsinszky, P. H. T. Philipsen, S. Lebègue, J. Paier, O. A. Vydrov, J. G. Ángyán, *Phys. Rev. B* **79**, 155107 (2009), Tables II and V: PBE values, and a second set of corrected experimental values. [arXiv:0903.4037](https://arxiv.org/abs/0903.4037)",
+  "3": "T. Zhu, S.-P. Gao, *J. Phys. Chem. C* **118**, 11385 (2014), Table II; quotes the neutron diffraction of Burdett et al., *J. Am. Chem. Soc.* **109**, 3639 (1987), at 15 K and 295 K, and gives PBE values (3.797 and 9.720 Å). [arXiv:1312.2297](https://arxiv.org/abs/1312.2297)",
+  "4": "J. Pohlmann, M. Raman, L. Bonds, K. Park, *Molecules* **30**, 560 (2025), Table 1: PBE without U. [doi](https://doi.org/10.3390/molecules30030560)",
+  "5": "C. M. Frostenson, E. Jedvik Granhed, V. Shukla, P. A. T. Olsson, E. Schröder, P. Hyldgaard (2021), Table I: PBE; quotes the X-ray diffraction of Schmidbauer, Kwasniewski, Schwarzkopf (2012) at room temperature. [arXiv:2109.07393](https://arxiv.org/abs/2109.07393)",
+  "6": "C. Malica, A. Dal Corso, *J. Phys.: Condens. Matter* (2021), Table 1: PBE of copper; quotes Overton and Gaffney, *Phys. Rev.* **98**, 969 (1955), extrapolated to 0 K. [arXiv:2109.00459](https://arxiv.org/abs/2109.00459)",
+  "7": "C. Malica, A. Dal Corso, *J. Phys.: Condens. Matter* (2020), Table 2; quotes for aluminium Kamm and Alers, *J. Appl. Phys.* **35**, 327 (1964), extrapolated to 0 K, for silicon McSkimin, *J. Appl. Phys.* **24**, 988 (1953), at 77 K; PBE of aluminium after Golesorkhtabar et al., *Comput. Phys. Commun.* **184**, 1861 (2013). [arXiv:2109.13551](https://arxiv.org/abs/2109.13551)",
+  "8": "M. Råsander, M. A. Moram, *J. Chem. Phys.* **143**, 144104 (2015), Tables II–VI: PBE of silicon and MgO. [arXiv:1505.02379](https://arxiv.org/abs/1505.02379)",
+  "9": "C.-S. Zha, H.-K. Mao, R. J. Hemley, *Proc. Natl. Acad. Sci.* **97**, 13494 (2000): MgO at 300 K; agrees with two other measurements quoted there. [doi](https://doi.org/10.1073/pnas.240466697)",
+  "10": "J. Abou Haibeh, S. Huberman (2023), Tables 1 and 2: PBE of NaCl; quotes Lewis, Lehoczky, Briscoe, *Phys. Rev.* **161**, 877 (1967), \"Elastic Constants of the Alkali Halides at 4.2 K\", and for the TO frequency Lowndes and Martin, *Proc. R. Soc. A* **308**, 473 (1969). [arXiv:2311.05107](https://arxiv.org/abs/2311.05107)",
+  "11": "J. B. Wachtman, M. L. Wheat, S. Marzullo, *J. Res. Natl. Bur. Stand.* **67A**, 193 (1963): SrTiO₃ at 25 °C. [doi](https://doi.org/10.6028/jres.067A.018)",
+  "12": "T. Arlt, M. Bermejo, M. A. Blanco, L. Gerward, J. Z. Jiang, J. Staun Olsen, J. M. Recio, *Phys. Rev. B* **61**, 14414 (2000): anatase single crystal, X-ray diffraction under pressure, 298 K, 179(2) GPa. [doi](https://doi.org/10.1103/PhysRevB.61.14414)",
+  "13": "S. Y. Savrasov, D. Y. Savrasov, *Phys. Rev. B* **54**, 16487 (1996), Table I; quotes neutron data from Landolt-Börnstein III/13a (1981). [arXiv:cond-mat/9604124](https://arxiv.org/abs/cond-mat/9604124)",
+  "14": "F. Ercolessi, J. B. Adams, *Europhys. Lett.* **26**, 583 (1994); quotes the neutron data of Stedman and Nilsson, *Phys. Rev.* **145**, 492 (1966), at 80 K. [arXiv:cond-mat/9306054](https://arxiv.org/abs/cond-mat/9306054)",
+  "15": "A. Linda (2026): PBE of aluminium, 125-atom cell. [arXiv:2611.12218](https://arxiv.org/abs/2611.12218)",
+  "16": "J. H. Parker, D. W. Feldman, M. Ashkin, *Phys. Rev.* **155**, 712 (1967): Raman line of silicon at 300 K, 520.2 ± 0.5 cm⁻¹. [doi](https://doi.org/10.1103/PhysRev.155.712)",
+  "17": "L. He, F. Liu, G. Hautier, M. J. T. Oliveira, M. A. L. Marques, F. D. Vila, J. J. Rehr, G.-M. Rignanese, A. Zhou, *Phys. Rev. B* **89**, 064305 (2014): PBE at Γ, silicon 502 cm⁻¹, MgO 373 cm⁻¹. [arXiv:1309.4805](https://arxiv.org/abs/1309.4805)",
+  "18": "T. Sun, P. B. Allen, D. G. Stahnke, S. D. Jacobsen, C. C. Homes, *Phys. Rev. B* **77**, 134303 (2008): infrared, MgO, 398.9 cm⁻¹ at 6 K and 396.5 cm⁻¹ at 295 K. [arXiv:0704.2267](https://arxiv.org/abs/0704.2267)",
+  "19": "R. A. Evarestov, E. Blokhin, D. Gryaznov, E. A. Kotomin, J. Maier, *Phys. Rev. B* **83**, 134108 (2011), Table 4: PBE with plane waves (133i, 146 and 508 cm⁻¹); quotes the infrared data of Servoin, Luspin, Gervais, *Phys. Rev. B* **22**, 5501 (1980), at 297 K: 175 and 545 cm⁻¹. [arXiv:1008.4003](https://arxiv.org/abs/1008.4003)",
+  "20": "M. Giarola, A. Sanson, F. Monti, G. Mariotto, M. Bettinelli, A. Speghini, G. Salviulo, *Phys. Rev. B* **81**, 174305 (2010): Raman lines of anatase at room temperature, 143, 198, 395, 512, 518 and 639 cm⁻¹. [doi](https://doi.org/10.1103/PhysRevB.81.174305)",
+  "21": "P. R. Varadwaj, V. A. Dinh, Y. Morikawa, R. Asahi, *ACS Omega* **8**, 22003 (2023), Table 6: PBE of anatase (Ti_sv potential: 115.2, 175.9, 361.8, 477.6, 494.4, 599.7 cm⁻¹). [doi](https://doi.org/10.1021/acsomega.3c02038)",
+  "22": "R. M. Nicklow, G. Gilat, H. G. Smith, L. J. Raubenheimer, M. K. Wilkinson, *Phys. Rev.* **164**, 922 (1967), abstract: in copper the higher frequencies change by about 1 % or less between 49 and 298 K. [doi](https://doi.org/10.1103/PhysRev.164.922)",
+  "23": "G. Raunio, L. Almqvist, R. Stedman, *Phys. Rev.* **178**, 1496 (1969): neutron data of NaCl, mainly at 80 K; the TO value, 5.17 THz, is quoted in [10]. [doi](https://doi.org/10.1103/PhysRev.178.1496)",
+  "24": "B. Deng, Y. Choi, P. Zhong, J. Riebesell, S. Anand, Z. Li, K. Jun, K. A. Persson, G. Ceder (2024), \"Overcoming systematic softening in universal machine learning interatomic potentials by fine-tuning\". [arXiv:2405.07105](https://arxiv.org/abs/2405.07105)",
+  "25": "MACE foundation models, model list: MACE-MPA-0, trained on MPtrj and sAlex, PBE+U, MIT licence. [github.com/ACEsuit/mace-foundations](https://github.com/ACEsuit/mace-foundations)",
+  "26": "Materials Project documentation, Hubbard U values: Co, Cr, Fe, Mn, Mo, Ni, V and W only. [docs.materialsproject.org](https://docs.materialsproject.org/methodology/materials-methodology/calculation-details/gga+u-calculations/hubbard-u-values)"
+ }
+}
