@@ -4963,7 +4963,7 @@ def step_mc(ctx, atoms, p, kind, vac, d):
         warnings.append(L(f"Her zincirin ilk {cut} üretim adımı hâlâ dengeye geliyordu ve ortalamalara katılmadı.",
                           f"The first {cut} production steps of every chain were still equilibrating and were left out of the averages."))
     if not reliable:
-        warnings.append(L(f"Zincir özilişki süresinin {MIN_TAUS} katından kısa: süre (≈ {tau:.0f} adım) ve hata çubukları olduğundan küçük çıkar.",
+        warnings.append(L(f"Zincir özilinti süresinin {MIN_TAUS} katından kısa: süre (≈ {tau:.0f} adım) ve hata çubukları olduğundan küçük çıkar.",
                           f"The chain is shorter than {MIN_TAUS} autocorrelation times: that time (≈ {tau:.0f} steps) and the error bars come out too small."))
     if npt:
         vv = [np.asarray(x["volumes"], float)[cut:] for x in runs]
@@ -4996,13 +4996,13 @@ def step_mc(ctx, atoms, p, kind, vac, d):
     res["cv_kb_atom"] = round(cv["cv_kb_atom"], 4) if cv["cv_kb_atom"] is not None else None
     res["cv_error_kb_atom"] = round(cv["error"], 4) if cv["error"] is not None else None
     if n_steps and not res["energy_error_plateau"]:
-        warnings.append(L("Enerjinin hata çubuğu blok uzunluğuyla hâlâ büyüyor: zincir özilişki süresine göre kısa, hata olduğundan küçük görünebilir.",
+        warnings.append(L("Enerjinin hata çubuğu blok uzunluğuyla hâlâ büyüyor: zincir özilinti süresine göre kısa, hata olduğundan küçük görünebilir.",
                           "The energy error bar still grows with the block length: the chain is short for its correlation time and the error may be underestimated."))
     if npt:
         res["cv_kb_atom"] = res["cv_error_kb_atom"] = None      # energy fluctuations give Cv only at constant volume
         cv = {"cv_kb_atom": None, "blocks_long_enough": True}
     if cv["cv_kb_atom"] is not None and not cv["blocks_long_enough"]:
-        warnings.append(L("Isı sığasının hata çubuğu için bloklar özilişki süresine göre kısa: hata olduğundan küçük olabilir; zinciri uzatın.",
+        warnings.append(L("Isı sığasının hata çubuğu için bloklar özilinti süresine göre kısa: hata olduğundan küçük olabilir; zinciri uzatın.",
                           "The heat-capacity blocks are short compared with the correlation time: the error may be underestimated; run longer."))
     if pt is not None:
         rows = []
@@ -6620,7 +6620,7 @@ def step_ce(ctx, atoms, p, kind, vac, d):
     m = fit.get("mc") or {}
     short = [f"{x['temperature_k']:g}" for x in m.get("rows", []) if x.get("tau_reliable") is False]
     if short:
-        warnings.append(L(f"{', '.join(short)} K: MC, enerjinin özilişki süresinin {MIN_TAUS} katından kısa; hata çubukları olduğundan küçük çıkar. Tur sayısını artırın.",
+        warnings.append(L(f"{', '.join(short)} K: MC, enerjinin özilinti süresinin {MIN_TAUS} katından kısa; hata çubukları olduğundan küçük çıkar. Tur sayısını artırın.",
                           f"{', '.join(short)} K: the MC run is shorter than {MIN_TAUS} autocorrelation times of the energy; the error bars come out too small. Use more sweeps."))
     if m.get("enlarged"):
         warnings.append(L(f"MC süper hücresi kesme yarıçapının iki katından geniş olacak biçimde {'x'.join(str(x) for x in m['supercell'])} yapıldı "
