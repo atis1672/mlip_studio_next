@@ -157,7 +157,7 @@ def assign_sites(atoms, ref):
     return own, dist
 
 
-@analysis("defects", "Nokta kusurları", "Point defects", "Referans yapıya göre boş yerler, ara yer atomları ve yer değiştirenler.", "Vacancies, interstitials and antisites against a reference structure.",
+@analysis("defects", "Nokta kusurları", "Point defects", "Referans yapıya göre boş yerler, arayer atomları ve yer değiştirenler.", "Vacancies, interstitials and antisites against a reference structure.",
           (Param("reference", "Kusursuz yapı", "Perfect structure", "", "dosya yolu; boş: ilk kare", "file path; empty: the first frame"), Param("moved", "Yerinden oynamış say (Å)", "Count as displaced (Å)", 0.6), Param("frames", "En çok kare", "Frames at most", 100)))
 def defects(tr, p, tick) -> Result:
     if not tr.periodic:
@@ -191,15 +191,15 @@ def defects(tr, p, tick) -> Result:
     anti = Counter(f"{x}@{y}" for x, y in zip(tr.symbols[~extra], rs[own][~extra]) if x != y)
     txt = lambda c_: ", ".join(f"{v} {k}" for k, v in Counter(c_).items()) or "0"  # noqa: E731
     r.values.update(vacancies=dict(vac), interstitials=dict(Counter(inter)), antisites=dict(anti), displaced=int(ser[-1, 3]))
-    r.lines += [L(f"Son karede boş yer: {txt(vac)}", f"Vacancies in the last frame: {txt(vac)}"), L(f"Ara yer atomu: {txt(inter)}", f"Interstitials: {txt(inter)}"),
+    r.lines += [L(f"Son karede boş yer: {txt(vac)}", f"Vacancies in the last frame: {txt(vac)}"), L(f"Arayer atomu: {txt(inter)}", f"Interstitials: {txt(inter)}"),
                 L(f"Yanlış yerde: {txt(anti)}", f"Antisites: {txt(anti)}"), L(f"Yerinden {lim:g} Å'dan çok oynamış: {int(ser[-1, 3])}", f"Displaced by more than {lim:g} Å: {int(ser[-1, 3])}")]
     rows = [[L("boş yer", "vacancy"), int(s), rs[s], *(f"{v:.3f}" for v in ref.positions[s])] for s in np.nonzero(c == 0)[0][:200]]
-    rows += [[L("ara yer", "interstitial"), int(i), tr.symbols[i], *(f"{v:.3f}" for v in fr[-1].positions[i])] for i in np.nonzero(extra)[0][:200]]
+    rows += [[L("arayer", "interstitial"), int(i), tr.symbols[i], *(f"{v:.3f}" for v in fr[-1].positions[i])] for i in np.nonzero(extra)[0][:200]]
     if rows:
         r.tables.append(Table(L("Kusurların yeri (son kare)", "Where the defects are (last frame)"), [L("tür", "type"), "no", L("element", "element"), "x", "y", "z"], rows))
     if len(fr) > 2:
         t = ks * tr.dt_fs / 1000 if tr.time_known else ks
-        r.plots.append(Plot(L("Kusur sayısı", "Number of defects"), "ps" if tr.time_known else L("kare", "frame"), "", [(n_, t, ser[:, i]) for i, n_ in enumerate((L("boş yer", "vacancies"), L("ara yer", "interstitials"), L("yanlış yerde", "antisites")))]))
+        r.plots.append(Plot(L("Kusur sayısı", "Number of defects"), "ps" if tr.time_known else L("kare", "frame"), "", [(n_, t, ser[:, i]) for i, n_ in enumerate((L("boş yer", "vacancies"), L("arayer", "interstitials"), L("yanlış yerde", "antisites")))]))
     return r
 
 

@@ -373,7 +373,7 @@ düzeltmesi) MLIP ile hesaplanamaz.
     Kısa menzil : Warren–Cowley α = 1 − p(B | A'nın komşusu) / c(B). 0: rastgele, < 0: farklı
                   komşu yeğlenir, > 0: ayrışma.
     Nokta kusuru: her atom kusursuz yapının en yakın yerine atanır (Wigner–Seitz); boş kalan yer
-                  boşluk, iki atomlu yer ara yer atomudur.
+                  boşluk, iki atomlu yer arayer atomudur.
     Çokyüzlü    : karesel uzama ⟨(l/l0)²⟩ ve açı varyansı (Robinson 1971); ideal: 1 ve 0.
     Lindemann   : titreşim genliği / en yakın komşu uzaklığı; 0,1–0,15 üstü erimeye işarettir.
 

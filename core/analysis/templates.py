@@ -49,7 +49,7 @@ TEMPLATES = [
              {"summary": {}, "rdf": {}, "coordination": {}, "angles": {}, "network": {}}),
     Template("molecule", "Molekül ve tepkime", "Molecule and reaction", "Bağ kopması ve oluşması, bağ uzunlukları, titreşim.", "Bonds breaking and forming, bond lengths, vibrations.",
              {"summary": {}, "species": {}, "bonds": {}, "angles": {}, "hbonds": {}, "vdos": {}}),
-    Template("defect", "Kusurlu kristal ve ışınım hasarı", "Defective crystal and radiation damage", "Boş yer, ara yer, yerinden oynayan atomlar, difüzyon.", "Vacancies, interstitials, displaced atoms, diffusion.",
+    Template("defect", "Kusurlu kristal ve ışınım hasarı", "Defective crystal and radiation damage", "Boş yer, arayer, yerinden oynayan atomlar, difüzyon.", "Vacancies, interstitials, displaced atoms, diffusion.",
              {"summary": {}, "defects": {}, "coordination": {}, "drift": {}, "diffusion": {}}),
 ]
 
