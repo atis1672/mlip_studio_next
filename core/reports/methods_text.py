@@ -205,6 +205,18 @@ def _held(p: dict, r: dict) -> str:
     return "."
 
 
+def _elastic_axes(r: dict) -> str:
+    """Along which axes the elastic constants stand (nothing for a layer and for results without that information)."""
+    if r.get("dimension") == "2D" or not r.get("c_axes"):
+        return ""
+    if r["c_axes"] != "crystal":
+        return " They refer to the Cartesian axes of the computed cell, not to those of a conventional cell."
+    where = {"abc": "x ∥ a, y ∥ b, z ∥ c", "ac": "x ∥ a, z ∥ c, y normal to both", "bc": "y ∥ b, z ∥ c, x normal to both", "c": "z ∥ c, x in the a–c plane"}[r["c_axes_rule"]]
+    a, b, c, al, be, ga = r["c_axes_cell"]
+    ang = "".join(f", {n} = {x:.1f}°" for n, x in zip("αβγ", (al, be, ga)) if abs(x - 90) > 0.05)
+    return f" They refer to the axes of the conventional cell ({r['c_axes_space_group'].split(' (')[0]}, a = {a:.3f} Å, b = {b:.3f} Å, c = {c:.3f} Å{ang}): {where}."
+
+
 def step_sentence(step: dict, res: dict | None = None, refs: "_Refs | None" = None) -> str:
     sid = str(step.get("id"))
     p = _params(step)
@@ -223,16 +235,20 @@ def step_sentence(step: dict, res: dict | None = None, refs: "_Refs | None" = No
                 f"using the {opt} optimiser until the largest residual force was below {_num(p.get('fmax'))} eV/Å "
                 f"(at most {_num(p.get('steps'))} steps).")
     if sid == "eos":
-        relax = (f", relaxing the atomic positions at each volume to {_num(p.get('fmax'))} eV/Å" if p.get("relax_ions") in (True, "True", "true", 1)
-                 else "")
+        ions = p.get("relax_ions") in (True, "True", "true", 1)
+        if r.get("cell_shape") == "relaxed":
+            relax = (f" (linear), with the cell shape{' and the atomic positions' if ions else ''} relaxed at each fixed volume to {_num(r.get('shape_fmax_ev_a', p.get('fmax')))} eV/Å"
+                     f"{'' if ions else ' at constant fractional coordinates'}")
+        else:
+            relax = " isotropic strain" + (f", relaxing the atomic positions at each volume to {_num(p.get('fmax'))} eV/Å" if ions else "")
         return (f"The equation of state was obtained from {_num(p.get('points'))} energy-volume points within "
-                f"±{_num(p.get('strain_pct'))} % isotropic strain{relax}, fitted with the "
+                f"±{_num(p.get('strain_pct'))} %{relax}, fitted with the "
                 f"{EOS_NAMES.get(str(p.get('eos_type')), str(p.get('eos_type')))} equation of state.")
     if sid == "elastic":
         relax = (f", relaxing the atomic positions in each strained cell to {_num(p.get('fmax'))} eV/Å"
                  if p.get("relax_ions") in (True, "True", "true", 1) else "")
         return (f"Elastic constants were obtained from the stress-strain relation using finite strains of up to "
-                f"±{_num(p.get('strain_pct'))} % ({_num(p.get('points'))} strains per component){relax}.")
+                f"±{_num(p.get('strain_pct'))} % ({_num(p.get('points'))} strains per component){relax}." + _elastic_axes(r))
     if sid in ("nvt", "npt", "nve"):
         steps, dt = float(p.get("steps", 0) or 0), float(p.get("timestep_fs", 1.0) or 1.0)
         s = (f"Molecular dynamics was run in the {sid.upper()} ensemble"
