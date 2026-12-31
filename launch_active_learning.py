@@ -56,6 +56,8 @@ if __name__ == "__main__":
         sys.exit(selftest())
     if "--guitest" in sys.argv[1:]:
         sys.exit(guitest())
+    from core.app_icon import set_taskbar_identity
+    set_taskbar_identity()
     from active_learning.gui import main
     argv = sys.argv[1:]
     main(project=argv[argv.index("--project") + 1] if "--project" in argv and argv.index("--project") + 1 < len(argv) else None,

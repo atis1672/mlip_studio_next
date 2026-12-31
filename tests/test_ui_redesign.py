@@ -159,13 +159,25 @@ def settle(ms=300):
         top.update(); time.sleep(0.02)
 
 
+settle()
+check("cascade: all windows get the same size, also those opened just now", len({(w.winfo_width(), w.winfo_height()) for w in wins}) == 1)
 app.child_windows.tile("vertical"); settle()
-xs = sorted(w.winfo_x() for w in wins)
-check("tile vertically: side by side", len(set(xs)) == 4 and len({w.winfo_y() for w in wins}) == 1)
+box = [(w.winfo_x(), w.winfo_y(), w.winfo_width(), w.winfo_height()) for w in wins]
+check("tile vertically: side by side, in two rows when four columns are too narrow, none over another", len({b[0] for b in box}) * len({b[1] for b in box}) == 4
+      and not any(a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3] for i, a in enumerate(box) for b in box[:i]), box)
 wins[3].go_to_tab(); top.update()
 check("a view's 'Go to tab' selects the matching Active Learning tab", al.nb.select() == str(al.tabs[2]))
 app.child_windows.close_all(); top.update()
 check("Close All closes the child windows", not app.child_windows.windows() and not any(w.winfo_exists() for w in wins))
+app.compute_panel.focus_calc = "ft"; app.compute_panel.open_setup_window(); settle()
+_sw = next(w for w in top.winfo_children() if w.winfo_class() == "Toplevel" and hasattr(w, "btn_info_settings"))
+check("Compute Setup: fine-tuning says where it is done, not that it is missing", _sw.info_reason.cget("text") == i18n.t("cap_ft_in_al")
+      and _sw.info_where.cget("text") == i18n.t("ui_where_al") and _sw.btn_info_settings.winfo_manager() == "pack")
+al.nb.select(al.tabs[0]); app.center_tabs.select(0); _sw.btn_info_settings.invoke(); settle()
+check("Compute Setup: its button opens the fine-tuning step of Active Learning", app.center_tabs.select() == str(app.al_workspace) and al.nb.select() == str(al.tabs[4]))
+_sw.destroy(); app.compute_panel.focus_calc = None
+app.status_var.set("-"); app.child_windows.cascade()
+check("Cascade with nothing to arrange says so", app.status_var.get() == i18n.t("cw_none"))
 v = app.child_windows.open_view("log"); top.update()
 check("Log view shows the Active Learning log", v.title() == "Log [Active Learning]" and v.text.get("1.0", "end").strip() != "")
 app.child_windows.close_all()

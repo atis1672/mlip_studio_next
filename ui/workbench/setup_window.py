@@ -460,7 +460,7 @@ class SetupWindow(tk.Toplevel):
             for calc in [c for c in CALCS if c.category == cat]:
                 st = p.capability_of(calc.id).status
                 tile = calc_tile(box, t(f"calc_{calc.id}"), st, checked=calc.id in p.selected, auto=calc.id in auto,
-                                 focus=calc.id == p.focus_calc,
+                                 focus=calc.id == p.focus_calc, says="Active Learning" if calc.id == "ft" else None,
                                  on_click=lambda cid=calc.id: self.after_idle(lambda: p.toggle_calc(cid)))
                 tile.pack(fill="x", pady=1)
                 about = f"about_{calc.id}"
@@ -486,17 +486,22 @@ class SetupWindow(tk.Toplevel):
         else:
             self.info_about.pack_forget()
         host = self._settings_step(cid)
-        if host:
+        if cid == "ft":
+            self.btn_info_settings.configure(text=t("ui_open_al_ft"))
+            self.btn_info_settings.pack(anchor="w", pady=(6, 0))
+        elif host:
             self.btn_info_settings.configure(text=t("sw_settings_of", name=t(f"calc_{host}")))
             self.btn_info_settings.pack(anchor="w", pady=(6, 0))
         else:
             self.btn_info_settings.pack_forget()
         self.info_name.configure(text=t(f"calc_{cid}"), font=fnt(FONT, 10, "bold"))
-        badge(self.info_badge_box, cap.status).pack()
+        badge(self.info_badge_box, cap.status, "Active Learning" if cid == "ft" else None).pack()
         self.info_reason.configure(text=t(cap.key, **cap.kw))
         calc = CALC_BY_ID[cid]
         pos = p.plan.position(cid)
-        if cap.status == "no":
+        if cid == "ft":
+            where = t("ui_where_al")
+        elif cap.status == "no":
             where = t("ui_where_no")
         elif calc.role == "extra":
             where = t("ui_where_extra")
@@ -517,6 +522,10 @@ class SetupWindow(tk.Toplevel):
         return ""
 
     def _focus_settings(self) -> None:
+        if self.panel.focus_calc == "ft":
+            if self.panel.on_open_finetune is not None:
+                self.panel.on_open_finetune()
+            return
         host = self._settings_step(self.panel.focus_calc or "")
         if host:
             self.panel.open_step_editor(host, self)

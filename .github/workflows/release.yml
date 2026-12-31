@@ -98,6 +98,7 @@ jobs:
           xvfb-run -a python tests/test_job_folder.py
           xvfb-run -a python tests/test_workspace_layout.py
           xvfb-run -a python tests/test_turkish_texts.py
+          xvfb-run -a python tests/test_language_switch.py
           xvfb-run -a python tests/test_viewers.py
           xvfb-run -a python tests/test_voice.py
           xvfb-run -a python tests/test_help_manual.py

@@ -136,7 +136,8 @@ def bind_click(widget: tk.Misc, callback) -> None:
 
 
 def calc_tile(parent: tk.Misc, name: str, status: str, checked: bool = False, auto: bool = False, focus: bool = False,
-              on_click=None) -> tk.Frame:
+              on_click=None, says: str | None = None) -> tk.Frame:
+    """``says``: other words on the badge than those of the status (what is done in another part of the program)."""
     sel = checked or auto
     bg = C["sel"] if sel and status != "no" else (C["bg"] if status == "no" else C["card"])
     line = C["sel_line"] if sel and status != "no" else C["line"]
@@ -145,7 +146,7 @@ def calc_tile(parent: tk.Misc, name: str, status: str, checked: bool = False, au
     inner = tk.Frame(f, bg=bg)
     inner.pack(fill="both", expand=True, padx=8, pady=4)
     checkbox(inner, checked, auto and not checked, status == "no").pack(side="left")
-    badge(inner, status).pack(side="right")
+    badge(inner, status, says).pack(side="right")
     if auto and not checked:
         tk.Label(inner, text=t("ui_auto_short"), bg=bg, fg=C["blue"], font=fnt(FONT, 8)).pack(side="right", padx=(0, 4))
     # a long name goes onto a second line instead of being cut at the badge

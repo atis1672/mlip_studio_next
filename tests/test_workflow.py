@@ -211,6 +211,13 @@ check("windows: a long cascade never leaves the area (it starts again at the top
       and _cas[1][0] - _cas[0][0] == 28 and len({(x, y) for x, y, _w, _h in _cas}) == 12)
 check("windows: a window larger than the area is shrunk to it", _wl.cascade(1, (0, 0, 300, 200), size=(800, 600)) == [(0, 0, 300, 200)])
 _th, _tv = _wl.tile(3, _area, "horizontal"), _wl.tile(3, _area, "vertical")
+for _o in ("horizontal", "vertical"):                                  # stage 79: windows have a smallest size; too narrow rows or columns overlapped
+    for _n in range(1, 13):
+        _r = _wl.tile(_n, (300, 70, 1140, 700), _o, (328, 230))
+        check(f"tile {_o}, {_n} windows with a smallest size: all shown, none over another, the area filled",
+              len(_r) == _n and sum(w * h for _x, _y, w, h in _r) == 1140 * 700
+              and not any(a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3] for i, a in enumerate(_r) for b in _r[:i])
+              and (_n > 9 or min(w for _x, _y, w, h in _r) >= 328 and min(h for _x, _y, w, h in _r) >= 230))
 check("windows: tile horizontally = rows over the full width, the area exactly filled",
       all(w == 1200 for _x, _y, w, _h in _th) and sum(h for *_r, h in _th) == 800 and _th[1][1] == _th[0][1] + _th[0][3])
 check("windows: tile vertically = columns over the full height", all(h == 800 for *_r, h in _tv) and sum(r[2] for r in _tv) == 1200)
