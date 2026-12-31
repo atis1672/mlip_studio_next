@@ -2812,7 +2812,7 @@ class MaterialsWorkbenchApp:
         lines = [
             f"Selected  : {fam} / {var}",
             f"  Dataset : {variant_dataset(fam, var)}",
-            f"  License : {lic.name}",
+            f"  Licence : {lic.name}",
             f"  Lisans  : {lic.summary_tr}",
         ]
         if lic.requires_acceptance:
@@ -2856,7 +2856,7 @@ class MaterialsWorkbenchApp:
                 "Model lisansı / Model licence",
                 f"{fam} / {var}\n\nLisans: {lic.name}\n{lic.url}\n\n{lic.summary_tr}\n\n{lic.summary_en}",
             )
-        self.status_var.set(f"License [{fam}/{var}]: {msg}")
+        self.status_var.set(f"Licence [{fam}/{var}]: {msg}")
         return ok, msg
 
     def _seed_default_notebook(self) -> None:
