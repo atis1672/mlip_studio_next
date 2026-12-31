@@ -321,7 +321,7 @@ class SetupWindow(tk.Toplevel):
         rows = self.tree.get_children()
         if room < 100 or not rows:
             return
-        need = {c: max([head.measure(self.tree.heading(c, "text")) + 10] + [body.measure(str(self.tree.set(r, c))) + 10 for r in rows])
+        need = {c: max([head.measure(self.tree.heading(c, "text")) + px(18)] + [body.measure(str(self.tree.set(r, c))) + 10 for r in rows])
                 for c in ("force", "lic")}
         need["#0"] = max(body.measure(self.tree.item(r, "text")) + 26 for r in rows)
         short = need["#0"] + need["lic"] + need["force"] + px(170) > room         # no room: the forces are on the model's card at the right
@@ -330,7 +330,7 @@ class SetupWindow(tk.Toplevel):
         show = ("data", "lic") if short else ("data", "force", "lic")
         if tuple(self.tree.cget("displaycolumns")) != show:
             self.tree.configure(displaycolumns=show)
-        need["data"] = max(head.measure(self.tree.heading("data", "text")) + 10, px(170), room - sum(need.values()))
+        need["data"] = max(head.measure(self.tree.heading("data", "text")) + px(18), px(170), room - sum(need.values()))
         (self._hsb.grid if sum(need.values()) > room + 2 else self._hsb.grid_remove)()
         for c, w in need.items():
             if abs(int(self.tree.column(c, "width")) - w) > 1:

@@ -341,7 +341,7 @@ class MoleculeWindow(tk.Toplevel):
 
     def _sketch_error(self, exc: mo.MoleculeError) -> None:
         """A click that could not be carried out: the drawing is as before."""
-        self.msg.configure(text=t(exc.key).format(**exc.kw), fg=theme.palette()["err"])
+        self.msg.configure(text=t(exc.key, **exc.kw), fg=theme.palette()["err"])
 
     # ------------------------------------------------------------------------------------------------ the place
     def _hosts(self) -> None:
@@ -382,7 +382,7 @@ class MoleculeWindow(tk.Toplevel):
             where = t("mb_at_centre")
             if self.site and h is not None:
                 sy = h.get_chemical_symbols()
-                where = t("mb_at_atoms").format(a=", ".join(f"{sy[i % len(sy)]}{i + 1}" for i in self.site))
+                where = t("mb_at_atoms", a=", ".join(f"{sy[i % len(sy)]}{i + 1}" for i in self.site))
             text = where + "\n" + text
         self.note.configure(text=text)
 
@@ -457,7 +457,7 @@ class MoleculeWindow(tk.Toplevel):
         except (mo.MoleculeError, CrystalError) as exc:       # the molecule is fine: show it, say what is wrong with the place
             self.placed = None
             self._show_atoms(self.molecule.atoms, "molecule")
-            self.msg.configure(text=t(exc.key).format(**exc.kw), fg=theme.palette()["err"])
+            self.msg.configure(text=t(exc.key, **exc.kw), fg=theme.palette()["err"])
             self.warn.configure(text="")
             self.b_save.configure(state="disabled")
             return
@@ -477,7 +477,7 @@ class MoleculeWindow(tk.Toplevel):
 
     def _head(self) -> None:
         c = self.checked
-        self.info.configure(text=t("mb_info").format(f=c.formula.translate(SUB) if not c.charge else c.formula, m=c.mass, n=len(self.molecule.atoms)))
+        self.info.configure(text=t("mb_info", f=c.formula.translate(SUB) if not c.charge else c.formula, m=c.mass, n=len(self.molecule.atoms)))
 
     def _show(self) -> None:
         c, m, q, kind = self.checked, self.molecule, self.placed, self.place_var.get()
@@ -486,7 +486,7 @@ class MoleculeWindow(tk.Toplevel):
         if m.field == "G2":
             lines.append(t("mb_field_g2"))
         elif m.field:
-            lines.append(t("mb_field" if m.conformers == 1 else "mb_field_many").format(f=m.field, n=m.conformers))
+            lines.append(t("mb_field" if m.conformers == 1 else "mb_field_many", f=m.field, n=m.conformers))
         elif len(m.atoms) > 1:
             warn.append(t("mb_w_nofield"))
         if m.field == "UFF":
@@ -494,23 +494,23 @@ class MoleculeWindow(tk.Toplevel):
         if not m.converged:
             warn.append(t("mb_w_converge"))
         if kind == "box":
-            lines.append(t("mb_box_size").format(s=" × ".join(f"{x:.1f}" for x in q.atoms.cell.lengths())))
+            lines.append(t("mb_box_size", s=" × ".join(f"{x:.1f}" for x in q.atoms.cell.lengths())))
         else:
-            lines.append(t("mb_total").format(n=len(q.atoms), a=q.contact[0], b=q.contact[1], d=q.contact[2]) + (" · " + t("mb_void").format(d=2 * q.void) if q.void else ""))
+            lines.append(t("mb_total", n=len(q.atoms), a=q.contact[0], b=q.contact[1], d=q.contact[2]) + (" · " + t("mb_void", d=2 * q.void) if q.void else ""))
             if mo.touching(q.contact):
                 warn.append(t("mb_w_touch"))
             elif kind == "void" and mo.tight(q.contact):
                 warn.append(t("mb_w_tight"))
             if q.image < 4.0:
-                warn.append(t("mb_w_image").format(d=q.image))
+                warn.append(t("mb_w_image", d=q.image))
             if q.gap is not None and q.gap < 8.0:
-                warn.append(t("mb_w_gap").format(d=max(0.0, q.gap)))
+                warn.append(t("mb_w_gap", d=max(0.0, q.gap)))
         if c.charge:
-            warn.append(t("mb_w_charge").format(q=f"{c.charge:+d}"))
+            warn.append(t("mb_w_charge", q=f"{c.charge:+d}"))
         if c.unpaired:
-            warn.append(t("mb_w_radical").format(n=c.unpaired))
+            warn.append(t("mb_w_radical", n=c.unpaired))
         if c.open_centres:
-            warn.append(t("mb_w_centres").format(n=len(c.open_centres)))
+            warn.append(t("mb_w_centres", n=len(c.open_centres)))
         self.msg.configure(text="\n".join(lines), fg=p["ink"])
         self.warn.configure(text="\n".join("⚠ " + x for x in warn), fg=p["warn"])
         name = self._default_name()
@@ -559,7 +559,7 @@ class MoleculeWindow(tk.Toplevel):
 
     def _fail(self, exc: mo.MoleculeError) -> None:
         self.molecule = None
-        self._message(t(exc.key).format(**exc.kw), error=True)
+        self._message(t(exc.key, **exc.kw), error=True)
         self.sketch.bad = exc.atoms
         self.sketch.draw()
 
@@ -576,5 +576,5 @@ class MoleculeWindow(tk.Toplevel):
         self.saved = mo.save(self.placed, self.project_dir / "Structures", self.name_var.get() or self._auto_name)
         if self.app is not None:
             self.app.load_structure(str(self.saved))
-        self.msg.configure(text=t("cb_saved").format(f=self.saved.name), fg=theme.palette()["ok"])
+        self.msg.configure(text=t("cb_saved", f=self.saved.name), fg=theme.palette()["ok"])
         return self.saved

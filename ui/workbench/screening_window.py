@@ -7,6 +7,8 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from core.reports import screening
+from services.i18n.decimals import shown
+from services.i18n import i18n
 from services.i18n.i18n import t
 from ui.textsize import fit_table
 
@@ -137,7 +139,7 @@ class ScreeningWindow(tk.Toplevel):
         try:
             d = write_prototypes(symbol, Path(self.project_dir) / "Structures")
         except (ValueError, OSError) as exc:
-            self.status.set(t("bs_proto_bad").format(s=exc))
+            self.status.set(t("bs_proto_bad", s=exc))
             return
         self.set_folder(str(d))
         self.status.set(t("bs_proto_done"))
@@ -160,7 +162,7 @@ class ScreeningWindow(tk.Toplevel):
         for f in self.files:
             self.listbox.insert("end", str(f.relative_to(base)) if base else f.name)
         self.listbox.select_set(0, "end")
-        self.count_var.set(t("bs_count").format(n=len(self.files)))
+        self.count_var.set(t("bs_count", n=len(self.files)))
 
     def chosen(self) -> list[str]:
         sel = self.listbox.curselection()
@@ -173,7 +175,7 @@ class ScreeningWindow(tk.Toplevel):
             return
         try:
             names = [t(f"calc_{s.id}") for s in cp.plan.steps]
-            self.setup_var.set(t("bs_setup").format(model=cp.model.name, steps=", ".join(names) if names else t("bs_no_steps")))
+            self.setup_var.set(t("bs_setup", model=cp.model.name, steps=", ".join(names) if names else t("bs_no_steps")))
         except Exception:
             self.setup_var.set("")
 
@@ -194,7 +196,7 @@ class ScreeningWindow(tk.Toplevel):
         if not paths:
             return
         done, _skipped = self.app.compute_panel.queue_batch(paths, name=Path(self.folder_var.get()).name, parent=self)
-        self.status.set(t("bs_queued").format(n=len(paths), jobs=len(done)) if done else t("bs_not_queued"))
+        self.status.set(t("bs_queued", n=len(paths), jobs=len(done)) if done else t("bs_not_queued"))
 
     def queue_many(self) -> None:
         paths = self._check()
@@ -206,7 +208,7 @@ class ScreeningWindow(tk.Toplevel):
         if not dlg.result:
             return
         done, skipped = self.app.compute_panel.queue_batch(paths, keys=dlg.result, name=Path(self.folder_var.get()).name, parent=self)
-        self.status.set(t("bs_queued").format(n=len(paths), jobs=len(done)) + (" " + t("bs_skipped").format(n=len(skipped)) if skipped else ""))
+        self.status.set(t("bs_queued", n=len(paths), jobs=len(done)) + (" " + t("bs_skipped", n=len(skipped)) if skipped else ""))
 
     def open_setup(self) -> None:
         try:
@@ -243,9 +245,9 @@ class ScreeningWindow(tk.Toplevel):
             if job_dir is None:
                 return
         try:
-            self.cols, self.rows, self.job_dir = screening.from_job_dir(job_dir)
+            self.cols, self.rows, self.job_dir = screening.from_job_dir(job_dir, i18n.get_language())
         except Exception as exc:
-            self.status.set(t("bs_load_failed").format(e=exc))
+            self.status.set(t("bs_load_failed", e=exc))
             return
         nums = screening.numeric_columns(self.cols, self.rows)
         self.sort_cb.configure(values=[""] + nums)
@@ -253,7 +255,7 @@ class ScreeningWindow(tk.Toplevel):
         for b in (self.b_csv, self.b_folder):
             b.configure(state="normal")
         self.fill_table()
-        self.status.set(t("bs_loaded").format(n=len(self.rows), c=len(self.cols), d=self.job_dir))
+        self.status.set(t("bs_loaded", n=len(self.rows), c=len(self.cols), d=self.job_dir))
 
     def ordered(self) -> list[dict]:
         col = self.sort_var.get()
@@ -280,7 +282,7 @@ class ScreeningWindow(tk.Toplevel):
             vals = []
             for c in cols:
                 v = r.get(c, "")
-                vals.append(f"{v:.6g}" if isinstance(v, float) else v)
+                vals.append(shown(f"{v:.6g}") if isinstance(v, float) else shown(v) if c == "error" else v)
             self.tree.insert("", "end", values=vals)
 
     def _sort_by(self, col: str) -> None:
@@ -298,7 +300,7 @@ class ScreeningWindow(tk.Toplevel):
             if not path:
                 return None
         p = screening.write_csv(path, self.display_cols(), self.ordered())
-        self.status.set(t("bs_saved").format(f=p))
+        self.status.set(t("bs_saved", f=p))
         return p
 
     def open_folder(self) -> None:

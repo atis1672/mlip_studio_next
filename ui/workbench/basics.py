@@ -39,7 +39,7 @@ def keep_edits(app, cancel: bool = True) -> bool:
         return True
     view = app.viewer_3d
     ask = messagebox.askyesnocancel if cancel else messagebox.askyesno
-    ans = ask(t("ba_keep_title"), t("ba_keep").format(name=view.structure_name or "?", n=n), parent=app.root, icon="warning")
+    ans = ask(t("ba_keep_title"), t("ba_keep", name=view.structure_name or "?", n=n), parent=app.root, icon="warning")
     if ans is None:
         return False
     if ans:
@@ -98,7 +98,7 @@ def _fill_recent(app, menu: tk.Menu, kind: str) -> None:
 
 def open_recent(app, kind: str, path: str) -> bool:
     if not Path(path).exists():
-        app.status_var.set(t("ba_gone").format(p=path))
+        app.status_var.set(t("ba_gone", p=path))
         return False
     if kind == "projects":
         if app._can_leave_project():
@@ -143,7 +143,7 @@ def write_structure(atoms, path) -> Path:
             p, ext = p.with_name(p.name + ".cif"), ".cif"
         fmt, cell = FORMATS[ext]
     if cell and atoms.cell.rank < 3:
-        raise ValueError(t("ba_saveas_cell").format(ext=ext))
+        raise ValueError(t("ba_saveas_cell", ext=ext))
     tmp = p.with_name(f".{p.name}.part")                      # a failed write must not damage a file that is there
     try:
         if fmt == "cell":                                     # ASE would look for a CASTEP program first
@@ -181,7 +181,7 @@ def save_as(app, sid: str | None = None, path: str | None = None):
     try:
         out = write_structure(atoms.copy(), path)
     except Exception as exc:                                  # an unwritable folder or a format that cannot hold this structure
-        messagebox.showerror(t("ba_saveas_title"), str(exc) if isinstance(exc, ValueError) else t("ba_saveas_fail").format(e=exc),
+        messagebox.showerror(t("ba_saveas_title"), str(exc) if isinstance(exc, ValueError) else t("ba_saveas_fail", e=exc),
                              parent=app.root)
         return None
     if edited:                                                # what is on the screen is now this file
@@ -190,7 +190,7 @@ def save_as(app, sid: str | None = None, path: str | None = None):
             app.load_structure(str(out))
         finally:
             app._keeping = False
-    app.status_var.set(t("ba_saveas_done").format(p=out))
+    app.status_var.set(t("ba_saveas_done", p=out))
     return out
 
 
@@ -416,12 +416,12 @@ class ExplorerMenu:
         from ui import clipboard
         p = str(self.path(kind, item))
         clipboard.put(self.tree, p)
-        self.app.status_var.set(t("ba_path_done").format(p=p))
+        self.app.status_var.set(t("ba_path_done", p=p))
 
     def _busy(self, path) -> bool:
         j = used_by(self.app, path)
         if j:
-            messagebox.showinfo(t("ba_tr_title"), t("ba_in_use").format(j=j), parent=self.app.root)
+            messagebox.showinfo(t("ba_tr_title"), t("ba_in_use", j=j), parent=self.app.root)
         return bool(j)
 
     def _drop_edits(self, item: str) -> bool:
@@ -443,12 +443,12 @@ class ExplorerMenu:
             return ""
         new = p.with_name(name + p.suffix)
         if name in app.structures or (new.exists() and new.name.lower() != p.name.lower()):
-            messagebox.showwarning(t("ba_rn_title"), t("ba_rn_exists").format(n=name), parent=app.root)
+            messagebox.showwarning(t("ba_rn_title"), t("ba_rn_exists", n=name), parent=app.root)
             return ""
         try:
             p.rename(new)
         except OSError as exc:
-            messagebox.showerror(t("ba_rn_title"), t("ba_tr_fail").format(e=exc), parent=app.root)
+            messagebox.showerror(t("ba_rn_title"), t("ba_tr_fail", e=exc), parent=app.root)
             return ""
         sid = new.stem                                        # as load_structure names it ("a.b" keeps its point)
         order = list(app.structures.items())
@@ -467,7 +467,7 @@ class ExplorerMenu:
                 app.viewer_3d.set_atoms(app.loaded_atoms[sid], name=sid)
             app.compute_panel.set_structure(sid, str(new))
         self._refresh()
-        app.status_var.set(t("ba_rn_done").format(n=new.name))
+        app.status_var.set(t("ba_rn_done", n=new.name))
         return sid
 
     def do_drop(self, _kind, item) -> bool:
@@ -499,10 +499,10 @@ class ExplorerMenu:
             if job is not None and job.get("status") in ("Running", "Queued"):
                 messagebox.showinfo(t("ba_tr_title"), t("ba_job_live"), parent=app.root)
                 return None
-            text = t("ba_tr_job").format(n=item, s=_size_text(p))
+            text = t("ba_tr_job", n=item, s=_size_text(p))
         else:
             job = None
-            text = t("ba_tr_structure").format(n=item)
+            text = t("ba_tr_structure", n=item)
         if self._busy(p):
             return None
         if ask and not messagebox.askyesno(t("ba_tr_title"), text, parent=app.root, icon="warning", default="no"):
@@ -513,7 +513,7 @@ class ExplorerMenu:
         try:
             dest = to_trash(app, p)
         except (OSError, shutil.Error) as exc:                # Windows: a file of it is open somewhere
-            messagebox.showerror(t("ba_tr_title"), t("ba_tr_fail").format(e=exc), parent=app.root)
+            messagebox.showerror(t("ba_tr_title"), t("ba_tr_fail", e=exc), parent=app.root)
             return None
         if kind == "Structure":
             self.do_drop(kind, item)
@@ -523,7 +523,7 @@ class ExplorerMenu:
                 app._save_job_state()
             app._open_job_nodes.discard(item)
             self._refresh()
-        app.status_var.set(t("ba_tr_done").format(n=dest.name))
+        app.status_var.set(t("ba_tr_done", n=dest.name))
         return dest
 
     def _refresh(self) -> None:

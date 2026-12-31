@@ -5,6 +5,8 @@ import sys
 import tkinter as tk
 from tkinter import ttk
 
+from services.i18n import decimals
+from services.i18n.decimals import shown
 from services.i18n.i18n import t
 from ui import icons, tips
 from ui.textsize import fnt, row_height, set_base
@@ -86,12 +88,12 @@ def card(parent: tk.Misc, title: str | None = None, pad: int = 10, bg: str | Non
 
 def badge(parent: tk.Misc, status: str, text: str | None = None) -> tk.Label:
     bg, fg = status_colors(status)
-    return tk.Label(parent, text=text or status_text(status), bg=bg, fg=fg, font=fnt(FONT, 8, "bold"), padx=6, pady=1)
+    return tk.Label(parent, text=shown(text or status_text(status)), bg=bg, fg=fg, font=fnt(FONT, 8, "bold"), padx=6, pady=1)
 
 
 def label(parent: tk.Misc, text: str, size: int = 9, bold: bool = False, color: str | None = None, bg: str | None = None,
           wrap: int = 0, mono: bool = False) -> tk.Label:
-    return tk.Label(parent, text=text, font=fnt(MONO if mono else FONT, size, "bold" if bold else "normal"),
+    return tk.Label(parent, text=shown(text), font=fnt(MONO if mono else FONT, size, "bold" if bold else "normal"),
                     fg=color or C["text"], bg=bg or parent.cget("bg"), anchor="w", justify="left", wraplength=wrap)
 
 
@@ -162,11 +164,12 @@ def section(parent: tk.Misc, num: str, title: str) -> tk.Label:
 
 
 def hint(parent: tk.Misc, text: str, color: str | None = None, bg: str | None = None, wrap: int = 520) -> tk.Label:
-    return autowrap(tk.Label(parent, text=text, font=fnt(FONT, 9), fg=color or C["hint_fg"], bg=bg or C["hint_bg"], anchor="w",
+    return autowrap(tk.Label(parent, text=shown(text), font=fnt(FONT, 9), fg=color or C["hint_fg"], bg=bg or C["hint_bg"], anchor="w",
                              justify="left", padx=8, pady=4, wraplength=wrap))
 
 
 def stat_card(parent: tk.Misc, title: str, value: str, sub: str = "", color: str | None = None) -> tk.Frame:
+    value, sub = shown(value), shown(sub)
     f = tk.Frame(parent, bg=C["card"], highlightbackground=C["line"], highlightcolor=C["line"], highlightthickness=1)
     tk.Label(f, text=title, font=fnt(FONT, 8), fg=C["muted"], bg=C["card"], anchor="w").pack(fill="x", padx=10, pady=(8, 0))
     size = 14 if len(value) <= 11 else (12 if len(value) <= 16 else 10)
@@ -180,7 +183,7 @@ def window_header(parent: tk.Misc, title: str, sub: str = "") -> tk.Frame:
     f = tk.Frame(parent, bg=C["card"], highlightbackground=C["line"], highlightcolor=C["line"], highlightthickness=1)
     tk.Label(f, text=title, font=fnt(FONT, 12, "bold"), bg=C["card"], fg=C["text"]).pack(side="left", padx=14, pady=8)
     if sub:
-        tk.Label(f, text=sub, font=fnt(FONT, 9), bg=C["card"], fg=C["muted"]).pack(side="left", padx=4)
+        tk.Label(f, text=shown(sub), font=fnt(FONT, 9), bg=C["card"], fg=C["muted"]).pack(side="left", padx=4)
     return f
 
 
@@ -333,6 +336,7 @@ def make_figure(w: float = 6.0, h: float = 3.6):
 def place_figure(fig, parent: tk.Misc) -> tk.Widget:
     from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
+    decimals.figure(fig)
     keep_layout(fig)
     cv = FigureCanvasTkAgg(fig, master=parent)
     cv.draw()

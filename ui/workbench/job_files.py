@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from ui import icons
+from services.i18n.decimals import shown
 from services.i18n import i18n
 from ui.textsize import fit_table, fnt
 
@@ -204,10 +205,10 @@ def structure_properties(atoms) -> list[tuple[str, str]]:
             a, b, c, al, be, ga = atoms.cell.cellpar()
             vol = float(atoms.get_volume())
             mass = float(sum(atoms.get_masses()))
-            rows += [(t("jf_p_cell"), f"{a:.4f}  {b:.4f}  {c:.4f} Å"),
-                     (t("jf_p_angles"), f"{al:.2f}  {be:.2f}  {ga:.2f}°"),
-                     (t("jf_p_volume"), f"{vol:.3f} Å³"),
-                     (t("jf_p_density"), f"{mass / vol * 1.66053906660:.4f} g/cm³")]
+            rows += [(t("jf_p_cell"), shown(f"{a:.4f}  {b:.4f}  {c:.4f} Å")),
+                     (t("jf_p_angles"), shown(f"{al:.2f}  {be:.2f}  {ga:.2f}°")),
+                     (t("jf_p_volume"), shown(f"{vol:.3f} Å³")),
+                     (t("jf_p_density"), shown(f"{mass / vol * 1.66053906660:.4f} g/cm³"))]
         rows.append(("PBC", " ".join("T" if x else "F" for x in atoms.pbc)))
     except Exception:
         pass
@@ -221,7 +222,7 @@ def file_properties(path: str | os.PathLike) -> list[tuple[str, str]]:
         stt = p.stat()
         if p.is_file():
             size = stt.st_size
-            rows.append((t("jf_p_size"), f"{size / 1024:.1f} kB" if size < 1024 ** 2 else f"{size / 1024 ** 2:.2f} MB"))
+            rows.append((t("jf_p_size"), shown(f"{size / 1024:.1f} kB" if size < 1024 ** 2 else f"{size / 1024 ** 2:.2f} MB")))
         rows.append((t("jf_p_modified"), time.strftime("%d.%m.%Y %H:%M", time.localtime(stt.st_mtime))))
     except OSError:
         pass

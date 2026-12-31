@@ -30,11 +30,12 @@ from services.calculators.job_runner import SimulationJobRunner
 from services.comparison.comparison_engine import ComparisonEngine
 from services.connectors.connectors import ConnectorHub
 from services.exporters.clipboard_pdf_exporter import export_report_pdf, format_for_clipboard
+from services.i18n.decimals import shown
 from services.i18n import i18n
 from services.i18n.translator import Translator
 from ui import theme as _theme
 from ui.inspector.right_panel import UnifiedRightPanel
-from ui.viewer.comparison_canvas import ComparisonChartWorkspace
+from ui.viewer.comparison_canvas import ComparisonChartWorkspace, difference_text
 from ui.viewer.structure_3d_canvas import Structure3DViewer
 from ui.workbench.compute_panel import ComputeSetupPanel
 from ui.workbench.guide_panel import GuidePanel, guide_visible, save_guide_visible
@@ -87,7 +88,9 @@ except Exception:
 
 def _ins_line(key: str, value: Any) -> str:
     """One "label : value" line of the Inspector in the interface language."""
-    return f"{i18n.t('ins_f_' + key):<10}: {value}"
+    if key in ("version", "file", "checkpoint", "dataset", "model"):               # names, not numbers
+        return f"{i18n.t('ins_f_' + key):<10}: {value}"
+    return f"{i18n.t('ins_f_' + key):<10}: {shown(value)}"
 
 
 def _ins_field(key: str, value: Any) -> str:
@@ -103,7 +106,7 @@ def _ins_field(key: str, value: Any) -> str:
         value = lattice_name(str(value))
     elif key == "ensemble":
         value = str(value).upper()
-    return f"{key if label == 'ins_q_' + key else label}: {value}"
+    return f"{key if label == 'ins_q_' + key else label}: {shown(value)}"
 
 
 def _ins_kind(kind: Any) -> str:
@@ -1004,7 +1007,7 @@ class MaterialsWorkbenchApp:
     # ── Job folders, Properties and the Jobs panel (stage 24) ──────────────
     def _job_results_text(self, job_id: str) -> str:
         """One line per step: its name and headline (the step's key numbers), from the job's results.json."""
-        from services.calculators.mlip_worker import headline_in
+        from services.calculators.mlip_worker import headline_in, said_in
         from ui.workbench.job_files import read_results, status_text
         res = read_results(self._run_dir(job_id))
         lines: list[str] = []
@@ -1014,11 +1017,11 @@ class MaterialsWorkbenchApp:
                 lines.append(f"{s_.get('name', '')} ({s_.get('formula', '')})")
             for i, st in enumerate(s_.get("steps") or [], 1):
                 mark = "✓" if st.get("status") == "ok" else ("✗" if st.get("status") == "failed" else "–")
-                head = headline_in(i18n.get_language(), st) or (st.get("error") or "")
+                head = headline_in(i18n.get_language(), st) or said_in(i18n.get_language(), st, st.get("error") or "")
                 name = i18n.t(f"calc_{st.get('id')}")                  # the job wrote its own language
                 lines.append(f"{mark} {i}. {name if not name.startswith('calc_') else st.get('name', '')}")
                 if head:
-                    lines.append(f"    {head}")
+                    lines.append(f"    {shown(head)}")
         if not lines:
             job = next((j for j in self.all_jobs() if str(j.get("id")) == job_id), {})
             st = status_text(str(job.get("status", "")))
@@ -1428,12 +1431,12 @@ class MaterialsWorkbenchApp:
                 lines.append("")
                 lines.append(i18n.t("ins_opt_steps", n=len(opt_steps)))
                 for st in opt_steps:
-                    lines.append(
+                    lines.append(shown(
                         f"  {i18n.t('ins_step')} {st.get('step', '?'):>3}: "
                         f"E={st.get('energy_ev', '-')} eV | "
                         f"fmax={st.get('fmax_ev_a', '-')} eV/Å | "
                         f"V={st.get('volume_a3', '-')} Å³"
-                    )
+                    ))
         self.right_panel.set_inspector_content(f"{i18n.t('ins_result')} — {rid}", "\n".join(lines))
         opt_steps_cur = cond.get("opt_steps") or []
         if isinstance(opt_steps_cur, list) and opt_steps_cur:
@@ -1530,9 +1533,8 @@ class MaterialsWorkbenchApp:
         l_id, r_id = self.compare_left_id, self.compare_right_id
         if l_id in self.results and r_id in self.results:
             comp = self.comparison.compare(self.results[l_id], self.results[r_id])
-            d_str = "  |  ".join(f"{k.replace('delta_', 'Δ')}={v:+.4g}" for k, v in comp.get("deltas", {}).items())
             self._ov_cmp_txt.delete("1.0", "end")
-            self._ov_cmp_txt.insert("1.0", f"{l_id} vs {r_id}  |  {d_str}")
+            self._ov_cmp_txt.insert("1.0", f"{l_id} ↔ {r_id}  |  {difference_text(comp)}")
 
     @staticmethod
     def _feed_kinds(lang: str | None = None) -> list[str]:
@@ -1790,7 +1792,7 @@ class MaterialsWorkbenchApp:
                             break
                 elif kind == "download":            # stage 29: weights being downloaded before the job starts
                     done, total = payload
-                    self.run_status_var.set(i18n.t("wt_job_downloading").format(
+                    self.run_status_var.set(i18n.t("wt_job_downloading",
                         done=f"{done / 1e6:.1f}", total=(f" / {total / 1e6:.1f}" if total else ""),
                         pct=(f" ({100 * done / total:.0f}%)" if total else "")))
                     self._downloaded_in_job = done
@@ -2248,7 +2250,7 @@ class MaterialsWorkbenchApp:
         diff = round(val_b - val_a, 3)
         rel_pct = round(((val_b - val_a) / abs(val_a)) * 100.0, 2) if val_a else 0.0
         return {
-            "Title": f"{label_a} vs {label_b}",
+            "Title": f"{label_a} ↔ {label_b}",
             label_a: f"{val_a} {unit}",
             label_b: f"{val_b} {unit}",
             "Difference": f"{diff:+} {unit}",
@@ -2861,16 +2863,16 @@ class MaterialsWorkbenchApp:
         lic = variant_license(fam, var)
         if lic.requires_acceptance and not self.license_hub.is_accepted(lic.key):
             ok = self._confirm_license(fam, var)
-            msg = f"{fam}/{var}: {lic.name} ({'accepted' if ok else 'not accepted'})"
+            msg = f"{fam}/{var}: {lic.name} ({i18n.t('lic_accepted' if ok else 'lic_not_accepted')})"
         else:
             ok = True
-            note = "accepted" if lic.requires_acceptance else "commercial use allowed"
+            note = i18n.t("lic_accepted" if lic.requires_acceptance else "lic_commercial")
             msg = f"{fam}/{var}: {lic.name} ({note})"
             messagebox.showinfo(
                 "Model lisansı / Model licence",
                 f"{fam} / {var}\n\nLisans: {lic.name}\n{lic.url}\n\n{lic.summary_tr}\n\n{lic.summary_en}",
             )
-        self.status_var.set(f"Licence [{fam}/{var}]: {msg}")
+        self.status_var.set(f"{i18n.t('lic_word')}: {msg}")
         return ok, msg
 
     def _seed_default_notebook(self) -> None:
@@ -3266,6 +3268,7 @@ class MaterialsWorkbenchApp:
         try:
             from ui.workbench import ui_kit as _kit
             _kit.refresh_palette()
+            _kit.apply_style(self.root)                        # the chosen row of the tables that are open
             self._tint_tree()
             self.jobs_panel.tint(new)
             self.compute_panel.wf_tree.tag_configure("auto", foreground=_kit.C["blue"])
@@ -3289,7 +3292,8 @@ class MaterialsWorkbenchApp:
             except Exception:
                 pass
         if hasattr(self, "status_var"):
-            self.status_var.set(f"Theme: {_theme.get_mode()} ({_theme.effective()})")
+            now = i18n.t("vc_do_dark" if _theme.effective() == "dark" else "vc_do_light")
+            self.status_var.set(now if _theme.get_mode() in ("light", "dark") else f"{now} ({i18n.translate_text('Same as the System')})")
 
     def open_plots_window(self, kind: str = "EOS") -> None:
         self.center_tabs.select(self.comp_workspace)

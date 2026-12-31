@@ -16,6 +16,7 @@ from tkinter import ttk
 import numpy as np
 
 from ui import icons
+from services.i18n.decimals import shown
 from services.i18n import i18n
 from ui.viewer.structure_3d_canvas import Structure3DViewer
 from ui.textsize import fnt
@@ -68,7 +69,7 @@ def info_line(d: dict) -> str:
         out.append(f"{t('lv_barrier')} ≈ {q['barrier_ev']:.3f} eV")
     if "molecules" in q:
         out.append(f"{q['molecules']} {t('lv_molecules')}")
-    return "   ·   ".join(out)
+    return shown("   ·   ".join(out))
 
 
 def compact(d: dict, folder: str = "") -> dict:
@@ -351,7 +352,7 @@ class LiveWindow(tk.Toplevel):
             x = c.bbox(i)[2] + 6
             for k in range(60):
                 c.create_rectangle(x + 3 * k, 4, x + 3 * k + 3, 16, fill="#%02x%02x%02x" % ramp(k / 59), width=0)
-            i = c.create_text(x + 186, 10, anchor="w", fill=p["ink"], text=(f"{top:.0f}" if top >= 100 else f"{top:.3g}") + f" {UNITS[mode]}")
+            i = c.create_text(x + 186, 10, anchor="w", fill=p["ink"], text=shown(f"{top:.0f}" if top >= 100 else f"{top:.3g}") + f" {UNITS[mode]}")
             x = c.bbox(i)[2] + 24
         if note:
             c.create_text(x, 10, anchor="w", fill=p["muted"], text=note)
@@ -385,8 +386,8 @@ class LiveWindow(tk.Toplevel):
             sy = lambda v: y1 - (y1 - y0) * ((v - lo) / (hi - lo) if hi > lo else 0.5)  # noqa: E731
             fmt = "{:.4f}" if name in ("energy", "fmax", "barrier") else "{:.0f}"
             cur = ys[xs.index(now)] if now in xs else ys[-1]
-            c.create_text(x0, 9, anchor="w", fill=p["ink"], font=fnt("TkDefaultFont", 8, "bold"), text=f"{t('lv_g_' + name)}: {fmt.format(cur)}")
-            c.create_text(x1, 9, anchor="e", fill=p["muted"], font=fnt("TkDefaultFont", 8), text=f"{fmt.format(lo)} … {fmt.format(hi)}")
+            c.create_text(x0, 9, anchor="w", fill=p["ink"], font=fnt("TkDefaultFont", 8, "bold"), text=f"{t('lv_g_' + name)}: {shown(fmt.format(cur))}")
+            c.create_text(x1, 9, anchor="e", fill=p["muted"], font=fnt("TkDefaultFont", 8), text=shown(f"{fmt.format(lo)} … {fmt.format(hi)}"))
             if len(xs) > 1:
                 c.create_line(*[v for a, b in zip(xs, ys) for v in (sx(a), sy(b))], fill="#2563eb" if k == 0 else "#d97706", width=1.6)
             if now is not None and xs[0] <= now <= xs[-1]:

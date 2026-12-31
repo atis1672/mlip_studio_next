@@ -28,7 +28,7 @@ def setting_label(s: cr.Setting) -> str:
     elif s.system == "monoclinic":
         note = f"{t('cb_unique').format(a=cr.unique_axis(s))} ({s.choice})"
     else:
-        note = t("cb_axis_order").format(c=s.choice) if s.choice else t("cb_standard")
+        note = t("cb_axis_order", c=s.choice) if s.choice else t("cb_standard")
     return f"{s.symbol} · {note}"
 
 
@@ -308,7 +308,7 @@ class CrystalWindow(tk.Toplevel):
             else:
                 e = cr.EXAMPLES[k]
                 s = cr.example_setting(e)
-                self.src_var.set(t("cb_source").format(s=e.source))
+                self.src_var.set(t("cb_source", s=e.source))
                 self.sg_var.set(s.symbol)
                 self._groups()
                 self.set_cb.current(self.settings.index(s))
@@ -321,7 +321,7 @@ class CrystalWindow(tk.Toplevel):
                 v.set("1")
             self.name_var.set("")
         except cr.CrystalError as exc:                       # spglib is missing
-            self._fail(t(exc.key).format(**exc.kw))
+            self._fail(t(exc.key, **exc.kw))
             return
         finally:
             self._mute = False
@@ -343,14 +343,14 @@ class CrystalWindow(tk.Toplevel):
             self.set_var.set("")
             self.sg_info.set("")
             self._sync_cell()
-            self._group_error = t(exc.key).format(**exc.kw)
+            self._group_error = t(exc.key, **exc.kw)
             return
         self._group_error = ""
         self.set_cb.configure(values=[setting_label(s) for s in self.settings])
         typed_same = old in self.settings and self.sg_var.get().strip().isdigit()
         self.set_cb.current(self.settings.index(old) if typed_same else 0)
         s = self.settings[0]
-        self.sg_info.set(t("cb_sg_info").format(sys=t("cb_sys_" + s.system), n=s.number))
+        self.sg_info.set(t("cb_sg_info", sys=t("cb_sys_" + s.system), n=s.number))
         self._sync_cell()
 
     def _sync_cell(self) -> None:
@@ -437,7 +437,7 @@ class CrystalWindow(tk.Toplevel):
             for k in ("n", "i", "j"):                         # site number -> row of the table (empty rows are skipped)
                 if exc.key in ("cb_e_element", "cb_e_same") and k in kw:
                     kw[k] = self._site_rows[kw[k] - 1]
-            self._fail(t(exc.key).format(**kw))
+            self._fail(t(exc.key, **kw))
             return
         self._show(c)
 
@@ -447,20 +447,20 @@ class CrystalWindow(tk.Toplevel):
         for k, m in zip(self._site_rows, c.multiplicity):
             self.rows[k - 1]["mult"].set(str(m))
         f = a.get_chemical_formula(mode="metal")
-        self.info.configure(text=t("cb_info").format(n=len(a), f=f, d=cr.density(a), v=a.get_volume()))
+        self.info.configure(text=t("cb_info", n=len(a), f=f, d=cr.density(a), v=a.get_volume()))
         lines, warn = [], []
         # the symmetry is looked up in the unrepeated cell: the supercell has the same one and can be large
         one = c.unit
         sym, no = cr.found_group(one)
         if no:                                                # 0: spglib gives up on overlapping atoms; the warning below says why
-            lines.append(t("cb_found" if no == c.setting.number else "cb_found_other").format(s=sym, n=no))
+            lines.append(t("cb_found" if no == c.setting.number else "cb_found_other", s=sym, n=no))
         for k, d in c.moved:
             row = self.rows[self._site_rows[k] - 1]
-            lines.append(t("cb_w_moved").format(s=f"{row['el'].get().strip()} ({self._site_rows[k]})", d=d))
+            lines.append(t("cb_w_moved", s=f"{row['el'].get().strip()} ({self._site_rows[k]})", d=d))
         if c.contacts:
-            warn.append(t("cb_w_close").format(p=", ".join(f"{x}–{y} {d:.2f} Å" for x, y, d in c.contacts)))
+            warn.append(t("cb_w_close", p=", ".join(f"{x}–{y} {d:.2f} Å" for x, y, d in c.contacts)))
         if c.other_origin:
-            warn.append(t("cb_w_origin").format(c=c.other_origin[0], m=c.other_origin[1], n=c.n_conventional))
+            warn.append(t("cb_w_origin", c=c.other_origin[0], m=c.other_origin[1], n=c.n_conventional))
         p = theme.palette()
         self.msg.configure(text="\n".join(lines), fg=p["ink"])
         self.warn.configure(text="\n".join("⚠ " + x for x in warn), fg=p["warn"])
@@ -514,5 +514,5 @@ class CrystalWindow(tk.Toplevel):
         self.saved = cr.save(self.crystal, self.project_dir / "Structures", self.name_var.get() or self._auto_name)
         if self.app is not None:
             self.app.load_structure(str(self.saved))
-        self.msg.configure(text=t("cb_saved").format(f=self.saved.name), fg=theme.palette()["ok"])
+        self.msg.configure(text=t("cb_saved", f=self.saved.name), fg=theme.palette()["ok"])
         return self.saved

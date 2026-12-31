@@ -16,6 +16,7 @@ from typing import Any
 import numpy as np
 
 from core.workflow.step_params import coerce, defaults_for, params_for, parse_hkl, parse_supercell, validate_params
+from services.i18n import decimals
 from services.i18n.i18n import get_language, t
 from ui.edit_actions import EditStrip, History, HistoryProvider, provide, touch
 from ui.workbench.step_dialogs import FILE_TYPES, choice_label
@@ -633,7 +634,7 @@ class StepScreen(tk.Toplevel):
             r = tk.Frame(self.summary_box, bg=C["card"])
             r.pack(fill="x", pady=1)
             tk.Label(r, text=k, font=fnt(FONT, 9), fg=C["muted"], bg=C["card"], anchor="w").pack(side="left")
-            tk.Label(r, text=val, font=fnt(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="e", wraplength=260, justify="right").pack(side="right")
+            tk.Label(r, text=decimals.shown(val), font=fnt(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="e", wraplength=260, justify="right").pack(side="right")
         for ch in self.notes_box.winfo_children():
             ch.destroy()
         for txt in self.notes(v):
@@ -1006,6 +1007,7 @@ class NEBScreen(StepScreen):
                 ax.scatter([p1[0]], [p1[1]], s=150, facecolors="none", edgecolors="#C0392B", linewidths=2, zorder=6)
                 ax.annotate("", xy=p1, xytext=p0, arrowprops=dict(arrowstyle="->", color=C["blue"], lw=2), zorder=7)
         ax.set_title(t("ss_neb_preview_title"), fontsize=9)
+        decimals.figure(fig)
         keep_layout(fig)
         cv.draw()
 
@@ -1211,6 +1213,7 @@ class AdsScreen(StepScreen):
             if on:
                 ax.annotate(str(k + 1), xy, textcoords="offset points", xytext=(4, 4), fontsize=7, color=colors[s["type"]], zorder=9)
         ax.set_title(t("ss_ads_preview_title"), fontsize=9)
+        decimals.figure(fig)
         keep_layout(fig)
         cv.draw()
 

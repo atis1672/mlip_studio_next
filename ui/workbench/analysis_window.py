@@ -10,6 +10,8 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from core.analysis import REGISTRY, runner, templates
 from core.analysis.base import Cancelled, set_lang
 from core.analysis.trajectory import load
+from services.i18n import decimals
+from services.i18n.decimals import shown
 from services.i18n import i18n
 from services.i18n.i18n import t
 from ui.skin import row_mark
@@ -32,9 +34,9 @@ def job_files(project_dir) -> list[tuple[str, str]]:
         dirs = []
     for d in dirs[:200]:
         for f in sorted(d.rglob("*trajectory*.extxyz")):
-            out.append((t("an_traj").format(n=f.relative_to(d.parent).as_posix()), str(f)))
+            out.append((t("an_traj", n=f.relative_to(d.parent).as_posix()), str(f)))
     try:
-        out += [(t("an_final").format(n=f"{c['label']} · {c.get('structure', '')}"), str(c["path"])) for c in candidates(project_dir)]
+        out += [(t("an_final", n=f"{c['label']} · {c.get('structure', '')}"), str(c["path"])) for c in candidates(project_dir)]
     except Exception:
         pass
     return out
@@ -163,7 +165,7 @@ class AnalysisWindow(tk.Toplevel):
 
     # ------------------------------------------------------------------------------------------------ file
     def _fill_files(self, path: str = "") -> None:
-        self.choices = [(t("an_loaded").format(n=Path(path).name) if "trajectory" not in Path(path).name else t("an_file_n").format(n=Path(path).name), str(path))] if path else []
+        self.choices = [(t("an_loaded", n=Path(path).name) if "trajectory" not in Path(path).name else t("an_file_n", n=Path(path).name), str(path))] if path else []
         self.choices += [c for c in job_files(self.project_dir) if c[1] != str(path)]
         self.file_cb.configure(values=[c[0] for c in self.choices])
         if self.choices:
@@ -177,7 +179,7 @@ class AnalysisWindow(tk.Toplevel):
         return self.choices[k][1] if 0 <= k < len(self.choices) else ""
 
     def set_file(self, path: str, wait: bool = False) -> None:
-        self.choices = [(t("an_file_n").format(n=Path(path).name), str(path))] + [c for c in self.choices if c[1] != str(path)]
+        self.choices = [(t("an_file_n", n=Path(path).name), str(path))] + [c for c in self.choices if c[1] != str(path)]
         self.file_cb.configure(values=[c[0] for c in self.choices])
         self.file_cb.current(0)
         self.load_file(wait)
@@ -214,7 +216,7 @@ class AnalysisWindow(tk.Toplevel):
             if no != self._load_no:                                  # another file was chosen meanwhile
                 return
             if "error" in box:
-                self.status.set(t("an_failed").format(e=box["error"]))
+                self.status.set(t("an_failed", e=box["error"]))
                 return
             tr = self.traj = box["traj"]
             self.first_var.set("1")
@@ -226,10 +228,10 @@ class AnalysisWindow(tk.Toplevel):
             from core.analysis.trajectory import formula
             name = next(x.title() for x in templates.TEMPLATES if x.key == box["set"])
             if len(tr) == 1:
-                self.status.set(t("an_info_one").format(f=formula(tr.symbols), n=tr.natoms, s=name))
+                self.status.set(t("an_info_one", f=formula(tr.symbols), n=tr.natoms, s=name))
             else:
-                d = t("an_dt_known").format(t=f"{tr.dt_fs:g}") if tr.time_known else t("an_dt_unknown")
-                self.status.set(t("an_info").format(f=formula(tr.symbols), n=tr.natoms, k=len(tr), d=d, s=name))
+                d = t("an_dt_known", t=f"{tr.dt_fs:g}") if tr.time_known else t("an_dt_unknown")
+                self.status.set(t("an_info", f=formula(tr.symbols), n=tr.natoms, k=len(tr), d=d, s=name))
         self._thread(work, done, wait)
 
     def _thread(self, work, done, wait: bool, tick=None) -> None:
@@ -255,7 +257,7 @@ class AnalysisWindow(tk.Toplevel):
     # ------------------------------------------------------------------------------------------------ sets of analyses
     def _fill_sets(self) -> None:
         self.sets = templates.all_templates()
-        self.set_cb.configure(values=[t("an_own").format(n=x.title()) if x.own else x.title() for x in self.sets])
+        self.set_cb.configure(values=[t("an_own", n=x.title()) if x.own else x.title() for x in self.sets])
 
     def select_set(self, key: str) -> None:
         for n, x in enumerate(self.sets):
@@ -298,7 +300,7 @@ class AnalysisWindow(tk.Toplevel):
         k = self.set_cb.current()
         if k < 0 or not self.sets[k].own:
             return
-        if ask and not messagebox.askyesno(t("an_title"), t("an_delete_ask").format(n=self.sets[k].title()), parent=self):
+        if ask and not messagebox.askyesno(t("an_title"), t("an_delete_ask", n=self.sets[k].title()), parent=self):
             return
         templates.delete_own(self.sets[k].key)
         self._fill_sets()
@@ -400,7 +402,7 @@ class AnalysisWindow(tk.Toplevel):
 
         def tick():
             f, a = self._progress
-            self.status.set(t("an_working").format(p=int(100 * f), a=a))
+            self.status.set(t("an_working", p=int(100 * f), a=a))
 
         def done():
             self.busy = False
@@ -409,14 +411,14 @@ class AnalysisWindow(tk.Toplevel):
             self.b_stop.configure(state="disabled")
             self.file_cb.configure(state="readonly")
             if "res" not in box:
-                self.status.set(t("an_stopped") if "stopped" in box else t("an_failed").format(e=box.get("error", "")))
+                self.status.set(t("an_stopped") if "stopped" in box else t("an_failed", e=box.get("error", "")))
                 return
             for k, _title, r, why in box["res"]:
                 self.results[k] = (r, why)
                 self.tree.set(k, "state", t("an_ok") if r is not None else t("an_not"))
             self.saved = box["saved"]
             good = sum(1 for x in box["res"] if x[2] is not None)
-            self.status.set(t("an_done").format(k=good, m=len(box["res"]) - good, d=self.saved["dir"]))
+            self.status.set(t("an_done", k=good, m=len(box["res"]) - good, d=self.saved["dir"]))
             for b in (self.b_report, self.b_folder):
                 b.configure(state="normal")
             if self.current() not in steps:
@@ -449,9 +451,9 @@ class AnalysisWindow(tk.Toplevel):
         if r is None:
             tx.insert("end", why or t("an_not_run"), "w" if why else "m")
         else:
-            tx.insert("end", "\n".join(r.lines))
+            tx.insert("end", shown("\n".join(r.lines)))
             for w in r.warnings:
-                tx.insert("end", "\n⚠ " + w, "w")
+                tx.insert("end", "\n⚠ " + shown(w), "w")
         n = len(r.lines) + 2 * len(r.warnings) + 2 if r is not None else 4
         tx.configure(state="disabled", height=min(12, max(4, n)))
         self.after_idle(self._fit_text)
@@ -489,6 +491,7 @@ class AnalysisWindow(tk.Toplevel):
             ax = fig.add_subplot((n + cols - 1) // cols, cols, i + 1)
             ax.set_facecolor(pal["surface"])
             runner.draw(ax, p, pal["ink"], pal["muted"])
+        decimals.figure(fig)
         cv = FigureCanvasTkAgg(fig, master=self.plot_tab)
         cv.draw()
         cv.get_tk_widget().pack(fill="both", expand=True)
@@ -511,7 +514,7 @@ class AnalysisWindow(tk.Toplevel):
                 tv.heading(str(i), text=c, anchor="w")
                 tv.column(str(i), width=max(60, min(240, 14 + 8 * max([len(str(c))] + [len(str(q[i])) for q in tb.rows[:50]]))), anchor="w", stretch=(i == len(tb.columns) - 1))
             for q in tb.rows[:2000]:
-                tv.insert("", "end", values=[str(c) for c in q])
+                tv.insert("", "end", values=[shown(c) for c in q])
             tv.pack(side="top", fill="x")
             xs = ttk.Scrollbar(hold, orient="horizontal", command=tv.xview)
             tv.configure(xscrollcommand=xs.set)

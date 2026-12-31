@@ -129,7 +129,7 @@ class OnlineWindow(tk.Toplevel):
                 b.configure(state="normal")
             if "error" in box:
                 e = box["error"]
-                self.status.set(t(e) if e.startswith("on_") else t("on_failed").format(e=e))
+                self.status.set(t(e) if e.startswith("on_") else t("on_failed", e=e))
             else:
                 done(box["out"])
         th = threading.Thread(target=job, daemon=True)
@@ -174,8 +174,8 @@ class OnlineWindow(tk.Toplevel):
         if not self.entries:
             self.status.set(t("on_none"))
         else:
-            s = t("on_found").format(n=len(self.shown), h=len(self.entries) - len(self.shown))
-            self.status.set(s + (" " + t("on_limit").format(n=online.LIMIT) if len(self.entries) >= online.LIMIT else ""))
+            s = t("on_found", n=len(self.shown), h=len(self.entries) - len(self.shown))
+            self.status.set(s + (" " + t("on_limit", n=online.LIMIT) if len(self.entries) >= online.LIMIT else ""))
         if self.shown:
             self.tree.selection_set("0")
 
@@ -194,12 +194,12 @@ class OnlineWindow(tk.Toplevel):
 
         def done(f):
             self.file = f
-            self.status.set(t("on_saved").format(f=f))
+            self.status.set(t("on_saved", f=f))
             if load and self.app is not None:
                 try:
                     info = self.app.load_structure(str(f))
                 except Exception as exc:
-                    self.status.set(t("on_failed").format(e=exc))
+                    self.status.set(t("on_failed", e=exc))
                     return
                 if info.get("warning"):
                     self.status.set("⚠ " + str(info["warning"]))

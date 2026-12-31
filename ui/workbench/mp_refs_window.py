@@ -10,6 +10,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 from core.reports import mp_refs
+from services.i18n.decimals import shown
 from services.i18n.i18n import t
 from ui.textsize import fit_table
 
@@ -80,7 +81,7 @@ class MPRefsWindow(tk.Toplevel):
         els = [e for e in re.split(r"[\s,;\-]+", self.el_var.get().strip()) if e]
         bad = [e for e in els if e not in chemical_symbols[1:]]
         if not els or bad:
-            raise ValueError(t("mp_bad_elements").format(e=", ".join(bad) or "—"))
+            raise ValueError(t("mp_bad_elements", e=", ".join(bad) or "—"))
         return sorted(set(els))
 
     def fetch(self, wait: bool = False) -> None:
@@ -125,15 +126,15 @@ class MPRefsWindow(tk.Toplevel):
     def _done(self, box: dict, folder: Path) -> None:
         self.b_fetch.configure(state="normal")
         if "error" in box:
-            self.status.set(t("mp_failed").format(e=box["error"]))
+            self.status.set(t("mp_failed", e=box["error"]))
             return
         self.docs, self.folder = box["docs"], folder
         self.tree.delete(*self.tree.get_children())
-        f = lambda v: f"{v:.3f}" if isinstance(v, (int, float)) else "—"
+        f = lambda v: shown(f"{v:.3f}") if isinstance(v, (int, float)) else "—"
         for d, p in zip(self.docs, box["files"]):
             self.tree.insert("", "end", values=(p.name, d["material_id"], f(d["e_above_hull_mp"]), f(d["formation_mp"])))
         self.b_folder.configure(state="normal")
-        self.status.set(t("mp_done").format(n=len(self.docs), d=folder))
+        self.status.set(t("mp_done", n=len(self.docs), d=folder))
 
     def open_folder(self) -> None:
         if self.folder:
