@@ -364,7 +364,7 @@ SCREEN_STRINGS: dict[str, dict[str, str]] = {
     "r_c_young2d": _s("2B Young modülü", "2D Young's modulus"),
     "r_c_poisson": _s("Poisson oranı", "Poisson ratio"),
     "r_c_pugh": _s("Pugh oranı K/G", "Pugh ratio K/G"),
-    "r_c_pugh_sub": _s("> 1.75: sünek", "> 1.75: ductile"),
+    "r_c_pugh_sub": _s("> 1,75: sünek", "> 1.75: ductile"),
     "r_c_born": _s("Born kararlılığı", "Born stability"),
     "r_c_born_sub": _s("tüm özdeğerler > 0", "all eigenvalues > 0"),
     "r_c_min_freq": _s("En düşük frekans", "Lowest frequency"),

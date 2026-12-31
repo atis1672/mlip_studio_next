@@ -194,7 +194,7 @@ PLAN_STRINGS: dict[str, dict[str, str]] = {
     "r_mc_pt_trips": _s("En düşük ↔ en yüksek tam tur: {n}", "Full round trips lowest ↔ highest: {n}"),
     "r_mc_acc": _s("Kabul oranı", "Acceptance"),
     "r_mc_ess": _s("Etkin örnek", "Effective samples"),
-    "r_mc_tau": _s("Özilişki süresi", "Autocorrelation time"),
+    "r_mc_tau": _s("Özilinti süresi", "Autocorrelation time"),
     "r_mc_flag": _s("Eşik üstü kare", "Frames above threshold"),
     "r_mc_trace": _s("Enerji izi", "Energy trace"),
     "r_mc_unc": _s("Komite belirsizliği", "Committee uncertainty"),

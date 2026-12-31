@@ -973,7 +973,7 @@ XRD_STRINGS = {
     "xr_col_ie": _s("I deney (%)", "I meas. (%)"),
     "xr_summary_calc": _s("Hesaplanan yansımalar (%1 üstü). Bir deney deseni seçerseniz pikler eşleştirilir.",
                           "Calculated reflections (above 1%). Choose a measured pattern to match the peaks."),
-    "xr_summary": _s("Güçlü hesaplanan piklerin %{share}'i eşleşti ({pairs} çift). Hesaplanan hücre deneyden %{cell} büyük "
+    "xr_summary": _s("Güçlü hesaplanan piklerin %{share} kadarı eşleşti ({pairs} çift). Hesaplanan hücre deneyden %{cell} büyük "
                      "(d aralıklarından), sıfır kayması {zero}°, Rp %{rp}. Eşleşmeyen deney piki: {extra} (başka faz ya da "
                      "safsızlık olabilir), deneyde görülmeyen güçlü hesaplanan pik: {missing}.",
                      "{share}% of the strong calculated peaks matched ({pairs} pairs). The calculated cell is {cell}% larger "
@@ -1534,8 +1534,8 @@ WB_TEXT_STRINGS = {
     "ins_q_n_chains": _s("Zincir sayısı", "Number of chains"),
     "ins_q_acceptance_equil": _s("Kabul oranı (dengeleme)", "Acceptance (equilibration)"),
     "ins_q_acceptance_prod": _s("Kabul oranı (üretim)", "Acceptance (production)"),
-    "ins_q_tau_steps": _s("Özilişki süresi (adım)", "Autocorrelation time (steps)"),
-    "ins_q_tau_reliable": _s("Özilişki süresi güvenilir", "Autocorrelation time reliable"),
+    "ins_q_tau_steps": _s("Özilinti süresi (adım)", "Autocorrelation time (steps)"),
+    "ins_q_tau_reliable": _s("Özilinti süresi güvenilir", "Autocorrelation time reliable"),
     "ins_q_n_saved": _s("Kaydedilen kare", "Saved frames"),
     "ins_q_ess_saved": _s("Etkin örnek", "Effective samples"),
     "ins_q_mean_energy_ev_atom": _s("Ortalama enerji (eV/atom)", "Mean energy (eV/atom)"),
