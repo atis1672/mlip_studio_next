@@ -72,6 +72,7 @@ jobs:
         run: |
           python tests/test_worker_e2e.py
           python tests/test_language.py
+          python tests/test_decimals.py
           xvfb-run -a python tests/test_active_learning_gui.py
           xvfb-run -a python tests/test_start_guide.py
           xvfb-run -a python tests/test_geometry_compare.py

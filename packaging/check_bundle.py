@@ -20,7 +20,7 @@ REQUIRED_MODULES = [
     "scipy.special", "scipy.integrate",
 ]
 # al_worker.py is a data file, not a module: it is checked under REQUIRED_FILES
-REQUIRED_FILES = ["active_learning/al_worker.py", "services/calculators/mlip_worker.py", "ACTIVE_LEARNING.md", "LICENSE"]
+REQUIRED_FILES = ["active_learning/al_worker.py", "services/calculators/mlip_worker.py", "services/i18n/decimals.py", "ACTIVE_LEARNING.md", "LICENSE"]
 # RDKit's compiled parts (molecule sketcher): in a list of their own, because their names end differently on every system
 REQUIRED_COMPILED = ["rdkit/Chem/rdchem*", "rdkit/Chem/rdDepictor*", "rdkit/Chem/rdDistGeom*", "rdkit/Chem/rdForceFieldHelpers*"]
 REQUIRED_EXES = ["MLIP Workbench.exe", "MLIP Workbench (console).exe",
