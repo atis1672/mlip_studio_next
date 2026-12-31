@@ -353,7 +353,8 @@ def save(out_dir, structure_name, calc, calc_peaks, exp=None, result=None, fwhm=
              f"- {'Dalga boyu' if tr else 'Wavelength'}: {calc['wavelength_a']:.4f} Å · "
              f"{'uzay grubu' if tr else 'space group'} {calc.get('spacegroup', '')} · {calc.get('formula', '')}",
              f"- {'Hesap' if tr else 'Calculated with'}: pymatgen XRDCalculator · "
-             f"{'çizgi genişliği (FWHM)' if tr else 'line width (FWHM)'} {fwhm:g}°"]
+             f"{'çizgi genişliği (FWHM)' if tr else 'line width (FWHM)'} {fwhm:g}°",
+             f"- hkl: {'kristalin standart geleneksel hücresine göre (ilkel hücre yüklenmiş olsa da)' if tr else 'indices of the standard conventional cell of the crystal (also when a primitive cell was loaded)'}"]
     if result is not None:
         s = result["summary"]
         lines += ["", f"## {'Deneyle eşleştirme' if tr else 'Match with the experiment'}", ""]

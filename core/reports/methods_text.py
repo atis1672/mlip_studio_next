@@ -205,16 +205,16 @@ def _held(p: dict, r: dict) -> str:
     return "."
 
 
-def _elastic_axes(r: dict) -> str:
-    """Along which axes the elastic constants stand (nothing for a layer and for results without that information)."""
+def _elastic_axes(r: dict, what: str = "They refer") -> str:
+    """Along which axes the elastic constants (or another tensor) stand (nothing for a layer and for results without that information)."""
     if r.get("dimension") == "2D" or not r.get("c_axes"):
         return ""
     if r["c_axes"] != "crystal":
-        return " They refer to the Cartesian axes of the computed cell, not to those of a conventional cell."
+        return f" {what} to the Cartesian axes of the computed cell, not to those of a conventional cell."
     where = {"abc": "x ∥ a, y ∥ b, z ∥ c", "ac": "x ∥ a, z ∥ c, y normal to both", "bc": "y ∥ b, z ∥ c, x normal to both", "c": "z ∥ c, x in the a–c plane"}[r["c_axes_rule"]]
     a, b, c, al, be, ga = r["c_axes_cell"]
     ang = "".join(f", {n} = {x:.1f}°" for n, x in zip("αβγ", (al, be, ga)) if abs(x - 90) > 0.05)
-    return f" They refer to the axes of the conventional cell ({r['c_axes_space_group'].split(' (')[0]}, a = {a:.3f} Å, b = {b:.3f} Å, c = {c:.3f} Å{ang}): {where}."
+    return f" {what} to the axes of the conventional cell ({r['c_axes_space_group'].split(' (')[0]}, a = {a:.3f} Å, b = {b:.3f} Å, c = {c:.3f} Å{ang}): {where}."
 
 
 def step_sentence(step: dict, res: dict | None = None, refs: "_Refs | None" = None) -> str:
@@ -284,7 +284,9 @@ def step_sentence(step: dict, res: dict | None = None, refs: "_Refs | None" = No
                   else f"a {sc} supercell")
         return (f"Phonons were computed with the finite-displacement method (displacement {_num(p.get('delta'))} Å) in "
                 f"{sc_txt}; the phonon density of states used a {_num(p.get('dos_mesh'))}³ q-point mesh and thermodynamic "
-                f"functions were evaluated in the harmonic approximation up to {_num(p.get('t_max'))} K.")
+                f"functions were evaluated in the harmonic approximation up to {_num(p.get('t_max'))} K."
+                + (f" The band path is that of the Brillouin zone of the computed cell ({r['band_lattice']}"
+                   + (f", {r['cells_per_primitive']} primitive cells: the branches are folded" if (r.get("cells_per_primitive") or 1) > 1 else "") + ")." if r.get("band_lattice") else ""))
     if sid == "qha":
         sc = r.get("supercell") or p.get("supercell", "auto")
         sc = "x".join(str(int(x)) for x in sc) if isinstance(sc, (list, tuple)) else str(sc)
@@ -297,7 +299,9 @@ def step_sentence(step: dict, res: dict | None = None, refs: "_Refs | None" = No
                 f"Helmholtz energy F(V, T) = E(V) + F_vib(V, T), with F_vib from a {_num(p.get('dos_mesh'))}³ q-point mesh, was fitted with the third-order Birch-Murnaghan equation of state"
                 f"{'' if press == 0 else f' and F + pV was minimised at p = {_num(press)} GPa'}; the volume, the thermal expansion coefficient, the isothermal bulk modulus and "
                 f"C_p = C_V + α²·B_T·V·T follow from the minimum. Electronic excitations and anharmonicity beyond the volume dependence of the phonons were not included; "
-                f"no LO-TO splitting was applied (the potential gives no Born charges).")
+                f"no LO-TO splitting was applied (the potential gives no Born charges)."
+                + ("" if r.get("cell_shape") != "relaxed" or not r.get("c_axes") else " The expansion along a, b and c is given for the "
+                   + (f"conventional cell ({r['c_axes_space_group'].split(' (')[0]})." if r["c_axes"] == "crystal" else "edges of the computed cell.")))
     if sid == "bte":
         sc = "x".join(str(int(x)) for x in r["supercell"]) if r.get("supercell") else str(p.get("supercell", "auto"))
         sc2 = "x".join(str(int(x)) for x in r["fc2_supercell"]) if r.get("fc2_supercell") else sc
@@ -311,7 +315,8 @@ def step_sentence(step: dict, res: dict | None = None, refs: "_Refs | None" = No
                 f"{'and scattering by the natural isotope distribution were' if r.get('isotopes', True) else 'was'} evaluated on a {r.get('mesh_final', '[not recorded]')} q-point mesh with the linear tetrahedron method"
                 f"{f', with boundary scattering for a size of {_num(grain)} µm' if grain else ''}. "
                 + ("The non-analytical term correction used Born charges and a dielectric constant from DFT. " if r.get("nac") else "No non-analytical term correction (LO-TO splitting) was applied. ")
-                + "Four-phonon scattering, the temperature dependence of the force constants and the electronic contribution were not included.")
+                + "Four-phonon scattering, the temperature dependence of the force constants and the electronic contribution were not included."
+                + _elastic_axes(r, "The components of the conductivity tensor refer"))
     if sid in ("freq", "ir"):
         s = (f"Vibrational frequencies were obtained from finite differences (displacement {_num(p.get('delta'))} Å"
              + (f", {p.get('nfree')}-point stencil" if sid == "freq" else "") + ") in the harmonic approximation")
