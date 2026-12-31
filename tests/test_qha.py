@@ -127,6 +127,7 @@ except ValueError as exc:
 check("a range without width is refused before any calculation", "Hacim aralığı" in msg or "volume range" in msg, msg)
 
 # ---- plan, settings, texts --------------------------------------------------------------------------------------------------------------
+from core.results.result_models import INTERNAL
 from core.models.model_registry import get_model
 from core.reports.methods_text import build
 from core.workflow.capability import NO, OK, capability
@@ -139,7 +140,7 @@ check("offered for a crystal, not for a slab or a molecule", capability("qha", m
 p = build_plan(["qha", "phon"], mp, "bulk")
 check("plan: the cell is relaxed first, then phonons, then the expansion", p.step_ids == ["cell", "phon", "qha"] and p.steps[0].auto, p.step_ids)
 check("settings: the defaults are valid", not validate_params("qha", defaults_for("qha"), "bulk"))
-scal = [k for k, v in R.items() if not isinstance(v, (list, dict)) and v is not None]
+scal = [k for k, v in R.items() if not isinstance(v, (list, dict)) and v is not None and k not in INTERNAL]
 check("every quantity has a Turkish and an English name in the Inspector", not [k for k in scal if "ins_q_" + k not in STRINGS], [k for k in scal if "ins_q_" + k not in STRINGS])
 txt = build({"model_family": "MACE_MP", "model_variant": "medium-mpa-0", "structures": [{"name": "Cu", "formula": "Cu", "natoms": 1, "kind": "bulk", "steps": [
     {"id": "qha", "name": "QHA", "status": "ok", "params": defaults_for("qha"), "results": R}]}]})

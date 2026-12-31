@@ -163,6 +163,11 @@ Süper hücre ve sonlu yer değiştirmelerle kuvvet sabitleri Φ bulunur; dinami
     D_αβ^{κκ'}(q) = (1/√(m_κ m_κ')) Σ_l Φ_αβ(0κ; lκ') e^{ i q·R_l }
     D(q) e_qs = ω²_qs e_qs
 
+Yol ve Γ, X, L gibi harfler yüklenen hücrenin Brillouin bölgesinindir. Hücre birden çok
+ilkel hücre içeriyorsa (yüzey merkezli kristalin küp hücresi gibi) dallar katlanır ve
+harfler ilkel hücredeki noktalar değildir: yayımlanmış bantlarla
+karşılaştırmak için ilkel hücreyi yükleyin. Sonuç sayfası örgüyü ve kat sayısını yazar.
+
 Bant yapısı ω_s(q) örgünün bant yolu boyunca, DOS g(ω) = Σ δ(ω − ω_qs) q-ağı
 üzerinde hesaplanır. Isıl özellikler (x = ħω/k_BT):
 
@@ -386,7 +391,8 @@ en düşük noktasını bulur; F(V) üçüncü mertebe Birch–Murnaghan eğrisi
     B_S = B_T C_p / C_V,    γ = α_V B_T V / C_V
 
 Kübik kristalde hücre her yönde aynı oranda ölçeklenir (α_a = α_V / 3). Ötekilerde hücre
-biçimi her sabit hacimde gevşetilir; a(T), b(T), c(T) bu yol üzerinden okunur. Biçim
+biçimi her sabit hacimde gevşetilir; a(T), b(T), c(T) bu yol üzerinden okunur. Bunlar
+kristalin geleneksel hücresinin kenarlarıdır, ilkel hücre yüklenmiş olsa da. Biçim
 fononların değil durgun enerjinin en düşüğüne göre seçildiği için, çok yönlü kristallerde
 tek tek eksenlerin α'sı toplam α_V'den daha az kesindir.
 Sınırlar: hacme bağlı olmayan anharmoniklik ve metallerde elektronların ısıl payı yoktur;
@@ -428,6 +434,11 @@ normal (N) süreçler akıyı korur, bu yüzden RTA κ'yı küçük verir. "Tam 
 Boltzmann denkleminin çarpışma matrisini köşegenleştirir. Fark silisyumda birkaç yüzde,
 elmas, grafen, BN ve düşük sıcaklıkta büyüktür. δ, dörtyüzlü yöntemiyle alınır. İsteğe
 bağlı ekler: izotop saçılması (doğal bolluk; Tamura) ve tane sınırı, 1/τ += |v| / L.
+
+κ tensörü, elastik sabitler gibi, kristalin geleneksel hücresinin eksenlerinde yazılır
+(κ' = R κ Rᵀ); yüklenen hücrenin eksenlerindeki tensör sonuç dosyasında ve kappa.csv'dedir.
+Üç köşegen değerin ortalaması eksenlere bağlı değildir. BORN dosyasındaki tensörler ise
+yüklenen hücrenin eksenlerinde olmalıdır.
 
 Yakınsama iki yönde gösterilir: q-ağı (üç ağ) ve üçüncü mertebe etkileşimin uzaklığı
 (sabitler iki kısa uzaklıkta kesilip κ yeniden bulunur). İkisi yerleşmeden sayı kullanılmaz.
@@ -649,6 +660,12 @@ matrix is
 
     D_αβ^{κκ'}(q) = (1/√(m_κ m_κ')) Σ_l Φ_αβ(0κ; lκ') e^{ i q·R_l }
     D(q) e_qs = ω²_qs e_qs
+
+The path and letters such as Γ, X, L are those of the Brillouin zone of the loaded cell. If
+that cell holds more than one primitive cell (such as the cube of a face-centred crystal) the
+branches are folded and the letters are not the points of the primitive cell: load the
+primitive cell to compare with published bands. The result page names the lattice and how
+many primitive cells there are.
 
 The band structure ω_s(q) is computed along the lattice band path, the DOS
 g(ω) = Σ δ(ω − ω_qs) on a q-mesh. Thermal properties (x = ħω/k_BT):
@@ -888,7 +905,8 @@ with F(V) fitted by a third-order Birch–Murnaghan curve. From it:
     B_S = B_T C_p / C_V,    γ = α_V B_T V / C_V
 
 A cubic cell is scaled equally in every direction (α_a = α_V / 3). Other cells relax their
-shape at each fixed volume, and a(T), b(T), c(T) are read along that path. The shape follows
+shape at each fixed volume, and a(T), b(T), c(T) are read along that path. They are the edges
+of the conventional cell of the crystal, also when a primitive cell was loaded. The shape follows
 the minimum of the static energy, not of the phonons, so in strongly anisotropic crystals the
 α of a single axis is less exact than the total α_V.
 Limits: anharmonicity that does not come from the volume and the thermal part of the electrons
@@ -932,6 +950,11 @@ small a κ. The "full solution" (LBTE) diagonalises the collision matrix of the 
 Boltzmann equation. The difference is a few per cent in silicon and large in diamond, graphene,
 BN and at low temperature. The δ functions use the tetrahedron method. Optional: isotope
 scattering (natural abundance; Tamura) and grain boundaries, 1/τ += |v| / L.
+
+Like the elastic constants, the κ tensor is written along the axes of the conventional cell of
+the crystal (κ' = R κ Rᵀ); the tensor along the axes of the loaded cell is in the result file
+and in kappa.csv. The mean of the three diagonal values does not depend on the axes. The
+tensors of a BORN file have to stand along the axes of the loaded cell.
 
 Convergence is shown in two directions: the q-mesh (three meshes) and the reach of the
 third-order interaction (the constants are cut at two shorter distances and κ is computed

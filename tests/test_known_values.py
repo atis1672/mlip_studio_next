@@ -87,12 +87,14 @@ check(f"molecular dynamics and Monte Carlo give the same volume at 300 K ({md['a
       abs(md["avg_volume_a3"] / vm.mean() - 1) < 0.005)
 
 # ---- texts ----------------------------------------------------------------------------------------------------------
+from core.results.result_models import INTERNAL
+from core.results.result_models import INTERNAL
 from services.i18n.i18n import STRINGS
 seen = {}
 for sid, res in (("mc", w.step_mc(ctx(), cu.copy(), {"method": "hmc", "n_equil": 5, "n_prod": 30, "uncertainty_model": "none"}, "bulk", 2, tmp())["results"]),
                  ("nve", r), ("npt", md), ("ts", ts), ("neb", q), ("eos", eos)):
     seen.update({k: sid for k, x in res.items() if not isinstance(x, (list, dict)) and x is not None})
-check("Inspector: every quantity of these steps has a Turkish and an English name", not [k for k in seen if "ins_q_" + k not in STRINGS], [k for k in seen if "ins_q_" + k not in STRINGS])
+check("Inspector: every quantity of these steps has a Turkish and an English name", not [k for k in seen if "ins_q_" + k not in STRINGS and k not in INTERNAL], [k for k in seen if "ins_q_" + k not in STRINGS])
 orb = ctx(model_family="ORB", model_variant="orb-v3-conservative-inf-mpa")
 n1 = w._check_model_note(orb, ModuleNotFoundError("No module named 'mace'"))
 check("missing check model: says that the result is not affected and names a model of the same environment", "No module" not in n1 and "ORB/orb-v3-conservative-20-mpa" in n1, n1)

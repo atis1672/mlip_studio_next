@@ -99,7 +99,7 @@ def bte_result():
                 kappa_rta_ref_w_mk=25.8, mesh_convergence=[dict(mesh=[a, a, b], kappa=[37.0 + a / 3, 27.0 + a / 4, 13.0, 0, 0, 0], seconds=12.5 * a) for a, b in ((7, 3), (10, 5), (13, 7))],
                 cutoff_convergence=[dict(cutoff_a=3.87, kappa=31.2), dict(cutoff_a=4.53, kappa=29.4), dict(cutoff_a=None, kappa=24.1)], mfp_half_nm=48.3, min_freq_thz=-0.0123, mesh_change_pct=3.1, cutoff_change_pct=22.0,
                 accumulation=dict(mfp_nm=[10 ** (k / 10) for k in range(30)], share=[k / 29 for k in range(30)]), spectral=dict(freq_thz=nu, kappa=[3 * math.exp(-x) for x in nu]),
-                modes=dict(freq_thz=nu, lifetime_ps=[200 / x ** 2 for x in nu]), force_time_s=5321.4)
+                modes=dict(freq_thz=nu, lifetime_ps=[200 / x ** 2 for x in nu]), force_time_s=5321.4, c_axes="crystal", c_axes_rule="bc", c_axes_cell=[5.1505, 5.2116, 15.3173, 90.0, 99.23, 90.0], c_axes_space_group="P2_1/c (14)")
 
 
 f = [-120.0, 52.3, 110.2, 315.8, 640.1, 812.7, 1102.9, 1385.2, 1450.6, 2980.4, 3055.1, 3620.7]
@@ -115,14 +115,14 @@ ELASTIC = {"dimension": "3D", "c_gpa": [[1287.0, 160.2, 137.0, -10.5, 0.0, 0.0]]
            "c_axes": "crystal", "c_axes_rule": "bc", "c_axes_cell": [5.1505, 5.2116, 15.3173, 90.0, 99.23, 90.0], "c_axes_space_group": "P2_1/c (14)"}
 STEPS = [
     step("opt", OPT, "molecule", headline=line[0]),
-    step("cell", OPT, headline=line[0]),
+    step("cell", dict(OPT, conventional_cell=[5.1505, 5.2116, 15.3173, 90.0, 99.23, 90.0]), headline=line[0]),
     step("sp", {"energy_ev": -3.2, "energy_per_atom_ev": -.8, "fmax_ev_a": .01, "fmax_atom": 1, "pressure_gpa": 1.2, "stress_gpa": [1, 2, 3, 0, 0, 0], "per_atom_energies_ev": [-1, -.9, -.8, -.7]}),
     step("sp", {"energy_ev": -3.2, "energy_per_atom_ev": -.8, "fmax_ev_a": .01, "fmax_atom": 1, "pressure_gpa": 1.2, "stress_gpa": [1, 2, 3, 0, 0, 0], "per_atom_energies_ev": [-1, -.9, -.8, -.7]}, "molecule"),
     step("eos", {"v0_a3": 46.2, "v0_per_atom_a3": 11.5, "bulk_modulus_gpa": 134.4, "b_prime": 4.2, "e0_ev": -.03, "eos_type": "birchmurnaghan", "volumes": [44, 45, 46, 47, 48, 49, 50, 51, 52], "energies": [.1, .05, 0, .01, .03, .06, .1, .15, .2]}),
     step("eos", {"v0_a3": 141.718, "v0_per_atom_a3": 11.81, "bulk_modulus_gpa": 170.93, "b_prime": 2.58, "e0_ev": -107.58, "eos_type": "birchmurnaghan", "cell_shape": "relaxed", "volumes": [133, 139, 142, 145, 150], "energies": [.2, .05, 0, .05, .2],
                  "cells": [[3.785 + k / 50, 3.785 + k / 50, 9.309 + k / 6, 90.0, 90.0, 90.0] for k in range(5)]}),
     step("elastic", ELASTIC, warnings=[LONG]),
-    step("phon", {"dynamically_stable": True, "min_freq_thz": 0.0, "zpe_ev_per_cell": .125, "f_300k_ev": -.07, "cv_300k_ev_k": .001, "supercell": [2, 2, 2], "band_x": [0, .5, 1], "band_thz": [[0, 1], [3, 4], [5, 7]],
+    step("phon", {"dynamically_stable": True, "min_freq_thz": 0.0, "zpe_ev_per_cell": .125, "f_300k_ev": -.07, "cv_300k_ev_k": .001, "supercell": [2, 2, 2], "band_lattice": "base-centred monoclinic", "cells_per_primitive": 4, "band_x": [0, .5, 1], "band_thz": [[0, 1], [3, 4], [5, 7]],
                   "band_special_x": [0, 1], "band_labels": ["G", "X"], "dos_thz": [0, 2, 4, 6], "dos": [0, 5, 9, 1], "temperatures_k": T, "free_energy_ev": [-k / 1e3 for k in T], "entropy_ev_k": [k / 1e6 for k in T],
                   "cv_ev_k": [k / 1e6 for k in T]}),
     step("qha", qha_result(), warnings=[LONG] * 2),

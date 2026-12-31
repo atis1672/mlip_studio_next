@@ -471,6 +471,7 @@ def render_opt(p: StepPage, r: dict, step: dict) -> None:
         p.table(bb, "cell", [t("r_col_param"), t("r_col_value")],
                 [["a (Å)", f"{L[0]:.5f}"], ["b (Å)", f"{L[1]:.5f}"], ["c (Å)", f"{L[2]:.5f}"], ["α (°)", f"{A[0]:.3f}"],
                  ["β (°)", f"{A[1]:.3f}"], ["γ (°)", f"{A[2]:.3f}"], ["V (Å³)", f"{r['volume_a3']:.4f}"]]
+                + [[f"{n} ({t('r_col_of_conv')}, {u})", f"{x:.{nd}f}"] for n, u, nd, x in zip("abcαβγ", ("Å",) * 3 + ("°",) * 3, (4,) * 3 + (3,) * 3, r.get("conventional_cell") or []) if nd == 4 or abs(x - 90) > 0.05]
                 + ([] if boxed else [[t("r_space_group_tol" if r.get("space_group_symprec_a") else "r_space_group"), str(r.get("space_group", "—"))]])
                 + ([[t("r_space_group_tight"), str(r["space_group_tight"])]] if r.get("space_group_tight") and not boxed else []), [140, 120])
     if steps:
@@ -492,6 +493,7 @@ def render_sp(p: StepPage, r: dict, step: dict) -> None:
         s = r["stress_gpa"]
         bb = p.box(a, t("r_b_stress"))
         p.table(bb, "stress", [t("r_col_comp"), "σ (GPa)"], [[n, f"{v:.4f}"] for n, v in zip(("xx", "yy", "zz", "yz", "xz", "xy"), s)], [120, 120])
+        p.note(bb, t("r_axes_loaded"))
     pe = r.get("per_atom_energies_ev")
     if pe:
         bb = p.box(b, t("r_b_per_atom_e"))
@@ -528,20 +530,33 @@ def render_eos(p: StepPage, r: dict, step: dict) -> None:
     pts = [[f"{v:.4f}", f"{e:.6f}"] for v, e in zip(r["volumes"], r["energies"])]
     p.table(bb, "eos_points", ["V (Å³)", "E (eV)"], pts, [110, 120], 14, export=False)
     cells = r.get("cells") or []                                 # the saved table also has the cell at each volume
-    p.tables.append(("eos_points", ["V (Å³)", "E (eV)"] + (["a (Å)", "b (Å)", "c (Å)", "α (°)", "β (°)", "γ (°)"] if cells else []), [x + list(c) for x, c in zip(pts, cells)] if cells else pts))
+    p.tables.append(("eos_points", ["V (Å³)", "E (eV)"] + ([f"{n} ({t('r_col_of_conv' if r.get('cells_of') == 'conventional' else 'r_col_of_loaded')}, {u})" for n, u in zip("abcαβγ", ("Å",) * 3 + ("°",) * 3)] if cells else []), [x + list(c) for x, c in zip(pts, cells)] if cells else pts))
 
 
 def elastic_axes(r: dict) -> str:
     """Along which axes the elastic constants of a result stand."""
     if r.get("dimension") == "2D":
         return t("r_el_axes_2d")
+    return crystal_axes_text(r, "r_el_axes_old")
+
+
+def lattice_name(longname: str) -> str:
+    """ASE's name of a Bravais lattice in the language of the window."""
+    key = "lat_" + longname.replace(" ", "_").replace("-", "_")
+    return longname if t(key) == key else t(key)
+
+
+def crystal_axes_text(r: dict, old: str, edges: bool = False) -> str:
+    """Along which axes a result stands; ``old``: what to say of a result that does not tell. ``edges``: a, b, c themselves, not x, y, z."""
     if r.get("c_axes") != "crystal":
-        return t("r_el_axes_cell" if r.get("c_axes") == "cell" else "r_el_axes_old")
+        return t(("r_edges_cell" if edges else "r_el_axes_cell") if r.get("c_axes") == "cell" else old)
     rule, (a, b, c, al, be, ga) = r["c_axes_rule"], r["c_axes_cell"]
     dec = "," if i18n.get_language() == "tr" else "."
     num = lambda x, n: f"{x:.{n}f}".replace(".", dec)  # noqa: E731
     lengths = f"a = b = c = {num(a, 3)} Å" if max(a, b, c) - min(a, b, c) < 5e-4 else (f"a = b = {num(a, 3)} Å, c = {num(c, 3)} Å" if abs(a - b) < 5e-4 else f"a = {num(a, 3)} Å, b = {num(b, 3)} Å, c = {num(c, 3)} Å")
     angles = "".join(f", {n} = {num(x, 1)}°" for n, x in zip("αβγ", (al, be, ga)) if abs(x - 90) > 0.05)
+    if edges:
+        return t("r_edges", sg=r["c_axes_space_group"], cell=lengths + angles)
     return t("r_el_axes", w="x ∥ a, y ∥ b, z ∥ c" if rule == "abc" else t(f"r_el_axes_{rule}"), sg=r["c_axes_space_group"], cell=lengths + angles)
 
 
@@ -641,6 +656,9 @@ def render_phon(p: StepPage, r: dict, step: dict) -> None:
         ax2.set_xlabel("DOS")
         ax2.tick_params(labelleft=False)
         p.show(fig, f1)
+    if r.get("band_lattice"):
+        n = int(r.get("cells_per_primitive") or 1)
+        p.note(f1, t("r_note_path", lat=lattice_name(r["band_lattice"])) + (" " + t("r_note_folded", n=n) if n > 1 else ""))
     f2 = p.tab(t("r_t_thermal"))
     T = r.get("temperatures_k", [])
     fig = p.figure(f2, "thermal", 9.6, 4.0)
@@ -698,6 +716,7 @@ def render_qha(p: StepPage, r: dict, step: dict) -> None:
         ax.set_xlabel("T (K)")
         ax.set_ylabel("V (Å³)")
         p.show(fig, f1)
+    p.note(f1, crystal_axes_text(r, "r_edges_old", edges=True))
     f2 = p.tab(t("r_t_qha_thermo"))
     fig = p.figure(f2, "qha_thermo", 9.6, 4.0)
     if fig is not None:
@@ -784,10 +803,9 @@ def render_bte(p: StepPage, r: dict, step: dict) -> None:
             for i, (n, c) in enumerate(zip(("xx", "yy", "zz"), (BLUE, ORANGE, GREEN))):
                 if one and i:
                     break
-                lab = "κ" if one else f"κ_{n}"
-                ax.plot(T, k[i], "-o", ms=3, color=c, label=lab + (" (LBTE)" if full else " (RTA)"))
-                if full:
-                    ax.plot(T, kr[i], "--", lw=1, color=c, label=lab + " (RTA)")
+                ax.plot(T, k[i], "-o", ms=3, color=c, label=("κ" if one else f"κ_{n}") + (" (LBTE)" if full else " (RTA)"))
+                if full:                                                 # one entry for the dashed lines: a longer list would squeeze a low chart
+                    ax.plot(T, kr[i], "--", lw=1, color=c, label="RTA" if i == (0 if one else 2) else "_")
             ax.set_xlabel("T (K)")
             ax.set_ylabel("κ (W/(m·K))")
             if log:
@@ -797,6 +815,8 @@ def render_bte(p: StepPage, r: dict, step: dict) -> None:
                 ax.set_ylim(bottom=0)
                 ax.legend(fontsize=8)
         p.show(fig, f1)
+    axes = crystal_axes_text(r, "r_axes_old")
+    p.note(f1, axes)
     f2 = p.tab(t("r_t_bte_modes"))
     fig = p.figure(f2, "kappa_modes", 9.6, 4.0)
     acc, sp, mo = r["accumulation"], r["spectral"], r["modes"]
@@ -827,6 +847,7 @@ def render_bte(p: StepPage, r: dict, step: dict) -> None:
     names = ["xx", "yy", "zz", "yz", "xz", "xy"]
     rows = [[f"{x:g}"] + [f"{0.0 if abs(y) < 5e-5 else y:.3f}" for y in row] for x, row in zip(T, r["kappa_w_mk"])]
     p.table(f4, "kappa", ["T (K)"] + [f"kappa_{n} (W/m/K)" for n in names], rows, [70] + [84] * 6, 12, short=["T (K)"] + [f"κ_{n}" for n in names])
+    p.note(f4, axes)
 
 
 def render_freq(p: StepPage, r: dict, step: dict, ts_expected: bool = False) -> None:
@@ -1640,6 +1661,7 @@ def render_extras(p: StepPage, parent: tk.Frame, ex: dict) -> None:
         if ex.get("dipole_eA") is not None:
             d = ex["dipole_eA"]
             p.kv(bb, [("μ (e·Å)", ", ".join(f"{x:.4f}" for x in d)), ("|μ| (D)", _fmt(ex.get("dipole_debye")))])
+            p.note(bb, t("r_axes_loaded"))
         if ex.get("charges"):
             q = ex["charges"]
             p.table(bb, "charges", [t("r_ax_atom"), "q (e)"], [[f"{i + 1}  {syms[i] if i < len(syms) else ''}", f"{v:.4f}"] for i, v in enumerate(q)], [120, 100], 10)

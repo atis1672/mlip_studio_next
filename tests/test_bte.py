@@ -95,6 +95,7 @@ got = [w.fc3_displacement_count(a, sc, c) for a, sc, c in ((si, (2, 2, 2), 0), (
 check("number of displaced supercells (Si, MgO, Mg, primitive Si with and without a cutoff) as phono3py's list", got == [111, 146, 176, 181, 57], got)
 
 # ---- plan, settings, texts ---------------------------------------------------------------------------------------------------------------
+from core.results.result_models import INTERNAL
 from core.models.model_registry import get_model
 from core.reports.methods_text import build
 from core.workflow.capability import NO, OK, WARN, capability
@@ -178,7 +179,7 @@ else:
     files = {Path(f).name for f in w.write_step_data("bte", R, d)}
     check("data files", {"kappa.csv", "kappa_mean_free_path.csv", "kappa_spectrum.csv", "phonon_lifetimes.csv", "kappa_convergence.csv"} <= files, files)
     check("one line for the summary", "κ" in w.headline("bte", R) and "50 K" in w.headline("bte", R), w.headline("bte", R))
-    scal = [k for k, v in R.items() if not isinstance(v, (list, dict)) and v is not None]
+    scal = [k for k, v in R.items() if not isinstance(v, (list, dict)) and v is not None and k not in INTERNAL]
     check("every quantity has a Turkish and an English name in the Inspector", not [k for k in scal if "ins_q_" + k not in STRINGS], [k for k in scal if "ins_q_" + k not in STRINGS])
     txt = " ".join(build({"model_family": "MACE_MP", "model_variant": "medium-mpa-0", "structures": [{"name": "Ar", "formula": "Ar", "natoms": 4, "kind": "bulk", "steps": [
         {"id": "bte", "name": "BTE", "status": "ok", "params": dict(defaults_for("bte"), **P), "results": R}]}]}).split())
@@ -206,6 +207,16 @@ else:
     r3 = w.step_bte(ctx(), lay.copy(), S, "bulk", None, d3)
     L3 = r3["results"]
     check("tetragonal crystal: xx = yy, zz differs", abs(L3["kappa_xx_ref_w_mk"] / L3["kappa_yy_ref_w_mk"] - 1) < 1e-3 and abs(L3["kappa_zz_ref_w_mk"] / L3["kappa_xx_ref_w_mk"] - 1) > 0.02, L3["kappa_w_mk"])
+    turn = lay[[0, 1]]
+    turn.set_cell(lay.cell.array[[2, 0, 1]] @ np.array([[0.36, 0.48, -0.8], [-0.8, 0.6, 0.0], [0.48, 0.64, 0.6]]), scale_atoms=False)
+    turn.set_scaled_positions(lay.get_scaled_positions()[:, [2, 0, 1]])
+    T3 = w.step_bte(ctx(), turn, dict(S, supercell="2x3x3"), "bulk", None, tmp())["results"]
+    k3, kt, kc = (np.array(x) for x in (L3["kappa_w_mk"], T3["kappa_w_mk"], T3["kappa_cell_w_mk"]))
+    check("the same crystal with c first and turned in space: the same tensor along the crystal's axes, another along the cell's", np.abs(kt - k3).max() < 5e-3 * k3.max() and np.abs(kc - k3).max() > 0.01 * k3.max()
+          and T3["c_axes"] == "crystal" and abs(T3["c_axes_cell"][2] - A0) < 1e-3, (k3.tolist(), kt.tolist(), kc.tolist()))
+    check("the mean of the three does not depend on the axes", abs(kc[0, :3].mean() - T3["kappa_ref_w_mk"]) < 1e-3)
+    head, line = next(Path(f) for f in w.write_step_data("bte", T3, tmp()) if f.endswith("kappa.csv")).read_text(encoding="utf-8").splitlines()[:2]
+    check("kappa.csv: both tensors and the axes", "kappa_loaded_cell_xx_W_mK" in head and head.endswith("axes") and "x || a; y || b; z || c" in line and len(line.split(",")) == len(head.split(",")), (head, line))
     check("without Born charges the result warns about the LO-TO splitting", not L3["nac"] and any("LO" in x and "BORN" in x for x in r3["warnings"]), r3["warnings"])
     (d3 / "BORN").write_text("14.399652\n2.0 0 0 0 2.0 0 0 0 2.0\n0.3 0 0 0 0.3 0 0 0 0.3\n-0.3 0 0 0 -0.3 0 0 0 -0.3\n", encoding="utf-8")
     r4 = w.step_bte(ctx(), lay.copy(), dict(S, born_file=str(d3 / "BORN")), "bulk", None, d3)

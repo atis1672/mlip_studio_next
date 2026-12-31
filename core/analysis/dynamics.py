@@ -125,6 +125,7 @@ def diffusion(tr, p, tick) -> Result:
         r.lines.append(f"{e}: " + (L(f"D = {d:.2g} ± {err:.1g} cm²/s ({state})", f"D = {d:.2g} ± {err:.1g} cm²/s ({state})") if hop >= 1.0 else state))
     r.plots.append(Plot("MSD", "ps", "Å²", ser, marks=[(float(t[i0]), ""), (float(t[min(i1, lagmax - 1)]), "")]))
     r.tables.append(Table(L("Difüzyon", "Diffusion"), [L("element / molekül", "element / molecule"), "D (cm²/s)", "±", "Dx / Dy / Dz", "α", L("yer değiştirme Å", "displacement Å"), L("durum", "state")], rows))
+    r.lines.append(L("Dx, Dy, Dz: yapı dosyasının x, y, z eksenleri.", "Dx, Dy, Dz: along x, y, z of the structure file."))
     if species and len(frame):
         r.lines.append(L("Yer değiştirmeler çerçeveye göredir (çerçevenin kayması çıkarıldı).", "Displacements are relative to the framework (its drift was removed)."))
     elif tr.periodic:

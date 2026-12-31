@@ -367,9 +367,9 @@ def report_lines(res: dict, tr: bool) -> list[str]:
 
 def write_csv(res: dict, path: str | Path) -> Path:
     path = Path(path)
-    lines = ["T_K,D_m2_s,D_err_m2_s,D_cm2_s,Dxx_m2_s,Dyy_m2_s,Dzz_m2_s,D_uncorrelated_m2_s,simulated_time_s"]
+    lines = ["T_K,D_m2_s,D_err_m2_s,D_cm2_s,Dxx_m2_s,Dyy_m2_s,Dzz_m2_s,D_uncorrelated_m2_s,simulated_time_s,axes"]
     for p in res["points"]:
         dx, dy, dz = p["d_tensor_diag_m2_s"] or [None] * 3
-        lines.append(f"{p['temperature_k']},{p['d_m2_s']},{p['d_err_m2_s']},{p['d_cm2_s']},{dx},{dy},{dz},{p['d_uncorrelated_m2_s']},{p['simulated_time_s']}")
+        lines.append(f"{p['temperature_k']},{p['d_m2_s']},{p['d_err_m2_s']},{p['d_cm2_s']},{dx},{dy},{dz},{p['d_uncorrelated_m2_s']},{p['simulated_time_s']},x y z of the structure file")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path

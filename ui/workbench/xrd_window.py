@@ -243,7 +243,7 @@ class XRDWindow(tk.Toplevel):
             return
         self.calc, self.calc_peaks, self.exp, self.result = box["calc"], box["peaks"], box["exp"], box["result"]
         self.saved = dict(box["saved"], dir=box["dir"])
-        self.status.set(t("xr_done").format(sg=self.calc.get("spacegroup", ""), n=len(self.calc_peaks), d=box["dir"]))
+        self.status.set(t("xr_done").format(sg=self.calc.get("spacegroup", ""), n=len(self.calc_peaks), d=box["dir"]) + " " + t("xr_hkl_conventional"))
         for b in (self.b_report, self.b_folder):
             b.configure(state="normal")
         self._draw(box["fwhm"])
