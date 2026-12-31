@@ -15,8 +15,8 @@ from ui.textsize import fnt
 from ui.widgets import ScrolledText
 
 
-def _t(key: str) -> str:
-    return i18n.t(key)
+def _t(key: str, **kw) -> str:
+    return i18n.t(key, **kw)
 
 
 def _pal() -> dict:
@@ -52,7 +52,7 @@ def status_line(settings: dict | None = None) -> str:
     s = settings or assistant.load_settings()
     p = s.get("provider", "off")
     if p == "claude":
-        return _t("ai_status_claude").format(model=s.get("claude_model") or assistant.CLAUDE_MODELS[0])
+        return _t("ai_status_claude", model=s.get("claude_model") or assistant.CLAUDE_MODELS[0])
     if p == "local":
         key = "ai_status_local" if assistant.is_local_url(s.get("local_url", "")) else "ai_status_remote"
         return _t(key).format(model=s.get("local_model", ""), url=s.get("local_url", ""))
@@ -157,9 +157,9 @@ class SendPreview(tk.Toplevel):
         self.minsize(520, 380)
         where = req["url"]
         if req["provider"] == "local" and not assistant.is_local_url(where):
-            sub = _t("ai_preview_sub_remote").format(url=where)
+            sub = _t("ai_preview_sub_remote", url=where)
         elif req["provider"] == "local":
-            sub = _t("ai_preview_sub_local").format(url=where)
+            sub = _t("ai_preview_sub_local", url=where)
         else:
             sub = _t("ai_preview_sub_claude")
         _header(self, _t("ai_preview_title"), sub)

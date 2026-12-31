@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Any, Callable
 
+from services.i18n.decimals import shown
 from services.ai import assistant
 from ui.textsize import fnt
 from ui.widgets import ScrolledText
@@ -285,7 +286,7 @@ class UnifiedRightPanel(ttk.Frame):
                 parts.append(f"fmax={float(f_val):.4f}")
             except Exception:
                 parts.append(f"fmax={f_val}")
-        self.opt_step_lbl.configure(text=" | ".join(parts))
+        self.opt_step_lbl.configure(text=shown(" | ".join(parts)))
 
         self.btn_step_first.configure(state="normal" if clamped > 0 else "disabled")
         self.btn_step_prev.configure(state="normal" if clamped > 0 else "disabled")
