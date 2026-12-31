@@ -62,7 +62,7 @@ t = explain(r0, res, "tr", "Ti1", "s000001")
 e = explain(r0, res, "en", None, "s000001")
 check("the explanation names the method and the gain", "D-optimallik" in t and "bilgi kazancı" in t and "Ti1" in t and "D-optimality" in e and "information gain" in e, (t, e))
 r_old = res_c.selected()[0]
-check("the committee sentence is unchanged", "committee kuvvet farkı" in explain(r_old, res_c, "tr") and "D-optimallik" not in explain(r_old, res_c, "tr"))
+check("the committee sentence is unchanged", "komite kuvvet farkı" in explain(r_old, res_c, "tr") and "D-optimallik" not in explain(r_old, res_c, "tr"))
 
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")
