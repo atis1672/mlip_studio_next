@@ -108,6 +108,9 @@ class MDResult(BaseResult):
         return base
 
 
+INTERNAL = ("c_axes", "c_axes_rule", "c_axes_system", "c_axes_own", "cells_of")      # how a result is written; the result page says it in words
+
+
 @dataclass
 class GenericResult(BaseResult):
     """A workflow step without a dedicated result class (elastic, phonons, NEB, adsorption...)."""
@@ -120,6 +123,6 @@ class GenericResult(BaseResult):
         base = super().summary_dict()
         base["headline"] = self.headline
         for k, v in self.values.items():
-            if isinstance(v, (int, float, str, bool)):
+            if isinstance(v, (int, float, str, bool)) and k not in INTERNAL:
                 base[k] = v
         return base
