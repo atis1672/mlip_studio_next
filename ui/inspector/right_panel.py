@@ -18,9 +18,9 @@ def _sanitize_research_context(ctx_text: str) -> str:
     return assistant.sanitize_context(ctx_text)
 
 
-def assistant_intro() -> str:
+def assistant_intro(lang: str | None = None) -> str:
     from services.i18n import i18n
-    return i18n.t("ai_intro") + "\n\n"
+    return i18n.t("ai_intro", lang) + "\n\n"
 
 
 class UnifiedRightPanel(ttk.Frame):
@@ -228,6 +228,18 @@ class UnifiedRightPanel(ttk.Frame):
     def refresh_ai_status(self, _settings: dict | None = None) -> None:
         from ui.inspector.ai_dialogs import status_line
         self.ai_status_lbl.configure(text=status_line(_settings))
+
+    def retranslate(self) -> None:
+        """After a change of language: the line about the provider and the opening words of the AI tab (the talk itself stays)."""
+        from services.i18n import i18n
+        self.refresh_ai_status()
+        for lang in i18n.SUPPORTED:
+            old = assistant_intro(lang)
+            if lang != i18n.get_language() and self.ai_chat.get("1.0", f"1.0 + {len(old)} chars") == old:
+                self.ai_chat.configure(state="normal")
+                self.ai_chat.delete("1.0", f"1.0 + {len(old)} chars")
+                self.ai_chat.insert("1.0", assistant_intro(), "sys")
+                self.ai_chat.configure(state="disabled")
 
     def open_ai_settings(self):
         from ui.inspector.ai_dialogs import AISettingsWindow
