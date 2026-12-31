@@ -915,7 +915,7 @@ class MaterialsWorkbenchApp:
         for again in (self.left_strip.draw, self.right_strip.draw, self.jobs_panel.retranslate, self._refresh_explorer, self._refresh_overview_tab,
                       lambda: self.jobs_panel.fill([], self._run_dir),        # status words are translated: rebuild the rows
                       self._refresh_job_monitor,                              # the rows and the counts of the bottom line
-                      self._retranslate_inspector, self.right_panel.retranslate):
+                      self._retranslate_inspector, self.right_panel.retranslate, self.comp_workspace.redraw):
             try:
                 again()
             except Exception:
@@ -1000,6 +1000,7 @@ class MaterialsWorkbenchApp:
     # ── Job folders, Properties and the Jobs panel (stage 24) ──────────────
     def _job_results_text(self, job_id: str) -> str:
         """One line per step: its name and headline (the step's key numbers), from the job's results.json."""
+        from services.calculators.mlip_worker import headline_in
         from ui.workbench.job_files import read_results, status_text
         res = read_results(self._run_dir(job_id))
         lines: list[str] = []
@@ -1009,8 +1010,9 @@ class MaterialsWorkbenchApp:
                 lines.append(f"{s_.get('name', '')} ({s_.get('formula', '')})")
             for i, st in enumerate(s_.get("steps") or [], 1):
                 mark = "✓" if st.get("status") == "ok" else ("✗" if st.get("status") == "failed" else "–")
-                head = st.get("headline") or (st.get("error") or "")
-                lines.append(f"{mark} {i}. {st.get('name', st.get('id', ''))}")
+                head = headline_in(i18n.get_language(), st) or (st.get("error") or "")
+                name = i18n.t(f"calc_{st.get('id')}")                  # the job wrote its own language
+                lines.append(f"{mark} {i}. {name if not name.startswith('calc_') else st.get('name', '')}")
                 if head:
                     lines.append(f"    {head}")
         if not lines:
@@ -2024,15 +2026,23 @@ class MaterialsWorkbenchApp:
             except tk.TclError:
                 pass
         self._popup_windows[key] = win
-        win.fill_area = self.child_windows.area
         win.protocol("WM_DELETE_WINDOW", lambda: (self._popup_windows.pop(key, None), win.close()))
         try:
             from ui import window_layout
-            x, y, w, h = self.child_windows.area()
-            wx, wy, ww, wh = self.child_windows._window_area()
-            least = int(580 * max(1.0, float(self.root.tk.call("tk", "scaling")) / 1.3333))     # more on a screen at 125 %
-            if h < least:
-                h = min(least, wy + wh - y)
+            px = max(1.0, float(self.root.tk.call("tk", "scaling")) / 1.3333)      # more on a screen at 125 %
+
+            def roomy():
+                """The work area; on a small screen also over the panels beside and below it, where the area alone is too small to read results in."""
+                x, y, w, h = self.child_windows.area()
+                wx, wy, ww, wh = self.child_windows._window_area()
+                if h < int(580 * px):
+                    h = min(int(580 * px), wy + wh - y)
+                if w < int(800 * px):
+                    w = min(int(800 * px), ww)
+                    x = max(wx, min(x, wx + ww - w))
+                return x, y, w, h
+            win.fill_area = roomy
+            x, y, w, h = roomy()
             n = len(self.child_windows.windows()) - 1
             from ui.workbench.child_windows import place
             place(win, window_layout.cascade(n + 1, (x, y, w, h), size=(w - 28 * min(n, 3), h - 28 * min(n, 3)))[-1])

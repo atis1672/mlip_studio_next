@@ -186,6 +186,8 @@ def _layouts(st) -> None:
         ("Spinbox.padding", {"sticky": "nsew", "children": [("Spinbox.textarea", {"sticky": "nsew"})]})]})])
     st.layout("TNotebook.Tab", [("Skin.tab", {"sticky": "nsew", "children": [("Notebook.padding", {"side": "top", "sticky": "nsew", "children": [
         ("Notebook.label", {"side": "top", "sticky": ""})]})]})])
+    st.layout("Bare.TNotebook.Tab", [])                          # a notebook without its own row of tabs: a strip above it has their names
+    st.layout("Tab.Toolbutton", [("Skin.tab", {"sticky": "nsew", "children": [("Button.padding", {"sticky": "nsew", "children": [("Button.label", {"sticky": "nsew"})]})]})])
     for name, kind in (("TCheckbutton", "check"), ("TRadiobutton", "radio")):
         pre = name[1:]
         st.layout(name, [(pre + ".padding", {"sticky": "nsew", "children": [(f"Skin{kind}.indicator", {"side": "left", "sticky": ""}),
@@ -332,6 +334,8 @@ def _numbers(st, p, s) -> None:
     st.configure("TNotebook", borderwidth=1, tabmargins=(0, 0, 0, 0), bordercolor=p["line"], lightcolor=p["bg"], darkcolor=p["bg"])
     st.configure("TNotebook.Tab", padding=(px(12), px(6)), borderwidth=0, foreground=p["muted"])
     st.map("TNotebook.Tab", foreground=[("selected", p["ink"]), ("active", p["ink"])], expand=[], padding=[], background=[])
+    st.configure("Tab.Toolbutton", padding=(px(9), px(5)), foreground=p["muted"], background=p["bg"], font=st.lookup("TNotebook.Tab", "font"))
+    st.map("Tab.Toolbutton", foreground=[("selected", p["ink"]), ("active", p["ink"])], background=[])
     st.map(".", background=[("disabled", p["bg"])], foreground=[("disabled", off)])                      # clam paints a disabled text on grey
     st.configure("Treeview.Heading", relief="flat", borderwidth=0, padding=(px(6), px(4)), background=p["bg"], foreground=p["muted"])
     st.map("Treeview.Heading", background=[("active", p["hover"])], relief=[])

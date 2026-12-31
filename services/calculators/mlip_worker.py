@@ -3041,6 +3041,8 @@ def _rdf(frame_atoms, p, start=None):
         g, r = get_rdf(a, rmax, nb)
         g_tot = g if g_tot is None else g_tot + g
     out = {"r_a": np.round(r, 4).tolist(), "g_total": np.round(g_tot / len(sel), 5).tolist(), "rmax_a": round(rmax, 3)}
+    if not np.any(g_tot):                                              # half the cell is shorter than the first neighbour distance: only zeros
+        out["error"] = L("Hücre RDF için çok küçük.", "Cell too small for RDF.")
     if str(p.get("rdf_pairs", True)).lower() in ("true", "1"):
         out["partials"] = {}
         chosen = str(p.get("rdf_pair_list", "") or "").strip()
@@ -6682,6 +6684,16 @@ def _yn(v):
     return L("evet", "yes") if v else L("hayır", "no")
 
 
+def headline_in(lang, step):
+    """A saved step's line in another language than the job's; the saved line where the numbers for it are missing."""
+    global LANG
+    old, LANG = LANG, lang
+    try:
+        return (headline(step.get("id"), step.get("results") or {}, step.get("kind") or "") if step.get("headline") and step.get("results") else "") or str(step.get("headline") or "")
+    finally:
+        LANG = old
+
+
 def headline(sid, r, kind=""):
     """One line per step for the summary, in the job language. ``kind`` "molecule": the box volume is left out."""
     try:
@@ -6705,7 +6717,7 @@ def headline(sid, r, kind=""):
         if sid == "ir":
             return L(f"{len(r['frequencies_cm1'])} mod", f"{len(r['frequencies_cm1'])} modes")
         if sid == "phon":
-            return L("en düşük frekans", "lowest frequency") + f" {r['min_freq_thz']:.3f} THz, " + L("kararlı", "stable") + ": " + (L("belirsiz (süper hücre küçük)", "undecided (small supercell)") if r["dynamically_stable"] is None else _yn(r["dynamically_stable"]))
+            return L("en düşük frekans", "lowest frequency") + f" {round(r['min_freq_thz'], 3) + 0.0:.3f} THz, " + L("kararlı", "stable") + ": " + (L("belirsiz (süper hücre küçük)", "undecided (small supercell)") if r["dynamically_stable"] is None else _yn(r["dynamically_stable"]))
         if sid == "qha":
             return (f"{r['t_ref_k']:g} K: V = {r['v_ref_a3']:.3f} Å³, α_V = {r['alpha_v_ref_1e6_k']:.2f}·10⁻⁶ 1/K, B_T = {r['b_t_ref_gpa']:.1f} GPa, "
                     f"C_p = {r['cp_ref_j_mol_k']:.2f} J/(mol·K)")
@@ -6727,7 +6739,7 @@ def headline(sid, r, kind=""):
             ch = " ".join(f"{e}{v:+d}" for e, v in r["change"].items())
             return f"{ch}: E_f = {r['e_f_min_ev']:.3f} … {r['e_f_max_ev']:.3f} eV"
         if sid == "hull":
-            return (f"ΔH_f = {r['formation_energy_ev_atom']:.3f} eV/atom, E_hull = {r['e_above_hull_ev_atom']:.3f} eV/atom"
+            return (f"ΔH_f = {round(r['formation_energy_ev_atom'], 3) + 0.0:.3f} eV/atom, E_hull = {round(r['e_above_hull_ev_atom'], 3) + 0.0:.3f} eV/atom"
                     + (", " + L("kararlı", "stable") if r.get("stable") else ""))
         if sid == "mc" and r.get("minima"):
             return (L("en düşük", "lowest") + f" E = {r['final_energy_ev']:.5f} eV ({r['gain_ev']:+.4f}), " + L("bulan arama", "found in")
