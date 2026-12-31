@@ -17,6 +17,44 @@
 
 *Hesaplar MACE-MPA-0 (medium) ile yapıldı. / Calculated with MACE-MPA-0 (medium).*
 
+### Sonuçlar deneyden ne kadar sapıyor? / How far are the results from experiment?
+
+*Türkçe:* MACE-MPA-0 ile programda hesaplanan değerin yayımlanmış ölçümden farkı. Farkın bir bölümü modelin öğrendiği PBE yönteminden, kalanı modelin kendisinden gelir. Bu model optik ve bölge sınırındaki fonon frekanslarını düşük verir.
+
+<!-- accuracy:short-tr -->
+
+| Malzeme | Örgü sabiti | Hacim modülü | C₁₁ | C₄₄ | Fonon |
+|---|---:|---:|---:|---:|---:|
+| bakır | +%1,2 | −%8 | −%11 | −%4 | −%4 |
+| alüminyum | +%0,5 | +%2 | %0 | −%7 | −%19 |
+| silisyum | +%0,8 | −%13 | −%24 | −%16 | −%19 |
+| MgO | +%1,6 | −%9 | −%11 | −%13 | −%17 |
+| NaCl | +%2,7 | −%22 | −%25 | −%7 | −%18 |
+| SrTiO₃ (kübik) | +%1,0 | %0 | −%1 | −%9 | −%8 |
+| TiO₂ (anataz) | +%1,1 | −%5 | – | – | −%14 |
+
+<!-- /accuracy:short-tr -->
+
+*English:* the difference between the value calculated in the program with MACE-MPA-0 and the published measurement. Part of it comes from PBE, the method the model learned from, the rest from the model itself. This model gives optical and zone-boundary phonon frequencies too low.
+
+<!-- accuracy:short-en -->
+
+| Material | Lattice constant | Bulk modulus | C₁₁ | C₄₄ | Phonon |
+|---|---:|---:|---:|---:|---:|
+| copper | +1.2% | −8% | −11% | −4% | −4% |
+| aluminium | +0.5% | +2% | 0% | −7% | −19% |
+| silicon | +0.8% | −13% | −24% | −16% | −19% |
+| MgO | +1.6% | −9% | −11% | −13% | −17% |
+| NaCl | +2.7% | −22% | −25% | −7% | −18% |
+| SrTiO₃ (cubic) | +1.0% | 0% | −1% | −9% | −8% |
+| TiO₂ (anatase) | +1.1% | −5% | – | – | −14% |
+
+<!-- /accuracy:short-en -->
+
+*Türkçe:* Fonon sütunu: Cu ve Al'de X noktasındaki boyuna kip, Si'de Γ'daki optik kip, MgO, NaCl ve SrTiO₃'te Γ'daki en yüksek enine optik kip, anatazda en yüksek Eg Raman çizgisi. Değerler, PBE sonuçları, sıcaklıklar, kaynaklar ve yeniden çalıştırma: [`docs/ACCURACY.md`](docs/ACCURACY.md).
+
+*English:* Phonon column: the longitudinal mode at X for Cu and Al, the optical mode at Γ for Si, the highest transverse optical mode at Γ for MgO, NaCl and SrTiO₃, the highest Eg Raman line for anatase. Values, PBE results, temperatures, sources and how to run it again: [`docs/ACCURACY.md`](docs/ACCURACY.md).
+
 ## Hızlı kurulum / Quick install
 
 | Sistem / System | Yol / Route |
