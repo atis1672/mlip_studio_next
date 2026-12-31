@@ -12,6 +12,8 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+from services.i18n import decimals
+from services.i18n.decimals import shown
 from services.i18n import i18n
 from services.i18n.i18n import t
 from ui.textsize import fit_table, fnt, px
@@ -114,8 +116,8 @@ class KMCDialog(tk.Toplevel):
         for i, r in enumerate(self.rows):
             disp = (f"({', '.join(f'{x:g}' for x in r['vector'])}) Å" if r.get("vector") is not None
                     else f"{r.get('length_a', 0):g} Å, {t('kmc_iso_short')}")
-            self.tree.insert("", "end", iid=str(i), values=(r["from_site"], r["to_site"], f"{r['barrier_ev']:.3f}", f"{r['prefactor_thz']:g}",
-                                                            disp, r.get("multiplicity", 1), r.get("label", "")))
+            self.tree.insert("", "end", iid=str(i), values=(r["from_site"], r["to_site"], shown(f"{r['barrier_ev']:.3f}"), shown(f"{r['prefactor_thz']:g}"),
+                                                            shown(disp), r.get("multiplicity", 1), r.get("label", "")))
 
     def add_row(self, row: dict) -> None:
         from core.reports.kmc import events_from_dicts
@@ -302,6 +304,7 @@ class KMCDialog(tk.Toplevel):
         ax.set_xlabel("1000 / T (1/K)")
         ax.set_ylabel("D (cm²/s)")
         ax.legend(fontsize=8)
+        decimals.figure(fig)
         fig.tight_layout()
         fig.savefig(str(path))
         return path

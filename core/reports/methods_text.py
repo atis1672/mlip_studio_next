@@ -424,7 +424,7 @@ def build(res: dict, spec: dict | None = None, job_id: str = "") -> str:
                                       f"{res.get('model_variant') or prov.get('model_variant') or ''}"),
            ("Device / precision", f"{dev} / {prec or '–'}"),
            ("D3 dispersion", d3 if d3 == d3_asked or d3_asked == "none" else
-            f"{d3} (asked for: {d3_asked}; not added: {prov.get('d3_note') or 'not supported by this model'})"),
+            f"{d3} (asked for: {d3_asked}; not added: {_english(prov, prov.get('d3_note')) or 'not supported by this model'})"),
            ("Wall time", _fmt_time(res.get("time_s"))),
            ("Platform", prov.get("platform", "–"))]
     opts = {k: v for k, v in (prov.get("model_options") or {}).items() if v not in ("", None)}
@@ -440,11 +440,12 @@ def build(res: dict, spec: dict | None = None, job_id: str = "") -> str:
                       f"    SHA-256 {w.get('sha256') or '(file too large to hash)'}"]
     else:
         lines += ["  (none recorded: the model ships its weights inside its package, or the job ran with an older version)"]
+    from services.calculators.mlip_worker import STEP_NAMES, headline_in, said_in      # the job may have run in Turkish; this text is English
     for s_i, st in enumerate(res.get("structures") or []):
         lines += ["", f"Structure {s_i + 1}: {st.get('name')} ({st.get('formula')}, {st.get('natoms')} atoms, {st.get('kind')})"]
         for k, step in enumerate(st.get("steps") or [], 1):
             p = _params(step)
-            lines.append(f"  {k}. {step.get('name') or step.get('id')}  [{step.get('status')}]"
+            lines.append(f"  {k}. {STEP_NAMES.get(step.get('id'), ('', step.get('name') or step.get('id')))[1]}  [{step.get('status')}]"
                          + (f"  {float(step.get('time_s') or 0):.1f} s" if step.get("time_s") else ""))
             if p:
                 lines.append("     " + ", ".join(f"{a}={_num(b) if isinstance(b, (int, float)) and not isinstance(b, bool) else b}"
@@ -455,10 +456,15 @@ def build(res: dict, spec: dict | None = None, job_id: str = "") -> str:
             if rr.get("resumed_from_step"):
                 lines.append(f"     resumed from optimiser step {rr['resumed_from_step']} after an interruption")
             if step.get("headline"):
-                lines.append(f"     result: {step['headline']}")
+                lines.append(f"     result: {headline_in('en', step)}")
             if step.get("error"):
-                lines.append(f"     note: {step['error']}")
+                lines.append(f"     note: {said_in('en', step, step['error'])}")
     return "\n".join(lines) + "\n"
+
+
+def _english(saved: dict, text: Any) -> str:
+    from services.calculators.mlip_worker import said_in
+    return said_in("en", saved, str(text or ""))
 
 
 def _size(n: Any) -> str:

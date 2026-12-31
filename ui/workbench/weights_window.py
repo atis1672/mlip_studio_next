@@ -7,6 +7,7 @@ from tkinter import messagebox, ttk
 
 from core.models import weights as W
 from core.models.model_registry import MODELS
+from services.i18n.decimals import shown
 from services.i18n.i18n import t
 from ui.textsize import fit_table
 
@@ -18,7 +19,7 @@ STATUS_KEY = {W.READY: "wt_st_ready", W.CHANGED: "wt_st_changed", W.UNKNOWN: "wt
 def _mb(n: int) -> str:
     if not n:
         return "—"
-    return f"{n / 1e9:.2f} GB" if n >= 1e9 else f"{n / 1e6:.0f} MB"
+    return shown(f"{n / 1e9:.2f} GB") if n >= 1e9 else f"{n / 1e6:.0f} MB"
 
 
 class WeightsWindow(tk.Toplevel):
@@ -141,7 +142,7 @@ class WeightsWindow(tk.Toplevel):
         all_rows = [(m, W.status(m, self.env_ok(m), ledger)) for m in self.models]
         ready = [m for m, st in all_rows if st == W.READY]
         size = sum(W.files_size(ledger.get(m.key) or {}) for m in ready)
-        self.summary_var.set(t("wt_summary").format(n=len(ready), total=len(all_rows), size=_mb(size)))
+        self.summary_var.set(t("wt_summary", n=len(ready), total=len(all_rows), size=_mb(size)))
         self._show_detail()
 
     def _show_detail(self) -> None:
@@ -151,9 +152,9 @@ class WeightsWindow(tk.Toplevel):
             return
         m, st, entry = self.rows[sel[0]]
         files = ", ".join(str(f.get("path")) for f in entry.get("files") or []) or "—"
-        extra = (" " + t("wt_error").format(e=entry.get("error"))) if entry.get("error") and st != W.READY else ""
+        extra = (" " + t("wt_error", e=entry.get("error"))) if entry.get("error") and st != W.READY else ""
         tested = t("wt_offline_tested") if st == W.READY and entry.get("mode") == "check" else ""
-        self.detail_var.set(t("wt_detail").format(name=m.name, env=m.env, st=t(STATUS_KEY[st]), files=files) + tested + extra)
+        self.detail_var.set(t("wt_detail", name=m.name, env=m.env, st=t(STATUS_KEY[st]), files=files) + tested + extra)
 
     def selected(self):
         return [self.rows[k][0] for k in self.tree.selection() if k in self.rows]
@@ -217,7 +218,7 @@ class WeightsWindow(tk.Toplevel):
                 if kind == "start":
                     self._current = msg[1]
                     name = self.rows[msg[1]][0].name if msg[1] in self.rows else msg[1]
-                    self.status_var.set(t("wt_working_" + self._mode).format(
+                    self.status_var.set(t("wt_working_" + self._mode,
                         name=name, i=self._n_done + 1, n=len(self._todo)))
                     self.bar.configure(value=100 * self._n_done / max(1, len(self._todo)))
                 elif kind == "progress":
@@ -225,7 +226,7 @@ class WeightsWindow(tk.Toplevel):
                     name = self.rows[_k][0].name if _k in self.rows else _k
                     part = (done / total) if total else 0.0
                     self.bar.configure(value=100 * (self._n_done + min(1.0, part)) / max(1, len(self._todo)))
-                    self.status_var.set(t("wt_downloading").format(
+                    self.status_var.set(t("wt_downloading",
                         name=name, done=f"{done / 1e6:.1f}", total=(f" / {total / 1e6:.1f}" if total else ""),
                         i=self._n_done + 1, n=len(self._todo)))
                 elif kind == "done":
@@ -245,14 +246,14 @@ class WeightsWindow(tk.Toplevel):
         failed = [k for k, r in res.items() if not r.get("ok") and not r.get("needs_network") and not r.get("cancelled")]
         got = sum(int(r.get("downloaded_bytes") or 0) for r in res.values())
         if any(r.get("cancelled") for r in res.values()) or len(res) < len(self._todo):
-            text = t("wt_done_stopped").format(ok=ok, n=len(self._todo))
+            text = t("wt_done_stopped", ok=ok, n=len(self._todo))
         elif self._mode == "check":
-            text = t("wt_done_check").format(ok=ok, need=need, failed=len(failed))
+            text = t("wt_done_check", ok=ok, need=need, failed=len(failed))
         else:
-            text = t("wt_done_download").format(ok=ok, n=len(self._todo), size=_mb(got), failed=len(failed))
+            text = t("wt_done_download", ok=ok, n=len(self._todo), size=_mb(got), failed=len(failed))
         if failed:
             names = ", ".join(self.rows[k][0].name if k in self.rows else k for k in failed[:4])
-            text += " " + t("wt_failed_names").format(names=names)
+            text += " " + t("wt_failed_names", names=names)
         self.status_var.set(text)
         self.bar.configure(value=100 if ok else 0)
         for b in (self.b_sel, self.b_missing, self.b_check):

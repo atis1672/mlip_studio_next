@@ -88,7 +88,6 @@ check(f"molecular dynamics and Monte Carlo give the same volume at 300 K ({md['a
 
 # ---- texts ----------------------------------------------------------------------------------------------------------
 from core.results.result_models import INTERNAL
-from core.results.result_models import INTERNAL
 from services.i18n.i18n import STRINGS
 seen = {}
 for sid, res in (("mc", w.step_mc(ctx(), cu.copy(), {"method": "hmc", "n_equil": 5, "n_prod": 30, "uncertainty_model": "none"}, "bulk", 2, tmp())["results"]),

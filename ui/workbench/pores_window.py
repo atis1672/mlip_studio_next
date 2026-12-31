@@ -8,6 +8,8 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from core.reports import pores
+from services.i18n import decimals
+from services.i18n.decimals import shown
 from services.i18n import i18n
 from services.i18n.i18n import t
 
@@ -29,7 +31,7 @@ class PoresWindow(tk.Toplevel):
         self.minsize(720, 540)
         self.choices: list[tuple[str, str]] = []
         self.struct_var = tk.StringVar()
-        self.probe_var = tk.StringVar(value=pores.PROBES[0][0])
+        self.probe_var = tk.StringVar(value=shown(pores.PROBES[0][0]))
         self.spacing_var = tk.StringVar(value="0.25")
         self.status = tk.StringVar(value=t("po_hint"))
         self.summary = tk.StringVar(value="")
@@ -60,7 +62,7 @@ class PoresWindow(tk.Toplevel):
         opts.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(8, 4))
         box = ttk.Frame(opts)
         ttk.Label(box, text=t("po_probe")).pack(side="left")
-        ttk.Combobox(box, textvariable=self.probe_var, values=[p for p, _r in pores.PROBES], width=18).pack(side="left", padx=(4, 0))
+        ttk.Combobox(box, textvariable=self.probe_var, values=[shown(p) for p, _r in pores.PROBES], width=18).pack(side="left", padx=(4, 0))
         opts.add(box)
         box = ttk.Frame(opts)
         ttk.Label(box, text=t("po_spacing")).pack(side="left")
@@ -92,7 +94,7 @@ class PoresWindow(tk.Toplevel):
     def _fill_choices(self, structure: str = "") -> None:
         choices = []
         if structure:
-            choices.append((t("po_loaded").format(n=Path(structure).name), str(structure)))
+            choices.append((t("po_loaded", n=Path(structure).name), str(structure)))
         try:
             from core.reports.reference_compare import candidates
             for c in candidates(self.project_dir):
@@ -112,7 +114,7 @@ class PoresWindow(tk.Toplevel):
         return label
 
     def set_structure(self, path: str) -> None:
-        lab = t("po_file").format(n=Path(path).name)
+        lab = t("po_file", n=Path(path).name)
         self.choices = [(lab, str(path))] + [c for c in self.choices if c[1] != str(path)]
         self.struct_cb.configure(values=[c[0] for c in self.choices])
         self.struct_cb.current(0)
@@ -131,7 +133,7 @@ class PoresWindow(tk.Toplevel):
     def probe_radius(self) -> float:
         v = self.probe_var.get().strip()
         for lab, r in pores.PROBES:
-            if v == lab:
+            if v in (lab, shown(lab, "tr")):
                 return r
         try:
             r = float(v.replace(",", ".").replace("Å", " ").split()[0])
@@ -187,11 +189,11 @@ class PoresWindow(tk.Toplevel):
     def _done(self, box: dict) -> None:
         self.b_run.configure(state="normal")
         if "error" in box:
-            self.status.set(t("po_failed").format(e=box["error"]))
+            self.status.set(t("po_failed", e=box["error"]))
             return
         self.result = box["result"]
         self.saved = dict(box["saved"], dir=box["dir"])
-        self.status.set(t("po_done").format(d=box["dir"]))
+        self.status.set(t("po_done", d=box["dir"]))
         for b in (self.b_report, self.b_folder):
             b.configure(state="normal")
         self.summary.set("\n".join(pores.summary_lines(self.result, _lang() == "tr")))
@@ -221,6 +223,7 @@ class PoresWindow(tk.Toplevel):
                 leg.get_frame().set_facecolor(pal["surface"])
                 for txt in leg.get_texts():
                     txt.set_color(pal["ink"])
+        decimals.figure(fig)
         self.canvas = FigureCanvasTkAgg(fig, master=self.plot_box)
         self.canvas.draw()
         self.canvas.get_tk_widget().pack(fill="both", expand=True)

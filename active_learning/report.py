@@ -4,6 +4,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from services.i18n.decimals import shown
+
 REFS = [
     "Clark, S. J. et al. First principles methods using CASTEP. Z. Kristallogr. 220, 567-570 (2005).",
     "Larsen, A. H. et al. The atomic simulation environment (ASE) - a Python library for working with atoms. J. Phys.: Condens. Matter 29, 273002 (2017).",
@@ -220,7 +222,7 @@ def statistics_lines(m: dict, tr: bool) -> list:
                         f"No error bound given: {lv} % needs at least {cf['n_min']} validation structures, there are {cf['n']}"))
     for w in m.get("stats_warnings") or []:
         out.append(("UYARI (istatistik): " if tr else "WARNING (statistics): ") + w)
-    return out
+    return [shown(x, "tr" if tr else "en") for x in out]
 
 
 def symmetry_lines(sym: dict | None, tr: bool) -> list:
@@ -246,7 +248,7 @@ def symmetry_lines(sym: dict | None, tr: bool) -> list:
                 i = 0 if tr else 1
                 out.append((f"Simetri sınaması, {mem['label']}: {names[r['kind']][i]} değişmezliği BOZUK (enerji {r['max_dE_per_atom']:.1e} eV/atom, kuvvet {r['max_dF']:.1e} eV/Å); bu modele güvenmeyin" if tr else
                             f"Symmetry check, {mem['label']}: {names[r['kind']][i]} invariance BROKEN (energy {r['max_dE_per_atom']:.1e} eV/atom, force {r['max_dF']:.1e} eV/Å); do not trust this model"))
-    return out
+    return [shown(x, "tr" if tr else "en") for x in out]
 
 
 def conservation_lines(cons: dict | None, tr: bool) -> list:
@@ -273,7 +275,7 @@ def conservation_lines(cons: dict | None, tr: bool) -> list:
             else:
                 out.append((f"Enerji korunumu, {lab}, yapı {k}: toplam enerji KAYIYOR ({r['drift_ev_atom_ps']:.1e} eV/atom/ps, sınır {cons.get('limit_ev_atom_ps', 0):.0e}); MD sonuçlarına güvenmeyin" if tr else
                             f"Energy conservation, {lab}, structure {k}: total energy DRIFTS ({r['drift_ev_atom_ps']:.1e} eV/atom/ps, limit {cons.get('limit_ev_atom_ps', 0):.0e}); do not trust MD results"))
-    return out
+    return [shown(x, "tr" if tr else "en") for x in out]
 
 
 def tune_summary_lines(m: dict, tr: bool) -> list:
@@ -309,7 +311,7 @@ def tune_summary_lines(m: dict, tr: bool) -> list:
                    + f"{f(m['force_rmse_before'])} -> {f(m['force_rmse_after'])} eV/Å")
         if m.get("stress_before") is not None and m.get("stress_after") is not None:
             out.append(("Stres RMSE: " if tr else "Stress RMSE: ") + f"{f(m['stress_before'], 4)} -> {f(m['stress_after'], 4)} eV/Å³")
-    return out
+    return [shown(x, "tr" if tr else "en") for x in out]
 
 
 ROUND_SUMMARY_HEADER = ["round", "n_train", "n_valid", "committee_force_rmse_before_eV_per_A", "committee_force_rmse_after_eV_per_A",

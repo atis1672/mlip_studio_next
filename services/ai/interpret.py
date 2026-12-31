@@ -15,6 +15,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from services.i18n.decimals import shown
+
 FMAX_PAPER = 0.01           # eV/Å: geometry meant for a paper
 SPREAD_WARN_PCT = 2.0       # % relaxed-volume spread across models
 DVOL_WARN_PCT = 5.0         # % volume change in one cell relaxation
@@ -77,6 +79,7 @@ def _num(v, nd=4):
 
 
 def interpret(runs: list[dict], lang: str = "en") -> list[str]:
+    from services.calculators.mlip_worker import said_in
     T = _T["tr" if lang == "tr" else "en"]
     latest: dict[tuple, tuple] = {}            # (structure, model, step) -> (step record, run)
     for run in runs:
@@ -90,7 +93,7 @@ def interpret(runs: list[dict], lang: str = "en") -> list[str]:
         res = step.get("results") or {}
         prm = step.get("params") or {}
         if step.get("status") not in (None, "ok"):
-            lines.append(T["failed"].format(s=s, step=sid, m=m, e=str(step.get("error") or step.get("status"))[:160]))
+            lines.append(T["failed"].format(s=s, step=sid, m=m, e=str(said_in("tr" if lang == "tr" else "en", step, step.get("error") or "") or step.get("status"))[:160]))
             continue
         if sid in ("opt", "cell"):
             if res.get("converged") is False:
@@ -134,4 +137,4 @@ def interpret(runs: list[dict], lang: str = "en") -> list[str]:
             lines.append((T["spread_hi"] if spread > SPREAD_WARN_PCT else T["spread_ok"]).format(s=s, p=spread, n=len(vals), lst=lst))
     order = {"✗": 0, "⚠": 1, "✓": 2}
     lines.sort(key=lambda ln: order.get(ln[:1], 3))
-    return [T["head"].format(n=len(latest))] + lines
+    return [shown(x, "tr" if lang == "tr" else "en") for x in [T["head"].format(n=len(latest))] + lines]

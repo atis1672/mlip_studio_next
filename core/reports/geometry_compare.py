@@ -173,6 +173,8 @@ def format_report(res: dict, ref_name: str = "reference", test_name: str = "test
     out += ["", f"{'Bağ eşiği' if tr else 'Bond cutoff'}: {res['cutoff_scale']} × {'kovalent yarıçap toplamı' if tr else 'sum of covalent radii'}."]
     en_to_code = {_TEXTS[c][1]: c for c in _TEXTS}            # notes are stored in English; show them in the report's language
     out += [f"\n> {_text(en_to_code[n], lang) if n in en_to_code else n}" for n in res["notes"]]
+    from services.i18n.decimals import shown
+    out = [shown(x, lang) for x in out]
     return "\n".join(out) + "\n"
 
 

@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 import math
 
+from services.i18n.decimals import shown
+
 VIEWS = ("pool", "models", "uncertainty", "selection", "dft", "finetune", "report", "log")
 
 _T = {
@@ -65,6 +67,10 @@ def _committee(session, rec) -> dict | None:
 
 
 def view_lines(session, key: str, lang: str = "en") -> list[str]:
+    return [shown(x, lang) for x in _view_lines(session, key, lang)]
+
+
+def _view_lines(session, key: str, lang: str) -> list[str]:
     T = _T["tr" if lang == "tr" else "en"]
     if session is None:
         return [T["none"]]

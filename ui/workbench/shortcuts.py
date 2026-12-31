@@ -175,7 +175,7 @@ class Shortcuts:
                 saved.append(app._memory_json_path().name)
         except Exception:
             pass
-        app.status_var.set(t("sc_saved").format(items=", ".join(saved) if saved else "-"))
+        app.status_var.set(t("sc_saved", items=", ".join(saved) if saved else "-"))
         return saved
 
     def do_new(self):
@@ -217,7 +217,7 @@ class Shortcuts:
             app.status_var.set(t("sc_nothing_running"))
             return False
         jid = getattr(app, "_active_job_id", None) or "?"
-        if ask and not messagebox.askyesno(t("sc_stop_title"), t("sc_stop_confirm").format(job=jid), parent=self.root,
+        if ask and not messagebox.askyesno(t("sc_stop_title"), t("sc_stop_confirm", job=jid), parent=self.root,
                                            icon="warning", default="no"):
             return False
         app.stop_active_compute_job()
@@ -248,7 +248,7 @@ class Shortcuts:
                 done[action] += 1
             except Exception:
                 done["failed"] += 1
-        app.status_var.set(t("sc_dropped").format(s=done["structure"], v=done["view"] + done["job"],
+        app.status_var.set(t("sc_dropped", s=done["structure"], v=done["view"] + done["job"],
                                                    f=done["failed"] + done["skip"]))
         return done
 

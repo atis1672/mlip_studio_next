@@ -10,6 +10,8 @@ from tkinter import filedialog, messagebox, ttk
 import numpy as np
 
 from core.reports import xrd
+from services.i18n import decimals
+from services.i18n.decimals import shown
 from services.i18n import i18n
 from services.i18n.i18n import t
 from ui.textsize import fit_table
@@ -35,7 +37,7 @@ class XRDWindow(tk.Toplevel):
         self.choices: list[tuple[str, str]] = []
         self.struct_var = tk.StringVar()
         self.exp_var = tk.StringVar()
-        self.wl_var = tk.StringVar(value=xrd.WAVELENGTHS[0][0])
+        self.wl_var = tk.StringVar(value=shown(xrd.WAVELENGTHS[0][0]))
         self.lo_var, self.hi_var = tk.StringVar(value="5"), tk.StringVar(value="90")
         self.fwhm_var = tk.StringVar(value="0.15")
         self.tol_var = tk.StringVar(value="0.25")
@@ -83,7 +85,7 @@ class XRDWindow(tk.Toplevel):
             w.pack(side="left", padx=(4, 0))
             opts.add(box)
             return w
-        field(t("xr_wl"), self.wl_var, 18, [w for w, _k in xrd.WAVELENGTHS])
+        field(t("xr_wl"), self.wl_var, 18, [shown(w) for w, _k in xrd.WAVELENGTHS])
         field(t("xr_range"), self.lo_var, 5)
         field("–", self.hi_var, 5)
         field(t("xr_fwhm"), self.fwhm_var, 5)
@@ -127,7 +129,7 @@ class XRDWindow(tk.Toplevel):
     def _fill_choices(self, structure: str = "") -> None:
         choices = []
         if structure:
-            choices.append((t("xr_loaded").format(n=Path(structure).name), str(structure)))
+            choices.append((t("xr_loaded", n=Path(structure).name), str(structure)))
         try:
             from core.reports.reference_compare import candidates
             for c in candidates(self.project_dir):
@@ -147,7 +149,7 @@ class XRDWindow(tk.Toplevel):
         return label
 
     def set_structure(self, path: str) -> None:
-        lab = t("xr_file").format(n=Path(path).name)
+        lab = t("xr_file", n=Path(path).name)
         self.choices = [(lab, str(path))] + [c for c in self.choices if c[1] != str(path)]
         self.struct_cb.configure(values=[c[0] for c in self.choices])
         self.struct_cb.current(0)
@@ -174,7 +176,7 @@ class XRDWindow(tk.Toplevel):
     def wavelength(self):
         v = self.wl_var.get().strip()
         for lab, key in xrd.WAVELENGTHS:
-            if v == lab:
+            if v in (lab, shown(lab, "tr")):
                 return key
         try:
             return float(v.replace(",", ".").split()[0])
@@ -239,11 +241,11 @@ class XRDWindow(tk.Toplevel):
     def _done(self, box: dict) -> None:
         self.b_run.configure(state="normal")
         if "error" in box:
-            self.status.set(t("xr_failed").format(e=box["error"]))
+            self.status.set(t("xr_failed", e=box["error"]))
             return
         self.calc, self.calc_peaks, self.exp, self.result = box["calc"], box["peaks"], box["exp"], box["result"]
         self.saved = dict(box["saved"], dir=box["dir"])
-        self.status.set(t("xr_done").format(sg=self.calc.get("spacegroup", ""), n=len(self.calc_peaks), d=box["dir"]) + " " + t("xr_hkl_conventional"))
+        self.status.set(t("xr_done", sg=self.calc.get("spacegroup", ""), n=len(self.calc_peaks), d=box["dir"]) + " " + t("xr_hkl_conventional"))
         for b in (self.b_report, self.b_folder):
             b.configure(state="normal")
         self._draw(box["fwhm"])
@@ -254,16 +256,16 @@ class XRDWindow(tk.Toplevel):
         if self.result is None:
             for p in self.calc_peaks:
                 if p["intensity"] >= 1:
-                    self.tree.insert("", "end", values=(p["hkl"], f"{p['two_theta']:.3f}", "—", f"{p['d']:.4f}",
-                                                        f"{p['intensity']:.1f}", "—"))
+                    self.tree.insert("", "end", values=(p["hkl"], shown(f"{p['two_theta']:.3f}"), "—", shown(f"{p['d']:.4f}"),
+                                                        shown(f"{p['intensity']:.1f}"), "—"))
             self.summary.set(t("xr_summary_calc"))
             return
         for r in self.result["pairs"]:
-            self.tree.insert("", "end", values=(r["hkl"], f"{r['two_theta_calc']:.3f}", f"{r['two_theta_exp']:.3f}",
-                                                f"{r['d_calc']:.4f}", f"{r['i_calc']:.1f}", f"{r['i_exp']:.1f}"))
+            self.tree.insert("", "end", values=(r["hkl"], *map(shown, (f"{r['two_theta_calc']:.3f}", f"{r['two_theta_exp']:.3f}", f"{r['d_calc']:.4f}",
+                                                                              f"{r['i_calc']:.1f}", f"{r['i_exp']:.1f}"))))
         s = self.result["summary"]
         share = s.get("share_strong_matched")
-        self.summary.set(t("xr_summary").format(
+        self.summary.set(t("xr_summary",
             share=f"{100 * share:.0f}" if share is not None else "—", pairs=s["n_pairs"],
             cell=f"{s['cell_larger_than_exp_pct']:+.2f}", zero=f"{s['zero_shift_deg']:+.3f}",
             rp=f"{self.result.get('rp', float('nan')):.1f}", extra=s["n_unmatched_exp"], missing=s["n_missing_calc"]))
@@ -296,6 +298,7 @@ class XRDWindow(tk.Toplevel):
                 for line in ax.get_lines():
                     if line.get_color() in ("#444444",):
                         line.set_color("#c8ccd4")
+        decimals.figure(fig)
         self.canvas = FigureCanvasTkAgg(fig, master=self.plot_box)
         self.canvas.draw()
         self.canvas.get_tk_widget().pack(fill="both", expand=True)

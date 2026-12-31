@@ -134,6 +134,7 @@ for lang, mode in [x for x in (("tr", "dark"), ("en", "light")) if x[0] in langs
     step("load a structure", lambda: app.load_structure(str(cif)))
     before, seen = len(errors), []
     where[0] = f"{lang} main window"
+    points = {x: "main window" for x in ws.points(root)} if lang == "tr" else {}
     n = ws.sweep(root, seen) + ws.press(root, PRESS_SKIP, note) if part == 1 else 0
     check(f"[{lang}, {mode}] main window: {n} widgets, no error", len(errors) == before, errors[before:before + 6])
     opened, bad = 0, len(errors)
@@ -147,6 +148,7 @@ for lang, mode in [x for x in (("tr", "dark"), ("en", "light")) if x[0] in langs
                 continue
             opened += 1
             t0 = time.monotonic()
+            points.update({x: label for x in ws.points(w)} if lang == "tr" and w.winfo_exists() else {})
             k = ws.sweep(w, seen) if w.winfo_exists() else 0
             if w.winfo_exists():
                 k += ws.press(w, PRESS_SKIP, note)
@@ -158,6 +160,8 @@ for lang, mode in [x for x in (("tr", "dark"), ("en", "light")) if x[0] in langs
                 if w.winfo_exists():
                     w.destroy()
     ws.pump(root, 0.5)
+    points = {x: label for x, label in points.items() if "0,25 · 0.25" not in x}        # says that both can be typed
+    check(f"[{lang}] no decimal point in a Turkish window", not points, sorted(points.items())[:12])
     check(f"[{lang}, {mode}] {opened} windows of the menus: no error", len(errors) == bad, sorted(set(errors[bad:]))[:40])
     check(f"[{lang}] the sweep met lists, tables, texts and drawings", (only or parts > 1) or opened >= 20 and {"TCombobox", "Treeview", "Text", "Canvas"} <= set(seen), (opened, sorted(set(seen))))
 bad = [n for n, ok in results if not ok]

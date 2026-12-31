@@ -113,7 +113,7 @@ check("properties of a job: its status in Turkish", status_key == "Durum" and pr
 ins_title = str(app.right_panel.inspector_title_lbl.cget("text"))
 ins_text = app.right_panel.inspector_text.get("1.0", "end")
 check("Inspector for a job: its results (step headlines) first, then its settings and status",
-      "B = 145.01 GPa" in ins_text and "E = -0.06197 eV" in ins_text and ins_text.index("B = 145.01") < ins_text.index("İş no") < ins_text.index("Tamamlandı"), ins_text[:300])
+      "B = 145,01 GPa" in ins_text and "E = -0,06197 eV" in ins_text and ins_text.index("B = 145,01") < ins_text.index("İş no") < ins_text.index("Tamamlandı"), ins_text[:300])
 check("Inspector title in Turkish", ins_title.startswith("İşin sonuçları — JOB_WF_007"), ins_title)
 
 fw = app.open_file_window(str(cif))

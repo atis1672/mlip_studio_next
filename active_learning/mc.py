@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, asdict
 
+from services.i18n.decimals import shown
+
 from .mcstats import chain_summary
 
 ACC_LOW, ACC_HIGH = 0.10, 0.70       # acceptance outside this range: step too large / too small (default guesses)
@@ -127,4 +129,4 @@ def mc_lines(res: dict | None, tr: bool) -> list:
             out.append("MC hiç kare üretmedi" if tr else "MC produced no snapshots")
     out.append("Not: zincir modele güvenir; model yanlışsa yanlış bölgeleri tarar. Denge süresinin yeterli olduğu sayılardan kanıtlanamaz." if tr else
                "Note: the chain trusts the model; where it is wrong the chain visits wrong regions. That equilibration was long enough cannot be proven from these numbers.")
-    return out
+    return [shown(x, "tr" if tr else "en") for x in out]

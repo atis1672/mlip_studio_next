@@ -100,8 +100,60 @@ EV_TO_CM1 = 8065.543937
 OPTIMIZERS = {"BFGS": BFGS, "LBFGS": LBFGS, "FIRE": FIRE, "MDMin": MDMin}
 
 
+SAID = {}          # every text of this job in its own language -> the same text in the other one
+
+
 def L(tr, en):
-    return tr if LANG == "tr" else en
+    one, two = (tr, en) if LANG == "tr" else (en, tr)
+    if one != two and one:
+        SAID[one] = two
+    return one
+
+
+def _pieces(text, other=None):
+    """``text`` with the known texts inside it in the other language: a reason or an error that was put into a longer line. With ``other`` (its
+    own translation) only the pieces that stand in both, which came in from outside, are changed there."""
+    out = text if other is None else other
+    for k in sorted((k for k in SAID if len(k) > 5 and k in out and k != text and (other is None or k in text)), key=len, reverse=True):
+        before, after = (r"(?<!\w)" if k[0].isalnum() else ""), (r"(?!\w)" if k[-1].isalnum() else "")          # whole words
+        out = re.sub(before + re.escape(k) + after, lambda _m, k=k: SAID[k], out)
+    return out
+
+
+def other_language(rec):
+    """{language: {text as saved: the same text}} for the finished texts of a step: its warnings, its error and the notes in its results. The
+    results window shows them in the language of the window, whatever language the job ran in."""
+    found = {}
+
+    def look(x, whole):
+        if isinstance(x, str):
+            two = _pieces(x, SAID[x]) if x in SAID else (_pieces(x) if whole else x)
+            if two != x:
+                found[x] = two
+        elif isinstance(x, dict):
+            for v in x.values():
+                look(v, whole)
+        elif isinstance(x, (list, tuple)) and not (x and isinstance(x[0], (int, float))):
+            for v in x:
+                look(v, whole)
+
+    look([rec.get("error") or "", list(rec.get("warnings") or [])], True)
+    look(rec.get("results") or {}, False)
+    return {"en" if LANG == "tr" else "tr": found} if found else {}
+
+
+def _decimals():
+    """services/i18n/decimals.py by its path: the worker runs in the Python of a model, without the program's packages. None when it is not there."""
+    if "mlip_decimals" not in sys.modules:
+        import importlib.util
+        path = Path(__file__).resolve().parents[1] / "i18n" / "decimals.py"
+        spec = importlib.util.spec_from_file_location("mlip_decimals", path) if path.is_file() else None
+        if spec is None:
+            return None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        sys.modules["mlip_decimals"] = mod
+    return sys.modules["mlip_decimals"]
 
 
 LOG_FH = None      # job.log in the job folder (stage 36): the same lines the program shows, kept with the results
@@ -3663,7 +3715,7 @@ def gas_energy(ctx, name):
 
 def reference_energy(ctx, ads_name, ads_atoms, p):
     if str(p.get("reference", "auto")) == "custom":
-        return float(p.get("ref_energy", 0.0)), L("kendi değerin", "your value")
+        return float(p.get("ref_energy", 0.0)), L("kendi değeriniz", "your value")
     if ads_name in REF_RECIPES:
         recipe = REF_RECIPES[ads_name]
         e = sum(c * gas_energy(ctx, m) for m, c in recipe.items())
@@ -3977,7 +4029,7 @@ def step_vac(ctx, atoms, p, kind, vac, d):
         run_optimizer(defect, "BFGS", fmax, 500)
     e_def = float(defect.get_potential_energy())
     if str(p.get("mu", "auto")) == "custom":
-        mu, src = float(p.get("mu_value", 0.0)), L("kendi değerin", "your value")
+        mu, src = float(p.get("mu_value", 0.0)), L("kendi değeriniz", "your value")
     else:
         mu, src = elemental_mu(ctx, sym)
         g = ctx.gas_geom.get(f"mu_{sym}")
@@ -4190,7 +4242,7 @@ def mu_limits(elements, host_frac, dh_host, phases):
     els = list(elements)
     n = len(els)
     if n == 1:
-        return {L("element", "element"): {els[0]: 0.0}}, True
+        return {L("saf element", "pure element"): {els[0]: 0.0}}, True
     A_eq = [[host_frac.get(e, 0.0) for e in els]]
     b_eq = [dh_host]
     A_ub = [[fr.get(e, 0.0) for e in els] for fr, _dh in phases]
@@ -6901,6 +6953,11 @@ def _yn(v):
     return L("evet", "yes") if v else L("hayır", "no")
 
 
+def said_in(lang, step, text):
+    """A finished text of a saved step (warning, error, note) in ``lang``; as saved in jobs older than stage 87, which kept only one language."""
+    return ((step.get("said") or {}).get(lang) or {}).get(text, text)
+
+
 def headline_in(lang, step):
     """A saved step's line in another language than the job's; the saved line where the numbers for it are missing."""
     global LANG
@@ -7025,6 +7082,7 @@ def run_workflow(spec, out_path):
     ctx = Ctx(spec, calc)
     log("[INFO] Calculator ready.")
     prov = provenance(spec, cap)
+    prov["said"] = other_language({"error": prov.get("d3_note")})
     for w in prov["weights"]:
         log(f"[INFO] Model weights: {w['name']} (SHA-256 {w['sha256'][:16]}…)")
     total = max(1, len(structures) * len(steps))
@@ -7181,6 +7239,10 @@ def run_workflow(spec, out_path):
                 rec["time_s"] = round(time.time() - t0, 2)
             done += 1
             log(f"[PROGRESS] {done}/{total}")
+            try:
+                rec["said"] = other_language(rec)
+            except Exception as exc:                           # a finished step is never lost to its translation
+                log(f"[WARN] translation of the messages: {exc}")
             srec["steps"].append(rec)
             # what a later "resume" needs: the finished steps, the structures the next step starts from, the flags
             try:
@@ -7280,6 +7342,8 @@ def _png(path, panels, title=""):
             ax.legend(fontsize=7)
     if title:
         fig.suptitle(title, fontsize=10)
+    if _decimals():
+        _decimals().figure(fig, LANG)
     fig.savefig(path)
     return str(path)
 
@@ -7396,6 +7460,8 @@ def write_summary(out, root):
         lines.append("")
     lines.append(L("Not: MLIP sonuçları, özellikle bariyerler ve adsorpsiyon enerjileri, DFT ile doğrulanmalıdır.",
                    "Note: MLIP results, especially barriers and adsorption energies, should be validated with DFT."))
+    if _decimals():                                            # a page to read; the numbers for other programs are in results.json and the CSV files
+        lines = [_decimals().shown(x, LANG) for x in lines]
     (Path(root) / "summary.md").write_text("\n".join(lines), encoding="utf-8")
 
 

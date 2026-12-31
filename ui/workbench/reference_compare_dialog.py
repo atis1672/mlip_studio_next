@@ -13,6 +13,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+from services.i18n.decimals import shown
 from services.i18n import i18n
 from services.i18n.i18n import t
 from ui.skin import row_mark
@@ -289,8 +290,8 @@ class ReferenceCompareDialog(tk.Toplevel):
                 note = t("rc_paired") if s["paired"] else ""
                 if r is best:
                     note = (t("rc_best") + ("; " + note if note else ""))
-                self.sum_tree.insert("", "end", values=(r["label"], f"{s['dv_pct']:+.2f} %", f"{s['da_pct']:+.2f} %",
-                                                        f"{s['dc_pct']:+.2f} %", f"{s['rmsd']:.3f} Å", f"{s['bond_mae']:.4f} Å", note),
+                self.sum_tree.insert("", "end", values=(r["label"], *map(shown, (f"{s['dv_pct']:+.2f} %", f"{s['da_pct']:+.2f} %", f"{s['dc_pct']:+.2f} %",
+                                                                                     f"{s['rmsd']:.3f} Å", f"{s['bond_mae']:.4f} Å")), note),
                                      tags=("best",) if r is best else ())
             else:
                 self.sum_tree.insert("", "end", values=(r["label"], "", "", "", "", "", r["error"]), tags=("err",))

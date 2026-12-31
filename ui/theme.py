@@ -241,8 +241,18 @@ _LEGACY_FG = {"#000000": "ink", "black": "ink", "systembuttontext": "ink", "syst
               "#555": "muted", "#555555": "muted"}
 
 
+def _status_maps(old: dict, new: dict) -> tuple[dict, dict]:
+    """The badge colours (available, caution, no ...) of ui_kit for a change between light and dark."""
+    was, now = old.get("bg") == DARK["bg"], new.get("bg") == DARK["bg"]
+    if was == now:
+        return {}, {}
+    from ui.workbench.ui_kit import _DARK_STATUS, _LIGHT_STATUS
+    a, b = (_DARK_STATUS, _LIGHT_STATUS) if was else (_LIGHT_STATUS, _DARK_STATUS)
+    return ({a[k].lower(): b[k] for k in a if k.endswith("_bg")}, {a[k].lower(): b[k] for k in a if k.endswith("_fg")})
+
+
 def _swap_maps(old: dict, new: dict) -> tuple[dict, dict]:
-    bg, fg = {}, {}
+    bg, fg = _status_maps(old, new)
     for k in _BG_KEYS:
         if k in old and k in new:
             bg.setdefault(old[k].lower(), new[k])
@@ -263,9 +273,11 @@ def recolor_tree(root, pal: dict | None = None, old: dict | None = None) -> None
 
     With ``old`` (the palette the widgets were built with) only colours of that palette are swapped, background
     colours for backgrounds and text colours for text, so badges, white text on a blue button and other states keep
-    their colours. Without it every plain widget gets the base colours (the old Workbench behaviour). Widgets marked
+    their meaning. Without it every plain widget gets the base colours (the old Workbench behaviour). Widgets marked
     with ``keep`` (and their children) are never touched."""
     import tkinter as tk
+
+    from tkinter import ttk
 
     p = pal or palette()
     bg_map, fg_map = _swap_maps(old, p) if old else ({}, {})
@@ -303,6 +315,12 @@ def recolor_tree(root, pal: dict | None = None, old: dict | None = None) -> None
                         for opt, mp in (("foreground", tag_fg), ("background", bg_map)):
                             cur = str(w.tag_cget(tag, opt)).lower()
                             if tag != "sel" and cur in mp:
+                                w.tag_configure(tag, **{opt: mp[cur]})
+                if isinstance(w, ttk.Treeview):                    # and so have the rows of a table (another licence, a failed step)
+                    for tag in w.tk.splitlist(w.tk.call(w._w, "tag", "names")):
+                        for opt, mp in (("foreground", tag_fg), ("background", bg_map)):
+                            cur = str(w.tag_configure(tag, opt) or "").lower()
+                            if cur in mp:
                                 w.tag_configure(tag, **{opt: mp[cur]})
                 continue
             if isinstance(w, (tk.Text, tk.Listbox)):

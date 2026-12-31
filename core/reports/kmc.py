@@ -29,6 +29,7 @@ from dataclasses import dataclass, asdict, field
 from pathlib import Path
 
 import numpy as np
+from services.i18n.decimals import shown
 
 KB_EV = 8.617333262e-5          # eV / K
 
@@ -362,7 +363,7 @@ def report_lines(res: dict, tr: bool) -> list[str]:
                 "Limits: one tracer in an empty network (dilute limit; no interactions, no site blocking, no vacancy correlation factor); nu "
                 "not computed (value entered, 10 THz by default); a 0.05 eV barrier error changes the rate by about 2x at 300 K; paths not "
                 "in the network are not found."))
-    return out
+    return [shown(x, "tr" if tr else "en") for x in out]
 
 
 def write_csv(res: dict, path: str | Path) -> Path:

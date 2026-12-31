@@ -7,7 +7,7 @@ tables and charts, the analysis window, other window sizes, closing while a page
     python tests/test_every_result.py                 everything (on Linux with Xvfb in up to four parts side by side)
     python tests/test_every_result.py --part=1/3      one third of the pages
     python tests/test_every_result.py --keep=DIR      keep the jobs there and use them again"""
-import os, shutil, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -27,6 +27,7 @@ if "part" not in ARGS and "--jobs" not in sys.argv and shutil.which("xvfb-run") 
     print("all parts passed" if not any(code for code, _t in done) else "FAILED parts: " + ", ".join(r[0][2:] for r, (code, _t) in zip(runs, done) if code))
     sys.exit(any(code for code, _t in done))
 from result_sample import *                                             # noqa: F401,F403 - the jobs, the program, the checks
+from services.i18n.decimals import shown                                 # noqa: E402
 
 PART, PARTS = map(int, ARGS.get("part", "1/1").split("/"))
 PAGES = [(f"s{i}", s["name"]) for i, s in enumerate(DATA["structures"])]
@@ -96,7 +97,7 @@ for lang, size in (("tr", "1135x692+299+83"), ("en", "1135x692+299+83"), ("tr", 
     i18n.set_language(lang, persist=False)
     win = open_window()
     win.geometry(size)
-    bad = {}
+    bad, points, other = {}, {}, {}
     for iid, name in MINE:
         win.tree.selection_set(iid)
         ws.pump(root, 0.08)
@@ -110,7 +111,17 @@ for lang, size in (("tr", "1135x692+299+83"), ("en", "1135x692+299+83"), ("tr", 
                 faults = cut(win)
             for x in faults:
                 bad.setdefault(x, []).append(name)
+        s_, step_ = win._current()
+        spoken = step_ is None or step_["id"] not in ("bte", "ce")        # results kept from an older version know only the language they ran in
+        words = texts(win) + [m.get_text() for _n, f in win.page.figures for ax in f.axes for axis in (ax.xaxis, ax.yaxis) for m in axis.get_ticklabels()]
+        for x in words:
+            if lang == "tr" and shown(x, "tr") != x:
+                points.setdefault(x[:90], name)
+            if lang == "en" and spoken and re.search("[ğĞışŞİçÇ]", x):              # the jobs ran in Turkish; the program's own pages are English here
+                other.setdefault(x[:90], name)
     check(f"[{lang}, {size.split('+')[0]}] {len(MINE)} pages: texts, tabs and tables whole", not bad, "; ".join(f"{k} ({', '.join(v[:3])}{' ...' if len(v) > 3 else ''})" for k, v in list(bad.items())[:20]))
+    check(f"[{lang}] the numbers are written as in the language of the window", not points, list(points.items())[:8])
+    check(f"[{lang}] what the job wrote is in the language of the window", not other, list(other.items())[:8])
     close(win)
 if PART == 1:
     for size in ("1024x768+0+0", "1536x864+0+0"):

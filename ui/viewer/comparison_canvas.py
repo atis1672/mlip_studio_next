@@ -11,8 +11,21 @@ try:
 except Exception:
     HAS_MPL = False
 
+from services.i18n import decimals
+from services.i18n.decimals import shown
 from services.i18n.i18n import t
 from ui.textsize import fnt
+
+
+def difference_text(comp: dict[str, Any], limit: int = 0, sep: str = "  |  ") -> str:
+    """"ΔFinal energy = -0.12 eV  |  …": the differences of a comparison under the names the Inspector uses for the quantities."""
+    out = []
+    for key, v in list((comp or {}).get("deltas", {}).items())[:limit or None]:
+        key = key.replace("delta_", "", 1)
+        name = t("ins_q_" + key)
+        name, _, unit = (key if name == "ins_q_" + key else name).partition(" (")
+        out.append(shown(f"Δ{name} = {v:+.4g}{' ' + unit[:-1] if unit.endswith(')') else ''}"))
+    return sep.join(out)
 
 
 class ComparisonChartWorkspace(ttk.Frame):
@@ -69,7 +82,9 @@ class ComparisonChartWorkspace(ttk.Frame):
             font=fnt("Consolas", 9),
             padx=10,
             pady=5,
+            justify="left",
         )
+        self.delta_banner.bind("<Configure>", lambda e: self.delta_banner.configure(wraplength=max(200, e.width - 24)), add="+")
         self.delta_banner.grid(row=1, column=0, sticky="ew", pady=(0, 4))
         self.delta_banner.grid_remove()                      # shown with the first comparison
 
@@ -108,12 +123,14 @@ class ComparisonChartWorkspace(ttk.Frame):
         self._last_comp = comp or {}
         lid = getattr(left_res, "result_id", "Left")
         rid = getattr(right_res, "result_id", "Right")
-        deltas = comp.get("deltas", {}) if isinstance(comp, dict) else {}
-        d_str = " | ".join(f"{k.replace('delta_', 'Δ')}={v:+.4g}" for k, v in list(deltas.items())[:4]) or "Metrics compared"
-        self.summary_lbl.configure(text=f"{lid} vs {rid}")
+        self.summary_lbl.configure(text=f"{lid} ↔ {rid}")
         self.delta_banner.grid()
-        self.delta_banner.configure(text=f"{lid} ({getattr(left_res, 'model_name', '')})  vs  {rid} ({getattr(right_res, 'model_name', '')})   |   {d_str}")
         self.redraw()
+
+    def _banner(self) -> str:
+        """The two results and the differences of their first numbers, in the language of the window."""
+        sides = [f"{getattr(r, 'result_id', '?')} ({getattr(r, 'model_name', '')})" for r in (self._last_left, self._last_right)]
+        return "  ↔  ".join(sides) + "   |   " + (difference_text(self._last_comp, 4, " | ") or t("cmp_no_numbers"))
 
     def _extract_curve(self, res: Any) -> tuple[list[float], list[float], str, str, str]:
         if res is None:
@@ -140,7 +157,7 @@ class ComparisonChartWorkspace(ttk.Frame):
             rv = cond.get("r_vals")
             gv = cond.get("g_vals")
             if isinstance(rv, list) and isinstance(gv, list) and len(rv) == len(gv) and len(rv) >= 3:
-                return [float(x) for x in rv], [float(y) for y in gv], "r (Å)", "g(r)", f"{rid} (peak={res.peak_position_a:.2f} Å)"
+                return [float(x) for x in rv], [float(y) for y in gv], "r (Å)", "g(r)", f"{rid} ({t('cmp_peak')}={res.peak_position_a:.2f} Å)"
             return self._no_curve(rid)
 
         if kind == "MD":
@@ -175,6 +192,7 @@ class ComparisonChartWorkspace(ttk.Frame):
             self.fig.text(0.5, 0.5, t("cmp_empty"), ha="center", va="center", color=p["muted"], fontsize=10)
             self.mpl_canvas.draw_idle()
             return
+        self.delta_banner.configure(text=self._banner())
         lx, ly, xl, yl, l_title = self._extract_curve(self._last_left)
         rx, ry, xr, yr, r_title = self._extract_curve(self._last_right)
 
@@ -210,5 +228,6 @@ class ComparisonChartWorkspace(ttk.Frame):
             _curve(ax2, rx, ry, "-s", ms=3, lw=2.0, color=right)
             _style_ax(ax2, xr, yr, r_title)
 
+        decimals.figure(self.fig)
         self.fig.set_layout_engine("tight", pad=1.6)             # again at every drawing: the pane changes its size
         self.mpl_canvas.draw_idle()

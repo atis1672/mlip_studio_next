@@ -99,7 +99,7 @@ def run(name: str) -> dict:
     d = JOBS / name
     if not (d / "out.json").exists():
         d.mkdir(exist_ok=True)
-        spec = dict(structure_path=str(IN / structure), chain=True, on_fail="skip", extras=["unc"], model_family="EMT", model_variant="", model_name="EMT", device="cpu", lang="tr", output_dir=str(d / "run"),
+        spec = dict(structure_path=str(IN / structure), chain=True, on_fail="skip", extras=["unc"], model_family="EMT", model_variant="", model_name="EMT", device="cpu", lang=ARGS.get("lang", "tr"), output_dir=str(d / "run"),
                     steps=steps, errbar_members=members)
         (d / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
         p = subprocess.run([sys.executable, "-u", str(ROOT / "services/calculators/mlip_worker.py"), str(d / "spec.json"), str(d / "out.json")], capture_output=True, text=True, encoding="utf-8",

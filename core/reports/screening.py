@@ -42,8 +42,8 @@ def _scalar(v):
     return None
 
 
-def rows_from_results(res: dict) -> tuple[list[str], list[dict]]:
-    """(columns, rows) for every structure of a results.json."""
+def rows_from_results(res: dict, lang: str = "") -> tuple[list[str], list[dict]]:
+    """(columns, rows) for every structure of a results.json. ``lang``: the language of the errors (as the job wrote them when it is left out)."""
     cols = list(BASE_COLS)
     seen = set(cols)
     rows = []
@@ -56,7 +56,7 @@ def rows_from_results(res: dict) -> tuple[list[str], list[dict]]:
                 row["steps_ok"] += 1
             elif st.get("status") == "failed":
                 row["steps_failed"] += 1
-                row["error"] = (row["error"] + "; " if row["error"] else "") + f"{sid}: {str(st.get('error', ''))[:80]}"
+                row["error"] = (row["error"] + "; " if row["error"] else "") + f"{sid}: {(((st.get('said') or {}).get(lang) or {}).get(st.get('error'), None) or str(st.get('error', '')))[:80]}"
             r = st.get("results") or {}
             for k, v in r.items():
                 if k in SKIP_KEYS:
@@ -101,11 +101,11 @@ def write_csv(path, cols: list[str], rows: list[dict]) -> Path:
     return path
 
 
-def from_job_dir(job_dir) -> tuple[list[str], list[dict], Path]:
+def from_job_dir(job_dir, lang: str = "") -> tuple[list[str], list[dict], Path]:
     p = Path(job_dir)
     rj = p / "results.json" if p.is_dir() else p
     res = json.loads(rj.read_text(encoding="utf-8"))
-    cols, rows = rows_from_results(res)
+    cols, rows = rows_from_results(res, lang)
     return cols, rows, rj.parent
 
 

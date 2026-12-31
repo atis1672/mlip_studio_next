@@ -19,7 +19,8 @@ from pathlib import Path
 from tkinter import filedialog, font as tkfont, messagebox, ttk
 from typing import Any, Callable
 
-from services.i18n import i18n
+from services.i18n import decimals, i18n
+from services.i18n.decimals import cell, shown
 from services.i18n.i18n import t
 from ui import plot_colours
 from ui.icons import mix
@@ -119,6 +120,23 @@ def _headline(step: dict) -> str:
     return line.split(", V = ")[0] if step.get("kind") == "molecule" and step.get("id") == "opt" else line
 
 
+_LIMIT = re.compile(r"-(zengin|rich|fakir|poor)\b")
+_LIMITS = {"element": "r_lim_element", "saf element": "r_lim_element", "pure element": "r_lim_element", "kendi μ değerleriniz": "r_lim_own", "your μ values": "r_lim_own"}
+
+
+def _limit_name(name: str) -> str:
+    """"Cu-zengin / Au-fakir" or "Cu-rich / Au-poor", whatever language the job wrote it in."""
+    if name in _LIMITS:
+        return t(_LIMITS[name])
+    return _LIMIT.sub(lambda m: "-" + t("r_lim_rich" if m.group(1) in ("zengin", "rich") else "r_lim_poor"), name)
+
+
+def _word(prefix: str, name: Any) -> str:
+    """The name a job uses for a thing ("trajectory", "vinet") in words; one without words as it is."""
+    key = f"{prefix}{name}"
+    return str(name) if t(key) == key else t(key)
+
+
 def _need(w: tk.Misc, px: float) -> int:
     """The width at which nothing in ``w`` is cut: tables with their columns, charts readable, texts that can wrap a few words wide."""
     if hasattr(w, "_need_w"):
@@ -141,6 +159,7 @@ class StepPage(tk.Frame):
     def __init__(self, master: tk.Misc, window: "WorkflowResultsWindow") -> None:
         super().__init__(master, bg=C["bg"])
         self.window = window
+        self.step: dict = {}                                     # the saved step that the page shows
         self.figures: list[tuple[str, Any]] = []
         self.tables: list[tuple[str, list[str], list[list[Any]]]] = []
         self.shown: list[tuple[str, str, str]] = []              # what the cards say
@@ -154,6 +173,11 @@ class StepPage(tk.Frame):
         if getattr(self, "_area", None) is None:
             self._area = self.tab(t("r_t_result"))
         return self._area
+
+    def said(self, text: Any) -> str:
+        """A text that the job wrote (a warning, an error, a note) in the language of the window."""
+        from services.calculators.mlip_worker import said_in
+        return said_in(i18n.get_language(), self.step, str(text or ""))
 
     def cards(self, items: list[tuple[str, str, str, str | None]], parent: tk.Misc | None = None) -> None:
         row = tk.Frame(parent or self, bg=C["bg"])
@@ -295,6 +319,7 @@ class StepPage(tk.Frame):
             leg = ax.get_legend()
             if leg is not None and len(leg.get_texts()) > 3 and hasattr(leg, "set_ncols") and leg.get_bbox_to_anchor().width:
                 leg.set_ncols(2)                                 # a long list of names beside each other, so it stays inside the axes
+        decimals.figure(fig)
         plot_colours.screen(fig)                                 # dark on the screen in the dark theme, saved black on white
         keep_layout(fig)
         cv = FigureCanvasTkAgg(fig, master=parent)
@@ -317,6 +342,7 @@ class StepPage(tk.Frame):
             self.tables.append((name, cols, rows))
         cols = short or cols
         rows = [[_zero(x) for x in r] for r in rows]
+        says = [[cell(_fmt(x) if isinstance(x, (float, bool)) or x is None else x) for x in r] for r in rows]      # as the screen shows them
         words = [i == 0 or any(isinstance(r[i], str) and (r[i][:1].isalpha() or len(r[i]) > 20) for r in rows[:50] if i < len(r)) for i in range(len(cols))]
         fr = tk.Frame(parent, bg=C["card"])
         fr.pack(fill="both", expand=True)
@@ -332,7 +358,7 @@ class StepPage(tk.Frame):
             tv.column(ids[i], width=asked[i], anchor="w" if words[i] else "e", stretch=True)
 
         body = tkfont.Font(root=self, font=ttk.Style(self).lookup("Kit.Treeview", "font") or "TkDefaultFont")
-        least = [max([head.measure(c) + gap] + [min(300, body.measure(str(_fmt(r[i]) if isinstance(r[i], float) else r[i])) + 14) for r in rows[:50] if i < len(r)])
+        least = [max([head.measure(c) + gap] + [min(300, body.measure(str(r[i])) + 14) for r in says[:50] if i < len(r)])
                  for i, c in enumerate(cols)]
         tv._need_w = min(sum(least), int(420 * _px(self))) + 24       # what split() counts with: a wider table scrolls sideways
 
@@ -348,9 +374,8 @@ class StepPage(tk.Frame):
         tv.tag_configure("warn", foreground=C["warn_fg"])
         tv.tag_configure("bad", foreground=C["red"])
         tv.tag_configure("best", background=C["sel"])
-        for k, r in enumerate(rows):
-            tv.insert("", "end", values=[_fmt(x) if isinstance(x, (float, bool)) or x is None else x for x in r],
-                      tags=((tags[k],) if tags and tags[k] else ()))
+        for k, r in enumerate(says):
+            tv.insert("", "end", values=r, tags=((tags[k],) if tags and tags[k] else ()))
         sb = ttk.Scrollbar(fr, orient="vertical", command=tv.yview)
         xs = ttk.Scrollbar(fr, orient="horizontal", command=tv.xview)
 
@@ -371,7 +396,7 @@ class StepPage(tk.Frame):
             r.pack(fill="x", pady=1)
             name = tk.Label(r, text=k, font=fnt(FONT, 9), fg=C["muted"], bg=C["card"], anchor="w")
             name.pack(side="left")
-            says = tk.Label(r, text=_zero(v), font=fnt(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="e", wraplength=420, justify="right")
+            says = tk.Label(r, text=shown(_zero(v)), font=fnt(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="e", wraplength=420, justify="right")
             says.pack(side="right")
             r.bind("<Configure>", lambda e, name=name, says=says: says.configure(wraplength=max(100, e.width - name.winfo_reqwidth() - 10)), add="+")
 
@@ -382,7 +407,7 @@ class StepPage(tk.Frame):
     def warnings(self, items: list[str]) -> None:
         """One or two warnings in full. More: their count and the first ones on one line each, so the results below keep their
         room; the button shows all of them in full (and stays so for the next page)."""
-        items = [str(w) for w in items]
+        items = [shown(self.said(w)) for w in items]
         if len(items) <= 2:
             for w in items:
                 self.note(self, "⚠ " + w, warn=True)
@@ -512,7 +537,7 @@ def render_eos(p: StepPage, r: dict, step: dict) -> None:
              (t("r_c_b"), f"{r['bulk_modulus_gpa']:.1f} GPa", t("r_c_bulk_modulus"), None),
              ("B′", f"{r.get('b_prime', 0):.2f}", t("r_c_b_prime"), None),
              (t("r_c_e0"), f"{r.get('e0_ev', 0):.5f} eV", "", None),
-             (t("r_c_eos_type"), str(r.get("eos_type", "")), t({"relaxed": "r_c_shape_relaxed", "scaled": "r_c_shape_scaled"}.get(r.get("cell_shape"), "r_c_points"), n=len(r.get("volumes", []))), None)])
+             (t("r_c_eos_type"), _word("c_eos_type_", r.get("eos_type", "")), t({"relaxed": "r_c_shape_relaxed", "scaled": "r_c_shape_scaled"}.get(r.get("cell_shape"), "r_c_points"), n=len(r.get("volumes", []))), None)])
     a, b = p.split(p.area, (3, 2))
     bb = p.box(a, t("r_b_ev"))
     fig = p.figure(bb, "eos", 6.2, 3.6)
@@ -520,7 +545,7 @@ def render_eos(p: StepPage, r: dict, step: dict) -> None:
         ax = fig.add_subplot(111)
         ax.plot(r["volumes"], r["energies"], "o", color=BLUE, label=t("r_lbl_mlip"))
         if r.get("fit_volumes"):
-            ax.plot(r["fit_volumes"], r["fit_energies"], "-", color=BLUE, alpha=0.7, label=r.get("eos_type", "fit"))
+            ax.plot(r["fit_volumes"], r["fit_energies"], "-", color=BLUE, alpha=0.7, label=_word("c_eos_type_", r.get("eos_type", "")) or "fit")
         ax.axvline(r["v0_a3"], ls=":", color=GREY)
         ax.set_xlabel("V (Å³)")
         ax.set_ylabel("E (eV)")
@@ -589,7 +614,7 @@ def render_elastic(p: StepPage, r: dict, step: dict) -> None:
             v = 0.0 if abs(v) < 0.05 else v
             f = abs(v) / vmax
             shade = mix(C["card"], C["blue"], 0.29 if f > 0.6 else (0.18 if f > 0.25 else (0.08 if f > 0.05 else 0.0)))
-            tk.Label(g, text=f"{v:.1f}", font=fnt(MONO, 9), bg=shade, fg=C["text"], width=7, relief="solid", bd=1).grid(row=i + 1, column=j + 1, padx=1, pady=1)
+            tk.Label(g, text=shown(f"{v:.1f}"), font=fnt(MONO, 9), bg=shade, fg=C["text"], width=7, relief="solid", bd=1).grid(row=i + 1, column=j + 1, padx=1, pady=1)
     g.update_idletasks()
     g._need_w = g.winfo_reqwidth()                               # its columns cannot get narrower
     p.tables.append(("cij", [f"Cij ({unit}). {elastic_axes(r)}"] + labels, [[labels[i]] + list(M[i]) for i in range(len(M))]))
@@ -998,7 +1023,7 @@ def render_surf(p: StepPage, r: dict, step: dict) -> None:
 
 def render_vac(p: StepPage, r: dict, step: dict) -> None:
     p.cards([(t("r_c_vac_e"), f"{r.get('e_vacancy_ev', 0):.3f} eV", f"{r.get('removed_element', '')} {r.get('removed_index', '')}", BLUE),
-             ("μ", f"{_fmt(r.get('mu_ev'))} eV", str(r.get("mu_source", "")), None),
+             ("μ", f"{_fmt(r.get('mu_ev'))} eV", p.said(r.get("mu_source")), None),
              (t("r_c_host"), f"{r.get('host_natoms', '—')} {t('ui_atoms')}", "", None),
              (t("r_c_perfect"), f"{_fmt(r.get('e_perfect_ev'))} eV", t("r_c_defect", v=_fmt(r.get("e_defect_ev"))), None)])
     bb = p.box(p.area, t("r_b_formula"), expand=False)
@@ -1016,7 +1041,7 @@ def render_defect(p: StepPage, r: dict, step: dict) -> None:
     rows = []
     els = sorted({e for x in r.get("limits") or [] for e in x["dmu"]})
     for x in r.get("limits") or []:
-        rows.append([x["limit"]] + [x["dmu"].get(e) for e in els] + [x["e_f_ev"]])
+        rows.append([_limit_name(x["limit"])] + [x["dmu"].get(e) for e in els] + [x["e_f_ev"]])
     bb = p.box(p.area, t("r_b_def_limits"))
     p.table(bb, "defect_limits", [t("r_col_limit")] + [f"Δμ({e}) eV" for e in els] + ["E_f (eV)"], rows,
             [170] + [100] * len(els) + [100], height=8)
@@ -1137,7 +1162,7 @@ def render_md(p: StepPage, r: dict, step: dict) -> None:
                 for el, rec in (msd.get(part) or {}).items():
                     d = rec.get("D_cm2_s")
                     ax.plot(msd["lag_fs"], rec["msd_a2"], lw=lw, label=f"{el}" + (f" (D = {d:.2e})" if d is not None else ""))
-            ax.set_xlabel("lag (fs)")
+            ax.set_xlabel(t("r_ax_lag"))
             ax.set_ylabel("MSD (Å²)")
             if len(ax.lines) > 3:                                # many kinds: the names beside the chart, not over the curves
                 ax.legend(fontsize=8, loc="center left", bbox_to_anchor=(1.0, 0.5))
@@ -1155,7 +1180,7 @@ def render_md(p: StepPage, r: dict, step: dict) -> None:
     _render_rdf(p, rdf)
     for key in ("msd", "rdf"):
         if (r.get(key) or {}).get("error"):
-            p.note(p, f"{key.upper()}: {r[key]['error']}", warn=True)
+            p.note(p, f"{key.upper()}: {p.said(r[key]['error'])}", warn=True)
 
 
 def _render_rdf(p: StepPage, rdf: dict) -> None:
@@ -1207,7 +1232,7 @@ def render_mc(p: StepPage, r: dict, step: dict) -> None:
     unc = r.get("uncertainty") or {}
     items = [(t("r_mc_acc"), f"{r.get('acceptance_prod', 0):.2f}", f"Δt = {r['timestep_fs']:g} fs" if r.get("timestep_fs") else f"{t('r_mc_step')}: {r.get('step_final_a', '—')} Å", BLUE),
              (t("r_mc_ess"), f"{r.get('ess_saved', 0):.1f} / {r.get('n_saved', 0)}", "", None),
-             (t("r_mc_tau"), f"{r.get('tau_steps', 0):.1f}", "" if r.get("tau_reliable") else "?", None),
+             (t("r_mc_tau"), f"{r.get('tau_steps', 0):.1f}", "" if r.get("tau_reliable") else t("r_mc_tau_short"), None if r.get("tau_reliable") else C["warn_fg"]),
              (t("r_c_avg", q="E"), f"{_fmt(r.get('mean_energy_ev_atom'))}",
               f"± {_fmt(r.get('energy_error_ev_atom'))} eV/{t('r_atom_short')}" if r.get("energy_error_ev_atom") is not None
               else f"eV/{t('r_atom_short')}", None)]
@@ -1283,11 +1308,11 @@ def render_mc(p: StepPage, r: dict, step: dict) -> None:
     rdf = r.get("rdf") or {}
     _render_rdf(p, rdf)
     if rdf.get("error"):
-        p.note(p, f"RDF: {rdf['error']}", warn=True)
+        p.note(p, f"RDF: {p.said(rdf['error'])}", warn=True)
     mv = r.get("moves") or {}
     if mv:
         bb = p.box(p.tab(t("r_mc_moves")), t("r_mc_moves"))
-        rows = [[k, v["proposed"], v["accepted"], f"{v['accepted'] / v['proposed']:.2f}" if v["proposed"] else "—"] for k, v in mv.items()]
+        rows = [[_word("r_mv_", k), v["proposed"], v["accepted"], f"{v['accepted'] / v['proposed']:.2f}" if v["proposed"] else "—"] for k, v in mv.items()]
         p.table(bb, "mc_moves", [t("r_mc_move"), t("r_mc_prop"), t("r_mc_accn"), t("r_mc_acc")], rows, [160, 100, 100, 100], 6)
 
 
@@ -1295,7 +1320,7 @@ def render_ce(p: StepPage, r: dict, step: dict) -> None:
     f = r.get("fit") or {}
     m = r.get("mc") or {}
     rows = m.get("rows") or []
-    items = [(t("r_ce_cv"), f"{f.get('rmse_cv_mev', float('nan')):.2f}", f"meV/{t('r_site_short')} · train {f.get('rmse_train_mev', 0):.2f}", BLUE),
+    items = [(t("r_ce_cv"), f"{f.get('rmse_cv_mev', float('nan')):.2f}", f"meV/{t('r_site_short')} · " + t("r_ce_train_err", v=f"{f.get('rmse_train_mev', 0):.2f}"), BLUE),
              (t("r_ce_params"), f"{f.get('n_nonzero', 0)} / {f.get('n_parameters', 0)}", str(f.get("method", "")), None),
              (t("r_ce_train"), str(f.get("n_train", 0)), f"{r.get('n_enumerated', 0)} + {r.get('n_random', 0)}", None)]
     if rows:
@@ -1331,12 +1356,12 @@ def render_ce(p: StepPage, r: dict, step: dict) -> None:
             ax.errorbar(tt, [q["mean_energy_ev_site"] for q in rows], yerr=[q["energy_error_ev_site"] or 0 for q in rows], marker="o", ms=3,
                         lw=1, color=BLUE, capsize=2)
             ax.set_xlabel("T (K)")
-            ax.set_ylabel("E (eV/site)")
+            ax.set_ylabel(f"E (eV/{t('r_site_short')})")
             ax2 = fig.add_subplot(132)
             ax2.errorbar(tt, [q["cv_kb_site"] or 0 for q in rows], yerr=[q["cv_error_kb_site"] or 0 for q in rows], marker="s", ms=3,
                          lw=1, color=ORANGE, capsize=2)
             ax2.set_xlabel("T (K)")
-            ax2.set_ylabel("Cv (kB/site)")
+            ax2.set_ylabel(f"Cv (kB/{t('r_site_short')})")
             ax3 = fig.add_subplot(133)
             keys = sorted({k for q in rows for k in (q.get("sro_first_shell") or {})})
             for k in keys[:4]:
@@ -1550,7 +1575,7 @@ def render_gcmc(p: StepPage, r: dict, step: dict) -> None:
                          [list(z) for z in zip(s["step"], *cols)]))
     if mv:
         bb = p.box(f2, t("r_mc_moves"), expand=False)
-        mrows = [[k, v["proposed"], v["accepted"], f"{v['accepted'] / v['proposed']:.3f}" if v["proposed"] else "—"] for k, v in mv.items()]
+        mrows = [[_word("r_mv_", k), v["proposed"], v["accepted"], f"{v['accepted'] / v['proposed']:.3f}" if v["proposed"] else "—"] for k, v in mv.items()]
         p.table(bb, "gcmc_moves", [t("r_mc_move"), t("r_mc_prop"), t("r_mc_accn"), t("r_mc_acc")], mrows, [160, 100, 100, 100], 6)
     # the check of two molecules is the program's own business: it has a tab only when there is something to say about it
     for c in r.get("pair_checks") or ([r["pair_check"]] if r.get("pair_check") else []):
@@ -1606,7 +1631,7 @@ EB_NAMES = {"energy_per_atom_ev": ("r_eb_e_atom", "eV"), "pressure_gpa": ("r_eb_
 def render_errorbars(p: StepPage, parent: tk.Frame, eb: dict) -> None:
     """Stage 30: each property with its committee spread, the members' own values, and the out-of-distribution check."""
     if eb.get("error"):
-        p.note(parent, eb["error"], warn=True)
+        p.note(parent, p.said(eb["error"]), warn=True)
         return
     members = list(eb.get("members") or [])
     ood = bool(eb.get("out_of_distribution"))
@@ -1625,7 +1650,7 @@ def render_errorbars(p: StepPage, parent: tk.Frame, eb: dict) -> None:
     bb = p.box(parent, t("r_b_errorbars"))
     p.table(bb, "errorbars", [t("r_col_property"), t("r_col_value"), "±"] + [m.split("/", 1)[-1] or m for m in members],
             rows, [170, 100, 80] + [110] * len(members), 12)
-    p.note(bb, eb.get("note") or "")
+    p.note(bb, p.said(eb.get("note")))
     if ood:
         p.note(bb, t("r_eb_ood"), warn=True)
 
@@ -1633,7 +1658,7 @@ def render_errorbars(p: StepPage, parent: tk.Frame, eb: dict) -> None:
 def render_extras(p: StepPage, parent: tk.Frame, ex: dict) -> None:
     """Model-specific outputs saved with the step (magnetic moments, dipole/charges, uncertainty)."""
     if ex.get("error"):
-        p.note(parent, ex["error"], warn=True)
+        p.note(parent, p.said(ex["error"]), warn=True)
     syms = ex.get("symbols") or []
     if ex.get("magmoms"):
         m = ex["magmoms"]
@@ -1690,7 +1715,7 @@ def render_extras(p: StepPage, parent: tk.Frame, ex: dict) -> None:
             p.show(fig, bb)
         p.tables.append(("uncertainty", [t("r_ax_atom"), "eV/Å"], [[i + 1, u] for i, u in enumerate(unc)]))
     if ex.get("committee_error"):
-        p.note(parent, ex["committee_error"], warn=True)
+        p.note(parent, p.said(ex["committee_error"]), warn=True)
 
 
 class WorkflowResultsWindow(tk.Toplevel):
@@ -1748,6 +1773,7 @@ class WorkflowResultsWindow(tk.Toplevel):
         sub = (" / ".join(str(x) for x in (d.get("model_family"), d.get("model_variant")) if x) + " · " +
                t("r_finished", ok=counts.get("ok", 0), failed=counts.get("failed", 0), skipped=counts.get("skipped", 0)) +
                f" · {d.get('time_s', '')} s")
+        sub = shown(sub)
         head = window_header(self, t("r_title"), sub)
         head.pack(fill="x")
         about = head.winfo_children()[1]
@@ -2079,15 +2105,16 @@ class WorkflowResultsWindow(tk.Toplevel):
         page.cards([(t("r_status_ok"), str(n["ok"]), "", C["good_fg"]), (t("r_status_failed"), str(n["failed"]), "", RED if n["failed"] else None),
                     (t("r_status_skipped"), str(n["skipped"]), "", None),
                     (t("r_c_total_time"), f"{sum(x.get('time_s', 0) for x in steps):.0f} s", "", None)])
+        from services.calculators.mlip_worker import said_in
         bb = page.box(page, t("r_b_summary"))
-        rows = [[f"{i + 1}. {t('calc_' + x['id'])}", t("r_status_" + x["status"]), _headline(x) or x.get("error") or ""] for i, x in enumerate(steps)]
+        rows = [[f"{i + 1}. {t('calc_' + x['id'])}", t("r_status_" + x["status"]), _headline(x) or said_in(i18n.get_language(), x, x.get("error") or "")] for i, x in enumerate(steps)]
         page.table(bb, "summary", [t("r_col_step"), t("r_col_status"), t("r_col_headline")], rows, [220, 80, 560], 16,
                    tags=["bad" if x["status"] == "failed" else ("warn" if x["status"] == "skipped" else "") for x in steps])
         if s.get("final_structure"):
             page.note(bb, t("r_final_structure", path=s["final_structure"]))
 
     def _step(self, page: StepPage, s: dict, r: dict) -> None:
-        status = r["status"]
+        status, page.step = r["status"], r
         name = label(self.page_head, t("calc_" + r["id"]), 13, True, bg=C["bg"])
         name.pack(side="left")
         st_map = {"ok": "ok", "failed": "warn", "skipped": "no"}
@@ -2122,7 +2149,7 @@ class WorkflowResultsWindow(tk.Toplevel):
         self._head_bind = self.page_head.bind("<Configure>", put)
         put()
         if status != "ok":
-            page.note(page, r.get("error") or t("r_status_" + status), warn=status == "failed")
+            page.note(page, page.said(r.get("error")) or t("r_status_" + status), warn=status == "failed")
             return
         page.warnings(r.get("warnings") or [])
         tk.Frame(page, height=6, bg=C["bg"]).pack()

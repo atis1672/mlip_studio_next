@@ -155,11 +155,11 @@ class BuilderWindow(tk.Toplevel):
             if nfix:
                 bd.bottom_fixed_layers(slab, nfix)
         except Exception as exc:
-            messagebox.showerror(t("bd_title"), t("bd_bad_input").format(e=exc), parent=self)
+            messagebox.showerror(t("bd_title"), t("bd_bad_input", e=exc), parent=self)
             return
         self.slab = slab
         r = bd.slab_report(slab, self.bulk)
-        lines = [t("bd_slab_info").format(n=r["natoms"], formula=r["formula"], thick=r["thickness_a"], vac=r["vacuum_a"],
+        lines = [t("bd_slab_info", n=r["natoms"], formula=r["formula"], thick=r["thickness_a"], vac=r["vacuum_a"],
                                           top=r["top"], bottom=r["bottom"]),
                  t("bd_stoich_yes") if r["stoichiometric"] else t("bd_stoich_no"),
                  t("bd_sym_yes") if r["symmetric"] else t("bd_sym_no"),
@@ -181,7 +181,7 @@ class BuilderWindow(tk.Toplevel):
         p.parent.mkdir(parents=True, exist_ok=True)
         write(p, self.slab)
         self._load_in_app(p)
-        self.slab_info.set(self.slab_info.get() + "\n" + t("bd_saved").format(f=p))
+        self.slab_info.set(self.slab_info.get() + "\n" + t("bd_saved", f=p))
         return p
 
     # ------------------------------------------------------------------------------------------------ defect
@@ -207,13 +207,13 @@ class BuilderWindow(tk.Toplevel):
             other = bd.nearest_other(host, idx) if kind == "antisite" else 1
             defect, desc = bd.make_defect(host, kind, idx, el, other)
         except Exception as exc:
-            messagebox.showerror(t("bd_title"), t("bd_bad_input").format(e=exc), parent=self)
+            messagebox.showerror(t("bd_title"), t("bd_bad_input", e=exc), parent=self)
             return
         self.host, self.defect, self.defect_desc = host, defect, desc
         cell = np.array(host.cell)
         vol = abs(np.linalg.det(cell))
         lmin = min(vol / np.linalg.norm(np.cross(cell[(i + 1) % 3], cell[(i + 2) % 3])) for i in range(3))
-        self.defect_info.set("• " + t("bd_defect_info").format(desc=desc, sc=host.info["supercell"], n=len(defect), lmin=lmin))
+        self.defect_info.set("• " + t("bd_defect_info", desc=desc, sc=host.info["supercell"], n=len(defect), lmin=lmin))
         self.b_save_def.configure(state="normal")
 
     def save_defect(self):
@@ -221,7 +221,7 @@ class BuilderWindow(tk.Toplevel):
             return None
         files = bd.save_defect(self.project_dir / "Structures", Path(self.structure).stem, self.host, self.defect, self.defect_desc)
         self._load_in_app(files["defect"])
-        self.defect_info.set(self.defect_info.get() + "\n" + t("bd_saved_defect").format(f=files["defect"].name, h=files["host"].name))
+        self.defect_info.set(self.defect_info.get() + "\n" + t("bd_saved_defect", f=files["defect"].name, h=files["host"].name))
         return files
 
     def _load_in_app(self, path) -> None:
