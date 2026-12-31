@@ -113,8 +113,8 @@ Yakınsama: gerinimi %0,25 ile %1 arasında değiştirmek kübik kristallerin C�
 
 ### Kendi sonucunuzu karşılaştırırken
 
-- **Elastik sabitler hücrenin eksenlerine göre yazılır.** İlkel hücreli bir CIF dosyasında eksenler kristalin küp eksenleri değildir; C₁₁ bu yüzden yayımlanmış değerden çok farklı görünür. Karşılaştırma için geleneksel (kübik ya da tetragonal) hücreyi kullanın. Hacim ve kayma modülleri bundan etkilenmez.
-- **EOS adımı hücrenin biçimini sabit tutar.** Kübik olmayan kristalde bulduğu hacim modülü bu yüzden biraz yüksektir: anatazda 181,5 GPa, elastik sabitlerden gelen Reuss değeri 170,0 GPa. Basınç deneyiyle karşılaştırırken Reuss değerini alın.
+- **Elastik sabitler kristalin geleneksel hücresinin eksenlerinde yazılır** (x ∥ a, z ∥ c); sonuç sayfası eksenleri ve hücreyi söyler. İlkel hücreli bir CIF dosyası da aynı sabitleri verir: anatazın ilkel hücresiyle C₁₁ 287,0 GPa, geleneksel hücresiyle 286,9 GPa. Yayımlanmış değerin aynı eksenlerde verildiğine bakın; trigonal kristalde C₁₄'ün işareti a ekseninin seçimine bağlıdır. `2.4.0` ve öncesi sabitleri yüklenen hücrenin eksenlerinde yazıyordu: ilkel hücreyle alınmış eski C₁₁, C₁₂, C₄₄ sayılarını yeniden hesaplayın. Hacim ve kayma modülleri bundan etkilenmez.
+- **EOS adımı kübik olmayan kristalde her hacimde hücrenin biçimini de gevşetir** ("Hücre biçimi: otomatik"). Bulduğu hacim modülü böylece basınç deneyiyle karşılaştırılabilir: anatazda 170,9 GPa, elastik sabitlerden gelen Reuss değeri 170,0 GPa. `2.4.0` ve öncesi biçimi sabit tutuyordu ve 181,5 GPa buluyordu; "sabit" seçilirse aynı sayı çıkar. Kübik kristallerde sonuç değişmedi.
 
 ### Yeniden çalıştırma
 
@@ -238,8 +238,8 @@ Convergence: changing the strain between 0.25% and 1% moves Cᵢⱼ of the cubic
 
 ### When you compare your own result
 
-- **Elastic constants are written along the axes of the cell.** In a CIF file with a primitive cell these are not the cube axes of the crystal, and C₁₁ then looks very different from the published value. Use the conventional (cubic or tetragonal) cell for the comparison. The bulk and shear moduli are not affected.
-- **The EOS step keeps the shape of the cell.** In a crystal that is not cubic its bulk modulus is therefore a little too high: 181.5 GPa in anatase, against 170.0 GPa for the Reuss value from the elastic constants. Take the Reuss value when you compare with an experiment under pressure.
+- **Elastic constants are written along the axes of the conventional cell of the crystal** (x ∥ a, z ∥ c); the result page names the axes and the cell. A CIF file with a primitive cell gives the same constants: C₁₁ of anatase is 287.0 GPa with the primitive and 286.9 GPa with the conventional cell. Check that the published value stands along the same axes; in a trigonal crystal the sign of C₁₄ depends on the choice of the a axis. Up to 2.4.0 the constants were written along the axes of the loaded cell: calculate old C₁₁, C₁₂, C₄₄ values from a primitive cell again. The bulk and shear moduli are not affected.
+- **In a crystal that is not cubic the EOS step also relaxes the shape of the cell at each volume** ("Cell shape: automatic"). Its bulk modulus can then be compared with an experiment under pressure: 170.9 GPa in anatase, against 170.0 GPa for the Reuss value from the elastic constants. Up to 2.4.0 the shape was kept and the result was 181.5 GPa; "fixed" still gives that number. For cubic crystals nothing has changed.
 
 ### Running it again
 
