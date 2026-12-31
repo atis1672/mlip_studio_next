@@ -206,6 +206,42 @@ check(f"soft along c, known constants: K_R {KR:.1f} and K_V {KV:.1f} GPa; the EO
 r = w.step_elastic(toy(), one.copy(), {"points": "4", "strain_pct": 0.2}, "bulk", None, tmp())["results"]
 check("soft along c: the elastic step gives the constants back", np.abs(np.array(r["c_gpa"]) - Layered.C6 / units.GPa).max() < 0.1 and abs(r["k_reuss_gpa"] - KR) < 0.05, r["c_gpa"])
 
+# ---- the other results with a direction (stage 86) -------------------------------------------------------------------------------------------
+k = np.random.default_rng(4).normal(size=(5, 6))
+full = np.array([[[q[0], q[5], q[4]], [q[5], q[1], q[3]], [q[4], q[3], q[2]]] for q in k])
+turned = np.array([Q @ m @ Q.T for m in full])
+check("a tensor of rank two in turned axes", np.abs(w.rotate_tensor(k, Q) - np.array([[m[0, 0], m[1, 1], m[2, 2], m[1, 2], m[0, 2], m[0, 1]] for m in turned])).max() < 1e-12)
+
+a0 = float(cu.cell.lengths()[0])
+prim = bulk("Cu", a=a0)
+r = w.step_cell(ctx(), prim.copy(), {"fmax": 1e-3}, "bulk", None, tmp())["results"]
+check("cell relaxation of a primitive cell also gives the lattice constant of the conventional one", abs(r["conventional_cell"][0] - a0) < 1e-3 and abs(r["cell_lengths_a"][0] - a0 / np.sqrt(2)) < 1e-3, r["conventional_cell"])
+check("...and says nothing where the loaded cell is that one", "conventional_cell" not in w.step_cell(ctx(), cu.copy(), {"fmax": 1e-3}, "bulk", None, tmp())["results"])
+one, two = E(d022)["results"], E(from_cif(primitive(d022)))["results"]
+check("EOS: the cell at each volume is the conventional one, whichever was loaded", one["cells_of"] == two["cells_of"] == "conventional" and np.abs(np.array(one["cells"]) - two["cells"]).max() < 0.02, (one["cells"][0], two["cells"][0]))
+
+qp = {"supercell": "2x2x2", "dos_mesh": 5, "points": 6, "t_max": 400, "fmax": 1e-4}
+rows = {}
+for name, a in (("hexagonal", l11), ("primitive", from_cif(primitive(l11)))):
+    rows[name] = w.step_qha(ctx(), a.copy(), dict(qp, supercell="2x2x1") if name == "hexagonal" else qp, "bulk", None, tmp())["results"]
+P1 = rows["primitive"]
+al, edge = P1["alpha_axes_ref_1e6_k"], [float(np.interp(P1["t_ref_k"], P1["temperatures_k"], x)) for x in zip(*P1["alpha_axes_cell_1e6_k"])]
+check("thermal expansion of a rhombohedral primitive cell: a and c of the hexagonal cell, not its three equal edges", max(edge) - min(edge) < 0.05 and abs(al[0] - al[1]) < 0.05 and abs(al[2] - al[0]) > 0.5
+      and abs(sum(al) - P1["alpha_v_ref_1e6_k"]) < 0.1 and np.abs(np.array(P1["conventional_cell_ref"][:3]) / rows["hexagonal"]["conventional_cell_ref"][:3] - 1).max() < 2e-3, (al, edge, P1["conventional_cell_ref"], rows["hexagonal"]["conventional_cell_ref"]))
+
+for hkl, plane, per_atom in (((1, 0, 0), (1, 1, 1), np.sqrt(3) / 4), ((0, 1, 1), (1, 0, 0), 0.5)):
+    h, says = w.hkl_note(prim, hkl)
+    s_ = w.build_slab(prim, hkl, 4, 10)
+    area = np.linalg.norm(np.cross(s_.cell[0], s_.cell[1])) / (np.abs(s_.positions[:, 2] - s_.positions[:, 2].max()) < 0.1).sum() / a0 ** 2
+    check(f"Miller indices of a primitive cell: {hkl} is the plane {plane}, and the result says so", h == plane and str(plane).replace(",", "") in says and abs(area - per_atom) < 1e-3, (h, says, area))
+check("...nothing to say for the conventional cell, or where both give the same plane", w.hkl_note(cu, (1, 0, 0)) == (None, None) and w.hkl_note(prim, (1, 1, 1))[1] is None and w.hkl_note(cu.repeat(2), (1, 1, 0))[1] is None)
+r = w.step_surf(ctx(), prim.copy(), {"hkl": "1,0,0", "layers": 4, "vacuum_a": 8}, "bulk", None, tmp())
+check("surface energy: the plane in the result and in the warnings", r["results"]["hkl_conventional"] == [1, 1, 1] and any("(1 1 1)" in x for x in r["warnings"]), r["warnings"])
+
+ph = {k: w.step_phon(ctx(), a.copy(), {"supercell": s, "npoints": 30, "dos_mesh": 4, "t_max": 300}, "bulk", None, tmp())["results"] for k, a, s in (("primitive", prim, "3x3x3"), ("cube", cu, "2x2x2"))}
+check("phonons: the lattice of the path, and how often the branches are folded", ph["primitive"]["band_lattice"] == "face-centred cubic" and ph["primitive"]["cells_per_primitive"] == 1 and ph["cube"]["cells_per_primitive"] == 4,
+      [(x["band_lattice"], x.get("cells_per_primitive")) for x in ph.values()])
+
 # ---- as a job: error bars, files -----------------------------------------------------------------------------------------------------------
 d = tmp()
 write(d / "Cu.cif", bulk("Cu", a=float(cu.cell.lengths()[0])))
@@ -236,6 +272,8 @@ for lang, words in (("en", ("Axes of the conventional cell", "3.5", "earlier ver
     got = (elastic_axes(tables["cubic"]), elastic_axes(tables["cubic"]), elastic_axes({"dimension": "3D", "c_gpa": []}), elastic_axes(no_sym), elastic_axes(r2["results"]))
     check(f"result page ({lang}): along which axes, also for an old result", all(a in b for a, b in zip(words, got)), got)
 i18n.set_language(old)
+s = say("phon", ph["cube"])
+check("paper text: band path and expansion name their cell", "4 primitive cells" in s and "conventional cell (R-3m)" in say("qha", P1) and "folded" not in say("phon", ph["primitive"]), (s, say("qha", P1)[-300:]))
 
 print(f"\n{sum(ok for _n, ok in results)}/{len(results)} passed")
 sys.exit(0 if all(ok for _n, ok in results) else 1)

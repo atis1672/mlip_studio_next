@@ -92,6 +92,7 @@ else:
     c = xrd.compute_pattern(tmp / "Si.cif", "CuKa", (10, 100))
     check("pymatgen: Si (111) at 28.44° with Cu Kα, space group Fd-3m",
           abs(c["two_theta"][0] - 28.44) < 0.05 and c["spacegroup"] == "Fd-3m" and c["hkl"][0].startswith("(1 1 1)"))
+    check("the indices of a primitive cell are those of the conventional one", [h.split(" / ")[0] for h in c["hkl"][:4]] == ["(1 1 1)", "(2 2 0)", "(3 1 1)", "(4 0 0)"], c["hkl"][:4])
     c2 = xrd.compute_pattern(tmp / "Si.cif", 0.7107, (5, 40))
     check("a wavelength in Å works too (Mo Kα: (111) near 13.0°)", abs(c2["two_theta"][0] - 13.0) < 0.1, str(c2["two_theta"][:2]))
     from ase import Atoms
