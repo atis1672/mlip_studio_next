@@ -20,6 +20,7 @@ from tkinter import filedialog, ttk
 from typing import Any, Callable
 
 import numpy as np
+from services.i18n.decimals import shown
 from ui.textsize import fnt
 
 try:
@@ -165,7 +166,8 @@ class AtomEdit:
         return False                                          # the element box keeps its own typing
 
     def say(self, text: str) -> None:
-        self.view.edit_status.set(text)
+        key = next((k for words in self.view._PROJ_TXT.values() for k, v in words.items() if v == text), None)
+        self.view._say(lambda: self.view._txt(key) if key else text)
 
     def action(self, name: str) -> tuple:
         v = self.view
@@ -351,7 +353,7 @@ class Structure3DViewer(ttk.Frame):
         self._sync_edit_buttons()
         try:      # the toolbar's own texts (projection, repeat, neighbours, labels) follow a language change
             from services.i18n import i18n as _i18n
-            _lis = lambda _lang: self.winfo_exists() and (self._sync_projection_button(), self.redraw())
+            _lis = lambda _lang: self.winfo_exists() and (self._sync_projection_button(), self._said and self._say(self._said), self.redraw())
             _i18n.add_listener(_lis)
             self.bind("<Destroy>", lambda e: e.widget is self and _i18n.remove_listener(_lis), add="+")
         except Exception:
@@ -440,6 +442,7 @@ class Structure3DViewer(ttk.Frame):
             if key not in ("undo", "redo") or self._undo_here:
                 row3.add(b, gap=8 if key in ("delete", "redo") else 2)
         self.edit_status = tk.StringVar(master=self, value="")
+        self._said = None                                        # what makes that line, see _say
         self.edit_status_lbl = ttk.Label(self.edit_bar, textvariable=self.edit_status, wraplength=700, justify="left")
         self.edit_status_lbl.pack(fill="x", pady=(3, 0))
         self.edit_bar.bind("<Configure>", lambda e: self.edit_status_lbl.configure(wraplength=max(200, e.width - 8)), add="+")
@@ -473,7 +476,7 @@ class Structure3DViewer(ttk.Frame):
         choice(self._txt("lbl"), self._lbl_var, [(k, self._txt("lbl_" + k)) for k in self.LABELS], self.set_labels)
         lo, hi = BOND_FACTOR_RANGE
         steps = [f"{lo + 0.05 * i:.2f}" for i in range(int(round((hi - lo) / 0.05)) + 1)]
-        choice(self._txt("bond_len"), self._bond_var, [(v, "× " + v) for v in steps], self.set_bond_factor)
+        choice(self._txt("bond_len"), self._bond_var, [(v, "× " + shown(v)) for v in steps], self.set_bond_factor)
         choice(self._txt("projection"), self._proj_var, [(k, self._txt(k)) for k in self.PROJECTIONS], self.set_projection)
         self._sync_view_menu()
 
@@ -756,7 +759,7 @@ class Structure3DViewer(ttk.Frame):
         self.atoms = atoms.copy() if hasattr(atoms, "copy") else atoms
         self.editor = None
         if hasattr(self, "edit_status"):
-            self.edit_status.set(self._txt("ed_on") if self.edit_mode else "")
+            self._say(lambda: self._txt("ed_on") if self.edit_mode else "")
         self._show_atoms(name, spacegroup)
         self._sync_edit_buttons()
 
@@ -900,7 +903,7 @@ class Structure3DViewer(ttk.Frame):
         if self.edit_mode:
             self.edit_bar.pack(fill="x")
             n = len(self.editor.history()) if self.editor else 0
-            self.edit_status.set(self._txt("ed_unsaved").format(n=n) if n else self._txt("ed_on"))
+            self._say(lambda: self._txt("ed_unsaved").format(n=n) if n else self._txt("ed_on"))
         else:
             self.edit_bar.pack_forget()
         self._edit_btn.state(["selected" if self.edit_mode else "!selected"])
@@ -923,23 +926,25 @@ class Structure3DViewer(ttk.Frame):
                 out.append(self.disp_origin[i])
         return out
 
-    def _after_edit(self, msg: str, select: list[int] | None = None, check: list[int] | None = None) -> None:
+    def _say(self, text) -> None:
+        """The line of the edit bar. ``text`` makes it, so that it can be written again when the language is changed."""
+        self._said = text
+        self.edit_status.set(shown(text()))
+
+    def _after_edit(self, msg, select: list[int] | None = None, check: list[int] | None = None) -> None:
         ed = self.editor
         self.atoms = ed.atoms
         self._show_atoms(self.structure_name, keep_view=True)
         self.selected_indices = [i for i in (select or []) if i < len(self.disp_symbols)]
         self._clip_sel = set()
-        warn = ""
-        if check:
-            pairs = ed.close_contacts(only=check)
-            if pairs:
-                syms = ed.atoms.get_chemical_symbols()
-                warn = "  " + self._txt("ed_close").format(
-                    p=", ".join(f"{syms[i]}{i + 1}–{syms[j]}{j + 1} {d:.2f} Å" for i, j, d in pairs[:4]))
-        n = len(ed.history())
-        tail = ("  " + self._txt("ed_unsaved").format(n=n)) if n else ""
-        self.edit_status.set(msg + warn + tail)
-        self.last_edit_warning = warn.strip()
+        pairs = ed.close_contacts(only=check) if check else []
+        syms, n = ed.atoms.get_chemical_symbols(), len(ed.history())
+        close = ", ".join(f"{syms[i]}{i + 1}–{syms[j]}{j + 1} {d:.2f} Å" for i, j, d in pairs[:4])
+
+        def warn() -> str:
+            return "  " + self._txt("ed_close").format(p=close) if close else ""
+        self._say(lambda: msg() + warn() + ("  " + self._txt("ed_unsaved").format(n=n) if n else ""))
+        self.last_edit_warning = warn().strip()
         self._sync_edit_buttons()
         self.redraw()
 
@@ -966,7 +971,7 @@ class Structure3DViewer(ttk.Frame):
         e = self.edit_elem.get().strip()
         e = e[:1].upper() + e[1:].lower() if e else e
         if not is_element(e):
-            self.edit_status.set(self._txt("ed_bad_el").format(e=e))
+            self._say(lambda: self._txt("ed_bad_el").format(e=e))
             return None
         self.edit_elem.set(e)
         return e
@@ -975,10 +980,10 @@ class Structure3DViewer(ttk.Frame):
         sel = self._selected_atoms()
         ed = self._ed()
         if not sel or ed is None:
-            self.edit_status.set(self._txt("ed_need"))
+            self._say(lambda: self._txt("ed_need"))
             return False
         ed.delete(sel)
-        self._after_edit(self._txt("ed_deleted").format(n=len(sel)))
+        self._after_edit(lambda: self._txt("ed_deleted").format(n=len(sel)))
         return True
 
     def edit_change(self) -> bool:
@@ -988,10 +993,10 @@ class Structure3DViewer(ttk.Frame):
         if e is None or ed is None:
             return False
         if not sel:
-            self.edit_status.set(self._txt("ed_need"))
+            self._say(lambda: self._txt("ed_need"))
             return False
         ed.change_element(sel, e)
-        self._after_edit(self._txt("ed_changed").format(n=len(sel), e=e), select=sel, check=sel)
+        self._after_edit(lambda: self._txt("ed_changed").format(n=len(sel), e=e), select=sel, check=sel)
         return True
 
     def edit_add(self) -> bool:
@@ -1003,14 +1008,14 @@ class Structure3DViewer(ttk.Frame):
             return False
         if len(sel) >= 2:
             k = ed.add_between(sel[-2], sel[-1], e)
-            msg = self._txt("ed_added_between").format(e=e)
+            msg = "ed_added_between"
         elif len(sel) == 1:
             k = ed.add_near(sel[0], e)
-            msg = self._txt("ed_added").format(e=e)
+            msg = "ed_added"
         else:
-            self.edit_status.set(self._txt("ed_need1"))
+            self._say(lambda: self._txt("ed_need1"))
             return False
-        self._after_edit(msg, select=[k], check=[k])
+        self._after_edit(lambda: self._txt(msg).format(e=e), select=[k], check=[k])
         return True
 
     def edit_water(self) -> bool:
@@ -1019,10 +1024,10 @@ class Structure3DViewer(ttk.Frame):
         if ed is None:
             return False
         if not sel:
-            self.edit_status.set(self._txt("ed_need1"))
+            self._say(lambda: self._txt("ed_need1"))
             return False
         added = ed.add_water(anchor=sel[-1])
-        self._after_edit(self._txt("ed_water"), select=added, check=added)
+        self._after_edit(lambda: self._txt("ed_water"), select=added, check=added)
         return True
 
     def edit_copy(self) -> bool:
@@ -1033,7 +1038,7 @@ class Structure3DViewer(ttk.Frame):
         from core.structure.editor import StructureEditor
         Structure3DViewer.clip = (self.editor or StructureEditor(self.atoms)).fragment(sel)
         self._clip_sel = set(self.selected_indices)
-        self.edit_status.set(self._txt("ed_copied").format(n=len(sel)))
+        self._say(lambda: self._txt("ed_copied").format(n=len(sel)))
         self._touch()
         return True
 
@@ -1043,7 +1048,7 @@ class Structure3DViewer(ttk.Frame):
         if not self.edit_mode or not sel or ed is None:
             return False
         Structure3DViewer.clip = ed.cut(sel)
-        self._after_edit(self._txt("ed_cut").format(n=len(sel)))
+        self._after_edit(lambda: self._txt("ed_cut").format(n=len(sel)))
         return True
 
     def edit_paste(self) -> bool:
@@ -1054,7 +1059,7 @@ class Structure3DViewer(ttk.Frame):
         new = [i for i in self.selected_indices if i not in self._clip_sel and i < len(self.disp_origin)]
         where = ed.paste(piece, self.disp_origin[new[-1]] if new else None)
         added = list(ed.last_added)
-        self._after_edit(self._txt("ed_pasted_" + where).format(n=len(added)), select=added, check=added)
+        self._after_edit(lambda: self._txt("ed_pasted_" + where).format(n=len(added)), select=added, check=added)
         self._clip_sel = set(self.selected_indices)
         return True
 
@@ -1073,18 +1078,18 @@ class Structure3DViewer(ttk.Frame):
         ed = self.editor
         lab = ed.undo() if ed else ""
         if not lab:
-            self.edit_status.set(self._txt("ed_nothing"))
+            self._say(lambda: self._txt("ed_nothing"))
             return False
-        self._after_edit(self._txt("ed_undo").format(a=self._step_name(lab)))
+        self._after_edit(lambda: self._txt("ed_undo").format(a=self._step_name(lab)))
         return True
 
     def edit_redo(self) -> bool:
         ed = self.editor
         lab = ed.redo() if ed else ""
         if not lab:
-            self.edit_status.set(self._txt("ed_nothing_redo"))
+            self._say(lambda: self._txt("ed_nothing_redo"))
             return False
-        self._after_edit(self._txt("ed_redo").format(a=self._step_name(lab)))
+        self._after_edit(lambda: self._txt("ed_redo").format(a=self._step_name(lab)))
         return True
 
     def edit_save(self, path: str | None = None):
@@ -1108,7 +1113,7 @@ class Structure3DViewer(ttk.Frame):
         if out:
             self.editor = None
             self._sync_edit_buttons()
-            self.edit_status.set(self._txt("ed_saved").format(f=Path(str(out)).name))
+            self._say(lambda: self._txt("ed_saved").format(f=Path(str(out)).name))
         return out
 
     # ------------------------------------------------------------------------------------------- measuring
@@ -1450,7 +1455,7 @@ class Structure3DViewer(ttk.Frame):
         cx, cy = (w * 0.50 + self.pan[0]) * S, ((h + top) * 0.50 + self.pan[1]) * S
 
         if hud:
-            orient = (f"  |  {self._txt('hd_rot')}=({int(self.yaw_deg)}°, {int(self.pitch_deg)}°)  {self._txt('hd_zoom')}={self.zoom:.2f}x  |  "
+            orient = (f"  |  {self._txt('hd_rot')}=({int(self.yaw_deg)}°, {int(self.pitch_deg)}°)  {self._txt('hd_zoom')}={shown(f"{self.zoom:.2f}")}x  |  "
                       f"{self._txt(self.projection)}") if self.flags.get("Orientation", True) else ""
             rep = "" if self.repeat == (1, 1, 1) else "  |  {}×{}×{}".format(*self.repeat)
             lim = ("  |  " + self._txt("too_many").format(n=MAX_DISPLAY_ATOMS)) if self._limited else ""
@@ -1575,14 +1580,14 @@ class Structure3DViewer(ttk.Frame):
                 mx, my = 0.5 * (sx[i] + sx[j]), 0.5 * (sy[i] + sy[j])
                 bx, by = mx + 58 * S, my - 30 * S
                 items.append(("line", mx, my, bx, by, col["dist"], 1.2 * S, None, None))
-                items.append(("badge", bx, by, f"d = {m['distance']:.2f} Å", col["ink"], 9 * S, col["dist"], col["badge_bg"]))
+                items.append(("badge", bx, by, shown(f"d = {m['distance']:.2f} Å"), col["ink"], 9 * S, col["dist"], col["badge_bg"]))
             if self.flags.get("Angle", True) and "angle" in m:
                 a_, b_, c_ = sel[0], sel[1], sel[2]
                 for e in (a_, c_):
                     items.append(("line", sx[b_], sy[b_], sx[e], sy[e], col["angle"], 1.6 * S, (3, 3), None))
                 bx, by = sx[b_] + 66 * S, sy[b_] + 40 * S
                 items.append(("line", sx[b_], sy[b_], bx, by, col["angle"], 1.2 * S, None, None))
-                items.append(("badge", bx, by, f"∠ = {m['angle']:.1f}°", col["ink"], 9 * S, col["angle"], col["badge_bg"]))
+                items.append(("badge", bx, by, shown(f"∠ = {m['angle']:.1f}°"), col["ink"], 9 * S, col["angle"], col["badge_bg"]))
 
         # axis triad (bottom left): x red, y green, z blue
         if self.flags.get("Axes", True):
