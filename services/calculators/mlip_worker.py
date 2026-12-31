@@ -1121,11 +1121,16 @@ def _along(Q, n):
     return bool(abs(t - round(t)) * 360.0 / n < 1.0)
 
 
+def cell_parameters(cell):
+    """a, b, c, alpha, beta, gamma of three vectors (rows)."""
+    return Atoms(cell=cell, pbc=True).cell.cellpar()
+
+
 def crystal_axes(atoms):
     """The axes of the crystal's conventional cell in the frame of the loaded cell; None where the symmetry cannot be found.
 
     ``rotation``: the unit vectors x, y, z (rows; a vector along the crystal axes is rotation @ v). ``cell``: a, b, c, alpha, beta, gamma of the
-    cell they belong to. ``rule``: what x, y, z are parallel to ("abc", "ac", "bc" or "c"). The conventional cell is the standard one of spglib
+    cell they belong to; its vectors are basis @ the vectors of the loaded cell, and it is that cell itself where ``own`` is True. ``rule``: what x, y, z are parallel to ("abc", "ac", "bc" or "c"). The conventional cell is the standard one of spglib
     (hexagonal axes for a rhombohedral lattice); a loaded cell that is conventional itself keeps its own setting (Pbnm is not turned to Pnma)."""
     ds = symmetry_dataset(atoms)
     if ds is None:
@@ -1159,10 +1164,11 @@ def crystal_axes(atoms):
                 cell = std
         if np.abs(R - np.eye(3)).max() < 1e-7:
             R = np.eye(3)
-        par = [round(float(x), 4) for x in type(atoms)(cell=cell, pbc=True).cell.cellpar()]
+        par = [round(float(x), 4) for x in cell_parameters(cell)]
         ac, bc, ab = (abs(par[k] - 90.0) < 0.1 for k in (4, 3, 5))
         rule = "abc" if ac and bc and ab else ("ac" if ac else ("bc" if bc and ab else "c"))
-        return dict(rotation=R, system=system, number=num, space_group=f"{sg} ({num})", cell=par, rule=rule)
+        basis = cell @ np.linalg.inv(np.asarray(atoms.cell.array, float))
+        return dict(rotation=R, basis=basis, operations=np.asarray(ds.rotations, float), own=bool(np.abs(np.abs(basis) - np.eye(3)).max() < 1e-6), system=system, number=num, space_group=f"{sg} ({num})", cell=par, rule=rule)
     except Exception:
         return None
 
@@ -1175,6 +1181,56 @@ def rotate_stiffness(C, R):
             full[i, j, k, l] = full[j, i, k, l] = full[i, j, l, k] = full[j, i, l, k] = C[m, n]
     full = np.einsum("ia,jb,kc,ld,abcd->ijkl", R, R, R, R, full, optimize=True)
     return np.array([[full[i, j, k, l] for k, l in VOIGT_PAIRS] for i, j in VOIGT_PAIRS])
+
+
+def rotate_tensor(k, R):
+    """Symmetric tensors of rank two, (..., 6) in the order xx yy zz yz xz xy, in the axes ``R`` (rows: new unit vectors)."""
+    k = np.asarray(k, float)
+    T = k[..., [[0, 5, 4], [5, 1, 3], [4, 3, 2]]]
+    T = np.einsum("ia,jb,...ab->...ij", R, R, T)
+    return np.stack([T[..., i, j] for i, j in VOIGT_PAIRS], axis=-1)
+
+
+def axes_fields(axes):
+    """What a result says about the axes it is written along."""
+    if axes is None:
+        return dict(c_axes="cell")
+    return dict(c_axes="crystal", c_axes_rule=axes["rule"], c_axes_cell=axes["cell"], c_axes_space_group=axes["space_group"], c_axes_system=axes["system"], c_axes_own=axes["own"],
+                c_axes_rotation=np.round(axes["rotation"], 10).tolist())
+
+
+def axes_ascii(res):
+    """The axes of a result for the CSV files."""
+    if res.get("c_axes") != "crystal":
+        return "x y z of the loaded cell"
+    where = {"abc": "x || a; y || b; z || c", "ac": "x || a; z || c; y normal to both", "bc": "y || b; z || c; x normal to both", "c": "z || c; x in the a-c plane"}[res["c_axes_rule"]]
+    return f"conventional cell of the crystal ({res['c_axes_space_group']}): {where}"
+
+
+def equal_planes(axes, hkl):
+    """The indices, in the conventional cell, of all planes that the symmetry makes equal to ``hkl`` of the loaded cell; empty when they are no whole numbers.
+
+    A plane, not a reflection: without a common factor, (1 0 0) and not (2 0 0)."""
+    same = np.array([np.asarray(hkl, float) @ g for g in axes["operations"]]) @ axes["basis"].T
+    for m in range(1, 61):
+        h = same / np.abs(same[0]).max() * m
+        if np.abs(h - np.round(h)).max() < 0.02:
+            return {tuple(int(x) for x in q) for q in np.round(h)}
+    return set()
+
+
+def hkl_note(atoms, hkl):
+    """Which plane the indices of a loaded cell mean where that cell is not the conventional one; None where there is nothing to say."""
+    axes = crystal_axes(atoms)
+    if axes is None or axes["own"]:
+        return None, None
+    planes, g = equal_planes(axes, hkl), math.gcd(*(int(x) for x in hkl)) or 1
+    h = max(planes, default=None)                                # the largest first indices: (1 1 1), not (-1 1 1)
+    if h is None or tuple(int(x) // g for x in hkl) in planes:
+        return h, None
+    s = lambda q: "(" + " ".join(str(int(x)) for x in q) + ")"  # noqa: E731
+    return h, L(f"Miller indisleri yüklenen hücreye göredir: {s(hkl)}, kristalin geleneksel hücresinde ({axes['space_group']}) {s(h)} düzlemidir. Yayımlanmış bir yüzeyle karşılaştırırken buna bakın ya da geleneksel hücreyi yükleyin.",
+                f"The Miller indices refer to the loaded cell: {s(hkl)} is the plane {s(h)} of the conventional cell of the crystal ({axes['space_group']}). Look at this when you compare with a published surface, or load the conventional cell.")
 
 
 def save_structure(atoms, folder, stem, poscar=True):
@@ -1665,6 +1721,9 @@ def step_opt(ctx, atoms, p, kind, vac, d, cell=False):
         res.update(volume_a3=round(v1, 4), delta_vol_pct=round((v1 - v0) / v0 * 100.0, 3) if v0 > 0 else 0.0,
                    cell_lengths_a=np.round(atoms.cell.lengths(), 5).tolist(),
                    cell_angles_deg=np.round(atoms.cell.angles(), 4).tolist(), **spacegroup_fields(atoms))
+        axes = crystal_axes(atoms) if kind == "bulk" else None
+        if axes is not None and not axes["own"]:
+            res.update(conventional_cell=axes["cell"])            # a published lattice constant is that of this cell
     files = save_structure(atoms, d, "relaxed" if cell else "optimized")
     return dict(results=res, files=files, out_atoms=atoms, warnings=warnings)
 
@@ -1700,6 +1759,8 @@ def step_eos(ctx, atoms, p, kind, vac, d):
     shape = str(p.get("eos_shape", "auto"))
     relax_shape = shape == "relax" or (shape == "auto" and kind == "bulk" and not is_cubic(atoms))
     base = atoms.get_cell().copy()
+    axes = crystal_axes(atoms) if kind == "bulk" else None
+    basis = np.eye(3) if axes is None else axes["basis"]          # a, b, c at each volume: those of the conventional cell
     vols, ens, cells = [], [], []
     n_bad = 0
     for i, s in enumerate(np.linspace(1.0 - amp, 1.0 + amp, n)):
@@ -1712,7 +1773,7 @@ def step_eos(ctx, atoms, p, kind, vac, d):
             n_bad += 1
         vols.append(float(at.get_volume()))
         ens.append(float(at.get_potential_energy()))
-        cells.append(np.round(at.cell.cellpar(), 4).tolist())
+        cells.append(np.round(cell_parameters(basis @ at.cell.array), 4).tolist())
         ctx.eb.keep("eos", i, at)
         log(f"[EOS {i + 1}/{n}] V = {vols[-1]:.3f} A^3 | E = {ens[-1]:.6f} eV")
     eos_type = str(p.get("eos_type", "birchmurnaghan"))
@@ -1724,7 +1785,7 @@ def step_eos(ctx, atoms, p, kind, vac, d):
                            "The equation of state could not be fitted: the energy minimum is most likely outside the volumes computed. Relax the cell first or use a larger strain."))
     res = dict(eos_type=eos_type, v0_a3=round(float(v0), 4), e0_ev=round(float(e0), 6),
                bulk_modulus_gpa=round(float(B / units.GPa), 3), volumes=np.round(vols, 4).tolist(),
-               energies=np.round(ens, 6).tolist(), cell_shape="relaxed" if relax_shape else "scaled", cells=cells)
+               energies=np.round(ens, 6).tolist(), cell_shape="relaxed" if relax_shape else "scaled", cells=cells, cells_of="loaded" if axes is None else "conventional")
     if relax_shape:
         res["shape_fmax_ev_a"] = min(fmax, EOS_SHAPE_FMAX)
     params = getattr(eos, "eos_parameters", None)
@@ -1817,17 +1878,14 @@ def step_elastic(ctx, atoms, p, kind, vac, d):
     else:
         Cg = Cc = 0.5 * (C + C.T) / units.GPa
         axes = crystal_axes(atoms)
+        res.update(axes_fields(axes))
         if axes is None:
-            res.update(c_axes="cell")
             warnings.append(L("Kristalin simetrisi bulunamadı (spglib yok ya da sonuç vermedi): Cij yüklenen hücrenin x, y, z eksenlerinde yazıldı. İlkel ya da döndürülmüş bir hücrede "
                               "C11, C12, C44 yayımlanmış değerlerle karşılaştırılamaz; K, G, E ve ν eksenlere bağlı değildir.",
                               "The symmetry of the crystal could not be found (spglib is missing or gave no result): Cij is written along the x, y, z axes of the loaded cell. For a primitive or "
                               "rotated cell C11, C12, C44 cannot be compared with published values; K, G, E and ν do not depend on the axes."))
         else:
-            R = axes["rotation"]
-            Cg = rotate_stiffness(Cc, R)
-            res.update(c_axes="crystal", c_axes_rule=axes["rule"], c_axes_cell=axes["cell"], c_axes_space_group=axes["space_group"], c_axes_system=axes["system"],
-                       c_axes_rotation=np.round(R, 10).tolist())
+            Cg = rotate_stiffness(Cc, axes["rotation"])
         res["c_cell_gpa"] = np.round(Cc, 2).tolist()
         eig = np.linalg.eigvalsh(Cg)
         Kv = (Cg[0, 0] + Cg[1, 1] + Cg[2, 2] + 2 * (Cg[0, 1] + Cg[0, 2] + Cg[1, 2])) / 9.0
@@ -2087,6 +2145,20 @@ def polar_note(sid):
                             "the longitudinal optical branch lies too low, which changes the scattering of the acoustic branches and κ. If you have Born charges from DFT, give the BORN file.")}[sid]
 
 
+def _band_cell(at, pbc):
+    """The lattice whose Brillouin zone the labels of the path belong to, and how many primitive cells the loaded one holds (bands folded when more than one)."""
+    out = {}
+    try:
+        out["band_lattice"] = at.cell.get_bravais_lattice(pbc=pbc).longname
+        if all(pbc):
+            import spglib
+            n = len(spglib.find_primitive((at.cell.array, at.get_scaled_positions(), at.get_atomic_numbers()), symprec=SYMPREC)[2])
+            out["cells_per_primitive"] = int(round(len(at) / n))
+    except Exception:
+        pass
+    return out
+
+
 def step_phon(ctx, atoms, p, kind, vac, d):
     from ase.dft.kpoints import monkhorst_pack
 
@@ -2126,7 +2198,7 @@ def step_phon(ctx, atoms, p, kind, vac, d):
                min_freq_thz=round(min_thz, 4), min_freq_exact_q_thz=round(exact_thz, 4), dynamically_stable=None if undecided else not unstable,
                zpe_ev_per_cell=round(float(zpe), 5), temperatures_k=temps.round(2).tolist(),
                free_energy_ev=np.round(F, 6).tolist(), entropy_ev_k=[float(f"{v:.6e}") for v in S],
-               cv_ev_k=[float(f"{v:.6e}") for v in Cv], natoms_cell=len(at))
+               cv_ev_k=[float(f"{v:.6e}") for v in Cv], natoms_cell=len(at), **_band_cell(at, pbc))
     for T0 in (300.0,):
         if temps[-1] >= T0:
             k = int(np.argmin(abs(temps - T0)))
@@ -2236,6 +2308,8 @@ def step_qha(ctx, atoms, p, kind, vac, d):
     fmax = float(p.get("fmax", 0.005))
     shape = str(p.get("qha_shape", "auto"))
     relax_shape = shape == "relax" or (shape == "auto" and not is_cubic(base))
+    axes = crystal_axes(base)
+    basis = np.eye(3) if axes is None else axes["basis"]
     sc = _phonon_supercell(base, p)
     delta = float(p.get("delta", 0.01))
     m = int(float(p.get("dos_mesh", 20)))
@@ -2265,7 +2339,8 @@ def step_qha(ctx, atoms, p, kind, vac, d):
         w = bands.omega(q)
         zpe, F, S, Cv = _thermal_from_modes(w, temps)
         pts.append(dict(volume=float(at.get_volume()), energy=e, F=F, S=S, Cv=Cv, zpe=float(zpe), min_mesh=float(w.min() * EV_TO_THZ),
-                        min_exact=float(bands.omega(bands.exact_q).min() * EV_TO_THZ), cell=at.cell.cellpar().tolist()))
+                        min_exact=float(bands.omega(bands.exact_q).min() * EV_TO_THZ), cell=at.cell.cellpar().tolist(),
+                        conv=cell_parameters(basis @ at.cell.array).tolist()))
         structs.append(at.copy())
         left = (time.time() - t_all) / (i + 1) * (nv - i - 1)
         log(f"[QHA {i + 1}/{nv}] V = {pts[-1]['volume']:.3f} A^3 | E = {e:.6f} eV | lowest frequency {pts[-1]['min_mesh']:.3f} THz | about {left / 60:.1f} min left")
@@ -2307,13 +2382,23 @@ def step_qha(ctx, atoms, p, kind, vac, d):
             j = min(len(T), *(len(a["t"]) for a in alts))
             spread = np.max([abs(a["alpha"][:j] - sol["alpha"][:j]) for a in alts], axis=0)
     # lattice parameters along the path of the relaxed cells
-    cells = np.array([pts[k]["cell"] for k in use])
     u = V / V.mean() - 1.0
     ut = sol["v"] / V.mean() - 1.0
-    cp_t = np.stack([np.polyval(np.polyfit(u, cells[:, k], 3 if len(V) > 5 else 2), ut) for k in range(6)], axis=1) if relax_shape else \
-        np.column_stack([np.outer((sol["v"] / V[0]) ** (1 / 3), cells[0, :3]), np.tile(cells[0, 3:], (len(T), 1))])
-    a_ax = np.stack([np.gradient(cp_t[:, k], T) / cp_t[:, k] for k in range(3)], axis=1)
-    a_ax[0] = 0.0
+
+    def along(which):
+        """a, b, c, alpha, beta, gamma against temperature, and the linear expansion of a, b, c."""
+        cells = np.array([pts[k][which] for k in use])
+        c_t = np.stack([np.polyval(np.polyfit(u, cells[:, k], 3 if len(V) > 5 else 2), ut) for k in range(6)], axis=1) if relax_shape else \
+            np.column_stack([np.outer((sol["v"] / V[0]) ** (1 / 3), cells[0, :3]), np.tile(cells[0, 3:], (len(T), 1))])
+        al = np.stack([np.gradient(c_t[:, k], T) / c_t[:, k] for k in range(3)], axis=1)
+        al[0] = 0.0
+        return c_t, al
+
+    cp_t, a_cell = along("cell")                                    # the loaded cell; a, b, c of a primitive cell are no axes of the crystal
+    cv_t, a_ax = along("conv")
+    if axes is None and relax_shape:
+        warnings.append(L("Kristalin simetrisi bulunamadı (spglib yok ya da sonuç vermedi): α_a, α_b, α_c yüklenen hücrenin kenarları içindir.",
+                          "The symmetry of the crystal could not be found (spglib is missing or gave no result): α_a, α_b, α_c belong to the edges of the loaded cell."))
     from math import gcd
     cnt = [base.get_chemical_symbols().count(x) for x in dict.fromkeys(base.get_chemical_symbols())]
     nf = 0
@@ -2327,12 +2412,13 @@ def step_qha(ctx, atoms, p, kind, vac, d):
                pressure_gpa=float(p.get("pressure_gpa", 0.0)), n_displaced=nv * 6 * n0, volumes_a3=r6([x["volume"] for x in pts]), energies_ev=r6([x["energy"] for x in pts], 6),
                zpe_ev=r6([x["zpe"] for x in pts], 6), min_freq_thz=r6([x["min_mesh"] for x in pts], 3), used=[k in use for k in range(nv)],
                temperatures_k=r6(T, 3), volume_a3=r6(sol["v"], 5), gibbs_ev=r6(sol["g"], 6), alpha_v_1e6_k=r6(sol["alpha"] * 1e6), alpha_axes_1e6_k=[r6(x) for x in (a_ax * 1e6)],
-               cell_t=[r6(x, 5) for x in cp_t], b_t_gpa=r6(sol["b"] / units.GPa, 3), b_s_gpa=r6(sol["bs"] / units.GPa, 3), gruneisen=r6(sol["gamma"]),
+               cell_t=[r6(x, 5) for x in cp_t], conventional_cell_t=[r6(x, 5) for x in cv_t], alpha_axes_cell_1e6_k=[r6(x) for x in (a_cell * 1e6)], b_t_gpa=r6(sol["b"] / units.GPa, 3), b_s_gpa=r6(sol["bs"] / units.GPa, 3), gruneisen=r6(sol["gamma"]),
                cp_j_mol_k=r6(sol["cp"] / kj * 1000 / nf), cv_j_mol_k=r6(sol["cv"] / kj * 1000 / nf), entropy_j_mol_k=r6(sol["s"] / kj * 1000 / nf),
                alpha_fit_spread_1e6_k=None if spread is None else r6(spread * 1e6), fit_rms_mev_atom=round(1000 * sol["rms"] / n0, 4),
                v_static_a3=None if v_st is None else round(v_st, 5), b_static_gpa=None if v_st is None else round(float(v_st * static(v_st, 2) / units.GPa), 3),
                v_0k_a3=round(float(sol["v"][0]), 5), t_ref_k=Tr, v_ref_a3=round(at_t(sol["v"]), 5), alpha_v_ref_1e6_k=round(at_t(sol["alpha"]) * 1e6, 3),
                alpha_axes_ref_1e6_k=[round(at_t(a_ax[:, k]) * 1e6, 3) for k in range(3)], cell_ref=[round(at_t(cp_t[:, k]), 5) for k in range(6)],
+               conventional_cell_ref=[round(at_t(cv_t[:, k]), 5) for k in range(6)], **axes_fields(axes),
                b_t_ref_gpa=round(at_t(sol["b"]) / units.GPa, 2), b_s_ref_gpa=round(at_t(sol["bs"]) / units.GPa, 2), cp_ref_j_mol_k=round(at_t(sol["cp"]) / kj * 1000 / nf, 3),
                gruneisen_ref=round(at_t(np.nan_to_num(sol["gamma"])), 3), alpha_spread_ref_1e6_k=None if spread is None else round(float(np.interp(Tr, T[:len(spread)], spread)) * 1e6, 3))
     step = max(1, len(T) // 6)
@@ -2473,6 +2559,13 @@ def step_bte(ctx, atoms, p, kind, vac, d):
             unit = ref
     except Exception as exc:
         log(f"[WARN] symmetry was not refined: {exc}")
+    axes = crystal_axes(unit)
+    R = np.eye(3) if axes is None else axes["rotation"]
+    if axes is None:
+        warnings.append(L("Kristalin simetrisi bulunamadı (spglib yok ya da sonuç vermedi): κ yüklenen hücrenin x, y, z eksenlerinde yazıldı. İlkel ya da döndürülmüş bir hücrede κ_xx, κ_yy, κ_zz yayımlanmış "
+                          "değerlerle karşılaştırılamaz; üçünün ortalaması eksenlere bağlı değildir.",
+                          "The symmetry of the crystal could not be found (spglib is missing or gave no result): κ is written along the x, y, z axes of the loaded cell. For a primitive or rotated cell κ_xx, κ_yy, κ_zz "
+                          "cannot be compared with published values; the mean of the three does not depend on the axes."))
     sc = parse_supercell(p.get("supercell", "auto"))
     if sc == "auto":
         sc = _bte_auto_cell(unit, float(p.get("min_length_a", 8.0)))
@@ -2575,7 +2668,7 @@ def step_bte(ctx, atoms, p, kind, vac, d):
         t = time.time()
         ph3.run_thermal_conductivity(temperatures=ts, is_LBTE=lbte, is_isotope=iso, boundary_mfp=grain or None)
         c = ph3.thermal_conductivity
-        return c, np.array(c.kappa)[0], time.time() - t
+        return c, rotate_tensor(np.array(c.kappa)[0], R), time.time() - t          # along the axes of the crystal from here on
 
     def lowest(length):
         ph3.mesh_numbers = float(length)
@@ -2681,7 +2774,7 @@ def step_bte(ctx, atoms, p, kind, vac, d):
     pts = np.flatnonzero(ok.ravel())
     pts = pts[:: max(1, len(pts) // 2500)]
     res = dict(supercell=list(sc), fc2_supercell=list(sc2), n_displaced=n3, n_displaced_fc2=n2, natoms_supercell=nat3, pair_cutoff_a=cut, solution=sol, isotopes=iso, grain_um=grain, nac=nac, mesh_final="x".join(map(str, mesh)),
-               temperatures_k=r4(temps, 3), kappa_w_mk=[r4(x) for x in kap], kappa_rta_w_mk=[r4(x) for x in k_rta], t_ref_k=Tr, kappa_ref_w_mk=round(avg(kap[jr]), 4),
+               temperatures_k=r4(temps, 3), kappa_w_mk=[r4(x) for x in kap], kappa_rta_w_mk=[r4(x) for x in k_rta], kappa_cell_w_mk=[r4(x) for x in rotate_tensor(kap, R.T)], **axes_fields(axes), t_ref_k=Tr, kappa_ref_w_mk=round(avg(kap[jr]), 4),
                kappa_xx_ref_w_mk=round(float(kap[jr, 0]), 4), kappa_yy_ref_w_mk=round(float(kap[jr, 1]), 4), kappa_zz_ref_w_mk=round(float(kap[jr, 2]), 4), kappa_rta_ref_w_mk=round(avg(k_rta[jr]), 4),
                mesh_convergence=conv, cutoff_convergence=cuts, mfp_half_nm=round(half, 2), min_freq_thz=round(low, 4), accumulation=dict(mfp_nm=r4(gx, 5), share=r4(gy, 5)),
                spectral=dict(freq_thz=r4(0.5 * (edges[1:] + edges[:-1]), 4), kappa=r4(spec, 5)), modes=dict(freq_thz=r4(fr.ravel()[pts], 4), lifetime_ps=[float(f"{x:.5g}") for x in life.ravel()[pts]]),
@@ -3703,10 +3796,12 @@ def find_sites(slab, site_types="all", max_sites=6, axis=2):
 
 
 def step_ads(ctx, atoms, p, kind, vac, d):
+    hkl_c = hkl_says = None
     if kind == "bulk":
         slab = build_slab(atoms, parse_hkl(p.get("hkl", "1,1,1")), int(float(p.get("layers", 4))),
                           float(p.get("vacuum_a", 12.0)), parse_supercell(p.get("repeat", "2x2"), dims=2))
         log(f"[ADS] slab built from bulk: {len(slab)} atoms")
+        hkl_c, hkl_says = hkl_note(atoms, parse_hkl(p.get("hkl", "1,1,1")))
         skind = "slab"
     else:
         slab = atoms.copy()
@@ -3772,8 +3867,8 @@ def step_ads(ctx, atoms, p, kind, vac, d):
     ctx.ads_indices = list(range(len(slab), len(conf_b)))
     res = dict(adsorbate=name, reference=ref_txt, e_slab_ev=round(e_slab, 5), e_ref_ev=round(e_ref, 5),
                sites=rows_sorted, best_site=rows[kb]["site"], best_e_ads_ev=round(eb, 4), n_sites=len(rows),
-               slab_natoms=len(slab))
-    warnings = list(site_warn)
+               slab_natoms=len(slab), **({"hkl_conventional": list(hkl_c)} if hkl_c else {}))
+    warnings = ([hkl_says] if hkl_says else []) + list(site_warn)
     if any(r["lateral_shift_a"] > 1.0 for r in rows):
         warnings.append(L("Bazı adsorbatlar başka bir siteye kaydı (yanal kayma > 1 Å).",
                           "Some adsorbates moved to another site (lateral shift > 1 Å)."))
@@ -3796,6 +3891,7 @@ def _composition(atoms):
 
 def step_surf(ctx, atoms, p, kind, vac, d):
     fmax = float(p.get("fmax", 0.03))
+    hkl_c = hkl_says = None
     if kind == "bulk":
         bulk_at = atoms.copy()
         ctx.prep(bulk_at)
@@ -3803,6 +3899,7 @@ def step_surf(ctx, atoms, p, kind, vac, d):
             # the slab's atoms are relaxed below: with an unrelaxed bulk part of the bulk's own relaxation would count as surface energy
             run_optimizer(bulk_at, "BFGS", fmax, 500)
         slab = build_slab(bulk_at, parse_hkl(p.get("hkl", "1,1,1")), int(float(p.get("layers", 6))), float(p.get("vacuum_a", 12.0)))
+        hkl_c, hkl_says = hkl_note(atoms, parse_hkl(p.get("hkl", "1,1,1")))
     elif kind == "slab":
         bp = str(p.get("bulk_file", "")).strip()
         if not bp or not Path(bp).exists():
@@ -3823,7 +3920,7 @@ def step_surf(ctx, atoms, p, kind, vac, d):
         raise ValueError(L("Yüzey stokiyometrik değil; yüzey enerjisi tanımsız.", "The slab is not stoichiometric; surface energy is undefined."))
     ctx.prep(slab)
     slab.set_constraint()
-    warnings = []
+    warnings = [hkl_says] if hkl_says else []
     if str(p.get("relax_slab", True)).lower() in ("true", "1") and not run_optimizer(slab, "BFGS", fmax, 500)[0]:
         warnings.append(L("Yüzey gevşetmesi yakınsamadı; γ kesin değil.", "The slab relaxation did not converge; γ is not final."))
     e_slab = float(slab.get_potential_energy())
@@ -3833,7 +3930,7 @@ def step_surf(ctx, atoms, p, kind, vac, d):
     ctx.eb.term("surf", bulk_at, -r * EV_A2_TO_J_M2 / (2.0 * area))
     res = dict(gamma_j_m2=round(gamma * EV_A2_TO_J_M2, 4), gamma_ev_a2=round(gamma, 6), e_slab_ev=round(e_slab, 5),
                e_bulk_per_atom_ev=round(e_bulk / len(bulk_at), 6), area_a2=round(area, 4), slab_natoms=len(slab),
-               n_bulk_units=round(r, 3))
+               n_bulk_units=round(r, 3), **({"hkl_conventional": list(hkl_c)} if hkl_c else {}))
     log(f"[SURF] gamma = {gamma * EV_A2_TO_J_M2:.3f} J/m^2")
     return dict(results=res, files=save_structure(slab, d, "slab"), out_atoms=None, warnings=warnings)
 
@@ -7205,24 +7302,22 @@ def write_step_data(sid, res, d):
         elif sid == "eos" and res.get("volumes"):
             v, e = res["volumes"], res["energies"]
             cel = list(zip(*res["cells"])) if res.get("cells") else []
-            files.append(_csv(Path(d) / "eos_curve.csv", [("volume_a3", v), ("energy_ev", e)] + [(n, list(c)) for n, c in zip(("a_A", "b_A", "c_A", "alpha_deg", "beta_deg", "gamma_deg"), cel)]))
+            files.append(_csv(Path(d) / "eos_curve.csv", [("volume_a3", v), ("energy_ev", e)] + [(n, list(c)) for n, c in zip(("a", "b", "c", "alpha", "beta", "gamma"), cel)]))
             files.append(_png(Path(d) / "eos_curve.png", [("V (Å³)", "E (eV)", [(v, e, f"V0 = {res.get('v0_a3')} Å³, B = {res.get('bulk_modulus_gpa')} GPa")])],
                               "EOS"))
         elif sid == "elastic" and (res.get("c_gpa") or res.get("c2d_n_m")):
             two = res.get("dimension") == "2D"
             names = res.get("labels") if two else ["xx", "yy", "zz", "yz", "xz", "xy"]
-            own = "x y z of the loaded cell"
             if res.get("c_axes") == "crystal":
-                where = {"abc": "x || a; y || b; z || c", "ac": "x || a; z || c; y normal to both", "bc": "y || b; z || c; x normal to both", "c": "z || c; x in the a-c plane"}[res["c_axes_rule"]]
-                blocks = [(f"conventional cell of the crystal ({res['c_axes_space_group']}): {where}", res["c_gpa"]), (own, res["c_cell_gpa"])]
+                blocks = [(axes_ascii(res), res["c_gpa"]), (axes_ascii({}), res["c_cell_gpa"])]
             else:
-                blocks = [(own, res["c2d_n_m"] if two else res["c_gpa"])]
+                blocks = [(axes_ascii({}), res["c2d_n_m"] if two else res["c_gpa"])]
             files.append(_csv(Path(d) / "elastic_constants.csv", [("axes", [w for w, m in blocks for _ in m]), ("C_N_m" if two else "C_GPa", names * len(blocks))]
                               + [(n, [row[k] for _w, m in blocks for row in m]) for k, n in enumerate(names)]))
         elif sid == "qha" and res.get("volume_a3"):
             T = res["temperatures_k"]
             ax3 = list(zip(*res["alpha_axes_1e6_k"]))
-            cel = list(zip(*res["cell_t"]))
+            cel = list(zip(*(res.get("conventional_cell_t") or res["cell_t"])))
             files.append(_csv(Path(d) / "qha.csv", [("T_K", T), ("V_A3", res["volume_a3"]), ("alpha_V_1e-6_per_K", res["alpha_v_1e6_k"])]
                               + [(f"alpha_{n}_1e-6_per_K", list(ax3[k])) for k, n in enumerate("abc")] + [(f"{n}_A", list(cel[k])) for k, n in enumerate("abc")]
                               + [("Cp_J_molK", res["cp_j_mol_k"]), ("Cv_J_molK", res["cv_j_mol_k"]), ("S_J_molK", res["entropy_j_mol_k"]), ("B_T_GPa", res["b_t_gpa"]),
@@ -7235,7 +7330,9 @@ def write_step_data(sid, res, d):
             T = res["temperatures_k"]
             k, kr = list(zip(*res["kappa_w_mk"])), list(zip(*res["kappa_rta_w_mk"]))
             files.append(_csv(Path(d) / "kappa.csv", [("T_K", T)] + [(f"kappa_{n}_W_mK", list(k[i])) for i, n in enumerate(("xx", "yy", "zz", "yz", "xz", "xy"))]
-                              + [(f"kappa_RTA_{n}_W_mK", list(kr[i])) for i, n in enumerate(("xx", "yy", "zz"))]))
+                              + [(f"kappa_RTA_{n}_W_mK", list(kr[i])) for i, n in enumerate(("xx", "yy", "zz"))]
+                              + ([(f"kappa_loaded_cell_{n}_W_mK", list(c)) for n, c in zip(("xx", "yy", "zz", "yz", "xz", "xy"), zip(*res["kappa_cell_w_mk"]))] if res.get("kappa_cell_w_mk") else [])
+                              + [("axes", [axes_ascii(res)] * len(T))]))
             acc, sp, mo = res["accumulation"], res["spectral"], res["modes"]
             files.append(_csv(Path(d) / "kappa_mean_free_path.csv", [("mean_free_path_nm", acc["mfp_nm"]), ("share_of_kappa", acc["share"])]))
             files.append(_csv(Path(d) / "kappa_spectrum.csv", [("nu_THz", sp["freq_thz"]), ("kappa_W_mK_THz", sp["kappa"])]))
