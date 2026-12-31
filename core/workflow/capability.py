@@ -36,6 +36,8 @@ class Capability:
 
 def capability(calc_id: str, model: ModelEntry, kind: str = "bulk", custom_type: str = "mace") -> Capability:
     calc = CALC_BY_ID[calc_id]
+    if calc_id == "ft":                                                # done in Active Learning, not as a step of a job
+        return Capability(NO, "cap_ft_in_al")
     if not calc.implemented:
         return Capability(NO, "cap_not_in_version")
 
