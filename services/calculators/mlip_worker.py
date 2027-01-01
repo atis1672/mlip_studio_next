@@ -1865,6 +1865,28 @@ def step_eos(ctx, atoms, p, kind, vac, d):
     return dict(results=res, files=[], out_atoms=None, warnings=warnings)
 
 
+ENGINEERING_MAX_ATOMS = 500        # a larger cell is a model of a disordered solid: its atoms are not kept for the comparison with a database
+
+
+def elastic_engineering(k, g, mass_amu, volume_a3, natoms):
+    """Debye temperature and approximate hardness of a polycrystal from K and G (GPa, Hill averages), mass and volume of a cell of ``natoms`` atoms.
+
+    theta_D = (h / k_B) (3 n / (4 pi V))^(1/3) v_m with v_m = [(2 / v_t^3 + 1 / v_l^3) / 3]^(-1/3), v_l = ((K + 4 G / 3) / rho)^(1/2), v_t = (G / rho)^(1/2):
+    O. L. Anderson, J. Phys. Chem. Solids 24, 909 (1963). Vickers hardness, k = G / K, GPa: 2 (k^2 G)^0.585 - 3, Chen et al., Intermetallics 19, 1275 (2011);
+    0.92 k^1.137 G^0.708, Tian et al., Int. J. Refract. Met. Hard Mater. 33, 93 (2012). The first is negative for a soft crystal: no value then, the
+    number of the formula stays in ``hardness_chen_formula``. None where K or G is not positive."""
+    if not (k and g and k > 0 and g > 0 and mass_amu > 0 and volume_a3 > 0):
+        return None
+    rho = mass_amu * units._amu / (volume_a3 * 1e-30)                       # kg/m3
+    vl, vt = math.sqrt((k + 4.0 * g / 3.0) * 1e9 / rho), math.sqrt(g * 1e9 / rho)
+    vm = ((2.0 / vt ** 3 + 1.0 / vl ** 3) / 3.0) ** (-1.0 / 3.0)
+    theta = units._hplanck / units._k * (3.0 * natoms / (4.0 * math.pi * volume_a3 * 1e-30)) ** (1.0 / 3.0) * vm
+    q = g / k
+    chen, tian = 2.0 * (q * q * g) ** 0.585 - 3.0, 0.92 * q ** 1.137 * g ** 0.708
+    return dict(density_g_cm3=round(rho / 1000.0, 4), v_long_m_s=round(vl, 1), v_trans_m_s=round(vt, 1), v_mean_m_s=round(vm, 1), debye_k=round(theta, 1),
+                hardness_chen_gpa=round(chen, 2) if chen > 0 else None, hardness_chen_formula=round(chen, 2), hardness_tian_gpa=round(tian, 2))
+
+
 def step_elastic(ctx, atoms, p, kind, vac, d):
     if not is_periodic(atoms):
         raise ValueError(L("Elastik sabitler periyodik bir hücre ister.", "Elastic constants need a periodic cell."))
@@ -1955,6 +1977,13 @@ def step_elastic(ctx, atoms, p, kind, vac, d):
                        young_gpa=round(E, 2), poisson=round(nu, 4), pugh_ratio=round(Kh / Gh, 3) if Gh else None)
         except np.linalg.LinAlgError:
             warnings.append(L("Cij matrisi tekil; Reuss/Hill değerleri hesaplanamadı.", "Cij is singular; Reuss/Hill values not computed."))
+        # Debye temperature, hardness: only for a crystal that withstands every small strain
+        if res["born_stable"] and "k_hill_gpa" in res:
+            eng = elastic_engineering(Kh, Gh, float(atoms.get_masses().sum()), float(atoms.get_volume()), len(atoms))
+            if eng:
+                res["engineering"] = eng
+        if len(atoms) <= ENGINEERING_MAX_ATOMS:                     # the crystal itself, so that a database entry can be compared with it and not only with its formula
+            res["structure"] = dict(symbols=atoms.get_chemical_symbols(), cell=np.round(atoms.cell.array, 6).tolist(), scaled=np.round(atoms.get_scaled_positions(), 6).tolist())
         if not res["born_stable"]:
             warnings.append(L("Born kararlılık ölçütü sağlanmıyor (negatif özdeğer).", "Born stability criterion not met (negative eigenvalue)."))
         log(f"[ELASTIC] K_H={res.get('k_hill_gpa')} GPa, G_H={res.get('g_hill_gpa')} GPa, stable={res['born_stable']}")
@@ -7378,6 +7407,13 @@ def write_step_data(sid, res, d):
                 blocks = [(axes_ascii({}), res["c2d_n_m"] if two else res["c_gpa"])]
             files.append(_csv(Path(d) / "elastic_constants.csv", [("axes", [w for w, m in blocks for _ in m]), ("C_N_m" if two else "C_GPa", names * len(blocks))]
                               + [(n, [row[k] for _w, m in blocks for row in m]) for k, n in enumerate(names)]))
+            g = res.get("engineering")
+            if g:
+                rows = [("density", g["density_g_cm3"], "g/cm3", "mass / volume of the cell"), ("v_longitudinal", g["v_long_m_s"], "m/s", "((K_H + 4/3 G_H) / density)^(1/2)"),
+                        ("v_transverse", g["v_trans_m_s"], "m/s", "(G_H / density)^(1/2)"), ("v_mean", g["v_mean_m_s"], "m/s", "((2 / v_t^3 + 1 / v_l^3) / 3)^(-1/3)"),
+                        ("Debye_temperature", g["debye_k"], "K", "elastic; Anderson 1963"), ("Vickers_hardness_Chen", g["hardness_chen_gpa"], "GPa", "empirical; 2 (k^2 G)^0.585 - 3; k = G/K; blank where negative"),
+                        ("Vickers_hardness_Tian", g["hardness_tian_gpa"], "GPa", "empirical; 0.92 k^1.137 G^0.708; k = G/K")]
+                files.append(_csv(Path(d) / "engineering_summary.csv", [(n, [r[i] for r in rows]) for i, n in enumerate(("property", "value", "unit", "how"))]))
         elif sid == "qha" and res.get("volume_a3"):
             T = res["temperatures_k"]
             ax3 = list(zip(*res["alpha_axes_1e6_k"]))

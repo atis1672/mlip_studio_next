@@ -640,6 +640,118 @@ def render_elastic(p: StepPage, r: dict, step: dict) -> None:
         bb = p.box(b, t("r_b_2d"))
         p.kv(bb, [(t("r_c_poisson") + " (xy)", _fmt(r.get("poisson_xy")))])
         p.note(bb, t("r_note_2d"))
+        return
+    render_engineering(p, p.tab(t("en_tab")), r, step)
+
+
+def _signed(x: float | None, nd: int = 1) -> str:
+    return "—" if x is None else _zero(f"{x:+.{nd}f}").replace("+0.0", "0.0").replace("-", "−")
+
+
+def render_engineering(p: StepPage, tab: tk.Frame, r: dict, step: dict) -> None:
+    """Debye temperature and approximate hardness from the same calculation, and the Materials Project's values for the same crystal beside them."""
+    from core.reports import mp_elastic
+    tab._fixed = True                                            # its parts keep their height; the page scrolls
+    if not r.get("born_stable"):
+        p.note(tab, t("en_unstable"), warn=True)
+        return
+    g = r.get("engineering")
+    if not g:
+        p.note(tab, t("en_old"))
+        return
+    found = step.get("_mp_elastic") or mp_elastic.load(step)
+    beside = bool(found) and found.get("status") == "ok"
+    a, b = p.split(tab, (3, 2))
+    a.master.pack_configure(expand=False)                        # the list of entries follows directly
+    bb = p.box(a, t("en_tab"), expand=False)
+    rows, raw = [], []
+    for key, unit, ours, theirs, diff, nd in mp_elastic.rows(r, found):
+        name = t(key) + (f" ({unit})" if unit else "")
+        show = lambda x, nd=nd: "—" if x is None else f"{x:.{nd}f}"  # noqa: E731
+        rows.append([name, show(ours)] + ([show(theirs), _signed(diff)] if beside else []))
+        raw.append([name, ours] + ([theirs, None if diff is None else round(diff, 2)] if beside else []))
+    cols = [t("en_col_prop"), t("en_col_ours")] + ([f"{t('en_col_mp')} {found['match']}", t("en_col_diff")] if beside else [])
+    p.table(bb, "engineering", cols, rows, [210, 90, 120, 90][:len(cols)], len(rows), export=False)
+    p.tables.append(("engineering", cols[:2] + ([f"{cols[2]} (DFT, PBE)", cols[3]] if beside else []), raw))
+    if g.get("hardness_chen_gpa") is None:
+        p.note(bb, t("en_chen_neg", v=f"{g['hardness_chen_formula']:.1f}"), warn=True)
+    if (r.get("pugh_ratio") or 0) > 1.75:
+        p.note(bb, t("en_ductile", v=f"{r['pugh_ratio']:.2f}"), warn=True)
+    p.note(bb, t("en_note_theta"))
+    p.note(bb, t("en_note_hard"))
+    _materials_project(p, b, r, step, found)
+    if found and found.get("entries"):                           # over the whole width, under both parts
+        why = lambda e: t("em_w_same" if e.get("elastic") else "em_w_same_no") if e["same"] else t("em_w_" + (e.get("why") or "sg"), dv=f"{abs(100 * e.get('dvol', 0.0)):.1f}")  # noqa: E731
+        bb = p.box(tab, t("em_list"), expand=False)
+        p.table(bb, "mp_entries", [t("em_l_id"), t("em_l_sg"), t("em_l_eh"), t("em_l_why")],
+                [[e["id"], e["space_group"], "—" if e.get("e_hull") is None else f"{e['e_hull']:.3f}", why(e)] for e in found["entries"]], [90, 90, 110, 200], 6)
+
+
+def _materials_project(p: StepPage, right: tk.Frame, r: dict, step: dict, found: dict | None) -> None:
+    from core.reports import mp_elastic, mp_refs
+    from services.calculators.mlip_worker import ENGINEERING_MAX_ATOMS
+    bb = p.box(right, t("em_box"), expand=False)
+    ours = mp_elastic.atoms_of(r)
+    if ours is None:
+        p.note(bb, t("em_large", n=ENGINEERING_MAX_ATOMS))
+        return
+    window, say = p.window, tk.StringVar(p, "")
+    failed = step.get("_mp_error")
+    if found:
+        st, entry = found["status"], next((e for e in found.get("entries") or [] if e["id"] == found.get("match")), {})
+        kw = dict(id=found.get("match", ""), f=found.get("formula", ""), sg=entry.get("space_group") or "—", n=found.get("n_entries", 0), dv=f"{abs(100 * entry.get('dvol', 0.0)):.1f}")
+        if st == "bad":
+            m = found.get("bad_moduli") or {}
+            kw["why"] = t("em_bad_" + found.get("fault", "range"), k=f"{m.get('k_hill_gpa') or 0:.0f}", g=f"{m.get('g_hill_gpa') or 0:.0f}")
+        p.note(bb, t("em_" + st, **kw), warn=st != "ok")
+        if st == "ok":
+            p.note(bb, t("em_from"))
+            if found.get("warnings"):
+                p.note(bb, t("em_warnings", w="; ".join(found["warnings"])), warn=True)
+        p.note(bb, t("em_when_db", when=found.get("fetched", ""), db=found["db_version"]) if found.get("db_version") else t("em_when", when=found.get("fetched", "")))
+    else:
+        p.note(bb, t("em_intro", f=mp_elastic.formula_of(ours)))
+    if failed:
+        p.note(bb, t("em_failed", e=failed if t(failed) == failed else t(failed)), warn=True)
+    key = tk.StringVar(p, mp_refs.load_key())
+    if not key.get() or failed == "em_e_key":                    # the key of the structure search and of the competing phases; asked for only when there is none
+        label(bb, t("em_key")).pack(fill="x", pady=(8, 2))
+        box = ttk.Entry(bb, textvariable=key, show="•", width=12)
+        box.pack(fill="x")
+        box.bind("<Return>", lambda _e: get())
+        p.note(bb, t("em_key_hint"))
+
+    def get() -> None:
+        if not key.get().strip():
+            say.set(t("mp_no_key"))
+            return
+        go.configure(state="disabled")
+        say.set(t("em_working"))
+        window.fetch_elastic(step, r, key.get().strip())
+
+    line = tk.Frame(bb, bg=C["card"])
+    line.pack(fill="x", pady=(8, 0))
+    go = button(line, t("em_again" if found else "em_get"), get, small=True)
+    go.pack(side="left")
+    said = tk.Label(line, textvariable=say, font=fnt(FONT, 9), fg=C["muted"], bg=C["card"], anchor="w", justify="left")
+    said.pack(side="left", padx=(8, 0), fill="x", expand=True)
+    autowrap(said, margin=2, minimum=80)
+    if id(step) in window.mp_busy:
+        go.configure(state="disabled")
+        say.set(t("em_working"))
+    if not found:
+        return
+    if found["status"] == "ok":
+        p.note(bb, t("em_cite"))
+        c = mp_elastic.constants(r, found)
+        cb = p.box(right, t("em_c_box"), expand=False)
+        if c:
+            cols = [t("em_c_col"), t("en_col_ours"), f"{t('en_col_mp')} {found['match']}", t("en_col_diff")]
+            p.table(cb, "mp_constants", cols, [[n, f"{x:.1f}", f"{y:.0f}", _signed(d)] for n, x, y, d in c], [70, 80, 110, 90], len(c), export=False)
+            p.tables.append(("mp_constants", cols[:2] + [f"{cols[2]} (DFT, PBE)", cols[3]], [[n, round(x, 2), y, None if d is None else round(d, 2)] for n, x, y, d in c]))
+            p.note(cb, t("em_c_note") + (" " + t("em_c_sign") if any(n in ("C14", "C15", "C16") for n, *_x in c) else ""))
+        else:
+            p.note(cb, t("em_c_no_" + found.get("c_why", "matrix")))
 
 
 def render_phon(p: StepPage, r: dict, step: dict) -> None:
@@ -1733,6 +1845,8 @@ class WorkflowResultsWindow(tk.Toplevel):
         self.canvas = None
         self.page: StepPage | None = None
         self.warnings_open = False
+        self.mp_busy: set[int] = set()                             # steps whose comparison is being fetched
+        self.mp_endpoint: str | None = None                        # another address of the Materials Project (tests)
         self._dragged = False                                      # the divider between the list and the page, by hand
         apply_style(self)
         self.configure(bg=C["bg"])
@@ -2086,6 +2200,45 @@ class WorkflowResultsWindow(tk.Toplevel):
         if page.nb is not None:
             page.nb.bind("<<NotebookTabChanged>>", lambda _e: self.after_idle(self.refit), add="+")
         self.refit()
+
+    def fetch_elastic(self, step: dict, r: dict, key: str) -> None:
+        """Ask the Materials Project about the crystal of an elastic step, in the background; the answer is kept in the folder of the step."""
+        import threading
+        from core.reports import mp_elastic, mp_refs
+        if id(step) in self.mp_busy:
+            return
+        self.mp_busy.add(id(step))
+        box: dict = {}
+
+        def work() -> None:
+            try:
+                box["found"] = mp_elastic.fetch(r, key, endpoint=self.mp_endpoint or mp_refs.ENDPOINT)
+            except Exception as exc:                             # the messages of MPError never hold the key
+                e = str(exc)
+                box["error"] = "em_e_key" if "401" in e else "em_e_net" if "no connection" in e or isinstance(exc, OSError) else "em_e_spglib" if "spglib" in e else f"{e}."
+
+        def done() -> None:
+            if th.is_alive():
+                self.after(150, done)
+                return
+            self.mp_busy.discard(id(step))
+            step.pop("_mp_error", None)
+            if "error" in box:
+                step["_mp_error"] = box["error"]
+            else:
+                mp_refs.save_key(key)                            # it worked
+                step["_mp_elastic"] = box["found"]
+                mp_elastic.save(step, box["found"])
+            if self._current()[1] is step:                       # the same page is still open: draw it again, on the same tab
+                at = self.page.nb.index("current") if self.page is not None and self.page.nb is not None else 0
+                top = self.page_scroll.canvas.yview()[0]
+                self._show()
+                self.page.nb.select(at)
+                self.refit()
+                self.after_idle(lambda: self.winfo_exists() and self.page_scroll.canvas.yview_moveto(top))
+        th = threading.Thread(target=work, daemon=True)
+        th.start()
+        self.after(150, done)
 
     def refit(self) -> None:
         if not self.page_scroll.winfo_exists():

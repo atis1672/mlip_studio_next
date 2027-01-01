@@ -1,0 +1,98 @@
+# -*- coding: utf-8 -*-
+"""Texts of the engineering summary of the elastic step and of its Materials Project column (stage 90). Turkish / English."""
+from __future__ import annotations
+
+
+def _s(tr: str, en: str) -> dict[str, str]:
+    return {"tr": tr, "en": en}
+
+
+ENGINEERING_STRINGS: dict[str, dict[str, str]] = {
+    "en_tab": _s("Mühendislik özeti", "Engineering summary"),
+    "en_col_prop": _s("Özellik", "Property"),
+    "en_col_ours": _s("Bu hesap", "This job"),
+    "en_col_mp": _s("Materials Project", "Materials Project"),
+    "en_col_diff": _s("Fark (%)", "Difference (%)"),
+    "en_k": _s("Hacim modülü K (Hill)", "Bulk modulus K (Hill)"),
+    "en_g": _s("Kayma modülü G (Hill)", "Shear modulus G (Hill)"),
+    "en_e": _s("Young modülü E", "Young's modulus E"),
+    "en_nu": _s("Poisson oranı ν", "Poisson ratio ν"),
+    "en_pugh": _s("Pugh oranı K/G", "Pugh ratio K/G"),
+    "en_rho": _s("Yoğunluk", "Density"),
+    "en_vl": _s("Boyuna ses hızı", "Longitudinal sound velocity"),
+    "en_vt": _s("Enine ses hızı", "Transverse sound velocity"),
+    "en_vm": _s("Ortalama ses hızı", "Mean sound velocity"),
+    "en_theta": _s("Debye sıcaklığı (elastik)", "Debye temperature (elastic)"),
+    "en_chen": _s("Vickers sertliği, Chen", "Vickers hardness, Chen"),
+    "en_tian": _s("Vickers sertliği, Tian", "Vickers hardness, Tian"),
+    "en_unstable": _s("Kristal mekanik olarak kararsız: elastik matrisin negatif özdeğeri var. Böyle bir kristalde ses hızı, Debye sıcaklığı ve sertlik tanımlı değildir, bu yüzden "
+                      "hesaplanmadı. Önce yapıyı gevşetin; kararsızlık sürüyorsa bu kristal biçimi bu modelde küçük bir gerinime bile dayanmıyor demektir.",
+                      "The crystal is mechanically unstable: the elastic matrix has a negative eigenvalue. Sound velocity, Debye temperature and hardness are not defined for such a crystal, "
+                      "so they were not computed. Relax the structure first; if the instability stays, this crystal form does not withstand even a small strain in this model."),
+    "en_old": _s("Bu sonuç eski bir sürümle alınmış: yoğunluk ve kristal yapısı kayıtlı değil. Debye sıcaklığı, sertlik ve Materials Project karşılaştırması için elastik adımı yeniden çalıştırın.",
+                 "This result was made with an older version, which did not keep the density and the crystal. Run the elastic step again for the Debye temperature, the hardness and the comparison "
+                 "with the Materials Project."),
+    "en_note_theta": _s("Debye sıcaklığı K, G ve yoğunluktan, ortalama ses hızıyla bulunur (Anderson 1963). Düşük sıcaklıktaki değere karşılık gelir; ısı sığası ölçümünden bulunan değerden birkaç yüzde ayrılabilir.",
+                        "The Debye temperature comes from K, G and the density through the mean sound velocity (Anderson 1963). It stands for low temperature and may differ by a few per cent from the value "
+                        "found by measuring the heat capacity."),
+    "en_note_hard": _s("Sertlik ölçüm değildir: K ve G'den ampirik bir tahmindir (Chen 2011, Tian 2012). Ölçülenin birkaç katı çıkabilir: Chen formülü alüminyumda 1,3 (ölçülen 0,17), MgO'da 22 GPa (ölçülen 3,9) verir.",
+                       "The hardness is not a measurement: it is an empirical estimate from K and G (Chen 2011, Tian 2012). It can be several times the measured value: the Chen formula gives "
+                       "1.3 GPa for aluminium (measured 0.17) and 22 GPa for MgO (measured 3.9)."),
+    "en_ductile": _s("K/G = {v}: bu kristalden sünek davranış beklenir. Buradaki sertlik tahminine güvenmeyin.", "K/G = {v}: ductile behaviour is expected of this crystal. Do not rely on the hardness given here."),
+    "en_chen_neg": _s("Chen formülü bu yumuşak kristalde negatif çıkıyor ({v} GPa). Fiziksel anlamı olmadığı için tabloya yazılmadı; Tian formülü de 5 GPa'nın altında büyük çıkmaya eğilimlidir.",
+                      "The Chen formula gives a negative number for this soft crystal ({v} GPa). It has no physical meaning and is left out of the table; below 5 GPa the Tian formula tends to be too large as well."),
+    # ---- Materials Project -----------------------------------------------------------------------------------------------
+    "em_box": _s("Materials Project ile karşılaştırma", "Comparison with the Materials Project"),
+    "em_intro": _s("Aynı kristalin Materials Project'teki elastik değerlerini tabloya ekler. Oradaki değerler de hesaptır (DFT, PBE), deney değildir. Yalnız formül ({f}) ve bulunan kayıtların numaraları gönderilir.",
+                   "Adds the elastic values that the Materials Project has for the same crystal to the table. They are calculated too (DFT, PBE), not measured. Only the formula ({f}) and the numbers of the "
+                   "entries found are sent."),
+    "em_key": _s("API anahtarınız:", "Your API key:"),
+    "em_key_hint": _s("Anahtar ücretsizdir (materialsproject.org hesabınızda) ve bu bilgisayarda saklanır.", "The key is free (in your account at materialsproject.org) and is kept on this computer."),
+    "em_get": _s("Değerleri getir", "Get the values"),
+    "em_again": _s("Yeniden getir", "Get again"),
+    "em_working": _s("Materials Project'e soruluyor…", "Asking the Materials Project…"),
+    "em_failed": _s("Değerler alınamadı: {e} Hesabın öbür sonuçları bundan etkilenmez.", "The values could not be fetched: {e} The other results of the job are not affected."),
+    "em_e_key": _s("API anahtarı kabul edilmedi.", "the API key was not accepted."),
+    "em_e_net": _s("internet bağlantısı yok ya da site yanıt vermiyor.", "no internet connection, or the site does not answer."),
+    "em_e_spglib": _s("bu Python'da spglib yok, kristaller karşılaştırılamaz.", "spglib is missing in this Python, so crystals cannot be compared."),
+    "em_large": _s("Hücrede {n} atomdan çok var; böyle bir model veri tabanındaki kristallerle karşılaştırılmaz.", "The cell has more than {n} atoms; such a model is not compared with the crystals of the database."),
+    "em_ok": _s("{id} ({f}, {sg}) sizin kristalinizle aynı. Atom başına hacimler arasındaki fark %{dv}.", "{id} ({f}, {sg}) is the same crystal as yours. The volumes per atom differ by {dv} %."),
+    "em_when": _s("Alındığı zaman: {when}.", "Fetched: {when}."),
+    "em_when_db": _s("Alındığı zaman: {when}; veri tabanı sürümü {db}.", "Fetched: {when}; database version {db}."),
+    "em_from": _s("K ve G kayıttan alındı. E, ν, K/G, ses hızları, Debye sıcaklığı ve sertlik, kaydın K, G ve yapısından sizinkilerle aynı formüllerle hesaplandı.",
+                  "K and G are those of the entry. E, ν, K/G, the sound velocities, the Debye temperature and the hardness were computed from its K, G and structure with the same formulas as yours."),
+    "em_no_data": _s("{id} ({sg}) sizin kristalinizle aynı, ama Materials Project'te elastik verisi yok. Sütun bu yüzden eklenmedi.",
+                     "{id} ({sg}) is the same crystal as yours, but the Materials Project has no elastic data for it. That is why there is no column."),
+    "em_bad": _s("{id} ({sg}) sizin kristalinizle aynı, ama elastik kaydı kullanılamaz: {why} Sütun bu yüzden eklenmedi.", "{id} ({sg}) is the same crystal as yours, but its elastic entry cannot be used: {why} That is why there is no column."),
+    "em_bad_deprecated": _s("Materials Project kaydı geçersiz olarak işaretlemiş.", "the Materials Project has marked it as invalid."),
+    "em_bad_range": _s("modüller olanaksız (K = {k} GPa, G = {g} GPa).", "the moduli are impossible (K = {k} GPa, G = {g} GPa)."),
+    "em_bad_unstable": _s("matrisi kararsız bir kristalinki.", "its matrix is that of an unstable crystal."),
+    "em_no_match": _s("Materials Project'te {f} formüllü {n} kayıt var, hiçbiri sizin kristaliniz değil. Başka bir fazın değerleri karşılaştırılmaz; kayıtlar sayfanın altında.",
+                      "The Materials Project has {n} entries with the formula {f}; none is your crystal. The values of another phase are not compared; the entries are at the bottom of the page."),
+    "em_none": _s("Materials Project'te {f} formüllü kayıt yok.", "The Materials Project has no entry with the formula {f}."),
+    "em_warnings": _s("Kaydın kendi uyarısı (İngilizce): {w}", "The entry's own warning: {w}"),
+    "em_c_box": _s("Elastik sabitler, aynı eksenlerde (GPa)", "Elastic constants along the same axes (GPa)"),
+    "em_c_col": _s("Sabit", "Constant"),
+    "em_c_note": _s("Materials Project'in matrisi (IEEE eksenleri, tam sayıya yuvarlanmış) sizin sonucunuzun eksenlerine çevrildi.", "The matrix of the Materials Project (IEEE axes, rounded to whole numbers) was turned to the axes of your result."),
+    "em_c_sign": _s("C14, C15 ve C16'nın işareti eksen seçimine bağlıdır, sizinkine göre alındı.", "The sign of C14, C15 and C16 depends on the choice of the axes and was taken as in your result."),
+    "em_c_no_system": _s("Cij karşılaştırılmadı: bu simetride eksenler birden çok biçimde seçilebilir. Modüller eksene bağlı değildir.", "Cij is not compared: in this symmetry the axes can be chosen in several ways. The moduli do not depend on the axes."),
+    "em_c_no_edges": _s("Cij karşılaştırılmadı: hücrenin iki kenarı neredeyse eşit, hangi eksenin hangisi olduğu belli değil. Modüller eksene bağlı değildir.",
+                        "Cij is not compared: two edges of the cell are almost equal, so it is not clear which axis is which. The moduli do not depend on the axes."),
+    "em_c_no_matrix": _s("Cij karşılaştırılmadı: kayıtta matris yok ya da matris kristalin simetrisine uymuyor.", "Cij is not compared: the entry has no matrix, or the matrix does not have the symmetry of the crystal."),
+    "em_list": _s("Bu formülün kayıtları", "Entries with this formula"),
+    "em_l_id": _s("Kayıt", "Entry"),
+    "em_l_sg": _s("Uzay grubu", "Space group"),
+    "em_l_eh": _s("E_hull (eV/atom)", "E_hull (eV/atom)"),
+    "em_l_why": _s("Sizin kristalinizle", "Compared with yours"),
+    "em_w_same": _s("aynı, elastik verisi var", "the same, with elastic data"),
+    "em_w_same_no": _s("aynı, kullanılır elastik verisi yok", "the same, no usable elastic data"),
+    "em_w_sg": _s("uzay grubu başka", "other space group"),
+    "em_w_sites": _s("atom yerleri başka", "other atomic sites"),
+    "em_w_cell": _s("hücre biçimi başka", "other cell shape"),
+    "em_w_distances": _s("atomlar arası uzaklıklar başka", "other distances between atoms"),
+    "em_w_volume": _s("yapı aynı, hacim %{dv} farklı", "same structure, volume differs by {dv} %"),
+    "em_cite": _s("Yayında anın: Jain ve ark., APL Mater. 1, 011002 (2013); de Jong ve ark., Sci. Data 2, 150009 (2015). Veri lisansı: CC BY 4.0.",
+                  "Cite in a publication: Jain et al., APL Mater. 1, 011002 (2013); de Jong et al., Sci. Data 2, 150009 (2015). Data licence: CC BY 4.0."),
+    "ss_el_out_eng": _s("Ses hızları · Debye sıcaklığı · yaklaşık sertlik (Chen, Tian) · isteğe bağlı Materials Project karşılaştırması",
+                        "Sound velocities · Debye temperature · approximate hardness (Chen, Tian) · optional comparison with the Materials Project"),
+}

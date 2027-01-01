@@ -110,6 +110,51 @@ ve N/m birimindedir: C_2B = C_3B × h (h: vakum ekseni boyunca hücre yüksekli�
 Vakum gerilmeye katkı vermediğinden sonuç vakum kalınlığına bağlı değildir. İzdüşüm Young modülü Y_x = (C11 C22 − C12²) / C22,
 Poisson oranı ν_xy = C12 / C22; kararlılık: C11 > 0, C66 > 0, C11 C22 > C12².
 
+Mühendislik özeti (aynı K_H, G_H ve hücrenin yoğunluğu ρ ile; n atomlu hücrenin hacmi
+V):
+
+    v_l = [ (K + 4G/3) / ρ ]^½ ,  v_t = (G / ρ)^½ ,  v_m = [ (2/v_t³ + 1/v_l³) / 3 ]^(−1/3)
+    θ_D = (h / k_B) [ 3n / (4π V) ]^(1/3) v_m                      (Anderson 1963)
+    H_V = 2 (k² G)^0,585 − 3          (Chen 2011) ,  k = G / K ,  hepsi GPa
+    H_V = 0,92 k^1,137 G^0,708        (Tian 2012)
+
+θ_D elastik Debye sıcaklığıdır: ses dalgalarını sayar, düşük sıcaklık değerine karşılık
+gelir. Isı sığasından bulunan değerle birkaç yüzde içinde uyuşması beklenir; yüksek
+sıcaklıktaki ölçümden bulunan değer daha düşüktür (bakırda 343 K yerine 321 K).
+Ortalama modüller kullanıldığı için çok anizotrop kristalde biraz yüksek çıkar: bakırın
+ölçülmüş sabitlerinden 352 K, bütün yönlerin ses hızından 345 K bulunur. Modelin K ve
+G'deki hatası da θ_D'ye geçer, yaklaşık yarı oranında.
+
+Sertlik ampiriktir: iki formül de ölçülmüş sertliklere uyarlanmıştır (çoğu kovalent ve
+iyonik kristal). Tek fazlı, gözeneksiz, çok taneli bir katı içindir; tane boyutunu,
+kusurları ve yükü bilmez. En iyi sonucu elmas yapılı ve benzeri sert kovalent
+kristallerde verir. Güvenilmediği yerler: sünek metaller (alüminyumda Chen 1,3 GPa
+verir, ölçülen 0,17 GPa), iyonik kristaller (MgO'da 22 GPa, ölçülen 3,9 GPa), 5 GPa'dan
+yumuşak malzemeler (ikisi de büyük çıkar), çok anizotrop kristaller ve geçiş metali
+borürleri (TiB2'de 50 GPa dolayı, ölçülen 25-32 GPa). Chen formülü k²G yaklaşık 2
+GPa'nın altındayken negatif olur; program o zaman değer yazmaz ve bunu söyler. K/G >
+1,75 olduğunda da uyarır. Kristal mekanik olarak kararsızsa bunların hiçbiri
+hesaplanmaz. 2B katmanda da hesaplanmaz.
+
+Materials Project karşılaştırması (isteğe bağlı, kendi API anahtarınızla): "Değerleri
+getir" aynı formülün kayıtlarını indirir ve sizin kristalinizle aynı olanı arar: uzay
+grubu, atom yerleri, hücre biçimi ve atomlar arası uzaklıklar tutmalı, atom başına
+hacim en çok %10 ayrılmalıdır. Formülü aynı, yapısı başka fazın değeri alınmaz. Kayıtta
+elastik veri yoksa ya da kayıt hatalıysa bu yazılır, sütun eklenmez. Oradaki değerler
+deney değil DFT hesabıdır (belgelerine göre PBE); E, ν, K/G, ses hızları, θ_D ve
+sertlik onların K, G ve yapısından aynı formüllerle bulunur. Matrisleri IEEE
+eksenlerindedir ve tam sayıya yuvarlanmıştır; C_ij karşılaştırması için
+sonucunuzun eksenlerine çevrilir. Monoklinik ve triklinik kristalde yalnız modüller
+karşılaştırılır. Yanıt adımın klasöründe mp_elastic.json olarak saklanır, sonra
+internet gerekmez. Veri CC BY 4.0 lisanslıdır; yayında Jain ve ark. 2013 ile de Jong ve
+ark. 2015 anılır.
+
+Kaynaklar: O. L. Anderson, J. Phys. Chem. Solids 24, 909 (1963); X.-Q. Chen ve ark.,
+Intermetallics 19, 1275 (2011); Y. Tian ve ark., Int. J. Refract. Met. Hard Mater. 33,
+93 (2012); sertlik formüllerinin sınırları: arXiv:2305.19991; düşük ve yüksek sıcaklık
+θ_D: Q. Chen ve B. Sundman, Acta Mater. 49, 947 (2001); A. Jain ve ark., APL Mater. 1,
+011002 (2013); M. de Jong ve ark., Sci. Data 2, 150009 (2015).
+
 5. MOLEKÜLER DİNAMİK (NVE / NVT / NPT)
 ---------------------------------------------------------------------------------
 Newton hareket denklemi m_i d²r_i/dt² = F_i, hız-Verlet ile Δt adımlarıyla çözülür:
@@ -608,6 +653,53 @@ For a surface / 2D layer the constants stand along the in-plane axes of the load
 along the vacuum axis). Vacuum carries no stress, so the result does not depend on
 the vacuum thickness. In-plane Young modulus Y_x = (C11 C22 − C12²) / C22,
 Poisson ratio ν_xy = C12 / C22; stability: C11 > 0, C66 > 0, C11 C22 > C12².
+
+Engineering summary (with the same K_H, G_H and the density ρ of the cell; V: volume of
+the cell with n atoms):
+
+    v_l = [ (K + 4G/3) / ρ ]^½ ,  v_t = (G / ρ)^½ ,  v_m = [ (2/v_t³ + 1/v_l³) / 3 ]^(−1/3)
+    θ_D = (h / k_B) [ 3n / (4π V) ]^(1/3) v_m                      (Anderson 1963)
+    H_V = 2 (k² G)^0.585 − 3          (Chen 2011) ,  k = G / K ,  all in GPa
+    H_V = 0.92 k^1.137 G^0.708        (Tian 2012)
+
+θ_D is the elastic Debye temperature: it counts sound waves and stands for the value at
+low temperature. It should agree within a few per cent with the value from the heat
+capacity; the value found from measurements at high temperature is lower (copper: 321 K
+instead of 343 K). Because averaged moduli are used it comes out a little high for a
+very anisotropic crystal: the measured constants of copper give 352 K, the sound
+velocities of all directions 345 K. An error of the model in K and G goes on into θ_D,
+at about half its size.
+
+The hardness is empirical: both formulas were fitted to measured hardnesses (mostly
+covalent and ionic crystals). It is meant for a dense, single-phase polycrystal; it
+knows nothing of grain size, defects and load. It works best for hard covalent crystals
+such as those with the diamond structure. Do not rely on it for ductile metals
+(aluminium: Chen gives 1.3 GPa, the measured value is 0.17 GPa), for ionic crystals
+(MgO: 22 GPa, measured 3.9 GPa), for materials softer than 5 GPa (both come out too
+large), for very anisotropic crystals and for transition-metal borides (TiB2: about 50
+GPa, measured 25-32 GPa). The Chen formula turns negative when k²G is below about 2
+GPa; the program then gives no value and says so. It also warns when K/G > 1.75.
+Nothing of this is computed for a mechanically unstable crystal, nor for a 2D layer.
+
+Comparison with the Materials Project (optional, with your own API key): "Get the
+values" downloads the entries with the same formula and looks for the one that is your
+crystal: space group, atomic sites, shape of the cell and distances between the atoms
+must agree, and the volume per atom may differ by 10 % at most. Values of another phase
+with the same formula are not taken. When the entry has no elastic data or is faulty,
+the program says so and adds no column. The values there are DFT calculations (PBE
+according to the documentation), not measurements; E, ν, K/G, the sound velocities, θ_D
+and the hardness are found from their K, G and structure with the same formulas. Their
+matrix stands along the IEEE axes and is rounded to whole numbers; for the comparison
+of C_ij it is turned to your axes. For monoclinic and triclinic crystals only the
+moduli are compared. The answer is kept in the folder of the step as mp_elastic.json;
+no internet is needed after that. The data are licensed CC BY 4.0; cite Jain et al.
+2013 and de Jong et al. 2015 in a publication.
+
+References: O. L. Anderson, J. Phys. Chem. Solids 24, 909 (1963); X.-Q. Chen et al.,
+Intermetallics 19, 1275 (2011); Y. Tian et al., Int. J. Refract. Met. Hard Mater. 33,
+93 (2012); limits of the hardness formulas: arXiv:2305.19991; θ_D at low and high
+temperature: Q. Chen and B. Sundman, Acta Mater. 49, 947 (2001); A. Jain et al., APL
+Mater. 1, 011002 (2013); M. de Jong et al., Sci. Data 2, 150009 (2015).
 
 5. MOLECULAR DYNAMICS (NVE / NVT / NPT)
 ---------------------------------------------------------------------------------

@@ -67,6 +67,7 @@ jobs:
           python tests/test_gcmc_mixture.py
           python tests/test_window_layout.py
           python tests/test_fill.py
+          python tests/test_engineering.py
       - name: Worker end-to-end and window tests (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -129,6 +130,7 @@ jobs:
           python tests/test_known_values.py
           python tests/test_accuracy_table.py
           python tests/test_crystal_axes.py
+          xvfb-run -a python tests/test_engineering.py
           python tests/test_qha.py
           python tests/test_bte.py
           python tests/test_slab_stacking.py

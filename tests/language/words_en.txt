@@ -74,6 +74,7 @@ subband
 subdiffusion
 summarize
 superallowed
+superhard
 superlattice
 symmetrisation
 terephthalic
