@@ -89,7 +89,7 @@ python.org'daki "macOS 64-bit universal2 installer" Python 3.12 de Tk ile birlik
 | `MLIP_LOOSE=1` | Sabit sürüm listesi kurulamazsa sürüm kısıtı olmadan kur (Linux/macOS) |
 | `MLIP_<AİLE>_PYTHON` | Bir model ailesi için kendi Python yolunuz (ör. `MLIP_MACE_PYTHON`) |
 | `MLIP_STUDIO_ROOT` | Projelerin ve durum dosyalarının kök klasörü |
-| `MLIP_DEMO_DATA=1` | Örnek (uydurma) verileri göster |
+| `MLIP_DEMO_DATA=1` | Örnek (yapay) verileri göster |
 | `HTTPS_PROXY` | Kurumsal ağ vekili |
 
 ### 8. Doğrulama

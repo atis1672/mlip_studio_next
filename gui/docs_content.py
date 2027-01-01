@@ -59,7 +59,7 @@ düzlem içinde gevşetilir.
 ---------------------------------------------------------------------------------
 Hücre vektörleri ±gerinim % kadar ölçeklenir (varsayılan ±%2, 9 nokta; hacim
 değişimi yaklaşık üç katıdır). Her noktada (isteğe bağlı iyon gevşetmesiyle) E(V)
-hesaplanır ve bir denkleme uydurulur. Birch–Murnaghan (3. derece):
+hesaplanır ve noktalara bir denklem uyarlanır. Birch–Murnaghan (3. derece):
 
     E(V) = E0 + (9 V0 B0 / 16) { [(V0/V)^(2/3) − 1]³ B0' + [(V0/V)^(2/3) − 1]² [6 − 4 (V0/V)^(2/3)] }
 
@@ -73,7 +73,7 @@ Biçim sabit tutulursa her nokta kayma enerjisi de taşır; B0 o zaman Voigt de�
 (K_V ≥ K_R) yaklaşır.
 
 Çıktılar V0, E0, B0, B0'. Murnaghan ve Vinet denklemleri de seçilebilir. Gerinim
-aralığı küçük tutulmalıdır; uyum, E(V)'nin minimum çevresindeki eğriliğine dayanır.
+aralığı küçük tutulmalıdır; uyarlama, E(V)'nin minimum çevresindeki eğriliğine dayanır.
 
 4. ELASTİK SABİTLER
 ---------------------------------------------------------------------------------
@@ -81,8 +81,8 @@ Doğrusal esneklik (Hooke yasası, Voigt gösterimi, i, j = 1…6):
 
     σ_i = Σ_j C_ij ε_j
 
-Her gerinim bileşenine ±δ uygulanır (isteğe bağlı iyon gevşetmesiyle), gerilme
-doğrusal uydurulur: C_ij = ∂σ_i/∂ε_j; matris (C + Cᵀ)/2 ile simetrikleştirilir.
+Her gerinim bileşenine ±δ uygulanır (isteğe bağlı iyon gevşetmesiyle), gerilmeye
+bir doğru uyarlanır: C_ij = ∂σ_i/∂ε_j; matris (C + Cᵀ)/2 ile simetrikleştirilir.
 
 C_ij hangi eksenlerde yazıldığına bağlıdır. Gerinim yüklenen hücrenin Kartezyen
 eksenlerinde uygulanır; ardından tensör kristalin geleneksel hücresinin eksenlerine
@@ -132,9 +132,9 @@ Newton hareket denklemi m_i d²r_i/dt² = F_i, hız-Verlet ile Δt adımlarıyla
     MSD(t) = ⟨ | r_i(t0 + t) − r_i(t0) |² ⟩          (atomlar ve t0 üzerinden)
     D = lim_{t→∞} MSD(t) / (2 d t) ,   d = 3  →  D = MSD / (6 t)     (Einstein)
 
-D, MSD eğrisinin doğrusal bölgesinde (uyum aralığı) uydurulur. 1 Å²/ps =
-10⁻⁴ cm²/s. Katılarda D ≈ 0 olduğundan sonuç gürültüdür; kısa yörünge ve küçük
-hücre sonuçları yanıltabilir.
+D, MSD eğrisinin doğrusal bölgesine (uyarlama aralığı) uyarlanan doğrunun
+eğiminden bulunur. 1 Å²/ps = 10⁻⁴ cm²/s. Katılarda D ≈ 0 olduğundan sonuç gürültüdür;
+kısa yörünge ve küçük hücre sonuçları yanıltabilir.
 
 7. RADYAL DAĞILIM FONKSİYONU VE KOORDİNASYON
 ---------------------------------------------------------------------------------
@@ -317,7 +317,7 @@ sınır): parçacıklar arası etkileşim ve yer kapma yoktur. ν hesaplanmaz (v
 
 Bir alt örgüdeki yerleşim (σ_i: hangi element ya da boşluk) çiftler, üçlüler ...
 üzerinden etkin küme etkileşimleri J_α ile açılır. J_α, MLIP ile gevşetilmiş
-eğitim yapılarına çapraz doğrulamayla uydurulur (icet; CV hatası raporda);
+eğitim yapılarına çapraz doğrulamayla uyarlanır (icet; CV hatası raporda);
 sonra Monte Carlo milyonlarca yerleşimi hızla dener: kanonik (bileşim sabit, kısa
 erim düzeni) ya da yarı büyük kanonik (Δμ sabit, bileşim değişir). Doğruluk CV
 hatası ve kesme yarıçaplarıyla sınırlıdır.
@@ -385,7 +385,8 @@ yapıyı gevşetir, durgun örgü enerjisi E(V) ile fononları hesaplar ve her s
 
     G(T, p) = min_V [ E(V) + F_vib(V, T) + pV ]
 
-en düşük noktasını bulur; F(V) üçüncü mertebe Birch–Murnaghan eğrisine uydurulur. Buradan:
+en düşük noktasını bulur; F(V) noktalarına üçüncü mertebe Birch–Murnaghan eğrisi
+uyarlanır. Buradan:
 
     α_V = (1/V)(∂V/∂T)_p,   B_T = V (∂²F/∂V²)_T,   C_p = C_V + α_V² B_T V T
     B_S = B_T C_p / C_V,    γ = α_V B_T V / C_V
@@ -398,7 +399,7 @@ tek tek eksenlerin α'sı toplam α_V'den daha az kesindir.
 Sınırlar: hacme bağlı olmayan anharmoniklik ve metallerde elektronların ısıl payı yoktur;
 polar kristallerde LO–TO yarılması yoktur (MgO'da α_V'yi yalnız %0,6 değiştirir);
 yaklaşım erime sıcaklığının kabaca üçte ikisinden sonra bozulur. Sanal fonon veren hacimler
-uydurmaya katılmaz, beşten az hacim kalırsa sonuç verilmez. Denge hacmi hesaplanan en büyük
+uyarlamaya katılmaz, beşten az hacim kalırsa sonuç verilmez. Denge hacmi hesaplanan en büyük
 hacmin dışına çıkınca program sıcaklığı yazar: hacim üst sınırını büyütün.
 Denetim: aynı kuvvetlerle phonopy'nin QHA'sı ile α_V farkı %0,03'ün altındadır (Al, Cu).
 Modelin hatası bundan ayrıdır ve çok daha büyüktür. MACE-MPA-0 ile 300 K'de:
@@ -1062,7 +1063,7 @@ etkilenmez.
 
 PROJE BOŞ AÇILIYOR, ÖRNEK SONUÇLAR YOK
 ---------------------------------------------------------------------------------
-Bu beklenen davranıştır: program varsayılan olarak örnek (uydurma) veri
+Bu beklenen davranıştır: program varsayılan olarak örnek (yapay) veri
 göstermez. Örnek verileri görmek için programı MLIP_DEMO_DATA=1 ortam değişkeniyle
 başlatın (Windows: set MLIP_DEMO_DATA=1; Linux/macOS: export MLIP_DEMO_DATA=1).
 

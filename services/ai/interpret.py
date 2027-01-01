@@ -43,7 +43,7 @@ _T = {
            "ok_relax": "✓ {s} · {step} ({m}): yakınsadı, fmax {f} eV/Å, ΔV %{d:+.2f}.",
            "spread_hi": "⚠ {s}: gevşemiş hacim {n} model arasında %{p:.1f} farklı ({lst}); modeller anlaşmıyor: birkaç DFT hesabıyla ya da Aktif Öğrenme ile kontrol edin.",
            "spread_ok": "✓ {s}: gevşemiş hacim {n} model arasında %{p:.1f} içinde aynı ({lst}).",
-           "eos_bad": "✗ {s} · EOS ({m}): hacim modülü {b} GPa pozitif değil: uydurma başarısız; gerinim aralığını genişletin ya da önce gevşetin.",
+           "eos_bad": "✗ {s} · EOS ({m}): hacim modülü {b} GPa pozitif değil: uyarlama başarısız; gerinim aralığını genişletin ya da önce gevşetin.",
            "eos_bp": "⚠ {s} · EOS ({m}): B' = {bp} alışılmadık (çoğu katıda 3–6); gerinim aralığını ve nokta sayısını kontrol edin.",
            "eos_ok": "✓ {s} · EOS ({m}): B0 = {b} GPa, V0 = {v} Å³.",
            "drift": "⚠ {s} · NVE ({m}): enerji kayması {d:.2e} eV/atom/ps; daha küçük zaman adımı kullanın.",

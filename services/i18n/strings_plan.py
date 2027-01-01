@@ -228,7 +228,7 @@ PLAN_STRINGS: dict[str, dict[str, str]] = {
                     "canonical or semi-grand-canonical MC with millions of steps (order-disorder, short-range order). Needs a periodic "
                     "cell and the optional icet environment."),
     "ss_sec_ce_lattice": _s("Örgü ve yer değiştirmeler", "Lattice and substitutions"),
-    "ss_sec_ce_training": _s("Eğitim yapıları ve uydurma", "Training structures and fit"),
+    "ss_sec_ce_training": _s("Eğitim yapıları ve uyarlama", "Training structures and fit"),
     "ss_sec_ce_mc": _s("Monte Carlo", "Monte Carlo"),
     "p_substitutions": _s("Yer değiştirmeler (ör. Cu: Cu, Au; O: O, X)", "Substitutions (e.g. Cu: Cu, Au; O: O, X)"),
     "p_cutoffs": _s("Kesme yarıçapları: ikili; üçlü; dörtlü", "Cutoffs: pairs; triplets; quadruplets"),
@@ -238,7 +238,7 @@ PLAN_STRINGS: dict[str, dict[str, str]] = {
     "p_train_relax": _s("Eğitim yapılarını gevşet", "Relax the training structures"),
     "c_train_relax_none": _s("hayır (sabit örgü)", "no (fixed lattice)"),
     "c_train_relax_positions": _s("atom konumları", "atom positions"),
-    "p_fit_method": _s("Uydurma yöntemi", "Fit method"),
+    "p_fit_method": _s("Uyarlama yöntemi", "Fit method"),
     "c_fit_method_ardr": _s("ARDR (seyrek)", "ARDR (sparse)"),
     "c_fit_method_lasso": _s("LASSO", "LASSO"),
     "c_fit_method_least-squares": _s("en küçük kareler", "least squares"),

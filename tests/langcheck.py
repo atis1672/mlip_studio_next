@@ -306,7 +306,7 @@ RULES = {
             "ünvan\\w*", "direk", "süpriz\\w*", "eksoz\\w*", "deyil\\w*", "(?:ol|yap|al|kal|bul)[ıu]cak\\w*", "(?:ed|gid|gel|ver|gir)icek\\w*")),
         ("one term, one spelling", _w("[Dd]algaboy\\w*", "[Yy]arıiletken\\w*", "[Mm]agneti\\w*", "3D [A-Za-zçğıöşüÇĞİÖŞÜ]\\w+",
                                          "[Öö]z ?ilişki\\w*", "[Öö]z ilinti\\w*", "[Mm]erkezi (?:limit|fark)\\w*",
-                                         "[Yy]ayınırlı\\w*", "[Ss]alımlılı\\w*", "[Aa]ltlı[kğ]\\w*", "[Aa]lt taş\\w*", "[Aa]lt tabaka\\w*", "[Aa]ra yer(?!l?e[lş])\\w*", "[Dd]etekt[öo]r\\w*", "(?:[Çç]ekirde|[Tt]ane|[Pp]arçacı)\\w* boy(?:u|unu|unun|una|undan|ları)")),
+                                         "[Yy]ayınırlı\\w*", "[Ss]alımlılı\\w*", "[Aa]ltlı[kğ]\\w*", "[Aa]lt taş\\w*", "[Aa]lt tabaka\\w*", "[Aa]ra yer(?!l?e[lş])\\w*", "[Dd]etekt[öo]r\\w*", "[Uu]ydur\\w*", "(?:[Çç]ekirde|[Tt]ane|[Pp]arçacı)\\w* boy(?:u|unu|unun|una|undan|ları)")),
         ("the question word mı/mi stands apart", r"(?<!\w)\w{2,}(?:[dl][ıiuü]|s[ıiuü]n|m[ae]k|ster|yor|r)m[ıiuü](?:s[ıiuü]n[ıiuü]z|y[ıiuü]m|y[ıiuü]z|d[ıiuü]r)?\s*\?"),
         ("the program says siz, not sen", _w(
             "senin", "sana", "istersen", r"\w+(?:%s)" % _VERB_END,

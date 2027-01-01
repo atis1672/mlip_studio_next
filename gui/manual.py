@@ -475,7 +475,7 @@ Sürükle-bırak
       MOF gibi yumuşak çatılarda 0,005 önerilir); hücre gevşetmede %5'ten büyük
       hacim değişimi; aynı yapıda modeller arası %2'den büyük hacim farkı;
       alışılmadık B' (2–8 dışı); NVE'de 1e-3 eV/atom/ps üstü enerji kayması
-    ✗ pozitif olmayan hacim modülü (EOS uydurması başarısız)
+    ✗ pozitif olmayan hacim modülü (EOS uyarlaması başarısız)
     ✓ sorunsuz hesaplar ve uyuşan modeller
   "Bilgi notlarına ekle" sonucu not defterine yazar. Yapay zekâ açıksa "Yapay
   zekâya da sor..." aynı önizleme penceresinden geçer.
@@ -540,7 +540,7 @@ Elastik          : gerinim, nokta, iyon gevşetme     | kristal eksenlerinde Cij
                                                      | yüzeyde C11, C22, C12, C66 (N/m), 2B Young modülü
 MD NVE/NVT/NPT   : T, adım, zaman adımı, süper hücre,| T, Epot, hacim, yoğunluk, basınç, enerji kayması,
                    termostat / barostat              | yörünge (extxyz), son kare
-MSD              : uyum aralığı, izlenecek moleküller| MSD(t), D (cm²/s), element ve molekül başına
+MSD              : uyarlama aralığı, moleküller      | MSD(t), D (cm²/s), element ve molekül başına
 RDF              : rmax, aralık, çiftler             | g(r), kısmi g(r)
 Frekans / ZPE    : atomlar, yer değiştirme, T        | frekanslar, sanal modlar, ZPE, U/S/F (harmonik)
 Fonon            : süper hücre, yer değiştirme, q-ağı| bant yapısı, DOS, en düşük frekans, F/S/Cv(T)

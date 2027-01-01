@@ -62,7 +62,7 @@ def _need_time(tr, r):
 
 
 @analysis("diffusion", "Difüzyon (MSD)", "Diffusion (MSD)", "Hangi atomlar ve moleküller ne hızla yer değiştiriyor; yöne göre D, hata payıyla.", "Which atoms and molecules move and how fast; D by direction, with an error bar.",
-          (Param("elements", "Elementler", "Elements", "auto"), Param("fit_from", "Uydurma başı (% gecikme)", "Fit from (% of lag)", 10), Param("fit_to", "Uydurma sonu (%)", "Fit to (%)", 50),
+          (Param("elements", "Elementler", "Elements", "auto"), Param("fit_from", "Uyarlama başı (% gecikme)", "Fit from (% of lag)", 10), Param("fit_to", "Uyarlama sonu (%)", "Fit to (%)", 50),
            Param("skip", "Baştan atılan (%)", "Left out at the start (%)", 20)), needs_frames=20)
 def diffusion(tr, p, tick) -> Result:
     el = elements(p.get("elements"), tr.symbols)
@@ -71,7 +71,7 @@ def diffusion(tr, p, tick) -> Result:
     groups += [(e, None) for e in el or tr.elements]
     a, b = number(p, "fit_from", 0, 95) / 100, number(p, "fit_to", 5, 100) / 100
     if b <= a:
-        raise AnalysisError(L("Uydurma sonu başından büyük olmalı.", "The end of the fit must lie after its start."))
+        raise AnalysisError(L("Uyarlama sonu başından büyük olmalı.", "The end of the fit must lie after its start."))
     x = tr.unwrapped()[int(number(p, "skip", 0, 90) / 100 * len(tr)):]
     n = len(x)
     if n < 20:
