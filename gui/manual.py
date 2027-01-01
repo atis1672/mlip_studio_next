@@ -536,7 +536,8 @@ Optimizasyon     : optimizer, fmax, adım, sabit atom | optimize yapı (CIF/XYZ/
 Hücre gevşetme   : + basınç (GPa)                    | gevşetilmiş hücre, hacim değişimi, uzay grubu
 EOS              : EOS türü, gerinim, nokta, biçim   | V0, E0, B, B', E(V) eğrisi
 Elastik          : gerinim, nokta, iyon gevşetme     | kristal eksenlerinde Cij, K/G (Voigt-Reuss-Hill),
-                                                     | E, ν, Born kararlılığı;
+                                                     | E, ν, Born kararlılığı, ses hızları,
+                                                     | Debye sıcaklığı, yaklaşık sertlik;
                                                      | yüzeyde C11, C22, C12, C66 (N/m), 2B Young modülü
 MD NVE/NVT/NPT   : T, adım, zaman adımı, süper hücre,| T, Epot, hacim, yoğunluk, basınç, enerji kayması,
                    termostat / barostat              | yörünge (extxyz), son kare
@@ -636,6 +637,9 @@ GCMC (deneysel)  : 1-4 gaz (su, CO₂, CH₄, N₂, H₂, Ar | gaz başına yük
   Cij tablosu ve VRH modülleri; site tablosu; MD sıcaklık / enerji / hacim, MSD, RDF).
   Üç ve daha çok uyarı iki satıra katlanır; "Hepsini göster" açar. Sığmayan sayfa
   fare tekerleğiyle kayar.
+* Elastik sabitlerin "Mühendislik özeti" sekmesi: ses hızları, Debye sıcaklığı, yaklaşık
+  sertlik. "Değerleri getir", aynı kristalin Materials Project'teki değerlerini yanlarına
+  yazar (kendi API anahtarınızla; formüller ve sınırlar Yardım'ın teknik bölümünde).
 * "Modele özgü çıktılar" sekmesi: manyetik momentler, dipol / yükler, belirsizlik.
 * Düğmeler: yapıyı 3B görünüme yükle, tabloyu CSV kaydet, grafiği PNG / SVG / PDF
   kaydet, adım klasörünü aç. Analiz > İş akışı sonuçları ile yeniden açılır.
@@ -1522,7 +1526,8 @@ Optimisation     : optimizer, fmax, steps, fixed atoms| optimised structure (CIF
 Cell relaxation  : + pressure (GPa)                  | relaxed cell, volume change, space group
 EOS              : EOS type, strain, points, shape   | V0, E0, B, B', E(V) curve
 Elastic          : strain, points, ion relaxation    | Cij along the crystal axes, K/G (Voigt-Reuss-Hill),
-                                                     | E, ν, Born stability;
+                                                     | E, ν, Born stability, sound velocities,
+                                                     | Debye temperature, approximate hardness;
                                                      | slabs: C11, C22, C12, C66 (N/m), 2D Young's modulus
 MD NVE/NVT/NPT   : T, steps, time step, supercell,   | T, Epot, volume, density, pressure, energy drift,
                    thermostat / barostat             | trajectory (extxyz), last frame
@@ -1628,6 +1633,9 @@ GCMC             : 1-4 gases (water, CO₂, CH₄, N₂,   | loading and isoster
   on top, plots and tables below (e.g. NEB energy profile and image table; phonon
   bands + DOS and thermal properties; Cij table and VRH moduli; site table; MD
   temperature / energy / volume, MSD, RDF).
+* "Engineering summary" tab of the elastic constants: sound velocities, Debye temperature,
+  approximate hardness. "Get the values" writes the Materials Project's values for the same
+  crystal beside them (with your own API key; formulas and limits are in the technical part of Help).
 * "Model-specific outputs" tab: magnetic moments, dipole / charges, uncertainty.
 * Buttons: load the structure into the 3D view, save tables as CSV, save the plot
   as PNG / SVG / PDF, open the step folder. Reopen from Analysis > Workflow Results.
