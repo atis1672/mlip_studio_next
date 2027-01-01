@@ -480,6 +480,9 @@ STRINGS.update(UI_STRINGS)
 from services.i18n.strings_thermal import THERMAL_STRINGS  # noqa: E402  (thermal expansion, stage 68)
 
 STRINGS.update(THERMAL_STRINGS)
+from services.i18n.strings_engineering import ENGINEERING_STRINGS  # noqa: E402  (engineering summary, Materials Project column, stage 90)
+
+STRINGS.update(ENGINEERING_STRINGS)
 from services.i18n.strings_interface import INTERFACE_STRINGS  # noqa: E402  (interface builder, stage 71)
 
 STRINGS.update(INTERFACE_STRINGS)
