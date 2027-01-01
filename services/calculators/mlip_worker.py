@@ -1833,7 +1833,7 @@ def step_eos(ctx, atoms, p, kind, vac, d):
     try:
         v0, e0, B = eos.fit()
     except Exception:
-        raise ValueError(L("Hal denklemi uydurulamadı: enerjinin en düşük noktası büyük olasılıkla taranan hacimlerin dışında. Önce hücreyi gevşetin ya da gerinimi artırın.",
+        raise ValueError(L("Hal denklemi uyarlanamadı: enerjinin en düşük noktası büyük olasılıkla taranan hacimlerin dışında. Önce hücreyi gevşetin ya da gerinimi artırın.",
                            "The equation of state could not be fitted: the energy minimum is most likely outside the volumes computed. Relax the cell first or use a larger strain."))
     res = dict(eos_type=eos_type, v0_a3=round(float(v0), 4), e0_ev=round(float(e0), 6),
                bulk_modulus_gpa=round(float(B / units.GPa), 3), volumes=np.round(vols, 4).tolist(),
@@ -1853,7 +1853,7 @@ def step_eos(ctx, atoms, p, kind, vac, d):
     log(f"[EOS] V0 = {v0:.4f} A^3, B = {B / units.GPa:.2f} GPa")
     warnings = []
     if not min(vols) < v0 < max(vols):
-        warnings.append(L("V0 taranan hacimlerin dışında: uydurma dışa uzatılmış, V0 ve B güvenilmez. Önce hücreyi gevşetin.",
+        warnings.append(L("V0 taranan hacimlerin dışında: uyarlanan eğri dışa uzatılmış, V0 ve B güvenilmez. Önce hücreyi gevşetin.",
                           "V0 lies outside the volumes computed: the fit is extrapolated and V0 and B cannot be trusted. Relax the cell first."))
     if "b_prime" in res and not 1.5 < res["b_prime"] < 8.5:
         warnings.append(L(f"B' = {res['b_prime']:g} olağan aralığın (2–8, çoğu katıda 4 dolayı) dışında: E(V) eğrisi pürüzlü ya da gerinim aralığı uygun değil. B'ye güvenmeden önce "
@@ -2408,7 +2408,7 @@ def step_qha(ctx, atoms, p, kind, vac, d):
                                "Süper hücreyi büyütün, hacim aralığını daraltın ya da yapının bu sıcaklıkta kararlı faz olduğunu denetleyin.",
                                f"{len(bad)} of the {nv} volumes have imaginary phonons ({why}); {len(use)} volumes are left and at least 5 are needed. With an imaginary mode the quasi-harmonic free energy has no meaning. "
                                "Use a larger supercell, a narrower volume range, or check that the structure is the stable phase."))
-        warnings.append(L(f"{len(bad)} hacimde sanal fonon var ve bu hacimler uydurmaya katılmadı (V = {vs} Å³): {why}.",
+        warnings.append(L(f"{len(bad)} hacimde sanal fonon var ve bu hacimler uyarlamaya katılmadı (V = {vs} Å³): {why}.",
                           f"{len(bad)} volumes have imaginary phonons and were left out of the fit (V = {vs} Å³): {why}."))
     V = np.array([pts[k]["volume"] for k in use])
     E = np.array([pts[k]["energy"] for k in use])
@@ -2479,7 +2479,7 @@ def step_qha(ctx, atoms, p, kind, vac, d):
     if n_bad:
         warnings.append(L(f"{n_bad} hacimde gevşetme fmax = {fmax:g} eV/Å'ye inmedi.", f"The relaxation did not reach fmax = {fmax:g} eV/Å at {n_bad} volumes."))
     if res["fit_rms_mev_atom"] > 0.5:
-        warnings.append(L(f"F(V) uydurması {res['fit_rms_mev_atom']:.2f} meV/atom saçılıyor: enerji eğrisi pürüzlü, α güvenilir olmayabilir.",
+        warnings.append(L(f"F(V) uyarlaması {res['fit_rms_mev_atom']:.2f} meV/atom saçılıyor: enerji eğrisi pürüzlü, α güvenilir olmayabilir.",
                           f"The F(V) fit scatters by {res['fit_rms_mev_atom']:.2f} meV/atom: the energy curve is rough and α may not be reliable."))
     sp = res["alpha_spread_ref_1e6_k"]
     if sp is not None and sp > max(1.0, 0.1 * abs(res["alpha_v_ref_1e6_k"])):
@@ -6840,7 +6840,7 @@ def step_ce(ctx, atoms, p, kind, vac, d):
         if (k + 1) % 10 == 0 or k + 1 == len(cands):
             log(f"[CE] energies {k + 1}/{len(cands)} ({time.time() - t0:.0f} s)")
     if n_fail:
-        warnings.append(L(f"{n_fail} eğitim yapısında model enerjisi alınamadı; bunlar uydurmaya girmedi.",
+        warnings.append(L(f"{n_fail} eğitim yapısında model enerjisi alınamadı; bunlar uyarlamaya girmedi.",
                           f"No model energy for {n_fail} training structures; they were left out of the fit."))
     mode = str(p.get("mc_mode", "canonical"))
     sc = parse_supercell(str(p.get("mc_supercell", "auto")))
@@ -6878,7 +6878,7 @@ def step_ce(ctx, atoms, p, kind, vac, d):
         warnings.append(L("Küme açılımı eğitim enerjilerinin yayılımının dörtte birinden fazla hata yapıyor; model enerjileri iyi yakalamıyor.",
                           "The cluster expansion error is more than a quarter of the spread of the training energies; it does not capture them well."))
     if f["n_skipped"]:
-        warnings.append(L(f"{f['n_skipped']} yapı uydurmaya girmedi.", f"{f['n_skipped']} structures were not used in the fit."))
+        warnings.append(L(f"{f['n_skipped']} yapı uyarlamaya girmedi.", f"{f['n_skipped']} structures were not used in the fit."))
     if relax == "none":
         warnings.append(L("Eğitim yapıları gevşetilmedi: küme açılımı sabit örgüdeki enerjileri öğrenir; büyük boyut farkı olan "
                           "elementlerde (ör. Au–Cu) gevşetme ('konumlar') sonucu değiştirebilir.",
