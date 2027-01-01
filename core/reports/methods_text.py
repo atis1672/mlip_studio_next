@@ -27,6 +27,10 @@ LBTE_REF = ("Chaput, L. Direct solution to the linearized phonon Boltzmann equat
 D3_BJ_REF = ("Grimme, S., Ehrlich, S. & Goerigk, L. Effect of the damping function in dispersion corrected density "
              "functional theory. J. Comput. Chem. 32, 1456 (2011). doi:10.1002/jcc.21759")
 
+DEBYE_REF = ("Anderson, O. L. A simplified method for calculating the Debye temperature from elastic constants. J. Phys. Chem. Solids 24, 909 (1963).")
+CHEN_REF = ("Chen, X.-Q., Niu, H., Li, D. & Li, Y. Modeling hardness of polycrystalline materials and bulk metallic glasses. Intermetallics 19, 1275-1281 (2011).")
+TIAN_REF = ("Tian, Y., Xu, B. & Zhao, Z. Microscopic theory of hardness and design of novel superhard crystals. Int. J. Refract. Met. Hard Mater. 33, 93 (2012).")
+
 FAMILY_PACKAGE = {"MACE_MP": "mace-torch", "MACE_OFF23": "mace-torch", "MACE_POLAR": "mace-torch", "MACE_OMOL": "mace-torch",
                   "MACE_MDP": "mace-torch", "MACE_ANICC": "mace-torch", "SevenNet": "sevenn", "ORB": "orb-models",
                   "ORB_v2": "orb-models", "MatterSim": "mattersim", "CHGNet": "chgnet"}
@@ -217,6 +221,18 @@ def _elastic_axes(r: dict, what: str = "They refer") -> str:
     return f" {what} to the axes of the conventional cell ({r['c_axes_space_group'].split(' (')[0]}, a = {a:.3f} Å, b = {b:.3f} Å, c = {c:.3f} Å{ang}): {where}."
 
 
+def _engineering(r: dict, refs: "_Refs | None") -> str:
+    """The Debye temperature and the hardness of an elastic step; nothing for a layer, an unstable crystal and older results."""
+    g = r.get("engineering")
+    if not g:
+        return ""
+    cite = refs.cite if refs is not None else lambda *_r: ""
+    chen = g.get("hardness_chen_gpa") is not None
+    how = (f"the empirical models of Chen et al.{cite(CHEN_REF)} and Tian et al.{cite(TIAN_REF)}" if chen else f"the empirical model of Tian et al.{cite(TIAN_REF)}")
+    return (f" The Debye temperature was estimated from the Voigt-Reuss-Hill moduli and the density through the mean sound velocity{cite(DEBYE_REF)}, "
+            f"and the Vickers hardness from the moduli with {how}; the hardness is an estimate, not a measurement.")
+
+
 def step_sentence(step: dict, res: dict | None = None, refs: "_Refs | None" = None) -> str:
     sid = str(step.get("id"))
     p = _params(step)
@@ -248,7 +264,7 @@ def step_sentence(step: dict, res: dict | None = None, refs: "_Refs | None" = No
         relax = (f", relaxing the atomic positions in each strained cell to {_num(p.get('fmax'))} eV/Å"
                  if p.get("relax_ions") in (True, "True", "true", 1) else "")
         return (f"Elastic constants were obtained from the stress-strain relation using finite strains of up to "
-                f"±{_num(p.get('strain_pct'))} % ({_num(p.get('points'))} strains per component){relax}." + _elastic_axes(r))
+                f"±{_num(p.get('strain_pct'))} % ({_num(p.get('points'))} strains per component){relax}." + _elastic_axes(r) + _engineering(r, refs))
     if sid in ("nvt", "npt", "nve"):
         steps, dt = float(p.get("steps", 0) or 0), float(p.get("timestep_fs", 1.0) or 1.0)
         s = (f"Molecular dynamics was run in the {sid.upper()} ensemble"
