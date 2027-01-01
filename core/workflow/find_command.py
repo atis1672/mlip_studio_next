@@ -18,7 +18,7 @@ CALC_WORDS = {
     "cell": "cell relaxation vc-relax hücre gevşetme variable cell stress gerilme",
     "hull": "convex hull ehull stability kararlılık formation energy oluşum enerjisi faz",
     "eos": "equation of state bulk modulus hacim modülü birch murnaghan hal denklemi volume",
-    "elastic": "elastic constants cij stiffness young shear modulus elastik esneklik sertlik",
+    "elastic": "elastic constants cij stiffness young shear modulus elastik esneklik sertlik hardness vickers debye ses hızı sound velocity",
     "nve": "molecular dynamics moleküler dinamik md microcanonical",
     "nvt": "molecular dynamics moleküler dinamik md langevin bussi thermostat termostat",
     "npt": "molecular dynamics moleküler dinamik md barostat pressure basınç",
