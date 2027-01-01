@@ -42,6 +42,7 @@ benzetim
 birimsiz
 bloğa
 bloğun
+borür
 boyutlandırmada
 bozon
 bozunan
@@ -423,6 +424,7 @@ tensör
 terbiyum
 tereftalik
 termokimya
+triklinik
 trimesik
 trokoid
 tüm
