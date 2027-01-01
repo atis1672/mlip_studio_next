@@ -1563,7 +1563,7 @@ class ElasticScreen(StepScreen):
         o, b = card(self.left)
         o.pack(fill="x", pady=(0, 8))
         section(b, str(len([s for s in SECTIONS["elastic"]]) + 1), t("ss_sec_outputs")).pack(fill="x", pady=(0, 4))
-        items = ("ss_el_out_2d",) if self.kind == "slab" else ("ss_el_out_cij", "ss_el_out_moduli", "ss_el_out_born")
+        items = ("ss_el_out_2d",) if self.kind == "slab" else ("ss_el_out_cij", "ss_el_out_moduli", "ss_el_out_born", "ss_el_out_eng")
         for k in items:
             label(b, "• " + t(k), 9, wrap=600).pack(fill="x")
         if self.kind == "slab":
