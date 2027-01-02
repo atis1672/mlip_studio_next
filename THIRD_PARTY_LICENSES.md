@@ -7,11 +7,12 @@ MLIP Active Learning Studio itself is MIT-licensed. The source code does **not**
 | Checkpoint | Licence | Source |
 |---|---|---|
 | MACE-MP-0 (small/medium/large), MACE-MP-0b2, 0b3, MACE-MPA-0 | MIT | https://github.com/ACEsuit/mace-foundations |
-| MACE-OMAT-0, MACE-MATPES-PBE-0, MACE-MATPES-r2SCAN-0 | Academic Software Licence (ASL) | https://github.com/ACEsuit/mace-foundations |
+| MACE-OMAT-0, MACE-MATPES-PBE-0, MACE-MATPES-r2SCAN-0, MACE-MH-0, MACE-MH-1 | Academic Software Licence (ASL) | https://github.com/ACEsuit/mace-foundations |
 | MACE-OFF23 | ASL | https://github.com/ACEsuit/mace-off |
-| MACE-POLAR-1 | ASL | https://github.com/ACEsuit/mace-foundations |
-| SevenNet-0, SevenNet-MF-ompa | MIT (distributed with the `sevenn` package) | https://github.com/MDIL-SNU/SevenNet |
-| Orb-v2 | Apache-2.0 | https://github.com/orbital-materials/orb-models |
+| MACE-POLAR-1, MACE-OMOL-0, MACE-MDP | ASL | https://github.com/ACEsuit/mace-foundations |
+| MACE-ANICC | MIT (as the `mace-torch` package states) | https://github.com/ACEsuit/mace |
+| SevenNet-0, SevenNet-MF-ompa and the other SevenNet checkpoints | MIT (distributed with the `sevenn` package) | https://github.com/MDIL-SNU/SevenNet |
+| Orb-v3, Orb-v2 | Apache-2.0 | https://github.com/orbital-materials/orb-models |
 | MatterSim-v1.0.0-1M / 5M | MIT | https://github.com/microsoft/mattersim |
 | CHGNet 0.3.0, r2scan, 0.2.0 | BSD-3-Clause, LBNL Modified BSD (distributed with the `chgnet` package) | https://github.com/CederGroupHub/chgnet |
 

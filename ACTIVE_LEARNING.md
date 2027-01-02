@@ -198,7 +198,7 @@ Bu program MLIP Workbench'in ortasında "Aktif Öğrenme" sekmesi olarak da aç�
 
 ### Atıf
 
-Yöntem metni taslağı CASTEP, ASE ve MACE için kaynakları listeler. Programı kullandığınızı belirtmek için Help > Hakkında bölümündeki atıf metnini kullanın.
+Yöntem metni taslağı CASTEP, ASE ve MACE için kaynakları listeler. Programı kullandığınızı belirtmek için Yardım > Hakkında bölümündeki atıf metnini kullanın.
 
 <!-- EN -->
 ## English
