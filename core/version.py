@@ -5,8 +5,8 @@ the Git tag (``v<version>``) must carry the same number.
 """
 from __future__ import annotations
 
-__version__ = "2.4.0"
-RELEASE_DATE = "2026-12-25"
+__version__ = "2.5.0"
+RELEASE_DATE = "2027-01-02"
 
 APP_NAME = "MLIP Active Learning Studio"
 APP_SUBTITLE = "Materials AI Workbench"
