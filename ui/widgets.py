@@ -364,7 +364,21 @@ class FlowFrame(tk.Frame):
 
 
 # ------------------------------------------------------------------------------------- scrolling panels (stage 22b)
-_NO_WHEEL = {"Text", "Treeview", "Listbox", "TCombobox", "Spinbox", "TSpinbox", "Scale", "TScale"}
+_NO_WHEEL = {"Text", "Treeview", "Listbox"}                          # these scroll themselves
+_VALUE_FIELDS = ("TCombobox", "TSpinbox", "Spinbox", "TScale", "Scale")
+
+
+def keep_values_from_wheel(root) -> None:
+    """Once per Tk interpreter (from ui.theme): the wheel never changes a closed list, a number box or a slider (stage 91).
+
+    Tk turns to the next entry of a closed list when the wheel passes over it, so scrolling a page could change the model, the precision
+    or the dispersion without a notice. Without these bindings of Tk the wheel goes on to the panel around the field. The open list of
+    a combo box is a Listbox and scrolls as before."""
+    for cls in _VALUE_FIELDS:
+        for seq in root.tk.splitlist(root.tk.call("bind", cls)):
+            if any(x in str(seq) for x in ("MouseWheel", "TouchpadScroll", "Button-4", "Button-5", "Button-6", "Button-7")):
+                root.tk.call("bind", cls, seq, "")
+    install_wheel(root)
 
 
 def _wheel_steps(event) -> int:
@@ -379,7 +393,7 @@ def _wheel_steps(event) -> int:
 
 def _on_wheel(event):
     """One wheel handler for the whole program: it scrolls the panel under the pointer, and leaves alone the widgets
-    that scroll themselves (text boxes, tables, lists) and drawing canvases (the 3D view zooms with the wheel)."""
+    that scroll themselves (text boxes, tables, open lists) and drawing canvases (the 3D view zooms with the wheel)."""
     try:
         w = event.widget.winfo_containing(event.x_root, event.y_root) if hasattr(event.widget, "winfo_containing") else None
     except (tk.TclError, KeyError):
