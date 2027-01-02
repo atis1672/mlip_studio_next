@@ -112,7 +112,7 @@ Linux/macOS: run `bash installer/install.sh` (creates the same Python 3.12 envir
 ## Key Features
 - **All models:** every pretrained checkpoint of the installed packages (55) plus your own model file; model-specific options (SevenNet fidelity, MACE-MH head, charge and spin) appear when needed.
 - **Multi-calculation workflows:** select several calculations; the program orders them, adds required steps (e.g. cell relaxation before EOS, elastic constants or phonons) and chains structures from step to step. Each calculation is marked Yes / Caution / No for the selected model and structure type (bulk, slab / 2D layer, molecule, detected automatically). A pre-run check blocks missing inputs and asks you to confirm cautions. Batch runs over all project structures.
-- **Calculations:** single point, geometry optimisation, cell relaxation (in-plane for slabs), EOS, elastic constants (3D Cij with VRH moduli; 2D in N/m), NVE / NVT / NPT MD, MSD, RDF, vibrations / ZPE / thermal corrections, phonon bands + DOS + thermal properties, thermal expansion (quasi-harmonic: α, C_p, B(T)), lattice thermal conductivity (third-order force constants, phonon Boltzmann equation; phono3py), IR (MACE-POLAR), NEB / CI-NEB with TS frequency check, dimer TS search, adsorption energies with site search and gas references, surface energy, vacancy formation energy, CHGNet magnetic moments, MACE-POLAR dipoles / Fukui, MACE committee and Orb-v3 uncertainty, an experimental Monte Carlo step (whole-water moves, atom swaps, optional parallel tempering, heat capacity and g(r) with block error bars, a second model watching the forces) and a cluster expansion fitted to the model's energies with fast canonical / semi-grand-canonical Monte Carlo (alloy, dopant and vacancy ordering; needs the optional icet environment), an experimental grand-canonical Monte Carlo step (GCMC: inserts and removes rigid molecules such as water at a given pressure or fugacity; isotherm, density map). Fine-tuning is done in the second program, MLIP Active Learning Studio.
+- **Calculations:** single point, geometry optimisation, cell relaxation (in-plane for slabs), EOS, elastic constants (3D Cij along the crystal's axes with VRH moduli, sound velocities, Debye temperature and approximate hardness, Materials Project values beside them; 2D in N/m), NVE / NVT / NPT MD, MSD, RDF, vibrations / ZPE / thermal corrections, phonon bands + DOS + thermal properties, thermal expansion (quasi-harmonic: α, C_p, B(T)), lattice thermal conductivity (third-order force constants, phonon Boltzmann equation; phono3py), IR (MACE-POLAR), NEB / CI-NEB with TS frequency check, dimer TS search, adsorption energies with site search and gas references, surface energy, vacancy formation energy, CHGNet magnetic moments, MACE-POLAR dipoles / Fukui, MACE committee and Orb-v3 uncertainty, an experimental Monte Carlo step (whole-water moves, atom swaps, optional parallel tempering, heat capacity and g(r) with block error bars, a second model watching the forces) and a cluster expansion fitted to the model's energies with fast canonical / semi-grand-canonical Monte Carlo (alloy, dopant and vacancy ordering; needs the optional icet environment), an experimental grand-canonical Monte Carlo step (GCMC: inserts and removes rigid molecules such as water at a given pressure or fugacity; isotherm, mixtures of up to four gases with selectivity, density map). Fine-tuning is done in the second program, MLIP Active Learning Studio.
 - **Windows:** a separate compute setup window (model · calculations · workflow), a model catalogue and a compatibility table; every calculation has its own input screen (NEB structure check, adsorption site picking, phonon supercell, MD duration) and its own results page (key numbers, plots, tables; CSV / PNG / SVG export). `summary.md` and `results.json` are written to the job folder.
 - **Building structures:** Crystal Builder (space group, cell, asymmetric unit), Molecule Sketcher (drawing or SMILES; into an empty box, onto a surface or into the void of a crystal), slab and defect builder, interface builder (joins two surfaces by lattice matching; a film on a substrate or a periodic stack), online structure search; Materials Studio .xsd and .car files.
 - **Language:** Turkish / English from the View menu.
@@ -181,14 +181,14 @@ See `THIRD_PARTY_LICENSES.md` for sources and the software licences of the depen
 
 *English:* If you used the program in your work, cite the version you used. In the program, *Help > About > Copy citation* gives the same text. Please also cite the papers of the MLIP models (MACE, ORB, SevenNet, CHGNet, MatterSim) and of the DFT code you used; `references.txt` in the Active Learning paper package lists them.
 
-> Onen, S., Genc, E. (2026). MLIP Active Learning Studio — Materials AI Workbench (version 2.4.0) [Computer software]. https://doi.org/10.5281/zenodo.25628025
+> Onen, S., Genc, E. (2027). MLIP Active Learning Studio — Materials AI Workbench (version 2.5.0) [Computer software]. https://doi.org/10.5281/zenodo.25628025
 
 ```bibtex
-@software{onen_genc_mlip_studio_2026,
+@software{onen_genc_mlip_studio_2027,
   author  = {Onen, Serdar and Genc, Emre},
   title   = {{MLIP Active Learning Studio --- Materials AI Workbench}},
-  version = {2.4.0},
-  year    = {2026},
+  version = {2.5.0},
+  year    = {2027},
   doi     = {10.5281/zenodo.25628025},
   url     = {https://github.com/atis1672/mlip_studio_next},
   license = {MIT}
