@@ -1180,7 +1180,7 @@ için ilgili model ortamına CUDA'lı PyTorch kurulmalıdır (gelişmiş kullan�
 3B GÖRÜNÜMDE YAKINLAŞTIRMA ÇALIŞMIYOR (Linux)
 ---------------------------------------------------------------------------------
 Sürüm 1.4.0 ve sonrasında fare tekerleği Linux'ta da desteklenir. Eski bir
-sürümdeyseniz Help > Güncellemeleri denetle.
+sürümdeyseniz Yardım > Güncellemeleri denetle.
 
 SESLİ KOMUT ÇALIŞMIYOR
 ---------------------------------------------------------------------------------
@@ -1230,7 +1230,7 @@ Kurulum kaydı  : install_log.txt
 
 HATA BİLDİRME
 ---------------------------------------------------------------------------------
-Help > Hakkında sekmesindeki "Sistem bilgisini kopyala" düğmesinin çıktısını ve
+Yardım > Hakkında sekmesindeki "Sistem bilgisini kopyala" düğmesinin çıktısını ve
 install_log.txt dosyasını https://github.com/atis1672/mlip_studio_next/issues
 adresindeki iletiye ekleyin.
 """,

@@ -414,8 +414,9 @@ def install_auto_follow(root) -> None:
             return
         root.tk.call("set", "::mlip_theme_follow", 1)
         from ui import clipboard, edit_actions, maximize, tips
-        from ui.widgets import install_pointer_guard, install_timer_sweep
+        from ui.widgets import install_pointer_guard, install_timer_sweep, keep_values_from_wheel
         install_timer_sweep(root)               # no timers left over from closed windows
+        keep_values_from_wheel(root)            # scrolling a page changes no setting under the pointer
         root._pointer_guard = install_pointer_guard(root)   # Windows: the resize pointer over dividers only
         maximize.install(root)                  # F11: whole screen
         clipboard.install(root)                 # copy, select all and the right-click menu in every window

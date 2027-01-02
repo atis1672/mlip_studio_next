@@ -343,7 +343,7 @@ class StepPage(tk.Frame):
         cols = short or cols
         rows = [[_zero(x) for x in r] for r in rows]
         says = [[cell(_fmt(x) if isinstance(x, (float, bool)) or x is None else x) for x in r] for r in rows]      # as the screen shows them
-        words = [i == 0 or any(isinstance(r[i], str) and (r[i][:1].isalpha() or len(r[i]) > 20) for r in rows[:50] if i < len(r)) for i in range(len(cols))]
+        words = [i == 0 or any(isinstance(r[i], str) and (r[i][:1].isalpha() or " " in r[i].strip() or len(r[i]) > 20) for r in rows[:50] if i < len(r)) for i in range(len(cols))]
         fr = tk.Frame(parent, bg=C["card"])
         fr.pack(fill="both", expand=True)
         ids = [f"c{i}" for i in range(len(cols))]
@@ -366,9 +366,12 @@ class StepPage(tk.Frame):
             spare = e.width - 4 - sum(least)                     # scrolls sideways
             for i in range(len(cols)):
                 tv.column(ids[i], width=least[i] + int(max(0, spare) * asked[i] / sum(asked)), stretch=spare >= 0)
-            if spare < 0 and not xs.winfo_manager():
+            # Whether the bar below is needed counts with the bar at the side, there or not. Otherwise each of the two bars could
+            # call and dismiss the other without end at some window sizes, and the program stood still.
+            tight = max(e.width, fr.winfo_width()) - sb.winfo_reqwidth() - 4 < sum(least)
+            if tight and not xs.winfo_manager():
                 xs.pack(side="bottom", fill="x", before=tv)
-            elif spare >= 0 and xs.winfo_manager():
+            elif not tight and xs.winfo_manager():
                 xs.pack_forget()
         tv.bind("<Configure>", _cols, add="+")
         tv.tag_configure("warn", foreground=C["warn_fg"])
@@ -2251,8 +2254,10 @@ class WorkflowResultsWindow(tk.Toplevel):
         self.page_scroll.refit()
 
     def _overview(self, page: StepPage, s: dict) -> None:
-        label(self.page_head, f"{s.get('name')} · {s.get('formula')}", 13, True, bg=C["bg"]).pack(side="left")
-        label(self.page_head, f"   {s.get('natoms')} {t('ui_atoms')} · {t('kind_' + s.get('kind', 'bulk'))}", 10, color=C["muted"], bg=C["bg"]).pack(side="left")
+        size = label(self.page_head, f"   {s.get('natoms')} {t('ui_atoms')} · {t('kind_' + s.get('kind', 'bulk'))}", 10, color=C["muted"], bg=C["bg"])
+        size.pack(side="right")                                  # packed first: a long name goes on in a second line and leaves it its place
+        name = label(self.page_head, f"{s.get('name')} · {s.get('formula')}", 13, True, bg=C["bg"])
+        autowrap(name, margin=4).pack(side="left", fill="x", expand=True)
         steps = s.get("steps", [])
         n = {k: sum(1 for x in steps if x["status"] == k) for k in ("ok", "failed", "skipped")}
         page.cards([(t("r_status_ok"), str(n["ok"]), "", C["good_fg"]), (t("r_status_failed"), str(n["failed"]), "", RED if n["failed"] else None),

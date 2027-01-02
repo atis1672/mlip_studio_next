@@ -172,7 +172,7 @@ class InterfaceWindow(tk.Toplevel):
             messagebox.showerror(t("if_title"), str(exc), parent=self)
             return
         self.crystals[side], self.paths[side] = a, str(path)
-        self.name_vars[side].set(f"{Path(path).name} · {a.get_chemical_formula()} · {len(a)}")
+        self.name_vars[side].set(f"{Path(path).name} · {a.get_chemical_formula()} · {len(a)} {t('ui_atoms')}")
         self._new_surface(side)
         if self.crystals["film"] is None:
             self.info.set(t("if_no_film"))

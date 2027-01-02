@@ -157,6 +157,14 @@ if root is not None:
         pn = ctl.section_names()
         check(f"Help ({mode}): on the Physics tab the list shows the physics sections",
               any("KÜME AÇILIMI" in n for n in pn) and not any("MENÜLER" in n for n in pn))
+        for tab in ("install", "licenses"):                     # Markdown files: shown without the marks
+            ctl.show(tab); settle(200)
+            page = ctl._texts[tab]
+            text = page.get("1.0", "end")
+            check(f"Help ({mode}): {tab} without Markdown marks, with bold words", "**" not in text and "`" not in text and "|" not in text
+                  and "](" not in text and page.tag_ranges("bold"), [x for x in text.splitlines() if "**" in x or "`" in x or "|" in x or "](" in x][:3])
+            if tab == "licenses":
+                check(f"Help ({mode}): a table row names the licence after its item", "• ASE: LGPL-2.1-or-later" in text, text[-400:])
         ctl.show("about"); settle(200)
         check(f"Help ({mode}): on the About tab the list is empty and disabled",
               not ctl.section_names() and str(ctl.cb_sec.cget("state")) == "disabled")

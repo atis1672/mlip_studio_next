@@ -144,6 +144,10 @@ class LiveWindow(tk.Toplevel):
         self.viewer.cell_mode_user = "cell"      # atoms of the cell only, no faded images; the user's own setting is not changed
         self.tools = False
         self.viewer.show_tools(False)
+        here = app.loaded_atoms.get(app.active_structure_id)
+        if here is not None and len(here):       # before the first frame: the structure open in the program, not the viewer's own example
+            self.viewer.structure_name = here.get_chemical_formula()
+            self.viewer.show_live(here.copy(), None, restart=True)
         self.paused = False
         self.frames: list[dict] = []         # the newest KEEP frames of the calculation
         self.at = -1                         # index of the frame shown

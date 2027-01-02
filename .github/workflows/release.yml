@@ -97,6 +97,7 @@ jobs:
           xvfb-run -a python tests/test_crystal.py
           xvfb-run -a python tests/test_molecule.py
           xvfb-run -a python tests/test_results_layout.py
+          xvfb-run -a -s "-screen 0 1024x768x24" python tests/test_results_layout.py
           xvfb-run -a python tests/test_screening.py
           xvfb-run -a python tests/test_job_folder.py
           xvfb-run -a python tests/test_workspace_layout.py

@@ -81,8 +81,8 @@ class ALViewWindow(tk.Toplevel):
                 pass
         lang = "tr" if i18n.get_language() == "tr" else "en"
         name = views.title(self.key, lang)
-        self.title(f"{name} [Active Learning]")
-        self.title_lbl.config(text=f"{name} [Active Learning]")
+        self.title(f"{name} [{t('alw_title')}]")
+        self.title_lbl.config(text=f"{name} [{t('alw_title')}]")
         self.btn_refresh.config(text=t("cw_refresh"))
         self.btn_tab.config(text=t("cw_to_tab"))
         text = "\n".join(self.lines())

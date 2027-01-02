@@ -13,7 +13,7 @@ from core.workflow.capability import capability
 from services.i18n import i18n
 from services.i18n.i18n import t
 from ui.workbench.setup_window import force_text, model_name, outputs_text
-from ui.workbench.ui_kit import C, FONT, apply_style, badge, button, card, entry, label, status_colors, status_text, window_header
+from ui.workbench.ui_kit import C, FONT, apply_style, autowrap, badge, button, card, entry, label, status_colors, status_text, window_header
 from ui.textsize import fit_table, fnt
 
 MATRIX_GROUPS = [
@@ -295,7 +295,7 @@ class MatrixWindow(_Base):
             b.bind("<Button-1>", lambda _e, kk=k: self._set_kind(kk))
         for s in ("ok", "warn", "no", "part"):
             badge(inner, s).pack(side="left", padx=(10 if s == "ok" else 2, 0))
-        label(inner, t("mx_hint"), 8, color=C["muted"]).pack(side="right")
+        autowrap(label(top, t("mx_hint"), 8, color=C["muted"])).pack(fill="x", padx=10, pady=(0, 6))
         self.status = label(self, "", 9, color=C["text"], bg=C["bg"])
         self.status.pack(side="bottom", fill="x", padx=12, pady=(0, 8))
         holder = tk.Frame(self, bg=C["card"], highlightbackground=C["line"], highlightthickness=1)

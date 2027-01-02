@@ -164,6 +164,7 @@ for lang, mode in [x for x in (("tr", "dark"), ("en", "light")) if x[0] in langs
     check(f"[{lang}] no decimal point in a Turkish window", not points, sorted(points.items())[:12])
     check(f"[{lang}, {mode}] {opened} windows of the menus: no error", len(errors) == bad, sorted(set(errors[bad:]))[:40])
     check(f"[{lang}] the sweep met lists, tables, texts and drawings", (only or parts > 1) or opened >= 20 and {"TCombobox", "Treeview", "Text", "Canvas"} <= set(seen), (opened, sorted(set(seen))))
+check("the wheel changes no list, number or slider it passes over", not ws.turned, ws.turned[:8])
 bad = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(bad)}/{len(results)} passed")
 sys.stdout.flush()

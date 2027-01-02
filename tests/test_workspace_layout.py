@@ -126,9 +126,10 @@ res = [v for k, v in app._popup_windows.items() if str(k).startswith("results:")
 check("the results window joins the child windows (Window > Cascade arranges it)",
       ok and len(res) == 1 and res[0] in app.child_windows.windows())
 if res:
+    narrow = root.winfo_width() > root.winfo_screenwidth()          # a screen narrower than the program's window (1024 px): the results are moved left to stay whole
     rw = res[0]
     check("the results window starts in the work area, left edge at the explorer's right",
-          rw.winfo_x() >= tree_right - T and rw.winfo_x() + rw.winfo_width() <= root.winfo_rootx() + root.winfo_width() + 2,
+          (rw.winfo_x() >= tree_right - T or narrow) and rw.winfo_x() + rw.winfo_width() <= root.winfo_rootx() + root.winfo_width() + 2,
           f"{rw.winfo_x()} {rw.winfo_width()}")
 app.child_windows.cascade()
 settle(500)
@@ -160,7 +161,7 @@ if res:
     res[0].fill_button.invoke()
     settle(400)
     check("the results window has the same ⤢ Enlarge, filling the work area",
-          res[0].winfo_width() >= area[2] - 20 and abs(res[0].winfo_x() - area[0]) <= T,
+          res[0].winfo_width() >= area[2] - 20 and (abs(res[0].winfo_x() - area[0]) <= T or narrow),
           f"{res[0].winfo_x()} {res[0].winfo_width()} {area}")
     res[0].fill_button.invoke()
     settle(300)

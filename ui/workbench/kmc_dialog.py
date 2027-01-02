@@ -71,7 +71,7 @@ class KMCDialog(tk.Toplevel):
         box.grid(row=1, column=0, sticky="nsew")
         box.columnconfigure(0, weight=1)
         self.tree = ttk.Treeview(box, columns=COLS, show="headings", height=6)
-        for c, w in zip(COLS, (100, 80, 70, 60, 190, 40, 220)):
+        for c, w in zip(COLS, (100, 80, 70, 60, 272, 40, 150)):
             self.tree.heading(c, text=t(f"kmc_col_{c}"))
             self.tree.column(c, width=w, anchor="w")
         fit_table(self.tree)

@@ -94,7 +94,7 @@ python.org'daki "macOS 64-bit universal2 installer" Python 3.12 de Tk ile birlik
 
 ### 8. Doğrulama
 
-Kurulum sonunda her ortam için bir içe aktarma denemesi yapılır ve özet tablo yazılır. El ile: `python installer/check_env.py gui .` ve `<ortam>/bin/python installer/check_env.py mace`. Programda **Help → Hakkında → Sistem bilgisini kopyala** ortamların durumunu gösterir.
+Kurulum sonunda her ortam için bir içe aktarma denemesi yapılır ve özet tablo yazılır. El ile: `python installer/check_env.py gui .` ve `<ortam>/bin/python installer/check_env.py mace`. Programda **Yardım → Hakkında → Sistem bilgisini kopyala** ortamların durumunu gösterir.
 
 ### 8b. İsteğe bağlı: icet (küme açılımı)
 
@@ -102,11 +102,11 @@ Workbench'teki "Küme açılımı + MC" adımı için icet ayrı bir ortama kuru
 
 ### 9. Güncelleme
 
-- Program ilk açılışta bir kez, açılışta güncelleme denetlemeye izin verip vermediğinizi sorar (sonra **Help → Hakkında** bölümünden değiştirilir). Denetim GitHub'a yalnız sürüm bilgisini sorar; sizden bilgi gönderilmez. **Help → Güncellemeleri denetle…** her zaman çalışır.
+- Program ilk açılışta bir kez, açılışta güncelleme denetlemeye izin verip vermediğinizi sorar (sonra **Yardım → Hakkında** bölümünden değiştirilir). Denetim GitHub'a yalnız sürüm bilgisini sorar; sizden bilgi gönderilmez. **Help → Güncellemeleri denetle…** her zaman çalışır.
 - **.exe sürümü:** güncelleme penceresinde **Güncelle** kurulum dosyasını indirir, SHA-256 değerini sürümle yayımlananla karşılaştırır, aynıysa sessiz kurar ve programı yeniden açar. Projeleriniz korunur. El ile: yeni `Setup.exe` dosyasını çalıştırın.
 - **Kaynak kod (git):** pencere GitHub'daki yeni commit'leri gösterir, **Güncelle** `git pull --ff-only` yapar (yerel değişikliğiniz varsa durur). Paket listesi değiştiyse program söyler; o zaman `Install.bat` / `installer/install.sh` komutunu yeniden çalıştırın (güncel ortamlar atlanır).
 
-- Sorun bildirmek: **Help → Sorun bildir…** ya da hata kutusundaki **Hata raporu hazırla…**. Rapor kişisel bilgiler çıkarılmış olarak gösterilir; isterseniz GitHub'da sorun olarak açarsınız (GitHub hesabı gerekir). Program hiçbir şeyi kendiliğinden göndermez. Ayrıntı: [`docs/RELEASING.md`](docs/RELEASING.md).
+- Sorun bildirmek: **Yardım → Sorun bildir…** ya da hata kutusundaki **Hata raporu hazırla…**. Rapor kişisel bilgiler çıkarılmış olarak gösterilir; isterseniz GitHub'da sorun olarak açarsınız (GitHub hesabı gerekir). Program hiçbir şeyi kendiliğinden göndermez. Ayrıntı: [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ### 10. Kaldırma
 
@@ -114,7 +114,7 @@ Windows: yukarıya bakın. Linux/macOS: `bash installer/uninstall.sh` ortamları
 
 ### 11. Sorunlar
 
-Help → **SSS** sekmesine ya da `install_log.txt` dosyasına bakın. Sık görülenler: `_tkinter` yok (Tk paketini kurun), `WinError 126` (Visual C++ Redistributable), MatterSim derlenemedi (derleyici eksik).
+Yardım → **SSS** sekmesine ya da `install_log.txt` dosyasına bakın. Sık görülenler: `_tkinter` yok (Tk paketini kurun), `WinError 126` (Visual C++ Redistributable), MatterSim derlenemedi (derleyici eksik).
 
 <!-- EN -->
 ## English

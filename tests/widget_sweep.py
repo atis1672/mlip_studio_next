@@ -12,6 +12,8 @@ MOUSE = ("<Enter>", "<Motion>", "<MouseWheel>", "<Button-4>", "<Button-5>", "<Sh
 KEYS = ("<Control-a>", "<Control-c>", "<Control-z>", "<Control-y>", "<Up>", "<Down>", "<Left>", "<Right>", "<Home>", "<End>", "<Prior>", "<Next>",
         "<F2>", "<Shift-Tab>")
 WRITE = ("Entry", "TEntry", "TCombobox", "TSpinbox", "Spinbox", "Text")
+VALUES = ("TCombobox", "TSpinbox", "Spinbox", "TScale", "Scale")
+turned: list[str] = []                                                # fields whose value a turn of the wheel changed: there must be none
 SKIP_KEYS = ("TButton", "Button", "TLabel", "Label", "TFrame", "Frame", "TPanedwindow", "Panedwindow", "TSeparator", "TProgressbar", "TScrollbar", "Menu")
 
 
@@ -60,8 +62,14 @@ def poke(root, p: str, seen: list | None = None) -> None:
         seen.append(cls)
     w, h = int(call("winfo", "width", p)), int(call("winfo", "height", p))
     at = ("-x", w // 2, "-y", h // 2, "-rootx", int(call("winfo", "rootx", p)) + w // 2, "-rooty", int(call("winfo", "rooty", p)) + h // 2)
+    value = lambda: str(call(p, "get")) if cls in VALUES and _alive(root, p) else ""                     # noqa: E731
+    old = value()
     for seq in MOUSE:
-        _send(root, p, seq, *at, *(("-delta", -120) if "Wheel" in seq else ()))
+        for delta in ((-120, 120) if "Wheel" in seq else (None,)):
+            _send(root, p, seq, *at, *(("-delta", delta) if delta else ()))
+            if value() != old:
+                turned.append(f"{p} {seq}: {old!r} -> {value()!r}")
+                old = value()
     if cls in ("Canvas",):
         _send(root, p, "<Button-1>", *at)
         _send(root, p, "<B1-Motion>", "-x", w // 2 + 15, "-y", h // 2 + 9)

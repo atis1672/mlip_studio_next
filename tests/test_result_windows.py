@@ -154,5 +154,6 @@ got = len(live.frames) if live.winfo_exists() else 0
 close(live) if live.winfo_exists() else None                       # while the job runs
 app.job_runner.stop() if hasattr(app.job_runner, "stop") else None
 ws.pump(root, 0.5)
+check("the wheel changes no list, number or slider it passes over", not ws.turned, ws.turned[:8])
 check(f"live view of a running job: {got} frames, {n} parts, no error", got >= 4 and not seen_ and len(errors) == before, (got, seen_[:8], sorted(set(errors[before:]))[:6]))
 finish()

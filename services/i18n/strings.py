@@ -410,7 +410,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "c_reference_auto": _s("otomatik (H₂, H₂O, N₂… gaz molekülleri, aynı model)", "automatic (H₂, H₂O, N₂… gas molecules, same model)"),
     "c_reference_custom": _s("kendi değerim (eV)", "my own value (eV)"),
     "c_adsorbate_file": _s("dosyadan…", "from file…"),
-    "c_mu_auto": _s("otomatik (elementin kendi kristali ya da molekülü, aynı model)", "automatic (element's own crystal or molecule, same model)"),
+    "c_mu_auto": _s("otomatik (saf element, aynı model)", "automatic (pure element, same model)"),
     "c_mu_custom": _s("kendi değerim (eV/atom)", "my own value (eV/atom)"),
     "c_eos_type_birchmurnaghan": _s("Birch–Murnaghan", "Birch–Murnaghan"),
     "c_eos_type_vinet": _s("Vinet", "Vinet"),

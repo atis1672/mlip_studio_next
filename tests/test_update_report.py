@@ -231,6 +231,8 @@ check("release helper: version and date in version.py, CITATION.cff, CHANGELOG (
       and '#define MyAppVersion "9.8.0"' in iss2)
 rdm = (rr / "README.md").read_text(encoding="utf-8")
 check("release helper: the citation in README.md carries the new version", "(version 9.8.0)" in rdm and "version = {9.8.0}" in rdm)
+check("release helper: and the year of the release, as the program and CITATION.cff do", "Onen, S., Genc, E. (2030)." in rdm and "year    = {2030}" in rdm
+      and "@software{onen_genc_mlip_studio_2030," in rdm)
 def _ends(b: bytes) -> tuple:
     # (byte-order mark, CRLF count, bare LF count): a Windows checkout has CRLF files, Linux/macOS LF ones
     return b.startswith(b"\xef\xbb\xbf"), b.count(b"\r\n") > 0, b.replace(b"\r\n", b"").count(b"\n") > 0

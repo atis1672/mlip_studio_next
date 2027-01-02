@@ -223,6 +223,15 @@ for seq_ in ("<MouseWheel>", "<Button-4>", "<Button-5>", "<Motion>", "<Button-3>
     settle(0.05)
 root.tk.call("ttk::combobox::Unpost", box)
 check("wheel and keys over the open list of a combo box report no error", not raised, raised[:4])
+root.tk.call("ttk::combobox::Post", box)
+settle(0.3)
+tops = [root.tk.splitlist(root.tk.call(lst, "yview"))[0]]
+for seq_ in (("<MouseWheel>", "-delta", -120), ("<Button-5>",))[sys.platform.startswith("linux"):]:
+    root.tk.call("event", "generate", lst, *seq_)
+    settle(0.05)
+    tops.append(root.tk.splitlist(root.tk.call(lst, "yview"))[0])
+root.tk.call("ttk::combobox::Unpost", box)
+check("the open list of a combo box scrolls with the wheel", float(tops[-1]) > float(tops[0]), tops)
 root.report_callback_exception = keep
 box_top.destroy()
 settle(0.3)
@@ -256,6 +265,38 @@ settle(0.1)
 moved.append(wheel_over(one))
 check("the wheel scrolls both kinds of panel, also after the other was used and closed", all(moved) and not late, (moved, late[:2]))
 w_top.destroy()
+# the wheel over a closed list, a number box or a slider scrolls the panel around it and never changes the value (stage 91)
+f_top = tk.Toplevel(root)
+f_top.geometry("240x200+10+10")
+panel = ScrollFrame(f_top)
+panel.pack(fill="both", expand=True)
+picks, told = [], []
+for k in range(8):
+    picks += [ttk.Combobox(panel.body, values=["a", "b", "c"], state=("readonly", "normal")[k % 2]), ttk.Spinbox(panel.body, from_=0, to=9), tk.Spinbox(panel.body, from_=0, to=9),
+              ttk.Scale(panel.body, from_=0, to=9), tk.Scale(panel.body, from_=0, to=9, orient="horizontal")]
+for f_ in picks:
+    f_.set("b") if isinstance(f_, ttk.Combobox) else f_.set(4) if hasattr(f_, "set") else (f_.delete(0, "end"), f_.insert(0, "4"))
+    f_.pack()
+    for seq_ in ("<<ComboboxSelected>>", "<<Increment>>", "<<Decrement>>"):
+        f_.bind(seq_, lambda _e: told.append(_e.widget))
+settle(0.5)
+still, goes = [], []
+for f_ in picks[10:15]:
+    for down, up in (("<Button-5>", "<Button-4>"), ("<MouseWheel>", "<MouseWheel>"), ("<Shift-MouseWheel>", "<Shift-MouseWheel>")):
+        was = str(f_.get())
+        for seq_, d_ in ((down, -120), (up, 120), (down, -1), (up, 1)):                             # Windows turns in steps of 120, a Mac in steps of 1
+            panel.canvas.yview_moveto((f_.winfo_y() - 60) / panel.body.winfo_height())                 # the field in the middle of the panel
+            settle(0.03)
+            top_ = panel.canvas.yview()[0]
+            f_.event_generate(seq_, x=5, y=5, rootx=f_.winfo_rootx() + 5, rooty=f_.winfo_rooty() + 5, **({"delta": d_} if "Wheel" in seq_ else {}))
+            settle(0.03)
+            if str(f_.get()) != was:
+                still.append((f_.winfo_class(), seq_, d_, was, f_.get()))
+            if "Shift" not in seq_ and (panel.canvas.yview()[0] > top_) != (d_ < 0):
+                goes.append((f_.winfo_class(), seq_, d_, top_, panel.canvas.yview()[0]))
+check("the wheel over a closed list, a number box or a slider changes no value", not still and not told, (still[:4], len(told)))
+check("and scrolls the panel around it", not goes, goes[:4])
+f_top.destroy()
 from ase.build import bulk
 from ui.viewer.structure_3d_canvas import Structure3DViewer
 v_top = tk.Toplevel(root)

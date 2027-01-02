@@ -153,7 +153,7 @@ def calc_tile(parent: tk.Misc, name: str, status: str, checked: bool = False, au
         tk.Label(inner, text=t("ui_auto_short"), bg=bg, fg=C["blue"], font=fnt(FONT, 8)).pack(side="right", padx=(0, 4))
     # a long name goes onto a second line instead of being cut at the badge
     autowrap(tk.Label(inner, text=name, bg=bg, fg=(C["no_fg"] if status == "no" else C["text"]), font=fnt(FONT, 9), anchor="w",
-                      justify="left"), margin=4, minimum=60).pack(side="left", padx=(6, 4), fill="x", expand=True)
+                      justify="left"), margin=4, minimum=40).pack(side="left", padx=(6, 4), fill="x", expand=True)
     if on_click is not None:
         bind_click(f, on_click)
     return f
@@ -207,6 +207,9 @@ class Scroll(tk.Frame):
         self._job = None
         if fill:
             self.canvas.configure(width=1, height=1)          # the view never asks for room, it takes what it is given
+            # A width from the start: without one the content takes the width it asks for until the view is on the screen, and a table
+            # asks for the width it was given, so the two went on without end (the program stood still).
+            self.canvas.itemconfigure(self._win, width=800)
             top = self.winfo_toplevel()
             for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
                 top.bind(seq, self._fill_wheel, add="+")
