@@ -5,7 +5,7 @@
     python packaging/bump_version.py 2.2.0 --check    (only report what would change)
 
 It changes core/version.py (__version__, RELEASE_DATE), CITATION.cff (version, date-released), the citation in
-README.md, CHANGELOG.md (the
+README.md (version and year), CHANGELOG.md (the
 "Unreleased" entries become the "## 2.2.0 (date)" section, an empty "Unreleased" heading stays on top) and the
 installer script's default version. RELEASE_NOTES.md is written by hand: the script stops if it does not name the new
 version. It then prints the git commands: pushing the tag v2.2.0 makes GitHub Actions build and test the installer and
@@ -74,6 +74,9 @@ def bump(root: Path, version: str, date: str, check: bool = False) -> list[str]:
     s = read(p)
     n = re.sub(r"\(version [0-9][^)]*\)", f"(version {version})", s, count=1)
     n = re.sub(r"version = \{[^}]+\}", f"version = {{{version}}}", n, count=1)
+    n = re.sub(r"(Onen, S\., Genc, E\. \()\d{4}(\))", rf"\g<1>{date[:4]}\g<2>", n, count=1)                 # the year of the release, as in
+    n = re.sub(r"(year\s*= \{)\d{4}(\})", rf"\g<1>{date[:4]}\g<2>", n, count=1)                              # core/version.py and CITATION.cff
+    n = re.sub(r"(@software\{onen_genc_mlip_studio_)\d{4}", rf"\g<1>{date[:4]}", n, count=1)
     changes.append((p, s, n))
 
     p = root / "packaging" / "windows" / "MLIPStudioNext.iss"
