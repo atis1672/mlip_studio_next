@@ -113,7 +113,7 @@ class BuilderWindow(tk.Toplevel):
             return
         from ase.io import read
         self.bulk = read(structure)
-        self.src_label.configure(text=f"{t('bd_source')} {Path(structure).name} · {self.bulk.get_chemical_formula()} · {len(self.bulk)}")
+        self.src_label.configure(text=f"{t('bd_source')} {Path(structure).name} · {self.bulk.get_chemical_formula()} · {len(self.bulk)} {t('ui_atoms')}")
         self.classes = bd.site_classes(self.bulk)
         self.site_cb.configure(values=[f"{c['label']} ({len(c['indices'])})" for c in self.classes])
         if self.classes:

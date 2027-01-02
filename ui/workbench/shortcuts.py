@@ -323,7 +323,7 @@ class ShortcutsWindow(tk.Toplevel):
             pass
 
     def _rewrap(self, event) -> None:
-        width = max(220, event.width - 215)
+        width = max(220, event.width - self._wrapping[0].winfo_x() - 30)      # the column of the keys is wider with larger text
         for lab in self._wrapping[:-1] if len(self._wrapping) > len(self.rows) else self._wrapping:
             lab.configure(wraplength=width)
         if len(self._wrapping) > len(self.rows):

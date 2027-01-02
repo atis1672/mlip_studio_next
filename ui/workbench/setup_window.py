@@ -10,7 +10,7 @@ from core.workflow.calc_catalog import CALC_BY_ID, CALCS, CATEGORIES, PRESETS
 from services.i18n import i18n
 from services.i18n.i18n import t
 from ui.edit_actions import EditStrip, HistoryProvider, provide
-from ui.workbench.ui_kit import (C, FONT, Scroll, apply_style, autowrap, badge, bind_click, button, calc_tile, card,
+from ui.workbench.ui_kit import (C, FONT, Flow, Scroll, apply_style, autowrap, badge, bind_click, button, calc_tile, card,
                                  label, window_header, entry, tick)
 from ui import icons, tips
 from ui.textsize import fnt, px
@@ -155,15 +155,18 @@ class SetupWindow(tk.Toplevel):
         sc.grid(row=0, column=0, sticky="nsew")
         o, b = card(sc.inner, t("ui_calcs"))
         o.pack(fill="x")
-        top = tk.Frame(b, bg=C["card"])
-        top.pack(fill="x")
+        line = Flow(b, gap=10, pad=0, bg=C["card"])                # the meaning of the marks goes below the list where there is no room beside it
+        line.pack(fill="x")
+        top, marks = tk.Frame(line, bg=C["card"]), tk.Frame(line, bg=C["card"])
         label(top, t("ui_structure_kind") + ":", 9).pack(side="left")
         self.kind_var = tk.StringVar()
         self.kind_cb = ttk.Combobox(top, textvariable=self.kind_var, state="readonly", width=21)
-        self.kind_cb.pack(side="left", padx=(4, 10))
+        self.kind_cb.pack(side="left", padx=(4, 0))
         self.kind_cb.bind("<<ComboboxSelected>>", lambda _e: self._on_kind())
         for s in ("ok", "warn", "no"):
-            badge(top, s).pack(side="left", padx=2)
+            badge(marks, s).pack(side="left", padx=2)
+        line.add(top)
+        line.add(marks)
         autowrap(label(b, t("ui_calcs_hint"), 8, color=C["muted"], wrap=520)).pack(fill="x", pady=(6, 2))
         pr = tk.Frame(b, bg=C["card"])
         pr.pack(fill="x", pady=(2, 6))
@@ -456,7 +459,7 @@ class SetupWindow(tk.Toplevel):
         for i, cat in enumerate(CATEGORIES):
             box = tk.Frame(self.grid_box, bg=C["card"])
             box.grid(row=i // 2, column=i % 2, sticky="nsew", padx=4, pady=(2, 6))
-            tk.Label(box, text=t(f"cat_{cat}"), font=fnt(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="w").pack(fill="x", pady=(0, 2))
+            autowrap(label(box, t(f"cat_{cat}"), 9, True), margin=4).pack(fill="x", pady=(0, 2))
             for calc in [c for c in CALCS if c.category == cat]:
                 st = p.capability_of(calc.id).status
                 tile = calc_tile(box, t(f"calc_{calc.id}"), st, checked=calc.id in p.selected, auto=calc.id in auto,

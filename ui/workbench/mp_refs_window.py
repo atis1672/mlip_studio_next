@@ -62,15 +62,19 @@ class MPRefsWindow(tk.Toplevel):
         stat.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(6, 4))
         frm.bind("<Configure>", lambda e: stat.configure(wraplength=max(300, e.width - 30)), add="+")
         cols = ("file", "id", "eh", "ef")
-        self.tree = ttk.Treeview(frm, columns=cols, show="headings", height=12)
+        table = ttk.Frame(frm)
+        table.grid(row=5, column=0, columnspan=3, sticky="nsew")
+        table.columnconfigure(0, weight=1)
+        table.rowconfigure(0, weight=1)
+        self.tree = ttk.Treeview(table, columns=cols, show="headings", height=12)
         for c, w, anchor in (("file", 300, "w"), ("id", 130, "w"), ("eh", 150, "e"), ("ef", 150, "e")):
             self.tree.heading(c, text=t("mp_col_" + c))
             self.tree.column(c, width=w, minwidth=60, anchor=anchor, stretch=(c == "file"))
         fit_table(self.tree)
-        ys = ttk.Scrollbar(frm, orient="vertical", command=self.tree.yview)
+        ys = ttk.Scrollbar(table, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=ys.set)
-        self.tree.grid(row=5, column=0, columnspan=2, sticky="nsew")
-        ys.grid(row=5, column=2, sticky="nsw")
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        ys.grid(row=0, column=1, sticky="ns")
 
     def save_key(self) -> None:
         mp_refs.save_key(self.key_var.get())

@@ -633,8 +633,11 @@ class StepScreen(tk.Toplevel):
         for k, val in self.summary(v):
             r = tk.Frame(self.summary_box, bg=C["card"])
             r.pack(fill="x", pady=1)
-            tk.Label(r, text=k, font=fnt(FONT, 9), fg=C["muted"], bg=C["card"], anchor="w").pack(side="left")
-            tk.Label(r, text=decimals.shown(val), font=fnt(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="e", wraplength=260, justify="right").pack(side="right")
+            name = tk.Label(r, text=k, font=fnt(FONT, 9), fg=C["muted"], bg=C["card"], anchor="w")
+            name.pack(side="left")
+            says = tk.Label(r, text=decimals.shown(val), font=fnt(FONT, 9, "bold"), fg=C["text"], bg=C["card"], anchor="e", wraplength=260, justify="right")
+            says.pack(side="right")
+            r.bind("<Configure>", lambda e, name=name, says=says: says.configure(wraplength=max(100, e.width - name.winfo_reqwidth() - 10)), add="+")
         for ch in self.notes_box.winfo_children():
             ch.destroy()
         for txt in self.notes(v):

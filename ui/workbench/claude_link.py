@@ -399,6 +399,7 @@ class ClaudeLinkWindow(tk.Toplevel):
         frm.bind("<Configure>", lambda e: [w.configure(wraplength=max(300, e.width - 30))
                                            for w in (intro, steps, self.state, tools)],
                  add="+")
+        self.after_idle(self._fit)
         self._sync()
         try:
             from ui import theme
@@ -407,6 +408,20 @@ class ClaudeLinkWindow(tk.Toplevel):
             self.snippet.configure(bg=p["surface"], fg=p["ink"], insertbackground=p["ink"])
         except Exception:
             pass
+
+    def _fit(self) -> None:
+        """The text to copy keeps at least four lines: with large letters the window opens higher."""
+        if not self.winfo_exists():
+            return
+        if not self.winfo_ismapped() or self.winfo_width() < 100:              # not on the screen yet
+            self.after(50, self._fit)
+            return
+        import tkinter.font as tkfont
+        lack = 4 * tkfont.Font(root=self, font=self.snippet.cget("font")).metrics("linespace") - self.snippet.winfo_height()
+        if lack > 0:
+            high = min(self.winfo_height() + lack, self.winfo_screenheight() - 80)
+            self.geometry(f"{self.winfo_width()}x{high}")
+            self.minsize(self.winfo_width(), high)
 
     def snippet_text(self) -> str:
         root_dir = Path(__file__).resolve().parents[2]
