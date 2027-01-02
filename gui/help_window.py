@@ -7,6 +7,7 @@ and has its own language switch for reading in the other one.
 """
 from __future__ import annotations
 
+import re
 import tkinter as tk
 from tkinter import ttk
 
@@ -57,7 +58,7 @@ _LICENSE_SUMMARY = {
 * İsteğe bağlı yapay zekâ yardımcısı varsayılan olarak kapalıdır. Açılırsa
   Claude'a (Anthropic API, kendi anahtarınızla) ya da seçtiğiniz yerel / kurum
   sunucusuna bağlanır; Claude'da Anthropic'in koşulları geçerlidir.
-* Bilimsel kullanımda atıf: Help > Hakkında sekmesindeki "Atıf metnini kopyala".
+* Bilimsel kullanımda atıf: Yardım > Hakkında sekmesindeki "Atıf metnini kopyala".
 * UYARI: Yazılım "OLDUĞU GİBİ" sunulur, hiçbir garanti verilmez. Sonuçlar DFT
   ya da deneyle doğrulanmalıdır.
 
@@ -100,6 +101,37 @@ def _split_install(md: str, lang: str) -> str:
     head, en = md.split("<!-- EN -->", 1)
     tr = head.split("<!-- TR -->", 1)[-1]
     return (tr if lang == "tr" else en).strip() + "\n"
+
+
+_INLINE = re.compile(r"\*\*(?P<bold>.+?)\*\*|`(?P<code>[^`]+)`|\[(?P<name>[^\]]+)\]\((?P<link>[^)\s]+)\)|(?<![\w*])\*(?P<it>[^*\s][^*]*)\*(?![\w*])")
+
+
+def _plain_markdown(line: str, header: bool = False) -> list[tuple[str, str]] | None:
+    """A line of a Markdown file as (text, tag) pieces without the marks; None: a line that is only layout (|---|).
+
+    A table row reads "first: second; third", the row of its headings is bold."""
+    tail = ""
+    if line.startswith("|") and line.rstrip().endswith("|"):
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if all(re.fullmatch(r":?-{3,}:?", c) for c in cells):
+            return None
+        line = " · ".join(cells) if header else f"• {cells[0]}: " + "; ".join(c for c in cells[1:] if c)
+        tail = "bold" if header else ""
+    out, at = [], 0
+    for m in _INLINE.finditer(line):
+        out.append((line[at:m.start()], tail))
+        if m["bold"] is not None:
+            out += [(text, tag if tag == "code" else "bold") for text, tag in _plain_markdown(m["bold"])]
+        elif m["code"] is not None:
+            out.append((m["code"], "code"))
+        elif m["link"] is not None:
+            name = m["name"].replace("`", "")
+            out.append((name if name == m["link"] else f"{name} ({m['link']})", tail))
+        else:
+            out.append((m["it"], tail))
+        at = m.end()
+    out.append((line[at:], tail))
+    return [x for x in out if x[0]]
 
 
 class HelpWindow:
@@ -221,6 +253,7 @@ class HelpWindow:
             st.tag_configure("cur", background="#F5C542", foreground="#000000")
             st.tag_configure("h1", font=fnt(self.mono, 11, "bold"), foreground=p["accent"] if dark else p["accent_dk"])
             st.tag_configure("h2", font=fnt(self.mono, 10, "bold"), foreground=p["ink"])
+            st.tag_configure("bold", font=fnt(self.mono, 10, "bold"))
             st.tag_configure("code", background=p["hover"])
             st.tag_raise("cur")
 
@@ -259,10 +292,10 @@ class HelpWindow:
 
         self.lbl_sys = ttk.Label(body, font=fnt(self.ui, 9, "bold"))
         self.lbl_sys.pack(anchor="w")
+        row2 = ttk.Frame(body)
+        row2.pack(side="bottom", fill="x")                     # before the text box: a low window takes the room from the box, not from the buttons
         self.sys_txt = tk.Text(body, height=9, wrap="none", font=fnt(self.mono, 9), relief="solid", borderwidth=1)
         self.sys_txt.pack(fill="both", expand=True, pady=(2, 6))
-        row2 = ttk.Frame(body)
-        row2.pack(fill="x")
         self.btn_copy_sys = ttk.Button(row2, command=self._copy_sys)
         self.btn_copy_sys.pack(side="left", padx=(0, 6))
         self.btn_copy_cite = ttk.Button(row2, command=self._copy_cite)
@@ -350,6 +383,16 @@ class HelpWindow:
                 tag = "h2"
             elif ln.startswith("=====") or (ln.startswith(" ") and ln.strip().isupper() and i > 0 and lines[i - 1].startswith("=====")):
                 tag = "h1" if not ln.startswith("=====") else None
+            if key in ("install", "licenses") and tag != "code":             # these two are Markdown files
+                pieces = _plain_markdown(ln, header=i + 1 < len(lines) and lines[i + 1].startswith("|--"))
+                if pieces is None:
+                    continue
+                if tag is None:
+                    for text, mark in pieces:
+                        st.insert("end", text, mark or ())
+                    st.insert("end", "\n")
+                    continue
+                ln = "".join(text for text, _mark in pieces)
             st.insert("end", ln + "\n", tag) if tag else st.insert("end", ln + "\n")
         st.configure(state="disabled")
         self._rendered[key] = sig
