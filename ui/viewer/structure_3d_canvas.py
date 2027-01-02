@@ -353,7 +353,9 @@ class Structure3DViewer(ttk.Frame):
         self._sync_edit_buttons()
         try:      # the toolbar's own texts (projection, repeat, neighbours, labels) follow a language change
             from services.i18n import i18n as _i18n
-            _lis = lambda _lang: self.winfo_exists() and (self._sync_projection_button(), self._said and self._say(self._said), self.redraw())
+            _own = lambda: [_i18n.retranslate_widget_tree(w) for w in (self._top, self._tools)]         # also in a window of its own (live view)
+            _lis = lambda _lang: self.winfo_exists() and (_own(), self._sync_projection_button(), self._said and self._say(self._said), self.redraw())
+            _own()
             _i18n.add_listener(_lis)
             self.bind("<Destroy>", lambda e: e.widget is self and _i18n.remove_listener(_lis), add="+")
         except Exception:
