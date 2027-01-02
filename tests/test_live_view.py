@@ -100,7 +100,20 @@ if root is not None:
     app = MaterialsWorkbenchApp(root)
     i18n.set_language("tr")
     root.update()
+    before = (app.loaded_atoms.get("CU_LIVE"), app.active_structure_id)
+    app.loaded_atoms["CU_LIVE"], app.active_structure_id = cu, "CU_LIVE"
     win = app.open_live_view()
+    check("before the first frame: the structure that is open, not an example", win.viewer.atoms is not cu and len(win.viewer.atoms) == len(cu)
+          and set(win.viewer.atoms.get_chemical_symbols()) == {"Cu"} and "Cu" in win.viewer.structure_name, str(win.viewer.atoms))
+    app.active_structure_id = before[1]
+    app.loaded_atoms.pop("CU_LIVE")
+    said = lambda: {str(b.cget("text")) for b in win.viewer.edit_buttons.values()}                    # noqa: E731
+    check("its tools speak the program's language", i18n.translate_text("Save as New Structure...", "tr") in said() and "Save as New Structure..." not in said(), str(said()))
+    i18n.set_language("en")
+    root.update()
+    check("and the other one after a change", "Save as New Structure..." in said(), str(said()))
+    i18n.set_language("tr")
+    root.update()
     check("one window only", app.open_live_view() is win)
     root.update()
     check("without a job: says what it waits for", "bekleniyor" in win.info.cget("text") or win.info.cget("text") == i18n.t("lv_wait"))

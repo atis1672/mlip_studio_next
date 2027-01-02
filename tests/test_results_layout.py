@@ -212,6 +212,45 @@ def buttons(w):
 
 root.geometry("1900x1000+0+0")
 app = MaterialsWorkbenchApp(root)
+
+# A saved result of anatase (cell, EOS, elastic constants): its chart and its table went on changing each other's width before the
+# window came on the screen, and the program stood still. Opened as the program opens it; the timer ends a test that stands still.
+import json
+import threading
+i18n.set_language("tr", persist=False)
+root.geometry("1536x864+0+0")
+settle(300)
+stuck = threading.Timer(150, lambda: (print("FAIL opening the saved anatase result, or the adsorption page at some width, never ended", flush=True), os._exit(1)))
+stuck.daemon = True
+stuck.start()
+app.open_workflow_results(json.loads((ROOT / "tests/fixtures/results/anatase_elastic.json").read_text(encoding="utf-8")))
+settle(400)
+win = next(w for w in root.winfo_children() if isinstance(w, rw.WorkflowResultsWindow))
+check("a saved result of anatase opens, its page no wider than the window", win.page_scroll.inner.winfo_width() <= win.winfo_width(), (win.page_scroll.inner.winfo_width(), win.winfo_width()))
+# The adsorption page (a table over a chart) at many widths: at some of them the two scroll bars of the table called and dismissed each
+# other for ever, and the program stood still (seen on a 1024x768 screen: this test also runs on one on GitHub).
+win.destroy()
+win = rw.WorkflowResultsWindow(root, DATA, on_load_structure=lambda p: None)
+win.geometry("1180x560+10+10")
+settle(200)
+ads = [st["id"] for st in STEPS].index("ads")
+moves, busy = [0], []
+win.bind("<Configure>", lambda _e: moves.__setitem__(0, moves[0] + 1), add="+")
+for w_ in range(1060, 1240, 6):
+    win.geometry(f"{w_}x560+10+10")
+    win.tree.selection_set(f"s0_{ads - 1}")
+    settle(40)
+    win.tree.selection_set(f"s0_{ads}")                           # the page is built at this width
+    settle(60)
+    moves[0] = 0
+    settle(40)
+    if moves[0] > 40:
+        busy.append((w_, win.page.winfo_width(), moves[0]))
+check("the adsorption page at rest at every width", not busy, busy[:5])
+stuck.cancel()
+win.destroy()
+root.geometry("1900x1000+0+0")
+settle(200)
 for mode in ("light", "dark"):
     theme.set_mode(mode)
     app.set_theme(mode)

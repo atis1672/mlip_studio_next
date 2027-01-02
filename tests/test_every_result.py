@@ -237,5 +237,6 @@ for iid, name in MINE:
     w.geometry("900x500+5+5")
     close(w)
 ws.pump(root, 0.5)
+check("the wheel changes no list, number or slider it passes over", not ws.turned, ws.turned[:8])
 check("theme, size and closing while a page is drawn: no error", len(errors) == before, sorted(set(errors[before:]))[:12])
 finish()
