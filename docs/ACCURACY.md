@@ -109,7 +109,7 @@ Fonon ya da elastik sabit sizin için önemliyse sonucu birkaç DFT hesabıyla k
 
 Hücre gevşetme `fmax` 0,0005 eV/Å; elastik sabitler ±%0,5 gerinim ve 4 nokta; fonon yer değiştirmesi 0,01 Å. Süper hücre ilkel hücrenin 4×4×4 katı (Cu, Al, Si, MgO, NaCl), 2×2×2 katı (SrTiO₃) ve 3×3×3 katıdır (anataz).
 
-Yakınsama: gerinimi %0,25 ile %1 arasında değiştirmek kübik kristallerin Cᵢⱼ değerlerini en çok 0,5 GPa oynatır. Cu, Al, Si ve NaCl'de 6×6×6, SrTiO₃'te 3×3×3 süper hücre tablodaki frekansları 0,001 THz içinde değiştirmez.
+Yakınsama: gerinimi %0,25 ile %1 arasında değiştirmek kübik kristallerin Cᵢⱼ değerlerini en çok 0,5 GPa oynatır. Cu, Al, Si, MgO ve NaCl'de 6×6×6, SrTiO₃'te 3×3×3 süper hücre tablodaki frekansları 0,001 THz içinde değiştirmez.
 
 ### Kendi sonucunuzu karşılaştırırken
 
@@ -234,7 +234,7 @@ If phonons or elastic constants matter to you, compare the result with a few DFT
 
 Cell relaxation with `fmax` 0.0005 eV/Å; elastic constants with ±0.5% strain and 4 points; phonon displacement 0.01 Å. The supercell is 4×4×4 primitive cells (Cu, Al, Si, MgO, NaCl), 2×2×2 (SrTiO₃) and 3×3×3 (anatase).
 
-Convergence: changing the strain between 0.25% and 1% moves Cᵢⱼ of the cubic crystals by at most 0.5 GPa. A 6×6×6 supercell for Cu, Al, Si and NaCl, and 3×3×3 for SrTiO₃, leaves the frequencies of the table the same within 0.001 THz.
+Convergence: changing the strain between 0.25% and 1% moves Cᵢⱼ of the cubic crystals by at most 0.5 GPa. A 6×6×6 supercell for Cu, Al, Si, MgO and NaCl, and 3×3×3 for SrTiO₃, leaves the frequencies of the table the same within 0.001 THz.
 
 ### When you compare your own result
 
